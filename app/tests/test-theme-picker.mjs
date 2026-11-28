@@ -57,6 +57,19 @@ check('Skin lạ → Kính Sương', (await page.inputValue('#themeSkin')) === '
 // Chọn Kính Đêm → tự chuyển chế độ tối
 await page.selectOption('#themeMode', 'light'); await page.selectOption('#themeSkin', 'night');
 check('Chọn Kính Đêm → chế độ tối tự bật', (await page.inputValue('#themeMode')) === 'dark' && (await accent()) === EXPECT.night[1], await accent());
+// Cài đặt → Giao diện đồng bộ với bộ chọn nhanh
+await page.evaluate(() => localStorage.removeItem('baocaongay_ui_theme'));
+await page.reload(); await page.waitForTimeout(1000);
+await page.click('.item[data-target="cauhinh"]');
+await page.selectOption('#settingsThemeSkin', 'forest');
+check('Cài đặt: chọn Kính Lục → bộ chọn nhanh và màu đổi theo', (await page.inputValue('#themeSkin')) === 'forest' && (await accent()) === EXPECT.forest[0], await page.inputValue('#themeSkin'));
+await page.reload(); await page.waitForTimeout(1000);
+await page.click('.item[data-target="cauhinh"]');
+check('Cài đặt: lựa chọn được nhớ sau khi mở lại', (await page.inputValue('#settingsThemeSkin')) === 'forest' && (await page.inputValue('#themeSkin')) === 'forest');
+await page.selectOption('#themeMode', 'dark');
+check('Bộ chọn nhanh: đổi chế độ → ô trong Cài đặt đổi theo', (await page.inputValue('#settingsThemeMode')) === 'dark');
+await page.selectOption('#settingsThemeSkin', 'night');
+check('Cài đặt: chọn Kính Đêm → chế độ tối ở cả hai nơi', (await page.inputValue('#themeMode')) === 'dark' && (await page.inputValue('#settingsThemeMode')) === 'dark');
 await browser.close();
 console.log(`\n=== RESULT: ${pass} passed, ${fail} failed ===`);
 process.exit(fail ? 1 : 0);

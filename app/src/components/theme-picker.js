@@ -36,19 +36,28 @@ function saveTheme(t) {
   try { localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(t)); } catch { /* không lưu được: vẫn áp cho phiên này */ }
 }
 
-/** Gắn 2 ô chọn trong menu trái. Gọi 1 lần lúc khởi động. */
+/** Gắn các ô chọn: menu trái và Cài đặt → Giao diện cùng một lựa chọn. Gọi 1 lần lúc khởi động. */
 export function initThemePicker() {
   const skinSel = $('#themeSkin'), modeSel = $('#themeMode');
   if (!skinSel || !modeSel) return;
+  const pairs = [[skinSel, modeSel]];
+  const settingsSkin = $('#settingsThemeSkin'), settingsMode = $('#settingsThemeMode');
+  if (settingsSkin && settingsMode) {
+    settingsSkin.replaceChildren(...[...skinSel.options].map(option => option.cloneNode(true)));
+    settingsMode.replaceChildren(...[...modeSel.options].map(option => option.cloneNode(true)));
+    pairs.push([settingsSkin, settingsMode]);
+  }
+  function show(t) { for (const [skin, mode] of pairs) { skin.value = t.skin; mode.value = t.mode; } }
   const t = loadTheme();
-  skinSel.value = t.skin; modeSel.value = t.mode;
+  show(t);
   applyTheme(t);
-  const onChange = (event) => {
-    // Kính Đêm là theme tối: chọn nó thì tự mở chế độ tối.
-    if (event?.target === skinSel && skinSel.value === 'night') modeSel.value = 'dark';
-    const next = { skin: skinSel.value, mode: modeSel.value };
-    applyTheme(next); saveTheme(next);
-  };
-  skinSel.addEventListener('change', onChange);
-  modeSel.addEventListener('change', onChange);
+  for (const [skin, mode] of pairs) {
+    const onChange = (event) => {
+      // Kính Đêm là theme tối: chọn nó thì tự mở chế độ tối.
+      const next = { skin: skin.value, mode: event.target === skin && skin.value === 'night' ? 'dark' : mode.value };
+      show(next); applyTheme(next); saveTheme(next);
+    };
+    skin.addEventListener('change', onChange);
+    mode.addEventListener('change', onChange);
+  }
 }
