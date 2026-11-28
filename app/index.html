@@ -327,6 +327,24 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
             <select id="settingsThemeMode"></select>
           </div>
         </div>
+        <div class="dmCard" style="margin-bottom:16px" id="displayFormatSettings">
+          <h3>Định dạng ngày và số</h3>
+          <p class="loanSourceNote">Áp dụng cho cả phần mềm và báo cáo xuất Excel, Word, PDF.</p>
+          <div class="tools">
+            <label for="settingsDateFormat">Định dạng ngày</label>
+            <select id="settingsDateFormat">
+              <option value="dd/mm/yyyy">dd/mm/yyyy (27/11/2026)</option>
+              <option value="dd-mm-yyyy">dd-mm-yyyy (27-11-2026)</option>
+              <option value="yyyy-mm-dd">yyyy-mm-dd (2026-11-27)</option>
+            </select>
+            <label for="settingsNumberFormat">Định dạng số</label>
+            <select id="settingsNumberFormat">
+              <option value="vi-VN">1.234,56 (kiểu Việt Nam)</option>
+              <option value="en-US">1,234.56 (kiểu Mỹ)</option>
+            </select>
+            <output id="settingsFormatPreview" aria-live="polite"></output>
+          </div>
+        </div>
         <div class="dmCard" style="margin-bottom:16px">
           <h3>Định dạng số trên báo cáo</h3>
           <button class="btn small" id="btnPrecisionSettings" type="button">Cài đặt định dạng số</button>

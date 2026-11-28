@@ -38,6 +38,7 @@ import { initPrecisionSettings } from './components/precision-settings.js';
 import { initToast } from './components/toast.js';
 import { eventBus, notify } from './utils/event-bus.js';
 import { loadPrecisionSettings } from './utils/hak-format.js';
+import { initDisplayFormat } from './utils/display-format.js';
 import { initOpeningBalance, initLuyKeMode, renderTienVayKpi, renderThttKpi } from './components/tienvay-summary.js';
 import { pushUndoSnapshot, undo, redo } from './store/app-state.js';
 import { backupData, restoreData } from './services/backup-restore.js';
@@ -420,6 +421,10 @@ function boot(){
   loadPrecisionSettings();
   initPrecisionSettings();
   eventBus.on('precision:change', () => {
+    refreshLoanFormatting();
+    if (renderedReport) renderReports(renderedReport.input, renderedReport.result);
+  });
+  initDisplayFormat(() => {
     refreshLoanFormatting();
     if (renderedReport) renderReports(renderedReport.input, renderedReport.result);
   });

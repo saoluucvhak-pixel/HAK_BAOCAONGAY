@@ -1,5 +1,4 @@
-import { displayDecimal, displayVietnamDateTime } from '../utils/display-format.js';
-import { formatIsoDate as dateLabel } from '../utils/hak-format.js';
+import { displayDecimal, displayIsoDate as dateLabel, displayVietnamDateTime } from '../utils/display-format.js';
 import { forestryPrintPages } from '../services/export/forestry-layout.js';
 import { forestryWord, forestryWorkbook } from '../services/export/forestry-documents.js';
 import { closingStock, isForestryHistoryEntry, latestForestryClosing } from '../services/forestry-history.js';

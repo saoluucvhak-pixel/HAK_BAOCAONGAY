@@ -1,4 +1,4 @@
-import { formatIsoDate } from '../../utils/hak-format.js';
+import { displayIsoDate } from '../../utils/display-format.js';
 
 // Chỉ các cột in trên biểu mẫu. Các cột tra cứu nội bộ vẫn dùng trong bảng xem trước.
 const col = (column, text, across = 1, down = 1) => ({ column, text, across, down });
@@ -70,9 +70,7 @@ const M29 = {
   signatureNotes: ['(Ký, ghi rõ họ tên, đóng dấu)', '(Ký, ghi rõ họ tên)'],
 };
 
-function displayDate(value) {
-  return formatIsoDate(value);
-}
+const displayDate = displayIsoDate;
 
 function periodLabel(report, value, from, to) {
   if (report.endsWith('_CUSTOM')) return 'Từ ngày ' + displayDate(from) + ' đến ngày ' + displayDate(to);
