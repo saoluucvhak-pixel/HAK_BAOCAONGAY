@@ -18,6 +18,7 @@ Người dùng muốn giao diện kính mờ theo chủ đề rừng/sương cho
 - Kính mờ chỉ ở thanh điều hướng, thanh tiêu đề, danh sách bên; bảng dữ liệu, ô nhập, hộp thoại, cảnh báo dùng nền đặc; nút chính khác nút phụ bằng nền đặc + viền.
 - Chữ thông thường đạt WCAG AA ≥ 4,5:1 ở cả sáng và tối; thanh điều hướng dùng được ở cửa sổ hẹp và khi phóng 150%.
 - Ảnh nền đóng gói trong app (ngoại tuyến) và có màu nền dự phòng khi ảnh hoặc blur không chạy.
+- Logo app là **cây thông** (thay ô vuông vàng ở `.side .brand::before`): dùng ở menu trái, tab trình duyệt (favicon) và biểu tượng Windows của app/bộ cài (`desktop-app/build/icon.png`, `icon.ico`). Người dùng chỉ nói "lấy cây thông làm logo"; các lựa chọn còn lại là quyết định của tôi: nét vẽ đơn giản, màu xanh lá đậm trên nền bo tròn trắng/xanh nhạt, vẽ bằng SVG tự làm (không dùng hình có bản quyền).
 
 ## Ngoài phạm vi
 - Không đổi file xuất Excel/Word/PDF (giữ quy tắc: file xuất giữ màu chuẩn).

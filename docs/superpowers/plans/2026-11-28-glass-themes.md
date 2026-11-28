@@ -90,7 +90,25 @@
 - [ ] **Step 4: Chạy lại**, kỳ vọng OK. Kiểm tra bằng chụp ảnh màn hình 3 skin × sáng/tối ở màn Danh mục, bảng báo cáo, biểu mẫu Cấu hình, hộp thoại; xem bằng mắt rồi ghi nhận xét vào commit message.
 - [ ] **Step 5: Commit** `fix: keep navigation usable in narrow windows`.
 
-### Task 5: Dựng, đồng bộ app desktop, chạy toàn bộ kiểm tra
+### Task 5: Logo cây thông
+
+**Files:**
+- Create: `app/src/assets/logo-pine.svg` (cây thông 3 tầng tán + thân, `viewBox="0 0 64 64"`, tự vẽ)
+- Modify: `app/src/styles/main.css` (`.side .brand::before` dòng ~157: dùng logo làm `background-image` thay cho gradient vàng, giữ kích thước 42×42 và màu dự phòng)
+- Modify: `app/index.html` (thêm `<link rel="icon" type="image/svg+xml" href="/src/assets/logo-pine.svg">`)
+- Modify: `desktop-app/build/icon.png` (1024×1024), `desktop-app/build/icon.ico` (có các cỡ 16, 24, 32, 48, 64, 128, 256)
+- Test: `app/tests/test-theme-picker.mjs` (hoặc `tests/test-logo.mjs`)
+
+**Interfaces:**
+- Produces: `logo-pine.svg` dùng chung cho menu, favicon và để dựng `icon.png`/`icon.ico` (script tạm trong thư mục scratchpad, không commit, dùng `cairosvg` hoặc Pillow tự vẽ lại cùng hình).
+
+- [ ] **Step 1: Test** — trên bản build: `.side .brand` có `::before` với `background-image` chứa `logo-pine` (hoặc data URI của nó); `<link rel="icon">` trỏ tới logo; file `icon.png` rộng 1024, `icon.ico` có ≥ 6 cỡ (đọc header ICO).
+- [ ] **Step 2: Chạy**, kỳ vọng FAIL.
+- [ ] **Step 3: Implement** — vẽ SVG; cập nhật CSS và favicon; sinh `icon.png`/`icon.ico` từ cùng hình bằng Pillow.
+- [ ] **Step 4: Chạy lại test**; chụp màn hình menu ở Kính Sương, Kính Lục, Kính Đêm (sáng/tối) để xem logo đọc rõ.
+- [ ] **Step 5: Commit** `feat: pine tree logo`.
+
+### Task 6: Dựng, đồng bộ app desktop, chạy toàn bộ kiểm tra
 
 **Files:**
 - Modify: `app/dist/index.html`, `app/config.html` (do build sinh ra), `desktop-app/app/index.html`
