@@ -7,6 +7,7 @@
  * trong hàm xử lý sự kiện, không dùng lúc nạp module (xem ARCHITECTURE.md).
  * @module services/export/pdf-export
  */
+import { displayLocalDate } from '../../utils/display-format.js';
 import { savePdf, updateExportProgress } from '../export-runner.js';
 import { alignOf } from '../../utils/hak-format.js';
 import { fmtCell } from '../../utils/cell-format.js';
@@ -112,7 +113,7 @@ export async function exportPDF(key){
     columnStyles: columnStyles,
     didDrawPage: function(){
       doc.setFont('Roboto','normal'); doc.setFontSize(8); doc.setTextColor(120,120,120);
-      doc.text('In lúc ' + new Date().toLocaleString('vi-VN'), 10, doc.internal.pageSize.getHeight()-6);
+      doc.text('In lúc ' + new Date().toLocaleTimeString('vi-VN') + ' ' + displayLocalDate(new Date()), 10, doc.internal.pageSize.getHeight()-6);
     }
   });
   // đánh số trang "Trang X/Y" — phải làm sau khi autoTable vẽ hết mọi trang mới biết tổng số trang

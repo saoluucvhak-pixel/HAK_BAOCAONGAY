@@ -1,6 +1,6 @@
 // Định dạng ngày/số dùng chung: đổi ở display-format thì báo cáo kiểm lâm (màn hình + file xuất) đổi theo.
 // Chạy: npm run test:forestry-format
-import { displayDecimal, displayIsoDate, setDisplayFormat } from '../src/utils/display-format.js';
+import { displayDecimal, displayIsoDate, displayLocalDate, setDisplayFormat } from '../src/utils/display-format.js';
 import { forestryPrintPages } from '../src/services/export/forestry-layout.js';
 
 let pass = 0, fail = 0;
@@ -26,5 +26,13 @@ setDisplayFormat({ date: 'dd/mm/yyyy', number: 'en-US' });
 check('Số en-US: 1,234.56', displayDecimal(1234.56, 2, 2) === '1,234.56', displayDecimal(1234.56, 2, 2));
 setDisplayFormat({ date: 'dd/mm/yyyy', number: 'vi-VN' });
 check('Số vi-VN: 1.234,56', displayDecimal(1234.56, 2, 2) === '1.234,56', displayDecimal(1234.56, 2, 2));
+const localDay = new Date(2026, 9, 6, 3, 0, 0);
+setDisplayFormat({ date: 'dd/mm/yyyy', number: 'vi-VN' });
+check('displayLocalDate mặc định giữ chữ cũ của app (không thêm số 0)', displayLocalDate(localDay) === '6/10/2026', displayLocalDate(localDay));
+setDisplayFormat({ date: 'yyyy-mm-dd', number: 'vi-VN' });
+check('displayLocalDate yyyy-mm-dd', displayLocalDate(localDay) === '2026-10-06', displayLocalDate(localDay));
+setDisplayFormat({ date: 'dd-mm-yyyy', number: 'vi-VN' });
+check('displayLocalDate dd-mm-yyyy', displayLocalDate(localDay) === '06-10-2026', displayLocalDate(localDay));
+setDisplayFormat({ date: 'dd/mm/yyyy', number: 'vi-VN' });
 console.log(`\n=== RESULT: ${pass} passed, ${fail} failed ===`);
 process.exit(fail ? 1 : 0);

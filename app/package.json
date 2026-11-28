@@ -36,6 +36,7 @@
     "test:logo": "node tests/test-logo.mjs",
     "test:forestry-format": "node tests/test-forestry-format.mjs",
     "test:format-settings": "node tests/test-format-settings.mjs",
+    "test:format-everywhere": "node tests/test-format-everywhere.mjs",
     "test:config-tabs": "node tests/test-config-tabs.mjs",
     "test:forestry-folder-ui": "node tests/test-forestry-folder-ui.mjs",
     "test:forestry-pdf": "node tests/test-forestry-pdf.mjs",

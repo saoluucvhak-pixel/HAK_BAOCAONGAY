@@ -21,6 +21,7 @@ import Chart from 'chart.js/auto';
 import { $ } from '../utils/dom-utils.js';
 import { fmtMoney, fmtKL, parseNum } from '../utils/number-utils.js';
 import { fmtDate, inDateRange } from '../utils/date-utils.js';
+import { displayDecimal } from '../utils/display-format.js';
 import { RESULTS } from '../store/report-runtime.js';
 import { fitCardsIn } from './card-fit.js';
 
@@ -36,13 +37,13 @@ export function renderDashboard(ctx, dashFromKey, dashToKey) {
     ['GIÁ TRỊ NHẬP', fmtMoney(r.nhap.totalTien) + ' đ', 'c1'],
     ['TỔNG THANH TOÁN', fmtMoney(r.tt.totalTien) + ' đ', 'c2'],
     ['CÔNG NỢ', fmtMoney(r.congno.totalTien) + ' đ', 'c4'],
-    ['SỐ XE', soXe.toLocaleString('vi-VN') + ' xe', 'c2'],
-    ['XE CHỜ > 1 GIỜ', r.xecho.length.toLocaleString('vi-VN') + ' xe', 'c3'],
+    ['SỐ XE', displayDecimal(soXe, 3) + ' xe', 'c2'],
+    ['XE CHỜ > 1 GIỜ', displayDecimal(r.xecho.length, 3) + ' xe', 'c3'],
     ['HỖ TRỢ TÀI XẾ', fmtMoney(r.hotro.totalTien) + ' đ', 'c3'],
     ['TRỢ GIÁ', fmtMoney(r.trogia.totalTien) + ' đ', 'c3'],
     // [MỚI 2026-09-22] Theo dõi "bao nhiêu nguyên liệu phục vụ tàu nào" — r.tautonghop tính trên
     // TOÀN BỘ hồ sơ đã gán tàu (không giới hạn theo khoảng ngày đang lọc), xem runReport().
-    ['SỐ TÀU ĐANG THEO DÕI', (r.tautonghop.rows.length).toLocaleString('vi-VN') + ' tàu', 'c4'],
+    ['SỐ TÀU ĐANG THEO DÕI', displayDecimal(r.tautonghop.rows.length, 3) + ' tàu', 'c4'],
     ['NGUYÊN LIỆU ĐÃ XUẤT THEO TÀU', fmtKL(r.tautonghop.totalKL) + ' tấn', 'c4']
   ];
   $('#dashCards').innerHTML = cards.map(function (c) {

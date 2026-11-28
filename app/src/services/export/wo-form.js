@@ -7,6 +7,7 @@
  * trong hàm xử lý sự kiện, không dùng lúc nạp module (xem ARCHITECTURE.md).
  * @module services/export/wo-form
  */
+import { excelDateFormat } from '../../utils/display-format.js';
 import { getPendingReport } from '../../store/report-runtime.js';
 import { savePdf, updateExportProgress, writeWorkbook } from '../export-runner.js';
 import { notify } from '../../utils/event-bus.js';
@@ -189,7 +190,7 @@ function buildWOWorksheet(workbook, rows, info){
       cell.border = THIN_BORDER;
       cell.alignment = { vertical:'middle', wrapText:(i===2||i===6) };
       if (isZebra) cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:BRAND.zebraFillARGB}, bgColor:{argb:BRAND.zebraFillARGB} };
-      if (i===0){ cell.numFmt='dd/mm/yyyy'; cell.alignment.horizontal='center'; } // [CHUẨN HAK] ngày thật, căn giữa
+      if (i===0){ cell.numFmt=excelDateFormat(); cell.alignment.horizontal='center'; } // [CHUẨN HAK] ngày thật, căn giữa
       if (i===7){ cell.numFmt=excelNumberFormat('kl'); cell.alignment.horizontal='right'; }
       if (i===8||i===9){ cell.numFmt=excelNumberFormat('money'); cell.alignment.horizontal='right'; }
       if (i===10){ cell.alignment.horizontal='center'; }

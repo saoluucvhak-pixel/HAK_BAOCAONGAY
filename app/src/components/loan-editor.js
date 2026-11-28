@@ -10,6 +10,7 @@
  * chặn màn hình nhưng cũng không xoá nhầm bằng 1 cú bấm.
  * @module components/loan-editor
  */
+import { displayDecimal, displayLocalDate } from '../utils/display-format.js';
 import { notify } from '../utils/event-bus.js';
 import { createFilter, core as sf } from '@hak/smart-filter';
 import { $, esc } from '../utils/dom-utils.js';
@@ -98,7 +99,7 @@ function applyFilter() {
 function renderSummary() {
   const all = summarizeLoans(ui.all), v = summarizeLoans(ui.view);
   const filtered = ui.view.length !== ui.all.length;
-  const n = (x) => x.toLocaleString('vi-VN'), d = (iso) => formatIsoDate(iso) || '';
+  const n = (x) => displayDecimal(x, 3), d = (iso) => formatIsoDate(iso) || '';
   // Thẻ tổng: theo các dòng đang xem (đang lọc thì tính trên phần lọc, ghi rõ trên tổng đã lưu).
   renderStatCards($('#loanKpi'), [
     { lbl: filtered ? 'TỔNG TIỀN VAY (ĐANG LỌC)' : 'TỔNG TIỀN VAY', val: fmtMoney(v.vay), sub: n(v.count) + ' khoản vay' + (filtered ? ' · tổng đã lưu ' + fmtMoney(all.vay) : ''), cls: 'c2' },
@@ -107,7 +108,7 @@ function renderSummary() {
     { lbl: 'THỜI GIAN GIẢI NGÂN', val: v.from ? (v.from === v.to ? d(v.from) : d(v.from) + ' – ' + d(v.to)) : '—', sub: v.soNgay ? n(v.soNgay) + ' ngày có giải ngân' : '', cls: 'c1' }
   ]);
   const saved = all.lastSaved ? new Date(all.lastSaved) : null;
-  const when = saved && !isNaN(saved) ? saved.toLocaleTimeString('vi-VN', { hour12: false }) + ' ' + saved.toLocaleDateString('vi-VN') : '';
+  const when = saved && !isNaN(saved) ? saved.toLocaleTimeString('vi-VN', { hour12: false }) + ' ' + displayLocalDate(saved) : '';
   $('#loanSummary').innerHTML =
     '<span class="loanSaved">&#10003; Tự động lưu trên máy</span>' +
     '<span>Đã lưu: <b>' + n(all.count) + '</b> khoản vay, tổng <b>' + fmtMoney(all.vay) + '</b></span>' +
@@ -143,12 +144,12 @@ function renderTable() {
   const body = slice.length ? slice.map((r, i) => rowHtml(r, start + i + 1)).join('') : '<tr><td colspan="' + (LOAN_FIELDS.length + 4) + '" class="empty">' + empty + '</td></tr>';
   $('#tbl-khoanvay').innerHTML = head + '<tbody>' + body + '</tbody>';
   const pages = Math.max(1, Math.ceil(ui.view.length / PAGE_SIZE));
-  $('#loanPager').innerHTML = '<span>' + (ui.view.length ? 'Hiển thị ' + (start + 1) + '–' + (start + slice.length) + ' / ' + ui.view.length.toLocaleString('vi-VN') + ' dòng' : '') + '</span>' +
+  $('#loanPager').innerHTML = '<span>' + (ui.view.length ? 'Hiển thị ' + (start + 1) + '–' + (start + slice.length) + ' / ' + displayDecimal(ui.view.length, 3) + ' dòng' : '') + '</span>' +
     '<span><button class="btn small" id="loanPrev" type="button"' + (ui.page <= 0 ? ' disabled' : '') + '>‹ Trước</button> Trang ' + (ui.page + 1) + '/' + pages +
     ' <button class="btn small" id="loanNext" type="button"' + (ui.page >= pages - 1 ? ' disabled' : '') + '>Sau ›</button></span>';
   const n = ui.selected.size, btn = $('#btnLoanDeleteSel');
   btn.disabled = n === 0; btn.classList.remove('confirm');
-  btn.textContent = n ? '🗑 Xoá ' + n.toLocaleString('vi-VN') + ' dòng đã chọn' : '🗑 Xoá dòng đã chọn';
+  btn.textContent = n ? '🗑 Xoá ' + displayDecimal(n, 3) + ' dòng đã chọn' : '🗑 Xoá dòng đã chọn';
 }
 
 /** Nút nguy hiểm: lần 1 đổi chữ "Bấm lần nữa để xoá", lần 2 (trong CONFIRM_MS) mới chạy action. */
@@ -271,7 +272,7 @@ function showImportSummary() {
   const p = ui.pendingImport, s = summarizeLoans(p.values);
   const listOf = (arr) => arr.slice(0, MAX_LISTED_ERRORS).map((m) => '<li>' + esc(m) + '</li>').join('') +
     (arr.length > MAX_LISTED_ERRORS ? '<li>… và ' + (arr.length - MAX_LISTED_ERRORS) + ' dòng khác</li>' : '');
-  const n = (x) => x.toLocaleString('vi-VN');
+  const n = (x) => displayDecimal(x, 3);
   const what = p.kind === 'sophu'
     ? ' (sổ phụ ngân hàng): đọc <b>' + n(p.total) + '</b> dòng, lấy <b>' + n(s.count) + '</b> dòng tiền vay giải ngân (Diễn giải đúng câu trong cấu hình), bỏ qua ' + n(p.skipped) + ' dòng thu/chi khác'
     : ': đọc <b>' + n(p.total) + '</b> dòng, hợp lệ <b>' + n(s.count) + '</b> khoản vay' + (p.skipped ? ', bỏ qua ' + n(p.skipped) + ' dòng không có Tổng tiền vay' : '');
@@ -294,7 +295,7 @@ async function runImport(mode) {
     const r = await importLoans(p.values, mode, 'Excel: ' + p.fileName);
     closeImport();
     await reloadLoans();
-    setStatus((mode === 'replace' ? 'Đã thay toàn bộ: ' : 'Đã thêm ') + r.added.toLocaleString('vi-VN') + ' dòng' + (r.duplicate ? ', bỏ qua ' + r.duplicate.toLocaleString('vi-VN') + ' dòng đã có sẵn' : '') + '.', 'ok');
+    setStatus((mode === 'replace' ? 'Đã thay toàn bộ: ' : 'Đã thêm ') + displayDecimal(r.added, 3) + ' dòng' + (r.duplicate ? ', bỏ qua ' + displayDecimal(r.duplicate, 3) + ' dòng đã có sẵn' : '') + '.', 'ok');
   } catch (e) {
     $('#loanImportSummary').insertAdjacentHTML('beforeend', '<div class="loanFormErrors">CHƯA ghi được — dữ liệu cũ giữ nguyên: ' + esc(e.message) + '</div>');
   }
@@ -329,7 +330,7 @@ export function initLoanEditor(changed) {
   $('#btnLoanClearFilter').addEventListener('click', () => { $('#loanSearch').value = ''; $('#loanFrom').value = ''; $('#loanTo').value = ''; ui.page = 0; applyFilter(); });
   $('#btnLoanDeleteSel').addEventListener('click', (e) => {
     const ids = Array.from(ui.selected);
-    if (ids.length) confirmClick(e.currentTarget, 'Bấm lần nữa để xoá ' + ids.length.toLocaleString('vi-VN') + ' dòng', () => removeIds(ids, 'Đã xoá ' + ids.length.toLocaleString('vi-VN') + ' dòng.'));
+    if (ids.length) confirmClick(e.currentTarget, 'Bấm lần nữa để xoá ' + displayDecimal(ids.length, 3) + ' dòng', () => removeIds(ids, 'Đã xoá ' + displayDecimal(ids.length, 3) + ' dòng.'));
   });
   return reloadLoans();
 }
