@@ -7,7 +7,7 @@ Người dùng (kế toán HAK) cần: (1) tìm cài đặt dễ hơn, (2) ngày
 
 ## Mục tiêu
 - Trang Cấu hình có 3 tab: **Cài đặt và định dạng**, **Tham số báo cáo**, **Thông tin công ty**.
-- Hai bộ định dạng độc lập, mỗi bộ gồm ngày và số: "Trong phần mềm" và "Báo cáo xuất (Excel/Word/PDF)". Mặc định hai bộ giống nhau và giống hành vi hiện tại.
+- Hai cài đặt riêng: **Định dạng ngày** và **Định dạng số**. Mỗi cài đặt áp dụng đồng thời cho phần mềm (màn hình) và báo cáo xuất (Excel/Word/PDF). Mặc định giống hành vi hiện tại.
 - Nút "Chọn thư mục lưu" hoạt động trong app desktop; nhớ thư mục; lưu file theo khoảng ngày.
 - Nút "Xuất PDF" cho Báo cáo kiểm lâm, cùng biểu mẫu 04/14/29 như bản Word.
 
@@ -17,7 +17,7 @@ Người dùng (kế toán HAK) cần: (1) tìm cài đặt dễ hơn, (2) ngày
 - Không thêm định dạng ngày/số mới ngoài các lựa chọn đang có (dd/mm/yyyy, dd-mm-yyyy, yyyy-mm-dd; số kiểu vi-VN/en-US).
 
 ## Điều không được xảy ra
-- Đổi định dạng màn hình làm thay đổi file xuất, hoặc ngược lại.
+- Màn hình và file xuất hiện ngày/số theo hai định dạng khác nhau.
 - Nút thư mục hiện ra mà bấm không có tác dụng (như hiện nay).
 - Mở tab mới làm mất dữ liệu cấu hình đã lưu.
 
@@ -27,13 +27,13 @@ Người dùng (kế toán HAK) cần: (1) tìm cài đặt dễ hơn, (2) ngày
 - Thay đổi ở `app/` phải được dựng lại vào `app/dist/index.html` và chép sang `desktop-app/app/index.html`; CI kiểm tra khớp.
 
 ## Các hướng đã cân nhắc (đã chọn: A)
-- **A. Hai bộ lưu riêng**, báo cáo xuất đọc bộ "xuất". Chọn vì khớp yêu cầu "ngày riêng, số riêng" và không đổi hành vi nếu người dùng không chỉnh.
-- B. Một bộ chung. Không đáp ứng yêu cầu.
+- **A. Một cài đặt ngày, một cài đặt số, dùng chung cho màn hình và báo cáo xuất.** Chọn theo yêu cầu cuối của người dùng (đã làm rõ: không tách bộ riêng cho màn hình và báo cáo xuất).
+- B. Hai bộ riêng cho màn hình và báo cáo xuất. Bị loại: người dùng muốn áp dụng cho cả hai.
 - C. Hỏi định dạng ở mỗi lần xuất. Nhiều thao tác, trái với việc đặt trong Cài đặt.
 
 ## Thiết kế
-1. **Tab cấu hình** (`app/index.html`, `src/components/` cấu hình): thêm tab "Tham số báo cáo" (chuyển khối "Tham số báo cáo lâm sản & Quy định" sang) và đổi "Cài đặt chung" thành "Cài đặt và định dạng" (chứa: định dạng ngày/số trong phần mềm, định dạng ngày/số báo cáo xuất, nút định dạng số chữ số thập phân hiện có, tài khoản đăng nhập). Tab "Thông tin công ty" giữ nguyên.
-2. **Định dạng** (`src/utils/display-format.js`): lưu hai khóa (`screen`, `export`), mặc định bằng nhau; thêm hàm đọc cho "export" dùng bởi `forestry-documents.js`, `excel-export.js` và PDF. Gắn các ô chọn (hiện `initDisplayFormat` tham chiếu `settingsNumberFormat`/`settingsDateFormat` nhưng HTML chưa có). Khi người dùng đổi, màn hình vẽ lại như hiện nay.
+1. **Tab cấu hình** (`app/index.html`, `src/components/` cấu hình): thêm tab "Tham số báo cáo" (chuyển khối "Tham số báo cáo lâm sản & Quy định" sang) và đổi "Cài đặt chung" thành "Cài đặt và định dạng" (chứa: định dạng ngày, định dạng số áp dụng cho cả phần mềm và báo cáo xuất, nút định dạng số chữ số thập phân hiện có, tài khoản đăng nhập). Tab "Thông tin công ty" giữ nguyên.
+2. **Định dạng** (`src/utils/display-format.js`): giữ một cài đặt ngày và một cài đặt số; đảm bảo Excel, Word (`forestry-documents.js`, `excel-export.js`) và PDF đọc cùng cài đặt này. Gắn các ô chọn (hiện `initDisplayFormat` tham chiếu `settingsNumberFormat`/`settingsDateFormat` nhưng HTML chưa có). Khi người dùng đổi, màn hình vẽ lại như hiện nay.
 3. **Thư mục lưu**: thêm vào `desktop-app/preload.js` và `main.js` ba hàm `chooseForestryExportFolder`, `forestryExportFolder`, `saveForestryExport` (hợp đồng đúng như `forestry-reports.js` đang gọi). Lưu đường dẫn nhớ trong `userData`. Thêm luật CSS `[hidden]` cho `#forestryFolderOptions` để nút không hiện khi không có API.
 4. **PDF**: nút "Xuất PDF" trong `index.html`; dựng PDF bằng jsPDF từ cùng `forestryPrintPages` mà Word dùng, dùng phông có sẵn `ensurePdfFont`; lưu qua cùng đường thư mục/tải về.
 
@@ -43,7 +43,7 @@ Người dùng (kế toán HAK) cần: (1) tìm cài đặt dễ hơn, (2) ngày
 - Giới hạn kích thước/độ dài tên thư mục.
 
 ## Kiểm tra
-- Test đơn vị cho định dạng hai bộ (đổi bộ này không ảnh hưởng bộ kia).
+- Test đơn vị: đổi định dạng ngày/số thì màn hình và file xuất đổi cùng nhau.
 - Test IPC cho thư mục lưu (từ chối nguồn lạ, tên file nguy hiểm).
 - Test PDF tạo ra file hợp lệ cho mẫu 04/14/29.
 - CI (build, test, Windows) phải xanh.
