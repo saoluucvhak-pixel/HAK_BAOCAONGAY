@@ -33,6 +33,7 @@
     "test:hak-theme": "node tests/test-hak-theme.mjs",
     "test:theme-picker": "node tests/test-theme-picker.mjs",
     "test:glass-themes": "node tests/test-glass-themes.mjs",
+    "test:logo": "node tests/test-logo.mjs",
     "test:dashboard-fit": "node tests/test-dashboard-fit.mjs",
     "test:bank-tabs": "node tests/test-bank-tabs.mjs",
     "test:tienvay-opening": "node tests/test-tienvay-opening.mjs",
