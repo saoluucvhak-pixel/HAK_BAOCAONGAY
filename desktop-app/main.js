@@ -237,7 +237,10 @@ function runLicense(command, args = []) {
       throw new Error('Công cụ xác minh giấy phép không khớp với bản đóng gói.');
     }
   }
-  return execLicense(helper, [command, ...args], { windowsHide: true, timeout: /^(enroll|login$|configure-account$)/.test(command) ? 0 : 45000 });
+  // Node's windowsHide also starts the child's first window hidden (SW_HIDE), so the
+  // interactive WinForms dialogs must not use it or they wait invisibly for input.
+  const interactive = /^(enroll|login$|configure-account$)/.test(command);
+  return execLicense(helper, [command, ...args], { windowsHide: !interactive, timeout: interactive ? 0 : 45000 });
 }
 
 function readVerifiedProfile(stdout) {
