@@ -70,6 +70,25 @@ await page.selectOption('#themeMode', 'dark');
 check('Bộ chọn nhanh: đổi chế độ → ô trong Cài đặt đổi theo', (await page.inputValue('#settingsThemeMode')) === 'dark');
 await page.selectOption('#settingsThemeSkin', 'night');
 check('Cài đặt: chọn Kính Đêm → chế độ tối ở cả hai nơi', (await page.inputValue('#themeMode')) === 'dark' && (await page.inputValue('#settingsThemeMode')) === 'dark');
+// Cửa sổ hẹp / phóng 150% (1280×720 ÷ 1,5 ≈ 853×480): không tràn ngang, mục menu vẫn bấm được
+for (const skin of ['frost', 'forest', 'night']) {
+  for (const [w, h] of [[853, 480], [400, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.selectOption('#themeSkin', skin);
+    await page.waitForTimeout(150);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(skin + ' ' + w + '×' + h + ': không tràn ngang', overflow <= 0, 'dư ' + overflow + 'px');
+    let reachable = true;
+    for (const target of ['danhmuc', 'cauhinh']) {
+      // Cửa sổ ≤ 880px: menu trái thu thành ngăn kéo, mở bằng nút .side-toggle
+      if (await page.locator('.side-toggle').isVisible()) await page.click('.side-toggle');
+      try { await page.click('.side .item[data-target="' + target + '"]', { timeout: 3000 }); }
+      catch { reachable = false; }
+      if (reachable) reachable = await page.evaluate((t) => !document.getElementById('sec-' + t).hidden && getComputedStyle(document.getElementById('sec-' + t)).display !== 'none', target);
+    }
+    check(skin + ' ' + w + '×' + h + ': bấm được mục Danh mục và Cấu hình', reachable);
+  }
+}
 await browser.close();
 console.log(`\n=== RESULT: ${pass} passed, ${fail} failed ===`);
 process.exit(fail ? 1 : 0);
