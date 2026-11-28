@@ -155,7 +155,12 @@ internal static class Program
         try
         {
             var session = LicenseProtocol.NewSession();
-            return ActivationDialog.Run(session.wire,
+            var info = new ActivationDialog.Info
+            {
+                Application = "Báo cáo ngày HAK", LicenseCode = Product, MachineCode = MachineIdentity.Fingerprint.Value
+            };
+            return ActivationDialog.Run(info, session.wire,
+                () => { session = LicenseProtocol.NewSession(); return session.wire; },
                 text => LicenseProtocol.VerifyResponse(Regex.Replace(text, @"\s+", ""), policy.publicKey, session),
                 file =>
                 {
