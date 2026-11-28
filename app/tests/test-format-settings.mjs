@@ -22,6 +22,9 @@ check('Đổi số độc lập với ngày: xem trước 1,234.56 · 2026-11-27
 await page.reload(); await page.waitForTimeout(1000);
 await page.click('.item[data-target="cauhinh"]');
 check('Mở lại vẫn giữ yyyy-mm-dd và en-US', (await page.inputValue('#settingsDateFormat')) === 'yyyy-mm-dd' && (await page.inputValue('#settingsNumberFormat')) === 'en-US');
+const scope = await page.textContent('#displayFormatSettings');
+check('Thẻ nói đúng phạm vi: báo cáo kiểm lâm (màn hình, Word, PDF, Excel), các báo cáo khác chưa theo', /báo cáo kiểm lâm/i.test(scope) && /Các báo cáo khác chưa theo cài đặt này/.test(scope), scope.slice(0, 160));
+check('Thẻ báo Excel hiện dấu số theo cài đặt vùng của máy mở file', /Excel[^.]*vùng của máy/.test(scope));
 check('Không có lỗi script', errors.length === 0, errors.join(' | '));
 await browser.close();
 console.log(`\n=== RESULT: ${pass} passed, ${fail} failed ===`);

@@ -89,6 +89,22 @@ for (const skin of ['frost', 'forest', 'night']) {
     check(skin + ' ' + w + '×' + h + ': bấm được mục Danh mục và Cấu hình', reachable);
   }
 }
+// localStorage bị chặn (chế độ riêng tư): vẫn áp Kính Sương ngay từ <head>, không chớp màu Luxe
+const blocked = await browser.newContext({ colorScheme: 'light' });
+const blockedPage = await blocked.newPage();
+await blockedPage.addInitScript(() => {
+  Object.defineProperty(window, 'localStorage', { get() { throw new Error('storage blocked'); } });
+  // Ghi lại skin tại thời điểm <body> vừa xuất hiện (trước khi mã module của app chạy và trước khi vẽ lần đầu)
+  window.__skinAtBody = 'chưa có body';
+  new MutationObserver((records, observer) => {
+    if (document.body) { window.__skinAtBody = String(document.documentElement.getAttribute('data-skin')); observer.disconnect(); }
+  }).observe(document, { childList: true, subtree: true });
+});
+await blockedPage.route('https://docs.google.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: 'x\n' }));
+await blockedPage.goto('file://' + DIST, { waitUntil: 'domcontentloaded' });
+const earlySkin = await blockedPage.evaluate(() => window.__skinAtBody);
+check('localStorage bị chặn: <head> áp Kính Sương ngay (không chớp Luxe)', earlySkin === 'frost', String(earlySkin));
+await blockedPage.close(); await blocked.close();
 await browser.close();
 console.log(`\n=== RESULT: ${pass} passed, ${fail} failed ===`);
 process.exit(fail ? 1 : 0);

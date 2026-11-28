@@ -48,15 +48,22 @@ function createForestryExport({ dialog, getWindow, userDataDir }) {
     if (!(bytes instanceof Uint8Array) || bytes.length === 0) return { ok: false, error: 'Nội dung file không hợp lệ.' };
     if (bytes.length > MAX_BYTES) return { ok: false, error: 'File quá lớn (tối đa 50 MB).' };
     const directory = folder();
-    if (!directory) return { ok: false, error: 'Chưa chọn thư mục lưu.' };
-    const destination = path.join(directory, 'BaoCaoKiemLam_' + from + '_' + to + '.' + format);
-    if (path.dirname(destination) !== directory) return { ok: false, error: 'Tên file không hợp lệ.' };
-    try {
-      fs.writeFileSync(destination, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length));
-    } catch (error) {
-      return { ok: false, error: 'Không ghi được file: ' + error.message };
+    if (!directory) return { ok: false, code: 'no-folder', error: 'Chưa chọn thư mục lưu.' };
+    const base = 'BaoCaoKiemLam_' + from + '_' + to;
+    const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+    // Không bao giờ ghi đè: cùng khoảng ngày nhưng khác nội dung (vd. mẫu 04/14 và mẫu 29) thì thêm số như trình duyệt.
+    for (let copy = 1; copy <= 999; copy++) {
+      const destination = path.join(directory, base + (copy > 1 ? ' (' + copy + ')' : '') + '.' + format);
+      if (path.dirname(destination) !== directory) return { ok: false, error: 'Tên file không hợp lệ.' };
+      try {
+        fs.writeFileSync(destination, data, { flag: 'wx' });
+        return { ok: true, destination };
+      } catch (error) {
+        if (error.code === 'EEXIST') continue;
+        return { ok: false, error: 'Không ghi được file: ' + error.message };
+      }
     }
-    return { ok: true, destination };
+    return { ok: false, error: 'Có quá nhiều file trùng tên trong thư mục này.' };
   }
 
   return { choose, folder, save };

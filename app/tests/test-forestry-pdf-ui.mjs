@@ -51,6 +51,36 @@ try {
   const content = await readFile(await download.path());
   assert.equal(content.subarray(0, 5).toString('latin1'), '%PDF-', 'file tải về là PDF');
   assert(content.length > 2000, 'PDF có nội dung: ' + content.length + ' byte');
+
+  // Thư mục đã nhớ bị xóa sau khi mở app: app chọn lại thư mục rồi lưu tiếp, không bắt người dùng tự phát hiện.
+  const gone = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  gone.on('pageerror', (error) => errors.push(error.message));
+  await gone.route('https://docs.google.com/**', (route) => {
+    const url = decodeURIComponent(route.request().url());
+    const body = url.includes('NL_PC_XH') ? 'Ngày xuất,Khối lượng (Tấn),SỐ TKHQ\n'
+      : url.includes('NL_DH_XB') ? 'Ngày đơn hàng,SỐ TKHQ,KL_BDMT,ĐƠN GIÁ (USD)\n'
+      : url.includes('HOSOKEO') ? 'Ngày nhập,Khối lượng (Tấn)\n' : 'x\n';
+    return route.fulfill({ status: 200, contentType: 'text/csv', body });
+  });
+  await gone.addInitScript(() => {
+    window.__calls = { choose: 0, save: 0 };
+    window.api = {
+      forestryExportFolder: async () => 'D:\\Da xoa',
+      chooseForestryExportFolder: async () => { window.__calls.choose++; return { ok: true, folder: 'D:\\Moi' }; },
+      saveForestryExport: async () => (++window.__calls.save === 1
+        ? { ok: false, code: 'no-folder', error: 'Chưa chọn thư mục lưu.' }
+        : { ok: true, destination: 'D:\\Moi\\x.xlsx' }),
+    };
+  });
+  await gone.goto(pathToFileURL(file).href);
+  await gone.locator('[data-target="kiemlam"]').click();
+  await gone.locator('input[name="opening"]').fill('0');
+  await gone.getByRole('button', { name: 'Lập báo cáo kiểm lâm' }).click();
+  await gone.waitForFunction(() => /Đã lập/.test(document.querySelector('#forestryStatus').textContent));
+  await gone.locator('#forestryExport').click();
+  await gone.waitForFunction(() => /Đã lưu/.test(document.querySelector('#forestryStatus').textContent));
+  assert.deepEqual(await gone.evaluate(() => window.__calls), { choose: 1, save: 2 }, 'chọn lại thư mục đúng 1 lần rồi lưu lại');
+  assert.match(await gone.locator('#forestryFolderPath').textContent(), /D:\\Moi/, 'đường dẫn hiển thị được cập nhật');
   assert.deepEqual(errors, []);
   console.log('PASS: lập báo cáo kiểm lâm rồi xuất PDF tải về (' + content.length + ' byte).');
 } finally {

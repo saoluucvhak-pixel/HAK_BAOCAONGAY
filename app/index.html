@@ -19,7 +19,7 @@
    Chỉ đọc 1 khoá localStorage; lỗi (chế độ riêng tư, bị chặn) → dùng mặc định. Xem components/theme-picker.js. */
 (function(){try{var t=JSON.parse(localStorage.getItem('baocaongay_ui_theme')||'{}'),h=document.documentElement;
 var k=/^(frost|forest|night|luxe|classic|navy|ngoc|neutral)$/.test(t.skin)?t.skin:'frost';if(k!=='luxe')h.setAttribute('data-skin',k);
-if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(e){}})();
+if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(e){if(!document.documentElement.hasAttribute('data-skin'))document.documentElement.setAttribute('data-skin','frost');}})();
 </script>
 <!-- Favicon nhúng sẵn (data URI) để bản build vẫn là 1 file HTML duy nhất; nội dung = src/assets/logo-pine.svg -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJDw6J5IHRow7RuZyI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNlYWY1ZWUiLz4KICA8cmVjdCB4PSIyOSIgeT0iNDciIHdpZHRoPSI2IiBoZWlnaHQ9IjkiIHJ4PSIxIiBmaWxsPSIjN2E1MjMwIi8+CiAgPGcgZmlsbD0iIzFmNmIzZiIgc3Ryb2tlPSIjMWY2YjNmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgPHBvbHlnb24gcG9pbnRzPSIzMiw5IDQzLDI1IDIxLDI1Ii8+CiAgICA8cG9seWdvbiBwb2ludHM9IjMyLDE3IDQ3LDM2IDE3LDM2Ii8+CiAgICA8cG9seWdvbiBwb2ludHM9IjMyLDI2IDUxLDQ4IDEzLDQ4Ii8+CiAgPC9nPgo8L3N2Zz4K">
@@ -331,7 +331,7 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
         </div>
         <div class="dmCard" style="margin-bottom:16px" id="displayFormatSettings">
           <h3>Định dạng ngày và số</h3>
-          <p class="loanSourceNote">Áp dụng cho cả phần mềm và báo cáo xuất Excel, Word, PDF.</p>
+          <p class="loanSourceNote">Áp dụng cho màn hình và các file xuất Word, PDF, Excel của báo cáo kiểm lâm. Riêng số trong Excel vẫn là ô số nên dấu ngăn cách hiển thị theo cài đặt vùng của máy mở file. Các báo cáo khác chưa theo cài đặt này.</p>
           <div class="tools">
             <label for="settingsDateFormat">Định dạng ngày</label>
             <select id="settingsDateFormat">

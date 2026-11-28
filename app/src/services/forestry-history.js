@@ -49,7 +49,8 @@ export function openingNote({ prior, legacy, from, hasHistory }, { dateLabel, di
     return 'Máy này chưa có báo cáo kiểm lâm nào được lập, nên nút "Lấy tồn cuối kỳ trước" đang khóa.' + onThisMachine +
       ' Hãy nhập tay tồn đầu kỳ.';
   }
-  return 'Chưa có báo cáo nào kết thúc trước ngày ' + (from ? dateLabel(from) : 'bắt đầu kỳ này') +
-    ', nên nút "Lấy tồn cuối kỳ trước" đang khóa. Muốn dùng nút này, hãy lập báo cáo của kỳ liền trước.' + onThisMachine +
-    ' Hoặc nhập tay tồn đầu kỳ.';
+  const previousDay = from ? new Date(Date.parse(from) - DAY_MS).toISOString().slice(0, 10) : '';
+  return 'Chưa có báo cáo nào kết thúc đúng ngày ' + (previousDay ? dateLabel(previousDay) + ' (ngày liền trước kỳ này)' : 'liền trước kỳ này') +
+    ' cho cùng nguồn dữ liệu và cùng công ty, nên nút "Lấy tồn cuối kỳ trước" đang khóa. Muốn dùng nút này, hãy lập báo cáo của kỳ liền trước.' +
+    onThisMachine + ' Hoặc nhập tay tồn đầu kỳ.';
 }

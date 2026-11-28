@@ -20,7 +20,7 @@ const make = () => createForestryExport({ dialog, getWindow: () => null, userDat
   let api = make();
   assert.equal(api.folder(), '', 'chưa chọn thì thư mục rỗng');
   assert.deepEqual(await api.save({ from: '2026-11-01', to: '2026-11-30', format: 'xlsx', bytes: new Uint8Array([1]) }),
-    { ok: false, error: 'Chưa chọn thư mục lưu.' }, 'chưa chọn thư mục thì không ghi');
+    { ok: false, code: 'no-folder', error: 'Chưa chọn thư mục lưu.' }, 'chưa chọn thư mục thì không ghi, kèm mã no-folder để giao diện chọn lại');
 
   picks.push({ canceled: true, filePaths: [] });
   assert.deepEqual(await api.choose(), { ok: true, canceled: true }, 'hủy hộp thoại không phải lỗi');
@@ -36,6 +36,12 @@ const make = () => createForestryExport({ dialog, getWindow: () => null, userDat
   const target = path.join(chosen, 'BaoCaoKiemLam_2026-11-01_2026-11-30.xlsx');
   assert.deepEqual(saved, { ok: true, destination: target });
   assert.deepEqual([...fs.readFileSync(target)], [80, 75, 3, 4], 'nội dung file được ghi nguyên vẹn');
+  const second = await api.save({ from: '2026-11-01', to: '2026-11-30', format: 'xlsx', bytes: new Uint8Array([9, 9]) });
+  assert.deepEqual(second, { ok: true, destination: path.join(chosen, 'BaoCaoKiemLam_2026-11-01_2026-11-30 (2).xlsx') }, 'cùng khoảng ngày: thêm số, không ghi đè');
+  assert.deepEqual([...fs.readFileSync(target)], [80, 75, 3, 4], 'file đầu giữ nguyên');
+  assert.deepEqual([...fs.readFileSync(second.destination)], [9, 9]);
+  const third = await api.save({ from: '2026-11-01', to: '2026-11-30', format: 'xlsx', bytes: new Uint8Array([7]) });
+  assert.equal(path.basename(third.destination), 'BaoCaoKiemLam_2026-11-01_2026-11-30 (3).xlsx');
   for (const format of ['docx', 'pdf']) {
     assert.equal((await api.save({ from: '2026-11-01', to: '2026-11-30', format, bytes })).ok, true, 'cho phép ' + format);
   }

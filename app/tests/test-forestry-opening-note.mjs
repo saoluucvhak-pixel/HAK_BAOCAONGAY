@@ -18,7 +18,9 @@ const none = note({});
 assert.match(none, /chưa có báo cáo kiểm lâm nào/); assert.match(none, /đang khóa/); assert.match(none, /nhập tay/); assert.match(none, local);
 
 const noPrior = note({ hasHistory: true });
-assert.match(noPrior, /kết thúc trước ngày 01\/11\/2026/, 'nêu điều kiện: báo cáo trước phải kết thúc trước ngày bắt đầu kỳ này');
+assert.match(noPrior, /kết thúc đúng ngày 31\/10\/2026/, 'nêu đúng điều kiện: báo cáo trước phải kết thúc đúng ngày liền trước kỳ này');
+assert.match(noPrior, /cùng nguồn dữ liệu/, 'và cùng nguồn dữ liệu, cùng công ty');
+assert.doesNotMatch(noPrior, /kết thúc trước ngày/, 'không nói sai thành "trước ngày"');
 assert.match(noPrior, /đang khóa/); assert.match(noPrior, /nhập tay/); assert.match(noPrior, local);
 assert.notEqual(none, noPrior, 'hai lý do khóa được phân biệt');
 
