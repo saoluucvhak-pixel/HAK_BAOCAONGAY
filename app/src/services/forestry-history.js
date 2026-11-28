@@ -28,3 +28,28 @@ export function latestForestryClosing(history, from, { source, company, intake }
     entry.intake === intake && entry.to === previousDay && Number.isFinite(entry.closing))
     .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))[0];
 }
+
+/**
+ * Dòng ghi chú dưới nút "Lấy tồn cuối kỳ trước": nói rõ nút đang mở hay khóa, vì sao, và số lấy từ đâu.
+ * Không đổi điều kiện mở/khóa nút (do `latestForestryClosing` và số tồn đã lưu quyết định).
+ * @param {{prior?: {closing: number, to: string}, legacy?: Record<string, number>, from?: string, hasHistory: boolean}} state
+ * @param {{dateLabel: (iso: string) => string, displayStock: (value: number) => string}} format
+ */
+export function openingNote({ prior, legacy, from, hasHistory }, { dateLabel, displayStock }) {
+  const onThisMachine = ' Lịch sử báo cáo chỉ lưu trên máy này.';
+  if (prior) {
+    return 'Tồn cuối ngày ' + dateLabel(prior.to) + ' là ' + displayStock(prior.closing) + ' tấn. Bấm "Lấy tồn cuối kỳ trước" để điền số này.' +
+      ' Số lấy từ báo cáo đã lập trước đây.' + onThisMachine;
+  }
+  if (legacy) {
+    return 'Có số tồn đã lưu trước đây cho ngày ' + dateLabel(from) + ': ' + displayStock(legacy['Tồn đầu ngày']) +
+      ' tấn. Hãy đối chiếu trước khi dùng.' + onThisMachine;
+  }
+  if (!hasHistory) {
+    return 'Máy này chưa có báo cáo kiểm lâm nào được lập, nên nút "Lấy tồn cuối kỳ trước" đang khóa.' + onThisMachine +
+      ' Hãy nhập tay tồn đầu kỳ.';
+  }
+  return 'Chưa có báo cáo nào kết thúc trước ngày ' + (from ? dateLabel(from) : 'bắt đầu kỳ này') +
+    ', nên nút "Lấy tồn cuối kỳ trước" đang khóa. Muốn dùng nút này, hãy lập báo cáo của kỳ liền trước.' + onThisMachine +
+    ' Hoặc nhập tay tồn đầu kỳ.';
+}

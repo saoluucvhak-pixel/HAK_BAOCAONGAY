@@ -2,7 +2,7 @@ import { displayDecimal, displayIsoDate as dateLabel, displayVietnamDateTime } f
 import { forestryPrintPages } from '../services/export/forestry-layout.js';
 import { forestryWord, forestryWorkbook } from '../services/export/forestry-documents.js';
 import { forestryPdf } from '../services/export/forestry-pdf.js';
-import { closingStock, isForestryHistoryEntry, latestForestryClosing } from '../services/forestry-history.js';
+import { closingStock, isForestryHistoryEntry, latestForestryClosing, openingNote } from '../services/forestry-history.js';
 import { storageService } from '../services/storage-service.js';
 import { dispatchSheetId, readForestrySettings } from './forestry-settings.js';
 import { CONFIG } from '../config/config.js';
@@ -219,11 +219,8 @@ export function initForestryReports() {
     priorButton.disabled = !openingReference;
     priorButton.textContent = openingReference?.label ?? 'Lấy tồn cuối kỳ trước';
     if (!manualOpening) elements.opening.value = prior?.closing ?? '';
-    openingSource.textContent = prior
-      ? 'Tồn cuối ngày ' + dateLabel(prior.to) + ' là ' + displayStock(prior.closing) + ' tấn.'
-      : legacy ? 'Có số tồn đã lưu trước đây cho ngày ' + dateLabel(range.from) + ': ' +
-        displayStock(legacy['Tồn đầu ngày']) + ' tấn. Hãy đối chiếu trước khi dùng.'
-      : 'Nhập tồn đầu kỳ nếu chưa có tồn cuối của ngày liền trước.';
+    openingSource.textContent = openingNote({ prior, legacy, from: range?.from, hasHistory: readHistory().length > 0 },
+      { dateLabel, displayStock });
   }
 
   renderPeriodChoices();

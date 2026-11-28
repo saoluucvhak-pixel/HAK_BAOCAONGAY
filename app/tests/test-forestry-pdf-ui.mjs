@@ -33,6 +33,9 @@ try {
   });
   await page.goto(pathToFileURL(file).href);
   await page.locator('[data-target="kiemlam"]').click();
+  const note = await page.locator('#forestryOpeningSource').textContent();
+  assert.match(note, /nút "Lấy tồn cuối kỳ trước" đang khóa/, 'ghi chú nêu rõ nút đang khóa: ' + note);
+  assert(await page.locator('#forestryUsePrior').isDisabled(), 'chưa có báo cáo nào thì nút tồn cuối kỳ trước khóa (điều kiện giữ nguyên)');
   assert(await page.locator('#forestryPdf').isVisible(), 'có nút Xuất PDF');
   assert(await page.locator('#forestryPdf').isDisabled(), 'chưa lập báo cáo thì nút PDF khóa');
   await page.locator('input[name="opening"]').fill('0');
@@ -41,6 +44,8 @@ try {
   const status = await page.locator('#forestryStatus').textContent();
   assert.match(status, /Đã lập/, 'lập báo cáo được: ' + status);
   assert(await page.locator('#forestryPdf').isEnabled(), 'lập xong thì nút PDF mở');
+  await page.waitForFunction(() => /Đã lập/.test(document.querySelector('#forestryStatus').textContent));
+  assert.match(await page.locator('#forestryHistory').textContent(), /\d{4}/, 'báo cáo vừa lập có trong lịch sử');
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#forestryPdf').click()]);
   assert.match(download.suggestedFilename(), /^BaoCaoKiemLam_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.pdf$/, 'tên file: ' + download.suggestedFilename());
   const content = await readFile(await download.path());
