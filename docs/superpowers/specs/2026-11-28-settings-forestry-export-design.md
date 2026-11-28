@@ -10,6 +10,7 @@ Người dùng (kế toán HAK) cần: (1) tìm cài đặt dễ hơn, (2) ngày
 - Hai cài đặt riêng: **Định dạng ngày** và **Định dạng số**. Mỗi cài đặt áp dụng đồng thời cho phần mềm (màn hình) và báo cáo xuất (Excel/Word/PDF). Mặc định giống hành vi hiện tại.
 - Nút "Chọn thư mục lưu" hoạt động trong app desktop; nhớ thư mục; lưu file theo khoảng ngày.
 - Nút "Xuất PDF" cho Báo cáo kiểm lâm, cùng biểu mẫu 04/14/29 như bản Word.
+- Nút "Lấy tồn cuối kỳ trước" giữ nguyên cách hoạt động; thêm ghi chú cụ thể cho biết vì sao nút đang khóa hoặc mở và số lấy từ đâu.
 
 ## Ngoài phạm vi
 - Không đổi nội dung biểu mẫu, quy định QD-001, nguồn dữ liệu Google Sheets.
@@ -36,6 +37,7 @@ Người dùng (kế toán HAK) cần: (1) tìm cài đặt dễ hơn, (2) ngày
 2. **Định dạng** (`src/utils/display-format.js`): giữ một cài đặt ngày và một cài đặt số; đảm bảo Excel, Word (`forestry-documents.js`, `excel-export.js`) và PDF đọc cùng cài đặt này. Gắn các ô chọn (hiện `initDisplayFormat` tham chiếu `settingsNumberFormat`/`settingsDateFormat` nhưng HTML chưa có). Khi người dùng đổi, màn hình vẽ lại như hiện nay.
 3. **Thư mục lưu**: thêm vào `desktop-app/preload.js` và `main.js` ba hàm `chooseForestryExportFolder`, `forestryExportFolder`, `saveForestryExport` (hợp đồng đúng như `forestry-reports.js` đang gọi). Lưu đường dẫn nhớ trong `userData`. Thêm luật CSS `[hidden]` cho `#forestryFolderOptions` để nút không hiện khi không có API.
 4. **PDF**: nút "Xuất PDF" trong `index.html`; dựng PDF bằng jsPDF từ cùng `forestryPrintPages` mà Word dùng, dùng phông có sẵn `ensurePdfFont`; lưu qua cùng đường thư mục/tải về.
+5. **Ghi chú nút tồn cuối kỳ trước** (`forestry-reports.js`, `refreshOpening`): không đổi điều kiện mở nút (chỉ mở khi có báo cáo đã lập kết thúc trước ngày bắt đầu kỳ đang chọn, hoặc số tồn đã lưu trước đây). Khi nút khóa, dòng ghi chú nêu rõ lý do: chưa có báo cáo nào được lập trước kỳ này trên máy này, lịch sử chỉ lưu trên máy này, và hướng dẫn nhập tay tồn đầu kỳ. Khi nút mở, ghi chú nêu kỳ và số tồn cuối sẽ được điền.
 
 ## Việc để bên làm quyết định
 - Bố cục chi tiết trong tab, câu chữ nhãn.
