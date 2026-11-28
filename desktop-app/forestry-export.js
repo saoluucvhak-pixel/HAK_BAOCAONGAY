@@ -1,0 +1,65 @@
+// Thư mục lưu báo cáo kiểm lâm của app desktop: chọn, nhớ và ghi file. Không phụ thuộc Electron
+// (nhận `dialog` từ main.js) để kiểm thử được riêng. Dữ liệu từ giao diện luôn bị kiểm tra lại ở đây.
+const fs = require('node:fs');
+const path = require('node:path');
+
+const MAX_BYTES = 50 * 1024 * 1024;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const FORMATS = new Set(['docx', 'xlsx', 'pdf']);
+
+function realDate(text) {
+  if (typeof text !== 'string' || !DATE.test(text)) return false;
+  const [year, month, day] = text.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function createForestryExport({ dialog, getWindow, userDataDir }) {
+  const stateFile = path.join(userDataDir, 'forestry-export-folder.json');
+
+  function folder() {
+    try {
+      const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8')).folder;
+      return typeof saved === 'string' && fs.statSync(saved).isDirectory() ? saved : '';
+    } catch { return ''; }
+  }
+
+  async function choose() {
+    const result = await dialog.showOpenDialog(getWindow(), {
+      title: 'Chọn thư mục lưu báo cáo kiểm lâm',
+      properties: ['openDirectory', 'createDirectory'],
+      defaultPath: folder() || undefined,
+    });
+    if (!result || result.canceled || !result.filePaths?.length) return { ok: true, canceled: true };
+    const selected = path.resolve(result.filePaths[0]);
+    try {
+      if (!fs.statSync(selected).isDirectory()) throw new Error('not a directory');
+      fs.writeFileSync(stateFile, JSON.stringify({ folder: selected }), 'utf8');
+    } catch {
+      return { ok: false, error: 'Không dùng được thư mục này. Hãy chọn thư mục khác.' };
+    }
+    return { ok: true, folder: selected };
+  }
+
+  async function save(payload) {
+    const { from, to, format, bytes } = payload && typeof payload === 'object' ? payload : {};
+    if (!realDate(from) || !realDate(to)) return { ok: false, error: 'Khoảng ngày không hợp lệ.' };
+    if (!FORMATS.has(format)) return { ok: false, error: 'Định dạng file không được hỗ trợ.' };
+    if (!(bytes instanceof Uint8Array) || bytes.length === 0) return { ok: false, error: 'Nội dung file không hợp lệ.' };
+    if (bytes.length > MAX_BYTES) return { ok: false, error: 'File quá lớn (tối đa 50 MB).' };
+    const directory = folder();
+    if (!directory) return { ok: false, error: 'Chưa chọn thư mục lưu.' };
+    const destination = path.join(directory, 'BaoCaoKiemLam_' + from + '_' + to + '.' + format);
+    if (path.dirname(destination) !== directory) return { ok: false, error: 'Tên file không hợp lệ.' };
+    try {
+      fs.writeFileSync(destination, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length));
+    } catch (error) {
+      return { ok: false, error: 'Không ghi được file: ' + error.message };
+    }
+    return { ok: true, destination };
+  }
+
+  return { choose, folder, save };
+}
+
+module.exports = { createForestryExport };
