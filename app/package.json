@@ -36,6 +36,7 @@
     "test:logo": "node tests/test-logo.mjs",
     "test:forestry-format": "node tests/test-forestry-format.mjs",
     "test:format-settings": "node tests/test-format-settings.mjs",
+    "test:config-tabs": "node tests/test-config-tabs.mjs",
     "test:dashboard-fit": "node tests/test-dashboard-fit.mjs",
     "test:bank-tabs": "node tests/test-bank-tabs.mjs",
     "test:tienvay-opening": "node tests/test-tienvay-opening.mjs",
