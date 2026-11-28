@@ -10,6 +10,7 @@ const DIST = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__di
 let pass = 0, fail = 0;
 const check = (n, ok, x) => { ok ? pass++ : fail++; console.log((ok ? 'OK   ' : 'FAIL ') + n + (x !== undefined ? '  [' + x + ']' : '')); };
 const EXPECT = { // --accent mong đợi (sáng / tối) — khớp bảng màu trong main.css
+  frost: ['#175c9c', '#9ed3ff'], forest: ['#20653e', '#9ce3b3'], night: ['#176277', '#59dcea'],
   luxe: ['#1d3a63', '#d4b06a'], classic: ['#0e7c86', '#21b5c0'], navy: ['#1e3a8a', '#7aa2ff'], ngoc: ['#047857', '#34d399'], neutral: ['#334155', '#cbd5e1'],
 };
 const browser = await launchChromium();
@@ -19,7 +20,7 @@ const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 await page.route('https://docs.google.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: 'x\n' }));
 await page.goto('file://' + DIST); await page.waitForTimeout(1200);
 const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase());
-check('Mặc định: Luxe, theo máy (máy đang sáng)', (await page.inputValue('#themeSkin')) === 'luxe' && (await page.inputValue('#themeMode')) === 'auto' && (await accent()) === EXPECT.luxe[0]);
+check('Mặc định: Kính Sương, theo máy (máy đang sáng)', (await page.inputValue('#themeSkin')) === 'frost' && (await page.inputValue('#themeMode')) === 'auto' && (await accent()) === EXPECT.frost[0], await accent());
 for (const [skin, [light, dark]] of Object.entries(EXPECT)) {
   await page.selectOption('#themeSkin', skin);
   await page.selectOption('#themeMode', 'light'); const a1 = await accent();
@@ -44,7 +45,18 @@ check('Lựa chọn giao diện KHÔNG nằm trong file sao lưu dữ liệu', !
 // Hỏng dữ liệu đã lưu → về mặc định, không lỗi
 await page.evaluate(() => localStorage.setItem('baocaongay_ui_theme', '{hỏng'));
 await page.reload(); await page.waitForTimeout(1000);
-check('Dữ liệu chọn giao diện hỏng → về Luxe mặc định, không lỗi', (await page.inputValue('#themeSkin')) === 'luxe' && errors.length === 0, errors.join(' | '));
+check('Dữ liệu chọn giao diện hỏng → về Kính Sương mặc định, không lỗi', (await page.inputValue('#themeSkin')) === 'frost' && errors.length === 0, errors.join(' | '));
+// Đã lưu Luxe → vẫn Luxe sau khi tải lại
+await page.evaluate(() => localStorage.setItem('baocaongay_ui_theme', JSON.stringify({ skin: 'luxe', mode: 'auto' })));
+await page.reload(); await page.waitForTimeout(1000);
+check('Đã lưu Luxe → vẫn Luxe sau khi tải lại', (await page.inputValue('#themeSkin')) === 'luxe' && (await accent()) === EXPECT.luxe[0], await accent());
+// Khóa lưu có skin lạ → Kính Sương
+await page.evaluate(() => localStorage.setItem('baocaongay_ui_theme', JSON.stringify({ skin: 'khonghople', mode: 'auto' })));
+await page.reload(); await page.waitForTimeout(1000);
+check('Skin lạ → Kính Sương', (await page.inputValue('#themeSkin')) === 'frost');
+// Chọn Kính Đêm → tự chuyển chế độ tối
+await page.selectOption('#themeMode', 'light'); await page.selectOption('#themeSkin', 'night');
+check('Chọn Kính Đêm → chế độ tối tự bật', (await page.inputValue('#themeMode')) === 'dark' && (await accent()) === EXPECT.night[1], await accent());
 await browser.close();
 console.log(`\n=== RESULT: ${pass} passed, ${fail} failed ===`);
 process.exit(fail ? 1 : 0);

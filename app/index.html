@@ -18,10 +18,11 @@
 /* [2026-10-29] Áp chủ đề đã chọn NGAY khi mở trang (trước khi vẽ) để không bị chớp màu mặc định.
    Chỉ đọc 1 khoá localStorage; lỗi (chế độ riêng tư, bị chặn) → dùng mặc định. Xem components/theme-picker.js. */
 (function(){try{var t=JSON.parse(localStorage.getItem('baocaongay_ui_theme')||'{}'),h=document.documentElement;
-if(/^(classic|navy|ngoc|neutral)$/.test(t.skin))h.setAttribute('data-skin',t.skin);
+var k=/^(frost|forest|night|luxe|classic|navy|ngoc|neutral)$/.test(t.skin)?t.skin:'frost';if(k!=='luxe')h.setAttribute('data-skin',k);
 if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(e){}})();
 </script>
 <link rel="stylesheet" href="/src/styles/main.css">
+<link rel="stylesheet" href="/src/styles/glass-themes.css">
 </head>
 <body>
 
@@ -41,6 +42,9 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
     <div class="themeBox" role="group" aria-label="Giao diện">
       <label for="themeSkin">Giao diện</label>
       <select id="themeSkin">
+        <option value="frost">Kính Sương — trắng xanh</option>
+        <option value="forest">Kính Lục — xanh rừng</option>
+        <option value="night">Kính Đêm — xanh ngọc tối</option>
         <option value="luxe">Luxe — navy &amp; vàng</option>
         <option value="classic">Classic — xanh ngọc lam</option>
         <option value="navy">Navy — xanh hải quân</option>
