@@ -15,6 +15,8 @@ hakSilent:
 hakVerifyResponse:
   StrCmp $0 "0" hakLicenseOkay
 hakLicenseFailed:
+  IfSilent +2
+  MessageBox MB_OK|MB_ICONSTOP "Bao cao ngay HAK chua duoc kich hoat nen chua cai dat (ma $0). Hay chay lai Setup, gui ma yeu cau cho HAK, dan ma tra loi va nap file .haksetup."
   SetErrorLevel 31
   Quit
 hakLicenseOkay:
