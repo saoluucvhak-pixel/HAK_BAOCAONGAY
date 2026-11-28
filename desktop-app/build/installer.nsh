@@ -6,7 +6,7 @@
   ; nsExec starts its child hidden. The interactive helper owns a WinForms dialog.
   ClearErrors
   ExecWait '"$PLUGINSDIR\HAK-License.exe" enroll-install' $0
-  IfErrors hakLicenseFailed
+  IfErrors hakLaunchFailed
   Goto hakVerifyResponse
 hakSilent:
   nsExec::ExecToStack /TIMEOUT=45000 '"$PLUGINSDIR\HAK-License.exe" accept-install-qa "$EXEDIR\HAK-CaiDat.haksetup" "$EXEDIR\HAK-PhanHoi.txt"'
@@ -14,6 +14,9 @@ hakSilent:
   Pop $1
 hakVerifyResponse:
   StrCmp $0 "0" hakLicenseOkay
+  Goto hakLicenseFailed
+hakLaunchFailed:
+  MessageBox MB_OK|MB_ICONSTOP "Khong mo duoc cong cu kich hoat HAK. May can Windows 10 ban 1903 tro len hoac .NET Framework 4.8."
 hakLicenseFailed:
   SetErrorLevel 31
   Quit

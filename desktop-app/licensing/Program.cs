@@ -118,6 +118,10 @@ internal static class Program
         catch (Exception error)
         {
             Console.Error.WriteLine(error.Message);
+            // Setup runs this helper with no console: show the failure instead of exiting silently.
+            if (args.Length == 1 && (args[0] == "enroll-install" || args[0] == "enroll"))
+                System.Windows.Forms.MessageBox.Show("Không khởi động được công cụ kích hoạt HAK.\n\n" + error,
+                    "Kích hoạt HAK", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
             return 1;
         }
     }
