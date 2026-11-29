@@ -359,10 +359,15 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
         <div class="dmCard">
           <h3>Sao lưu / Khôi phục dữ liệu đã lưu trên trình duyệt này</h3>
           <div style="color:var(--muted);font-size:13px;margin-bottom:8px">Xuất toàn bộ dữ liệu bạn đã tự nhập (danh mục Đại lý/Hỗ trợ, thông tin ngân hàng/WO đã lưu) ra 1 file JSON để lưu trữ hoặc chuyển sang máy khác. Không bao gồm dữ liệu Google Sheet (luôn tải lại từ nguồn).</div>
-          <button class="btn small" id="btnBackupData">💾 Sao lưu dữ liệu</button>
-          <label class="btn small" for="btnRestoreDataInput" style="display:inline-block;cursor:pointer;margin-left:8px">📂 Khôi phục dữ liệu</label>
-          <input type="file" id="btnRestoreDataInput" accept=".json" style="display:none">
-          <span id="backupRestoreStatus" style="margin-left:10px;color:#666;font-size:13px;"></span>
+          <div class="backup-actions tools">
+            <label for="backupYear">Năm sao lưu</label>
+            <input id="backupYear" type="number" inputmode="numeric" min="1900" max="9999" step="1" placeholder="Toàn bộ dữ liệu">
+            <button class="btn small" id="btnBackupData">💾 Sao lưu dữ liệu</button>
+            <label class="btn small" for="btnRestoreDataInput" style="display:inline-block;cursor:pointer">📂 Khôi phục dữ liệu</label>
+            <input type="file" id="btnRestoreDataInput" accept=".json" style="display:none">
+          </div>
+          <p id="backupYearHelp" class="loanSourceNote">Sao lưu theo năm gồm khoản vay theo ngày hạch toán và lịch sử kiểm lâm theo ngày kết thúc kỳ. Để trống năm để kèm danh mục và cấu hình chung. Khôi phục file theo năm sẽ gộp vào dữ liệu hiện có, không xóa dữ liệu năm khác.</p>
+          <p id="backupRestoreStatus" role="status" aria-live="polite" style="color:#666;font-size:13px"></p>
         </div>
         <div class="dmCard" style="margin-top:16px">
           <h3>Hướng dẫn sử dụng</h3>
