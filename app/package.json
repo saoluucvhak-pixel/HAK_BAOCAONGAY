@@ -48,6 +48,7 @@
     "test:bank-kpi": "node tests/test-bank-kpi.mjs",
     "test:backup-noidb": "node tests/test-backup-noidb.mjs",
     "test:yearly-backup": "node tests/test-yearly-backup.mjs",
+    "test:backup-log": "node tests/test-backup-log-ui.mjs",
     "test:control-style": "node tests/test-control-style.mjs"
   },
   "devDependencies": {

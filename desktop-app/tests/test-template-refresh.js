@@ -15,6 +15,7 @@ const main = path.join(appDir, 'main.js');
 fs.mkdirSync(path.dirname(template), { recursive: true });
 fs.copyFileSync(path.join(__dirname, '..', 'main.js'), main);
 fs.copyFileSync(path.join(__dirname, '..', 'forestry-export.js'), path.join(appDir, 'forestry-export.js'));
+fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir, 'backup-folder.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);

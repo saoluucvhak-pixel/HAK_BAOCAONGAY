@@ -23,6 +23,10 @@ import { isForestryHistoryEntry } from './forestry-history.js';
 import { exportLoans, restoreLoans, restoreLoansForYear } from './loan-store.js';
 import { reloadOpening } from '../components/tienvay-summary.js';
 import { reloadLoans } from '../components/loan-editor.js';
+import { addBackupLog } from './backup-log.js';
+
+const logChanged = () => document.dispatchEvent(new Event('backup-log:changed'));
+function note(entry) { addBackupLog(entry); logChanged(); }
 
 function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -81,13 +85,23 @@ export async function backupData() {
     var blob = new Blob([json], { type: 'application/json' });
     var d = new Date();
     var filename = 'BaoCaoNgay_Backup_' + (year ? 'Nam_' + year + '_' : '') + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + '.json';
-    downloadBlob(blob, filename);
-    if (status) status.textContent = 'Đã tải file sao lưu "' + filename + '"' + (backup.khoanVay
+    // Bản desktop đã chọn thư mục sao lưu: lưu thẳng vào đó (không ghi đè). Chưa chọn hoặc lỗi thì tải xuống như bản web.
+    var savedPath = '', saveNote = '';
+    if (typeof window.api?.saveBackupFile === 'function') {
+      var saved = await window.api.saveBackupFile({ name: filename, bytes: new Uint8Array(await blob.arrayBuffer()) });
+      if (saved && saved.ok) { savedPath = saved.destination; filename = saved.destination.split(/[\\/]/).pop(); }
+      else if (saved && saved.code !== 'no-folder') saveNote = ' Không lưu được vào thư mục sao lưu (' + saved.error + '), đã tải xuống thay thế.';
+    }
+    if (!savedPath) downloadBlob(blob, filename);
+    note({ type: 'backup', file: filename, ok: true, saved: !!savedPath, year: year,
+      detail: savedPath ? 'Lưu vào ' + savedPath : 'Tải xuống' });
+    if (status) status.textContent = (savedPath ? 'Đã lưu file sao lưu "' + savedPath + '"' : 'Đã tải file sao lưu "' + filename + '"') + saveNote + (backup.khoanVay
       ? ' (gồm ' + displayDecimal(backup.khoanVay.rows.length, 3) + ' dòng khoản vay).'
       : '. CHÚ Ý: file này KHÔNG có khoản vay — không đọc được dữ liệu khoản vay trên máy (' + loanErr + ').');
     logger.info('[backup-restore] Đã xuất file sao lưu', filename);
   } catch (e) {
     if (status) status.textContent = 'Lỗi tạo file sao lưu: ' + e.message;
+    note({ type: 'backup', file: '', ok: false, detail: e.message });
     logger.error('[backup-restore] Lỗi xuất file sao lưu', e.message);
   }
 }
@@ -97,6 +111,12 @@ export async function backupData() {
  * @param {File} file
  */
 export async function restoreData(file) {
+  var ok = await restoreDataCore(file);
+  note({ type: 'restore', file: (file && file.name) || '', ok: ok.ok, detail: ok.ok ? ok.detail : ok.error });
+  return ok.ok;
+}
+
+async function restoreDataCore(file) {
   var status = $('#backupRestoreStatus');
   if (status) status.textContent = 'Đang đọc file...';
   try {
@@ -142,8 +162,10 @@ export async function restoreData(file) {
 
     if (status) status.textContent = (yearly ? 'Đã gộp dữ liệu năm ' + backup.year + '. ' : '') + 'Đã khôi phục ' + result.restoredKeys.length + ' mục dữ liệu từ "' + file.name + '".' + loanNote + ' (Danh mục có thể bấm "Hoàn tác" nếu khôi phục nhầm.)';
     logger.info('[backup-restore] Đã khôi phục', result.restoredKeys.join(', '), 'từ', file.name);
+    return { ok: true, detail: (yearly ? 'Gộp năm ' + backup.year + ', ' : '') + result.restoredKeys.length + ' mục' };
   } catch (e) {
     if (status) status.textContent = 'Lỗi khôi phục: ' + e.message;
     logger.error('[backup-restore] Lỗi khôi phục file', file && file.name, e.message);
+    return { ok: false, error: e.message };
   }
 }

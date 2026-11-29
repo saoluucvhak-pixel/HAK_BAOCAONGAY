@@ -100,6 +100,13 @@ ipcMain.handle('forestry-export-choose', (event) => trustedSender(event)
 ipcMain.handle('forestry-export-folder', (event) => trustedSender(event) ? forestryExport.folder() : '');
 ipcMain.handle('forestry-export-save', (event, payload) => trustedSender(event)
   ? forestryExport.save(payload) : { ok: false, error: 'Nguồn yêu cầu không được phép.' });
+const { createBackupFolder } = require('./backup-folder');
+const backupFolder = createBackupFolder({ dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData') });
+const denied = { ok: false, error: 'Nguồn yêu cầu không được phép.' };
+ipcMain.handle('backup-folder-choose', (event) => trustedSender(event) ? backupFolder.choose() : denied);
+ipcMain.handle('backup-folder-get', (event) => trustedSender(event) ? backupFolder.folder() : '');
+ipcMain.handle('backup-folder-save', (event, payload) => trustedSender(event) ? backupFolder.save(payload) : denied);
+ipcMain.handle('backup-folder-read', (event, name) => trustedSender(event) ? backupFolder.read(name) : denied);
 
 let configuringAccount = false;
 async function accountAction(event, action) {
