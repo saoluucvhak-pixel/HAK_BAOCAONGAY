@@ -276,6 +276,12 @@ function applyProfile(config) {
 
 const PENDING_SPLIT = path.join(app.getPath('userData'), 'pending-split.json');
 
+let pendingNotice = null;
+function showNotice(options) {
+  if (!mainWindow) { pendingNotice = options; return; } // mở app: chờ cửa sổ
+  Promise.resolve(dialog.showMessageBox(options)).catch(() => {}); // không gắn vào cửa sổ chính: không khóa thao tác
+}
+
 function readSavedConfig() {
   try { return JSON.parse(fs.readFileSync(CONFIG_JSON, 'utf8')); } catch { return null; }
 }
@@ -287,7 +293,8 @@ async function confirmCompanyChange(profile, canSplitNow) {
   const info = describe(result);
   if (!info) return { proceed: true };
   if (result.kind !== 'mst-changed') {
-    await dialog.showMessageBox(mainWindow || undefined, { type: 'info', title: info.title, message: info.title, detail: info.message, buttons: ['Tiếp tục'], noLink: true });
+    // Chỉ để biết, không cần quyết định: không chặn việc mở app (hiện sau khi cửa sổ mở).
+    showNotice({ type: 'info', title: info.title, message: info.title, detail: info.message, buttons: ['Đã hiểu'], noLink: true });
     return { proceed: true };
   }
   const choice = await dialog.showMessageBox(mainWindow || undefined, {
@@ -417,6 +424,7 @@ async function startApp() {
   }
   buildMenu();
   createWindow();
+  if (pendingNotice) { const notice = pendingNotice; pendingNotice = null; showNotice(notice); }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

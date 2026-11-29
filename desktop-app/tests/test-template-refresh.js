@@ -71,7 +71,7 @@ const electron = {
   Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({}) },
   dialog: {
     showErrorBox: (_title, message) => { showError = message; },
-    showMessageBox: async (_window, options) => { notices.push(options); return { response: 0 }; },
+    showMessageBox: async (...args) => { notices.push(args[args.length - 1]); return { response: 0 }; },
   },
   shell: { openExternal(url) { external.push(url); return Promise.resolve(); } },
   ipcMain: { handle: (name, fn) => { handlers[name] = fn; } }
