@@ -8,6 +8,7 @@
  * gì để "khôi phục").
  * @module services/backup-restore
  */
+import { displayDecimal } from '../utils/display-format.js';
 import { eventBus } from '../utils/event-bus.js';
 import { loadPrecisionSettings } from '../utils/hak-format.js';
 import { $, downloadBlob } from '../utils/dom-utils.js';
@@ -42,7 +43,7 @@ export async function backupData() {
     var filename = 'BaoCaoNgay_Backup_' + d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + '.json';
     downloadBlob(blob, filename);
     if (status) status.textContent = 'Đã tải file sao lưu "' + filename + '"' + (backup.khoanVay
-      ? ' (gồm ' + backup.khoanVay.rows.length.toLocaleString('vi-VN') + ' dòng khoản vay).'
+      ? ' (gồm ' + displayDecimal(backup.khoanVay.rows.length, 3) + ' dòng khoản vay).'
       : '. CHÚ Ý: file này KHÔNG có khoản vay — không đọc được dữ liệu khoản vay trên máy (' + loanErr + ').');
     logger.info('[backup-restore] Đã xuất file sao lưu', filename);
   } catch (e) {
@@ -86,7 +87,7 @@ export async function restoreData(file) {
       }
       await reloadLoans();
       await reloadOpening();
-      loanNote = ' Khoản vay: ' + n.toLocaleString('vi-VN') + ' khoản.';
+      loanNote = ' Khoản vay: ' + displayDecimal(n, 3) + ' khoản.';
     }
 
     // Nạp lại STATE từ dữ liệu vừa khôi phục + vẽ lại UI liên quan — đúng những gì boot() làm

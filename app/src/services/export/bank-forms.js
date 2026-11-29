@@ -7,6 +7,7 @@
  * trong hàm xử lý sự kiện, không dùng lúc nạp module (xem ARCHITECTURE.md).
  * @module services/export/bank-forms
  */
+import { excelDateFormat } from '../../utils/display-format.js';
 import { savePdf, updateExportProgress, writeWorkbook } from '../export-runner.js';
 import { notify } from '../../utils/event-bus.js';
 import { excelNumberFormat } from '../../utils/hak-format.js';
@@ -161,7 +162,7 @@ function buildTNDNWorksheet(workbook, rows, info, ngayMax){
       var cell = ws.getCell(rr, i+1);
       cell.value = v; cell.border = THIN_BORDER; cell.alignment = { vertical:'middle', wrapText:(i===2) };
       if (isZebra) cell.fill = { type:'pattern', pattern:'solid', fgColor:{argb:BRAND.zebraFillARGB}, bgColor:{argb:BRAND.zebraFillARGB} };
-      if (i===0){ cell.numFmt='dd/mm/yyyy'; cell.alignment.horizontal='center'; } // [CHUẨN HAK] ngày thật, căn giữa
+      if (i===0){ cell.numFmt=excelDateFormat(); cell.alignment.horizontal='center'; } // [CHUẨN HAK] ngày thật, căn giữa
       if (i===6){ cell.numFmt=excelNumberFormat('kl'); cell.alignment.horizontal='right'; }
       if (i===7||i===8){ cell.numFmt=excelNumberFormat('money'); cell.alignment.horizontal='right'; }
     });
@@ -219,7 +220,7 @@ export async function downloadTienVayTemplate(){
     row.eachCell({ includeEmpty: true }, function(c, col){
       c.border = THIN_BORDER;
       var type = LOAN_FIELDS[col - 1] && LOAN_FIELDS[col - 1][2];
-      if (type === 'date'){ c.numFmt = 'dd/mm/yyyy'; c.alignment = { horizontal:'center' }; }
+      if (type === 'date'){ c.numFmt = excelDateFormat(); c.alignment = { horizontal:'center' }; }
       if (type === 'money') c.numFmt = excelNumberFormat('money');
     });
   });
@@ -250,7 +251,7 @@ export async function exportKhoanVayExcel(rows){
     var row = ws.addRow([toExcelDate(r.ngayHachToan), toExcelDate(r.ngayChungTu) || (r.ngayChungTu || null), r.tongTienVay]);
     row.eachCell({ includeEmpty: true }, function(c, col){
       c.border = THIN_BORDER;
-      if (col <= 2){ c.numFmt = 'dd/mm/yyyy'; c.alignment = { horizontal:'center' }; } else c.numFmt = excelNumberFormat('money');
+      if (col <= 2){ c.numFmt = excelDateFormat(); c.alignment = { horizontal:'center' }; } else c.numFmt = excelNumberFormat('money');
     });
   });
   var tRow = ws.addRow(['Tổng cộng', null, total]);

@@ -7,6 +7,7 @@ import { esc } from './dom-utils.js';
 import { fmtDate, fmtTime } from './date-utils.js';
 import { fmtMoney, fmtKL } from './number-utils.js';
 import { alignOf, formatInteger, formatWeightKg } from './hak-format.js';
+import { displayDateParts } from './display-format.js';
 
 /**
  * [CHUẨN HAK] Lớp CSS căn lề theo kiểu cột: số → phải (' num'), ngày/giờ → giữa (' ctr'), chữ → trái.
@@ -27,7 +28,7 @@ export function fmtCell(val, type) {
     case 'int': return formatInteger(val);
     case 'date': return fmtDate(val);
     case 'time': return fmtTime(val);
-    case 'datekey': { var s = String(val); if (s.length !== 8) return ''; return s.slice(6, 8) + '/' + s.slice(4, 6) + '/' + s.slice(0, 4); }
+    case 'datekey': { var s = String(val); if (s.length !== 8) return ''; return displayDateParts(+s.slice(0, 4), +s.slice(4, 6), +s.slice(6, 8)); }
     default: return esc(val);
   }
 }

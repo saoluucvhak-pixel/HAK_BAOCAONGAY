@@ -38,6 +38,7 @@ import { initPrecisionSettings } from './components/precision-settings.js';
 import { initToast } from './components/toast.js';
 import { eventBus, notify } from './utils/event-bus.js';
 import { loadPrecisionSettings } from './utils/hak-format.js';
+import { initDisplayFormat } from './utils/display-format.js';
 import { initOpeningBalance, initLuyKeMode, renderTienVayKpi, renderThttKpi } from './components/tienvay-summary.js';
 import { pushUndoSnapshot, undo, redo } from './store/app-state.js';
 import { backupData, restoreData } from './services/backup-restore.js';
@@ -251,36 +252,39 @@ function redoDM() {
 function initManagedCompanySettings() {
   if (!MANAGED_COMPANY || typeof window.api?.openConfig !== 'function') return;
   const tabs = $('#configurationTabs');
-  const general = $('#settingsGeneral');
   const companyPanel = $('#settingsCompany');
-  const generalTab = $('#settingsGeneralTab');
-  const companyTab = $('#settingsCompanyTab');
+  const panels = [$('#settingsGeneral'), $('#settingsReport'), companyPanel];
+  const buttons = [$('#settingsGeneralTab'), $('#settingsReportTab'), $('#settingsCompanyTab')];
   tabs.hidden = false;
   $('#webConfigInstructions').hidden = true;
-  general.setAttribute('role', 'tabpanel');
-  general.setAttribute('aria-labelledby', generalTab.id);
+  panels.forEach((panel, i) => {
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', buttons[i].id);
+  });
   $$('[data-company-field]', companyPanel).forEach(function (field) {
     field.textContent = MANAGED_COMPANY[field.dataset.companyField] || '—';
   });
-  function select(tab) {
-    const showCompany = tab === companyTab;
-    general.hidden = showCompany;
-    companyPanel.hidden = !showCompany;
-    for (const button of [generalTab, companyTab]) {
-      const selected = button === tab;
+  function select(index) {
+    panels.forEach((panel, i) => { panel.hidden = i !== index; });
+    buttons.forEach((button, i) => {
+      const selected = i === index;
       button.classList.toggle('active', selected);
       button.setAttribute('aria-selected', String(selected));
       button.tabIndex = selected ? 0 : -1;
-    }
+    });
   }
-  generalTab.addEventListener('click', () => select(generalTab));
-  companyTab.addEventListener('click', () => select(companyTab));
+  select(0);
+  buttons.forEach((button, i) => button.addEventListener('click', () => select(i)));
   tabs.addEventListener('keydown', (event) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    const tab = event.key === 'Home' || (event.key !== 'End' && event.target === companyTab) ? generalTab : companyTab;
+    const current = buttons.indexOf(document.activeElement);
+    if (current < 0) return;
+    const last = buttons.length - 1;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? last
+      : event.key === 'ArrowRight' ? Math.min(last, current + 1) : Math.max(0, current - 1);
     event.preventDefault();
-    select(tab);
-    tab.focus();
+    select(next);
+    buttons[next].focus();
   });
   on('#btnDesktopSheetSources', 'click', function () {
     window.api.openConfig().then(function (result) {
@@ -420,6 +424,10 @@ function boot(){
   loadPrecisionSettings();
   initPrecisionSettings();
   eventBus.on('precision:change', () => {
+    refreshLoanFormatting();
+    if (renderedReport) renderReports(renderedReport.input, renderedReport.result);
+  });
+  initDisplayFormat(() => {
     refreshLoanFormatting();
     if (renderedReport) renderReports(renderedReport.input, renderedReport.result);
   });

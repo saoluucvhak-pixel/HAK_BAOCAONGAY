@@ -70,6 +70,7 @@ try {
     }
     return false;
   }, rgb);
+  await page.selectOption('#themeSkin', 'luxe'); // Mặc định mới là Kính Sương; chọn Luxe để kiểm tra đổi màu biểu đồ
   await waitForBarColor([29, 58, 99]); // Luxe
   await page.selectOption('#themeSkin', 'ngoc');
   await waitForBarColor([4, 120, 87]); // Ngọc bích

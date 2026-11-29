@@ -14,6 +14,7 @@ import precision from '@hak/accounting-report-standard/src/precision-settings.js
 import smartFilterCore from '@hak/smart-filter/core';
 import { CONFIG } from '../config/config.js';
 import { storageService } from '../services/storage-service.js';
+import { displayGroupedNumber, displayIsoDate } from './display-format.js';
 
 /** Độ chính xác mặc định của chuẩn (tiền: số nguyên; khối lượng: 2 số lẻ) — không tự đặt số riêng. */
 const DEFAULTS = precision.normalizeSettings({});
@@ -51,7 +52,7 @@ export function excelNumberFormat(type, preferences = settings) {
 }
 
 export function formatInteger(n) {
-  return formatNegative(Math.round(n).toLocaleString('vi-VN'));
+  return formatNegative(displayGroupedNumber(Math.round(n).toLocaleString('vi-VN')));
 }
 
 /** Kiểu cột của app → kiểu cột của chuẩn (để lấy căn lề). */
@@ -78,8 +79,8 @@ export function formatMoney(n) {
  * của chính thư viện với đúng giá trị nguyên mà Number đang giữ, để báo cáo KHÔNG bị dừng vì 1 ô lạ.
  */
 function groupNumber(v, digits) {
-  if (Math.abs(v) < Number.MAX_SAFE_INTEGER + 1) return standard.formatNumber(v, { minDecimals: digits, maxDecimals: digits });
-  return standard.formatExact(BigInt(Math.trunc(v)), { mode: digits ? 'decimal' : 'integer', digits: digits });
+  if (Math.abs(v) < Number.MAX_SAFE_INTEGER + 1) return displayGroupedNumber(standard.formatNumber(v, { minDecimals: digits, maxDecimals: digits }));
+  return displayGroupedNumber(standard.formatExact(BigInt(Math.trunc(v)), { mode: digits ? 'decimal' : 'integer', digits: digits }));
 }
 
 /** Khối lượng dùng số chữ số lẻ đã chọn để cột thẳng hàng. */
@@ -94,9 +95,9 @@ export function formatWeightKg(n) {
   return formatQuantity(Number(n), settings.kgDigits);
 }
 
-/** "YYYY-MM-DD" → "dd/MM/yyyy" (theo chuẩn, có kiểm tra ngày có thật). Sai → ''. */
+/** "YYYY-MM-DD" → ngày theo định dạng đã chọn trong Cài đặt (mặc định dd/MM/yyyy; kiểm tra ngày có thật). Sai → ''. */
 export function formatIsoDate(iso) {
-  try { return standard.formatDateISO(iso); } catch { return ''; }
+  try { const text = standard.formatDateISO(iso); return displayIsoDate(iso) || text; } catch { return ''; }
 }
 
 /**

@@ -24,6 +24,7 @@
     },
     "files": [
       "main.js",
+      "forestry-export.js",
       "preload.js",
       "app/**/*"
     ],

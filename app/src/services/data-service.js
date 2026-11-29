@@ -8,6 +8,7 @@
  * không phải lúc import module.
  * @module services/data-service
  */
+import { displayDecimal } from '../utils/display-format.js';
 import { notify } from '../utils/event-bus.js';
 import { CONFIG, MANAGED_COMPANY } from '../config/config.js';
 import { STATE } from '../store/state.js';
@@ -197,7 +198,7 @@ export async function loadAllData() {
       ? offlineUsed.reduce(function (m, o) { return o.savedAt < m ? o.savedAt : m; }, offlineUsed[0].savedAt)
       : new Date();
     updateLastUpdatedText();
-    var okText = 'Đã tải ' + STATE.phieucan.length.toLocaleString('vi-VN') + ' phiếu cân, ' + STATE.dntt.length.toLocaleString('vi-VN') + ' đề nghị thanh toán';
+    var okText = 'Đã tải ' + displayDecimal(STATE.phieucan.length, 3) + ' phiếu cân, ' + displayDecimal(STATE.dntt.length, 3) + ' đề nghị thanh toán';
     if (lastLoadOffline) {
       notify('warning', okText + ' từ bộ nhớ offline.');
       var offlineText = 'ĐANG XEM DỮ LIỆU OFFLINE (không kết nối được Google Sheet): ' + offlineUsed.map(function (o) { return o.name + ' lưu lúc ' + fmtStamp(o.savedAt); }).join(', ');

@@ -9,6 +9,7 @@
  * Lớp này chỉ trình bày + gọi kho; không import legacy-app (nhận hàm gọi lại, như loan-editor).
  * @module components/tienvay-summary
  */
+import { displayDecimal } from '../utils/display-format.js';
 import { $, esc } from '../utils/dom-utils.js';
 import { STATE } from '../store/state.js';
 import { fmtMoney, fmtKL } from '../utils/number-utils.js';
@@ -123,7 +124,7 @@ const dmyKey = (k) => pad(k % 100) + '/' + pad(Math.floor(k / 100) % 100) + '/' 
  */
 export function renderTienVayKpi(r, fromKey) {
   const box = $('#tienVayKpi'); if (!box || !r) return;
-  const n = (x) => x.toLocaleString('vi-VN');
+  const n = (x) => displayDecimal(x, 3);
   const startNote = r.batDau.loai === 'nhap' ? 'Số dư nhập tay ngày ' + dmy(r.batDau.ngay)
     : r.batDau.loai === 'giaiNgan' ? 'Sổ bắt đầu ' + dmy(r.batDau.ngay) + ' (giải ngân đầu)' : 'Chưa có khoản vay';
   // Kỳ bắt đầu SAU ngày đầu sổ ⇒ số dư đầu kỳ = lũy kế các dòng trước "Từ ngày"; ngược lại = điểm đầu sổ.
@@ -143,7 +144,7 @@ export function renderTienVayKpi(r, fromKey) {
   const nguon = r.soDuDauKy + r.totalVay, use = $('#tienVayUse');
   if (nguon > 0) {
     const pct = r.totalChi / nguon * 100, w = Math.max(0, Math.min(100, pct));
-    use.innerHTML = '<div class="tvUseHead"><span>Đã chi <b>' + pct.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%</b> nguồn vốn trong kỳ</span><span>' +
+    use.innerHTML = '<div class="tvUseHead"><span>Đã chi <b>' + displayDecimal(pct, 1) + '%</b> nguồn vốn trong kỳ</span><span>' +
       fmtMoney(r.totalChi) + ' / ' + fmtMoney(nguon) + ' (đầu kỳ + vay)</span></div><div class="tvUseBar' + (pct > 100 ? ' over' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(w) + '"><i style="width:' + w + '%"></i></div>';
   } else use.innerHTML = '';
 }
@@ -155,7 +156,7 @@ export function renderTienVayKpi(r, fromKey) {
  */
 export function renderThttKpi(r) {
   const box = $('#thttKpi'); if (!box || !r) return;
-  const n = (x) => x.toLocaleString('vi-VN');
+  const n = (x) => displayDecimal(x, 3);
   const donGia = r.totalKL > 0 ? r.totalTien / r.totalKL : null;
   renderStatCards(box, [
     { lbl: 'TỔNG THÀNH TIỀN', val: fmtMoney(r.totalTien), sub: n(r.rows.length) + ' dòng thanh toán', cls: 'c2' },

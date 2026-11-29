@@ -90,6 +90,17 @@ ipcMain.handle('open-config', (event) => {
   return importCompanyFile();
 });
 
+const { createForestryExport } = require('./forestry-export');
+const forestryExport = createForestryExport({ dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData') });
+function trustedSender(event) {
+  return app.isPackaged && !!event?.senderFrame && isTrustedAppUrl(event.senderFrame.url);
+}
+ipcMain.handle('forestry-export-choose', (event) => trustedSender(event)
+  ? forestryExport.choose() : { ok: false, error: 'Nguồn yêu cầu không được phép.' });
+ipcMain.handle('forestry-export-folder', (event) => trustedSender(event) ? forestryExport.folder() : '');
+ipcMain.handle('forestry-export-save', (event, payload) => trustedSender(event)
+  ? forestryExport.save(payload) : { ok: false, error: 'Nguồn yêu cầu không được phép.' });
+
 let configuringAccount = false;
 async function accountAction(event, action) {
   if (!app.isPackaged || !mainWindow || event?.sender !== mainWindow.webContents ||

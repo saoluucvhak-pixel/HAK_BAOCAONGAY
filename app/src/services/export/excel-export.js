@@ -7,6 +7,7 @@
  * trong hàm xử lý sự kiện, không dùng lúc nạp module (xem ARCHITECTURE.md).
  * @module services/export/excel-export
  */
+import { excelDateFormat } from '../../utils/display-format.js';
 import { updateExportProgress, writeWorkbook } from '../export-runner.js';
 import { notify } from '../../utils/event-bus.js';
 import { fmtCell } from '../../utils/cell-format.js';
@@ -121,14 +122,14 @@ async function buildWorksheetCore(workbook, cols, rows, totals, sheetName, compa
       } else if (c[2]==='date'){
         // [CHUẨN HAK] Ô ngày là NGÀY THẬT của Excel (lọc/sắp xếp/tính được), hiển thị dd/mm/yyyy.
         cell.value = toExcelDate(v);
-        cell.numFmt = 'dd/mm/yyyy';
+        cell.numFmt = excelDateFormat();
         cell.alignment = { horizontal:'center' };
       } else if (c[2]==='time'){
         cell.value = fmtTime(v);
         cell.alignment = { horizontal:'center' };
       } else if (c[2]==='datekey'){
         cell.value = toExcelDate(v == null ? null : String(v).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'));
-        cell.numFmt = 'dd/mm/yyyy';
+        cell.numFmt = excelDateFormat();
         cell.alignment = { horizontal:'center' };
       } else {
         cell.value = v==null ? '' : v;

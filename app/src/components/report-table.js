@@ -5,6 +5,7 @@
  * Các hàm xuất/in/modal ngân hàng nằm ở services/export/*; định dạng ô nằm ở utils/cell-format.js (re-export bên dưới).
  * @module components/report-table
  */
+import { displayDecimal } from '../utils/display-format.js';
 import { TABLES } from '../store/state.js';
 import { $, $$, esc } from '../utils/dom-utils.js';
 import { dateKey } from '../utils/date-utils.js';
@@ -97,7 +98,7 @@ export function applySortSearch(key) {
     });
   }
   st.view = view; st.page = Math.min(st.page, Math.max(0, Math.ceil(view.length / st.pageSize) - 1));
-  var countEl = $('[data-count="' + key + '"]'); if (countEl) countEl.textContent = view.length.toLocaleString('vi-VN') + ' dòng';
+  var countEl = $('[data-count="' + key + '"]'); if (countEl) countEl.textContent = displayDecimal(view.length, 3) + ' dòng';
   renderTableRows(key);
 }
 
@@ -152,7 +153,7 @@ export function renderTableRows(key) {
   bindSortHeaders(table, st, key);
   var n = view.length, pages = Math.max(1, Math.ceil(n / st.pageSize));
   var info = $('[data-pageinfo="' + key + '"]');
-  if (info) info.textContent = n ? ('Hiển thị ' + (start + 1) + '–' + (start + slice.length) + ' / ' + n.toLocaleString('vi-VN') + ' dòng') : '';
+  if (info) info.textContent = n ? ('Hiển thị ' + (start + 1) + '–' + (start + slice.length) + ' / ' + displayDecimal(n, 3) + ' dòng') : '';
   var pn = $('[data-pageno="' + key + '"]'); if (pn) pn.textContent = 'Trang ' + (st.page + 1) + '/' + pages;
   var prevBtn = $('[data-prev="' + key + '"]'); if (prevBtn) prevBtn.disabled = false;
   var nextBtn = $('[data-next="' + key + '"]'); if (nextBtn) nextBtn.disabled = false;
@@ -193,7 +194,7 @@ function renderTableRowsVirtual(key, st, view) {
 
   var n = view.length;
   var info = $('[data-pageinfo="' + key + '"]');
-  if (info) info.textContent = 'Cuộn để xem thêm — đang hiển thị dòng ' + (startIdx + 1) + '–' + endIdx + ' / ' + n.toLocaleString('vi-VN') + ' dòng';
+  if (info) info.textContent = 'Cuộn để xem thêm — đang hiển thị dòng ' + (startIdx + 1) + '–' + endIdx + ' / ' + displayDecimal(n, 3) + ' dòng';
   var pn = $('[data-pageno="' + key + '"]'); if (pn) pn.textContent = '';
   var prevBtn = $('[data-prev="' + key + '"]'); if (prevBtn) prevBtn.disabled = true;
   var nextBtn = $('[data-next="' + key + '"]'); if (nextBtn) nextBtn.disabled = true;

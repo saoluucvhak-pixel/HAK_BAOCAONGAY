@@ -40,6 +40,23 @@ export function displayDateParts(year, month, day) {
   return [d, m, y].join(preferences.date === 'dd-mm-yyyy' ? '-' : '/');
 }
 
+/** Ngày theo giờ máy (đối tượng Date) → chuỗi theo định dạng ngày đã chọn. */
+export function displayLocalDate(date) {
+  // Mặc định giữ đúng chữ cũ của app (toLocaleDateString('vi-VN'), vd "6/10/2026") để file/bản in cũ không đổi.
+  if (preferences.date === defaults.date) return date.toLocaleDateString('vi-VN');
+  return displayDateParts(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+/** "YYYY-MM-DD" (ngày có thật) → chuỗi theo định dạng ngày đã chọn; sai dạng hoặc ngày không tồn tại → ''. */
+export function displayIsoDate(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+  if (!match) return '';
+  const [year, month, day] = match.slice(1).map(Number);
+  const real = new Date(Date.UTC(year, month - 1, day));
+  if (real.getUTCFullYear() !== year || real.getUTCMonth() !== month - 1 || real.getUTCDate() !== day) return '';
+  return displayDateParts(year, month, day);
+}
+
 const vnDate = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 const vnTime = new Intl.DateTimeFormat('vi-VN', { timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 export function displayVietnamDateTime(date) {

@@ -1,8 +1,8 @@
-import { displayDecimal, displayVietnamDateTime } from '../utils/display-format.js';
-import { formatIsoDate as dateLabel } from '../utils/hak-format.js';
+import { displayDecimal, displayIsoDate as dateLabel, displayVietnamDateTime } from '../utils/display-format.js';
 import { forestryPrintPages } from '../services/export/forestry-layout.js';
 import { forestryWord, forestryWorkbook } from '../services/export/forestry-documents.js';
-import { closingStock, isForestryHistoryEntry, latestForestryClosing } from '../services/forestry-history.js';
+import { forestryPdf } from '../services/export/forestry-pdf.js';
+import { closingStock, isForestryHistoryEntry, latestForestryClosing, openingNote } from '../services/forestry-history.js';
 import { storageService } from '../services/storage-service.js';
 import { dispatchSheetId, readForestrySettings } from './forestry-settings.js';
 import { CONFIG } from '../config/config.js';
@@ -106,6 +106,10 @@ async function buildExport(format, pages) {
     bytes: await forestryWord(pages), extension: 'docx',
     mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   };
+  if (format === 'pdf') {
+    const { jsPDF } = await ensureExportLibs();
+    return { bytes: forestryPdf({ jsPDF }, pages), extension: 'pdf', mime: 'application/pdf' };
+  }
   const { ExcelJS } = await ensureExportLibs();
   return {
     bytes: await forestryWorkbook(ExcelJS, pages).xlsx.writeBuffer(), extension: 'xlsx',
@@ -136,6 +140,7 @@ export function initForestryReports() {
   const output = document.getElementById('forestryResults');
   const excelButton = document.getElementById('forestryExport');
   const wordButton = document.getElementById('forestryWord');
+  const pdfButton = document.getElementById('forestryPdf');
   const priorButton = document.getElementById('forestryUsePrior');
   const openingSource = document.getElementById('forestryOpeningSource');
   const historyTable = document.getElementById('forestryHistory');
@@ -214,11 +219,8 @@ export function initForestryReports() {
     priorButton.disabled = !openingReference;
     priorButton.textContent = openingReference?.label ?? 'Lấy tồn cuối kỳ trước';
     if (!manualOpening) elements.opening.value = prior?.closing ?? '';
-    openingSource.textContent = prior
-      ? 'Tồn cuối ngày ' + dateLabel(prior.to) + ' là ' + displayStock(prior.closing) + ' tấn.'
-      : legacy ? 'Có số tồn đã lưu trước đây cho ngày ' + dateLabel(range.from) + ': ' +
-        displayStock(legacy['Tồn đầu ngày']) + ' tấn. Hãy đối chiếu trước khi dùng.'
-      : 'Nhập tồn đầu kỳ nếu chưa có tồn cuối của ngày liền trước.';
+    openingSource.textContent = openingNote({ prior, legacy, from: range?.from, hasHistory: readHistory().length > 0 },
+      { dateLabel, displayStock });
   }
 
   renderPeriodChoices();
@@ -247,6 +249,7 @@ export function initForestryReports() {
   function updateExportButtons() {
     excelButton.disabled = exporting || !result;
     wordButton.disabled = exporting || !result;
+    pdfButton.disabled = exporting || !result;
   }
   renderHistory();
   priorButton.addEventListener('click', () => {
@@ -372,16 +375,21 @@ export function initForestryReports() {
         });
         const file = await buildExport(format, pages);
         if (canSaveToFolder) {
-          const saved = await desktop.saveForestryExport({
-            from, to, format: file.extension, bytes: new Uint8Array(file.bytes),
-          });
+          const payload = { from, to, format: file.extension, bytes: new Uint8Array(file.bytes) };
+          let saved = await desktop.saveForestryExport(payload);
+          if (!saved.ok && saved.code === 'no-folder') {
+            // Thư mục đã nhớ không còn (bị xóa, ổ USB rút ra): xóa đường dẫn cũ và cho chọn lại rồi lưu tiếp.
+            showExportFolder('');
+            if (!await chooseExportFolder()) return;
+            saved = await desktop.saveForestryExport(payload);
+          }
           if (!saved.ok) throw new Error(saved.error);
           status.textContent = 'Đã lưu ' + saved.destination;
         } else {
           downloadBlob(new Blob([file.bytes], { type: file.mime }), 'BaoCaoKiemLam_' + from + '_' + to + '.' + file.extension);
         }
       } catch (error) {
-        status.textContent = 'Lỗi xuất ' + (format === 'word' ? 'Word' : 'Excel') + ': ' + error.message;
+        status.textContent = 'Lỗi xuất ' + ({ word: 'Word', pdf: 'PDF' }[format] ?? 'Excel') + ': ' + error.message;
       } finally {
         exporting = false;
         updateExportButtons();
@@ -390,4 +398,5 @@ export function initForestryReports() {
   }
   excelButton.addEventListener('click', handleExport('excel'));
   wordButton.addEventListener('click', handleExport('word'));
+  pdfButton.addEventListener('click', handleExport('pdf'));
 }

@@ -18,10 +18,13 @@
 /* [2026-10-29] Áp chủ đề đã chọn NGAY khi mở trang (trước khi vẽ) để không bị chớp màu mặc định.
    Chỉ đọc 1 khoá localStorage; lỗi (chế độ riêng tư, bị chặn) → dùng mặc định. Xem components/theme-picker.js. */
 (function(){try{var t=JSON.parse(localStorage.getItem('baocaongay_ui_theme')||'{}'),h=document.documentElement;
-if(/^(classic|navy|ngoc|neutral)$/.test(t.skin))h.setAttribute('data-skin',t.skin);
-if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(e){}})();
+var k=/^(frost|forest|night|luxe|classic|navy|ngoc|neutral)$/.test(t.skin)?t.skin:'frost';if(k!=='luxe')h.setAttribute('data-skin',k);
+if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(e){if(!document.documentElement.hasAttribute('data-skin'))document.documentElement.setAttribute('data-skin','frost');}})();
 </script>
+<!-- Favicon nhúng sẵn (data URI) để bản build vẫn là 1 file HTML duy nhất; nội dung = src/assets/logo-pine.svg -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJDw6J5IHRow7RuZyI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNlYWY1ZWUiLz4KICA8cmVjdCB4PSIyOSIgeT0iNDciIHdpZHRoPSI2IiBoZWlnaHQ9IjkiIHJ4PSIxIiBmaWxsPSIjN2E1MjMwIi8+CiAgPGcgZmlsbD0iIzFmNmIzZiIgc3Ryb2tlPSIjMWY2YjNmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgPHBvbHlnb24gcG9pbnRzPSIzMiw5IDQzLDI1IDIxLDI1Ii8+CiAgICA8cG9seWdvbiBwb2ludHM9IjMyLDE3IDQ3LDM2IDE3LDM2Ii8+CiAgICA8cG9seWdvbiBwb2ludHM9IjMyLDI2IDUxLDQ4IDEzLDQ4Ii8+CiAgPC9nPgo8L3N2Zz4K">
 <link rel="stylesheet" href="/src/styles/main.css">
+<link rel="stylesheet" href="/src/styles/glass-themes.css">
 </head>
 <body>
 
@@ -41,6 +44,9 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
     <div class="themeBox" role="group" aria-label="Giao diện">
       <label for="themeSkin">Giao diện</label>
       <select id="themeSkin">
+        <option value="frost">Kính Sương — trắng xanh</option>
+        <option value="forest">Kính Lục — xanh rừng</option>
+        <option value="night">Kính Đêm — xanh ngọc tối</option>
         <option value="luxe">Luxe — navy &amp; vàng</option>
         <option value="classic">Classic — xanh ngọc lam</option>
         <option value="navy">Navy — xanh hải quân</option>
@@ -197,6 +203,7 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
             <button class="btn primary" type="submit">Lập báo cáo kiểm lâm</button>
             <button class="btn" type="button" id="forestryExport" disabled>Xuất Excel</button>
             <button class="btn" type="button" id="forestryWord" disabled>Xuất Word</button>
+            <button class="btn" type="button" id="forestryPdf" disabled>Xuất PDF</button>
           </div>
           <div id="forestryFolderOptions" class="tools forestry-action-row" hidden>
             <button class="btn" type="button" id="forestryChooseFolder">Chọn thư mục lưu</button>
@@ -308,10 +315,38 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
       <section class="section" id="sec-cauhinh">
         <div class="pageHead"><h1>Cấu hình</h1></div>
         <div class="reportTabs" id="configurationTabs" role="tablist" aria-label="Cấu hình" hidden>
-          <button class="rtab active" id="settingsGeneralTab" role="tab" type="button" aria-selected="true" aria-controls="settingsGeneral">Cài đặt chung</button>
+          <button class="rtab active" id="settingsGeneralTab" role="tab" type="button" aria-selected="true" aria-controls="settingsGeneral">Cài đặt và định dạng</button>
+          <button class="rtab" id="settingsReportTab" role="tab" type="button" aria-selected="false" aria-controls="settingsReport" tabindex="-1">Tham số báo cáo</button>
           <button class="rtab" id="settingsCompanyTab" role="tab" type="button" aria-selected="false" aria-controls="settingsCompany" tabindex="-1">Thông tin công ty</button>
         </div>
         <div id="settingsGeneral">
+        <div class="dmCard" style="margin-bottom:16px" id="appearanceSettings">
+          <h3>Giao diện</h3>
+          <div class="tools">
+            <label for="settingsThemeSkin">Giao diện</label>
+            <select id="settingsThemeSkin"></select>
+            <label for="settingsThemeMode">Chế độ</label>
+            <select id="settingsThemeMode"></select>
+          </div>
+        </div>
+        <div class="dmCard" style="margin-bottom:16px" id="displayFormatSettings">
+          <h3>Định dạng ngày và số</h3>
+          <p class="loanSourceNote">Áp dụng cho màn hình, bản in và file xuất Word, PDF, Excel của mọi báo cáo. Riêng số trong Excel vẫn là ô số nên dấu ngăn cách hiển thị theo cài đặt vùng của máy mở file. Ô nhập số (Danh mục, khoản vay) giữ kiểu Việt Nam để gõ không nhầm.</p>
+          <div class="tools">
+            <label for="settingsDateFormat">Định dạng ngày</label>
+            <select id="settingsDateFormat">
+              <option value="dd/mm/yyyy">dd/mm/yyyy (27/11/2026)</option>
+              <option value="dd-mm-yyyy">dd-mm-yyyy (27-11-2026)</option>
+              <option value="yyyy-mm-dd">yyyy-mm-dd (2026-11-27)</option>
+            </select>
+            <label for="settingsNumberFormat">Định dạng số</label>
+            <select id="settingsNumberFormat">
+              <option value="vi-VN">1.234,56 (kiểu Việt Nam)</option>
+              <option value="en-US">1,234.56 (kiểu Mỹ)</option>
+            </select>
+            <output id="settingsFormatPreview" aria-live="polite"></output>
+          </div>
+        </div>
         <div class="dmCard" style="margin-bottom:16px">
           <h3>Định dạng số trên báo cáo</h3>
           <button class="btn small" id="btnPrecisionSettings" type="button">Cài đặt định dạng số</button>
@@ -321,6 +356,28 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
           <p id="desktopAccountStatus" role="status">Đang kiểm tra chế độ sử dụng…</p>
           <button class="btn small" id="btnConfigureAccount" type="button" aria-describedby="desktopAccountStatus" disabled>Đổi chế độ đăng nhập</button>
         </div>
+        <div class="dmCard">
+          <h3>Sao lưu / Khôi phục dữ liệu đã lưu trên trình duyệt này</h3>
+          <div style="color:var(--muted);font-size:13px;margin-bottom:8px">Xuất toàn bộ dữ liệu bạn đã tự nhập (danh mục Đại lý/Hỗ trợ, thông tin ngân hàng/WO đã lưu) ra 1 file JSON để lưu trữ hoặc chuyển sang máy khác. Không bao gồm dữ liệu Google Sheet (luôn tải lại từ nguồn).</div>
+          <button class="btn small" id="btnBackupData">💾 Sao lưu dữ liệu</button>
+          <label class="btn small" for="btnRestoreDataInput" style="display:inline-block;cursor:pointer;margin-left:8px">📂 Khôi phục dữ liệu</label>
+          <input type="file" id="btnRestoreDataInput" accept=".json" style="display:none">
+          <span id="backupRestoreStatus" style="margin-left:10px;color:#666;font-size:13px;"></span>
+        </div>
+        <div class="dmCard" style="margin-top:16px">
+          <h3>Hướng dẫn sử dụng</h3>
+          <div style="font-size:13.5px;line-height:1.7;color:#333">
+            <p style="margin:0 0 8px"><b>1. Xem báo cáo:</b> vào tab "Báo cáo", chọn khoảng ngày (Từ ngày/Đến ngày) và các bộ lọc (Đại lý/Nguồn gốc/Khách hàng/Biển số) nếu cần, bấm <b>"LẬP BÁO CÁO"</b>. Bấm <b>"CẬP NHẬT DỮ LIỆU"</b> khi cần tải lại số liệu mới nhất từ Google Sheet.</p>
+            <p style="margin:0 0 8px"><b>2. Tìm kiếm trong bảng:</b> gõ vào ô tìm kiếm ở đầu mỗi bảng — gõ không dấu vẫn tìm ra tên có dấu (vd gõ "nguyen van a" ra "Nguyễn Văn A"). Bảng nhiều dòng tự chuyển sang cuộn mượt thay vì phân trang.</p>
+            <p style="margin:0 0 8px"><b>3. Xuất báo cáo:</b> mỗi bảng có nút xuất Excel/PDF/In riêng ở góc trên.</p>
+            <p style="margin:0 0 8px"><b>4. Danh mục Đại lý/Hỗ trợ:</b> sửa trực tiếp ở tab "Danh mục". Lỡ sửa nhầm thì bấm <b>"↩ Hoàn tác"</b> (hoặc Ctrl+Z), <b>"↪ Làm lại"</b> (Ctrl+Y) để quay lại.</p>
+            <p style="margin:0 0 8px"><b>5. Sao lưu/khôi phục dữ liệu:</b> dùng 2 nút ở thẻ phía trên — nên sao lưu định kỳ (vd cuối tháng) để phòng mất dữ liệu khi đổi máy hoặc xoá nhầm trình duyệt.</p>
+            <p id="webConfigInstructions" style="margin:0 0 8px"><b>6. Đổi tên công ty / link Google Sheet (cho đơn vị khác trong HAK Group):</b> dùng file <code>config.html</code> đi kèm — mở file đó, điền tên công ty và link Google Sheet riêng, bấm tạo là ra 1 file báo cáo mới đã cấu hình sẵn, không cần sửa mã nguồn.</p>
+            <p style="margin:0">Nếu mở file báo cáo bằng double-click mà báo "Lỗi tải dữ liệu... Failed to fetch": mở bằng <code>start.bat</code> (Windows) hoặc <code>start.sh</code> (Mac/Linux) đi kèm thay vì double-click thẳng vào file HTML — xem chi tiết trong <code>README.md</code>.</p>
+          </div>
+        </div>
+        </div>
+        <div id="settingsReport" role="tabpanel" aria-labelledby="settingsReportTab">
         <div class="dmCard" style="margin-bottom:16px">
           <h3>Tham số báo cáo lâm sản &amp; Quy định</h3>
           <form id="forestrySettings">
@@ -367,26 +424,6 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
             </div>
             <p id="forestrySettingsStatus" role="status" aria-live="polite"></p>
           </form>
-        </div>
-        <div class="dmCard">
-          <h3>Sao lưu / Khôi phục dữ liệu đã lưu trên trình duyệt này</h3>
-          <div style="color:var(--muted);font-size:13px;margin-bottom:8px">Xuất toàn bộ dữ liệu bạn đã tự nhập (danh mục Đại lý/Hỗ trợ, thông tin ngân hàng/WO đã lưu) ra 1 file JSON để lưu trữ hoặc chuyển sang máy khác. Không bao gồm dữ liệu Google Sheet (luôn tải lại từ nguồn).</div>
-          <button class="btn small" id="btnBackupData">💾 Sao lưu dữ liệu</button>
-          <label class="btn small" for="btnRestoreDataInput" style="display:inline-block;cursor:pointer;margin-left:8px">📂 Khôi phục dữ liệu</label>
-          <input type="file" id="btnRestoreDataInput" accept=".json" style="display:none">
-          <span id="backupRestoreStatus" style="margin-left:10px;color:#666;font-size:13px;"></span>
-        </div>
-        <div class="dmCard" style="margin-top:16px">
-          <h3>Hướng dẫn sử dụng</h3>
-          <div style="font-size:13.5px;line-height:1.7;color:#333">
-            <p style="margin:0 0 8px"><b>1. Xem báo cáo:</b> vào tab "Báo cáo", chọn khoảng ngày (Từ ngày/Đến ngày) và các bộ lọc (Đại lý/Nguồn gốc/Khách hàng/Biển số) nếu cần, bấm <b>"LẬP BÁO CÁO"</b>. Bấm <b>"CẬP NHẬT DỮ LIỆU"</b> khi cần tải lại số liệu mới nhất từ Google Sheet.</p>
-            <p style="margin:0 0 8px"><b>2. Tìm kiếm trong bảng:</b> gõ vào ô tìm kiếm ở đầu mỗi bảng — gõ không dấu vẫn tìm ra tên có dấu (vd gõ "nguyen van a" ra "Nguyễn Văn A"). Bảng nhiều dòng tự chuyển sang cuộn mượt thay vì phân trang.</p>
-            <p style="margin:0 0 8px"><b>3. Xuất báo cáo:</b> mỗi bảng có nút xuất Excel/PDF/In riêng ở góc trên.</p>
-            <p style="margin:0 0 8px"><b>4. Danh mục Đại lý/Hỗ trợ:</b> sửa trực tiếp ở tab "Danh mục". Lỡ sửa nhầm thì bấm <b>"↩ Hoàn tác"</b> (hoặc Ctrl+Z), <b>"↪ Làm lại"</b> (Ctrl+Y) để quay lại.</p>
-            <p style="margin:0 0 8px"><b>5. Sao lưu/khôi phục dữ liệu:</b> dùng 2 nút ở thẻ phía trên — nên sao lưu định kỳ (vd cuối tháng) để phòng mất dữ liệu khi đổi máy hoặc xoá nhầm trình duyệt.</p>
-            <p id="webConfigInstructions" style="margin:0 0 8px"><b>6. Đổi tên công ty / link Google Sheet (cho đơn vị khác trong HAK Group):</b> dùng file <code>config.html</code> đi kèm — mở file đó, điền tên công ty và link Google Sheet riêng, bấm tạo là ra 1 file báo cáo mới đã cấu hình sẵn, không cần sửa mã nguồn.</p>
-            <p style="margin:0">Nếu mở file báo cáo bằng double-click mà báo "Lỗi tải dữ liệu... Failed to fetch": mở bằng <code>start.bat</code> (Windows) hoặc <code>start.sh</code> (Mac/Linux) đi kèm thay vì double-click thẳng vào file HTML — xem chi tiết trong <code>README.md</code>.</p>
-          </div>
         </div>
         </div>
         <div class="dmCard" id="settingsCompany" role="tabpanel" aria-labelledby="settingsCompanyTab" hidden>
