@@ -322,29 +322,27 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
         <div id="settingsGeneral">
         <div class="dmCard" style="margin-bottom:16px" id="appearanceSettings">
           <h3>Giao diện</h3>
-          <div class="tools">
-            <label for="settingsThemeSkin">Giao diện</label>
-            <select id="settingsThemeSkin"></select>
-            <label for="settingsThemeMode">Chế độ</label>
-            <select id="settingsThemeMode"></select>
+          <div class="modalGrid">
+            <label class="f">Giao diện <select id="settingsThemeSkin"></select></label>
+            <label class="f">Chế độ <select id="settingsThemeMode"></select></label>
           </div>
         </div>
         <div class="dmCard" style="margin-bottom:16px" id="displayFormatSettings">
           <h3>Định dạng ngày và số</h3>
           <p class="loanSourceNote">Áp dụng cho màn hình, bản in và file xuất Word, PDF, Excel của mọi báo cáo. Riêng số trong Excel vẫn là ô số nên dấu ngăn cách hiển thị theo cài đặt vùng của máy mở file. Ô nhập số (Danh mục, khoản vay) giữ kiểu Việt Nam để gõ không nhầm.</p>
-          <div class="tools">
-            <label for="settingsDateFormat">Định dạng ngày</label>
+          <div class="modalGrid">
+            <label class="f">Định dạng ngày
             <select id="settingsDateFormat">
               <option value="dd/mm/yyyy">dd/mm/yyyy (27/11/2026)</option>
               <option value="dd-mm-yyyy">dd-mm-yyyy (27-11-2026)</option>
               <option value="yyyy-mm-dd">yyyy-mm-dd (2026-11-27)</option>
-            </select>
-            <label for="settingsNumberFormat">Định dạng số</label>
+            </select></label>
+            <label class="f">Định dạng số
             <select id="settingsNumberFormat">
               <option value="vi-VN">1.234,56 (kiểu Việt Nam)</option>
               <option value="en-US">1,234.56 (kiểu Mỹ)</option>
-            </select>
-            <output id="settingsFormatPreview" aria-live="polite"></output>
+            </select></label>
+            <p style="grid-column:1 / -1;margin:0">Xem trước: <output id="settingsFormatPreview" aria-live="polite"></output></p>
           </div>
         </div>
         <div class="dmCard" style="margin-bottom:16px">

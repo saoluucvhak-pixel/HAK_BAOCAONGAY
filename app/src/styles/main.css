@@ -146,7 +146,19 @@
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
-button,select,input{font:inherit}
+button{font:inherit}
+/* ---------- Khung nhập liệu: MỘT kiểu cho cả app (ô nhập, ô chọn, ô nhiều dòng) ----------
+   Hai cỡ: thường (14px) và gọn cho ô trong bảng (13px). Khu vực chỉ chỉnh bề rộng/căn lề, không đổi kiểu. */
+:root{--ctl-font:14px;--ctl-radius:8px;--ctl-pad:7px 10px;--ctl-min-h:36px;--ctl-pad-sm:4px 8px;--ctl-min-h-sm:30px}
+:where(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color],[type=hidden],[type=button],[type=submit]),select,textarea){
+  font:inherit;font-size:var(--ctl-font);padding:var(--ctl-pad);min-height:var(--ctl-min-h);border:1px solid var(--line);
+  border-radius:var(--ctl-radius);background:var(--panel);color:var(--ink);box-sizing:border-box;max-width:100%}
+:where(input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color],[type=hidden],[type=button],[type=submit]),select,textarea):focus{
+  outline:none;border-color:var(--accent);box-shadow:0 0 0 .2rem var(--accent-soft)}
+:where(input[readonly],textarea[readonly],input:disabled,select:disabled,textarea:disabled){background:var(--head);color:var(--ink);opacity:1}
+:where(input:disabled,select:disabled,textarea:disabled){cursor:not-allowed;color:var(--muted)}
+:where(table input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),table select,table textarea){
+  font-size:13px;padding:var(--ctl-pad-sm);min-height:var(--ctl-min-h-sm)}
 a{color:var(--accent)}
 
 .app{display:flex;min-height:100vh}
@@ -170,8 +182,7 @@ a{color:var(--accent)}
 .topbar .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 .topbar .f{display:flex;flex-direction:column;gap:4px}
 .topbar label{font-size:11px;color:var(--muted)}
-.topbar input,.topbar select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-width:110px}
-.topbar input:focus,.topbar select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 .2rem var(--accent-soft)}
+.topbar input,.topbar select{min-width:110px}
 .btn{padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer;white-space:nowrap;font-weight:500;transition:all .15s}
 .btn:hover{background:var(--hover);border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
@@ -202,7 +213,7 @@ a{color:var(--accent)}
 #configurationTabs[hidden]{display:none}
 #forestryFolderOptions[hidden]{display:none}
 .backup-actions{align-items:center;margin-bottom:10px}
-.backup-actions input[type=number]{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-width:0;width:170px}
+.backup-actions input[type=number]{min-width:0;width:170px}
 .companyInfoFields{display:grid;grid-template-columns:minmax(130px,180px) minmax(0,1fr);gap:10px 16px;margin:0 0 18px}
 .companyInfoFields dt{font-weight:600;color:var(--muted)}
 .companyInfoFields dd{margin:0;overflow-wrap:anywhere}
@@ -224,8 +235,7 @@ a{color:var(--accent)}
 /* ---------- Table panel ---------- */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
 .tblTools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
-.tblTools input[type=search]{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-width:200px}
-.tblTools select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.tblTools input[type=search]{min-width:200px}
 .scrollWrap{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:10px}
 table.dataTbl{border-collapse:collapse;width:100%;font-size:12.8px}
 table.dataTbl th,table.dataTbl td{padding:.5rem .75rem;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
@@ -245,8 +255,7 @@ table.dataTbl tr.total td{font-weight:800;background:var(--head);position:sticky
 .dmCard h3{margin:0 0 10px;font-size:14px;font-weight:700}
 .dmCard table{width:100%;border-collapse:collapse;font-size:12.8px;table-layout:fixed}
 .dmCard th,.dmCard td{border-bottom:1px solid var(--line);padding:6px 8px;overflow:hidden}
-.dmCard input{width:100%;min-width:0;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);box-sizing:border-box}
-.dmCard input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 .2rem var(--accent-soft)}
+.dmCard input,.dmCard td select{width:100%;min-width:0}
 .dmCard .rmBtn{color:var(--err);cursor:pointer;border:none;background:none;font-size:15px}
 /* [SỬA 2026-10-05] Ô số/tiền trong Danh mục quá hẹp (16–49px, số bị cắt "1(", "100") — nay mỗi bảng
    chiếm cả bề rộng, ô số canh phải, bảng không bao giờ co dưới 940px (cửa sổ hẹp thì cuộn ngang). */
@@ -260,7 +269,7 @@ table.dataTbl tr.total td{font-weight:800;background:var(--head);position:sticky
 .loanSummary{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px;font-size:13px;color:var(--muted)}
 .loanSummary b{color:var(--ink);font-variant-numeric:tabular-nums}
 .loanLbl{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
-.loanLbl input{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:110px;text-align:center}
+.loanLbl input{width:110px;text-align:center}
 .loanLbl input.invalid,.modalGrid input.invalid{border-color:var(--err)}
 .loanStatus{font-size:12.5px;color:var(--muted)}
 .loanStatus.ok{color:var(--ok)} .loanStatus.err{color:var(--err);font-weight:600}
@@ -274,7 +283,6 @@ table.dataTbl tr.total td{font-weight:800;background:var(--head);position:sticky
 .tvUse{margin:0 0 10px}
 .tvMode{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px;font-size:12.5px;color:var(--muted)}
 .tvMode label{font-weight:700;color:var(--ink)}
-.tvMode select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}
 .loanSaved{color:var(--ok);font-weight:700}
 .tvUseHead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:12.5px;color:var(--muted);margin-bottom:5px}
 .tvUseHead b{color:var(--ink)}
@@ -289,7 +297,7 @@ table.dataTbl tr.total td{font-weight:800;background:var(--head);position:sticky
 .tvOpCurrent b{color:var(--ink)}
 .tvOpForm{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-top:10px}
 .tvOpForm label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600}
-.tvOpForm input{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:13px;font-weight:400}
+.tvOpForm input{font-weight:400}
 #tvOpNgay{width:120px;text-align:center} #tvOpTien{width:180px;text-align:right}
 .tvOpForm input.invalid{border-color:var(--err)}
 .tvOpHint{margin:8px 0 0;font-size:12px;color:var(--muted)}
@@ -350,8 +358,6 @@ table.dataTbl th.chk,table.dataTbl td.chk{width:34px;text-align:center}
 .modalGrid .f{display:flex;flex-direction:column;gap:4px}
 .modalGrid .f.wide{grid-column:1 / -1}
 .modalGrid label{font-size:11.5px;color:var(--muted);font-weight:600}
-.modalGrid input{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
-.modalGrid input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 .2rem var(--accent-soft)}
 .modalActions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 @media (max-width:560px){.modalGrid{grid-template-columns:1fr}}
 
@@ -397,7 +403,7 @@ table.dataTbl th.chk,table.dataTbl td.chk{width:34px;text-align:center}
 .precisionDialog::backdrop{background:rgba(0,0,0,.5)}
 .precisionDialog h2{margin:0 0 14px}
 .precisionDialog label{display:block;margin-top:10px}
-.precisionDialog select{display:block;width:100%;margin-top:4px;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.precisionDialog select{display:block;width:100%;margin-top:4px}
 .precisionDialog p{color:var(--err)}
 @media print{.toastStack,.exportProgress,.precisionDialog{display:none!important}}
 
@@ -405,7 +411,6 @@ table.dataTbl th.chk,table.dataTbl td.chk{width:34px;text-align:center}
 #forestryForm fieldset, #forestrySettings fieldset { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .forestry-delete-warning { margin: 12px 0; padding: 12px; background: var(--head); border: 1px solid var(--err); border-radius: 8px; color: var(--err); }
 .forestry-delete-warning p { margin: 0 0 8px; }
-#forestrySettings input:read-only, #forestrySettings select:disabled { color: var(--ink); background: var(--head); opacity: 1; }
 #forestryUpdatedLabel { font-size: 11.5px; font-weight: 600; color: var(--muted); }
 #forestryUpdated { font-variant-numeric: tabular-nums; }
 #forestryForm fieldset > label { display: inline-block; margin: 4px 12px 4px 0; }
@@ -415,12 +420,9 @@ table.dataTbl th.chk,table.dataTbl td.chk{width:34px;text-align:center}
 .forestry-action-row .loanSourceNote { margin: 0; min-height: 40px; display: flex; align-items: center; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 #forestryForm input { min-width: 0; }
 #forestryForm label[hidden] { display: none; }
-#forestryForm .modalGrid select { min-width: 0; font: inherit; }
+#forestryForm .modalGrid select { min-width: 0; }
 #forestryForm .forestryPeriodGrid:has([name="customFrom"]:enabled) > label:first-child { grid-column: 1 / -1; }
 #forestryPeriodRange:empty { display: none; }
 #forestryPeriodRange { display: block; margin-top: 10px; }
 #forestryResults .panel, .forestryHistory { margin-top: 12px; }
-#forestryForm .modalGrid :is(input, select) { min-height: 36px; }
-.modalGrid input, #forestryForm .modalGrid select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }
-.modalGrid input:focus, #forestryForm .modalGrid select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 .2rem var(--accent-soft); }
 
