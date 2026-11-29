@@ -45,6 +45,7 @@ jobs:
       - run: node desktop-app/tests/test-template-refresh.js
       - run: node desktop-app/tests/test-source-validator.js
       - run: node desktop-app/tests/test-forestry-export-folder.js
+      - run: node desktop-app/tests/test-backup-folder.js
 
   desktop-windows-tests:
     runs-on: windows-latest
@@ -56,6 +57,7 @@ jobs:
       - run: node desktop-app/tests/test-template-refresh.js
       - run: node desktop-app/tests/test-source-validator.js
       - run: node desktop-app/tests/test-forestry-export-folder.js
+      - run: node desktop-app/tests/test-backup-folder.js
       - name: Verify the local Windows account store
         run: |
           $testDir = Join-Path $env:RUNNER_TEMP 'hak-account-tests'

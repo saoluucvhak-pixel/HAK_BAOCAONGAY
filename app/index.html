@@ -365,7 +365,17 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
             <input type="file" id="btnRestoreDataInput" accept=".json" style="display:none">
           </div>
           <p id="backupYearHelp" class="loanSourceNote">Sao lưu theo năm gồm khoản vay theo ngày hạch toán và lịch sử kiểm lâm theo ngày kết thúc kỳ. Để trống năm để kèm danh mục và cấu hình chung. Khôi phục file theo năm sẽ gộp vào dữ liệu hiện có, không xóa dữ liệu năm khác.</p>
+          <div data-desktop-only="backup" hidden>
+            <p class="loanSourceNote" style="margin:8px 0 4px">Thư mục sao lưu: <strong id="backupFolderPath"></strong></p>
+            <button class="btn small" id="btnChooseBackupFolder" type="button">📁 Chọn thư mục sao lưu</button>
+          </div>
           <p id="backupRestoreStatus" role="status" aria-live="polite" style="color:#666;font-size:13px"></p>
+        </div>
+        <div class="dmCard" id="backupLogCard">
+          <h3>Nhật ký sao lưu và khôi phục</h3>
+          <p id="backupLogWebNote" class="loanSourceNote">Bản web ghi lại mỗi lần sao lưu/khôi phục nhưng trình duyệt không cho đọc lại file theo đường dẫn. Muốn khôi phục, bấm "Khôi phục dữ liệu" và chọn lại file đã tải. Bản cài trên máy (desktop) khôi phục được ngay từ nhật ký.</p>
+          <div id="backupLogList"></div>
+          <button class="btn small" id="btnClearBackupLog" type="button">Xóa nhật ký</button>
         </div>
         <div class="dmCard" style="margin-top:16px">
           <h3>Hướng dẫn sử dụng</h3>
