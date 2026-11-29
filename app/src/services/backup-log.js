@@ -5,7 +5,7 @@
  * @module services/backup-log
  */
 export const BACKUP_LOG_KEY = 'baocaongay_backup_log';
-export const BACKUP_LOG_MAX = 200;
+export const BACKUP_LOG_MAX = 100;
 
 function read() {
   try {

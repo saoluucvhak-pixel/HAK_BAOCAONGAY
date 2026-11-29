@@ -213,6 +213,7 @@ a{color:var(--accent)}
 #configurationTabs[hidden]{display:none}
 #forestryFolderOptions[hidden]{display:none}
 [data-desktop-only][hidden]{display:none}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .backup-actions{align-items:center;margin-bottom:10px}
 .backup-actions input[type=number]{min-width:0;width:170px}
 .companyInfoFields{display:grid;grid-template-columns:minmax(130px,180px) minmax(0,1fr);gap:10px 16px;margin:0 0 18px}

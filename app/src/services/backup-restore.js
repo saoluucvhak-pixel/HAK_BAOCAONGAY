@@ -88,7 +88,9 @@ export async function backupData() {
     // Bản desktop đã chọn thư mục sao lưu: lưu thẳng vào đó (không ghi đè). Chưa chọn hoặc lỗi thì tải xuống như bản web.
     var savedPath = '', saveNote = '';
     if (typeof window.api?.saveBackupFile === 'function') {
-      var saved = await window.api.saveBackupFile({ name: filename, bytes: new Uint8Array(await blob.arrayBuffer()) });
+      var saved;
+      try { saved = await window.api.saveBackupFile({ name: filename, bytes: new Uint8Array(await blob.arrayBuffer()) }); }
+      catch (se) { saved = { ok: false, error: (se && se.message) || String(se) }; }
       if (saved && saved.ok) { savedPath = saved.destination; filename = saved.destination.split(/[\\/]/).pop(); }
       else if (saved && saved.code !== 'no-folder') saveNote = ' Không lưu được vào thư mục sao lưu (' + saved.error + '), đã tải xuống thay thế.';
     }
