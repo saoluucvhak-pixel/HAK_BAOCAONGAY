@@ -201,6 +201,8 @@ a{color:var(--accent)}
 .rtab.active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
 #configurationTabs[hidden]{display:none}
 #forestryFolderOptions[hidden]{display:none}
+.backup-actions{align-items:center;margin-bottom:10px}
+.backup-actions input[type=number]{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-width:0;width:170px}
 .companyInfoFields{display:grid;grid-template-columns:minmax(130px,180px) minmax(0,1fr);gap:10px 16px;margin:0 0 18px}
 .companyInfoFields dt{font-weight:600;color:var(--muted)}
 .companyInfoFields dd{margin:0;overflow-wrap:anywhere}

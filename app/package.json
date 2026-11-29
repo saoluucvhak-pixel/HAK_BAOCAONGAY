@@ -46,7 +46,8 @@
     "test:bank-tabs": "node tests/test-bank-tabs.mjs",
     "test:tienvay-opening": "node tests/test-tienvay-opening.mjs",
     "test:bank-kpi": "node tests/test-bank-kpi.mjs",
-    "test:backup-noidb": "node tests/test-backup-noidb.mjs"
+    "test:backup-noidb": "node tests/test-backup-noidb.mjs",
+    "test:yearly-backup": "node tests/test-yearly-backup.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
