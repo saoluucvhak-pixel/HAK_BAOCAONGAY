@@ -66,6 +66,13 @@ Cộng các hồ sơ trong Lưu trữ: thẻ tổng theo loại (Ủy thác xu�
 - Chỉ gồm các lần đã xuất từ khi có Lưu trữ; muốn có tháng cũ thì nạp lại file Excel cân cũ và xuất lại.
 - **📑 Xuất hàng theo hợp đồng** (v2.5.3): Xuất khẩu / Ủy thác / Xuất bán / Trao đổi gộp theo hợp đồng trong 📇 Danh mục. Nút **📊 Xuất Excel Xuất hàng** ra 2 sheet đúng cột file XUATHANG_DN: NL_DH_XB (mỗi hợp đồng 1 dòng) và NL_PC_XH (mỗi phiếu cân 1 dòng; Ngày xuất = ngày cân; Số BKLS = số đã cấp khi tạo BKLS; M3 = tấn ÷ 0,7). Cột nền xám là cột bổ sung ngoài mẫu gốc.
 
+## Đăng nhập app trên Windows và quên mật khẩu
+- **Đăng nhập** là tài khoản cục bộ của bản cài Windows (1 tên + 1 mật khẩu, tạo lúc cài hoặc ở Cấu hình → Cài đặt chung → Đổi chế độ đăng nhập). Nó chặn người lạ mở app, không thay cho bảo mật của tài khoản Windows.
+- **Quên mật khẩu**: ở màn đăng nhập bấm **Quên mật khẩu quản trị?** → app tạo mã yêu cầu `HAK4.` → gửi cho HAK và **giữ cửa sổ mở** → HAK cấp mã `HAKA4` và file `.haksetup` trên HTML quản trị như khi cấp phép cài → dán mã, bấm *Kiểm tra mã phản hồi*, chọn file → đặt mật khẩu mới (ít nhất 8 ký tự). Tên tài khoản và dữ liệu giữ nguyên.
+- App kiểm tra đúng như khi cài: chữ ký HAK, đúng yêu cầu đang chờ, đúng máy, còn hạn. Mỗi yêu cầu chỉ dùng một lần; đóng cửa sổ thì phải tạo yêu cầu mới (nút *Tạo mã yêu cầu mới* cũng làm mã và file cũ hết dùng được).
+- Mỗi lần đặt lại được ghi một dòng `AUTH_RESET_BY_LICENSE` (giờ UTC, tên tài khoản, 12 ký tự đầu mã băm của yêu cầu) vào file `auth-audit.log` trong thư mục `%LOCALAPPDATA%\HAK\BaoCaoNgay`. Không ghi mật khẩu hay mã phản hồi. Nhật ký được ghi trước khi đổi mật khẩu.
+- Các mục "Đăng nhập & người dùng" và "Cài nhiều máy / công ty, phân quyền, quên mật khẩu" bên dưới mô tả hệ thống tài khoản nhiều người dùng của bản khác, **không có trong app này**; mã khôi phục 12 ký tự và `HAK_KhoiPhucQuanTri.exe` không dùng được ở đây.
+
 ## Đăng nhập & người dùng (🔒 — v2.6.1)
 - **Lần đầu mở bản v2.6.1**: màn hình **Tạo tài khoản quản trị** (họ tên, tên đăng nhập không dấu, mật khẩu ≥ 6 ký tự). Sau đó app hiện **mã khôi phục** (dạng XXXX-XXXX-XXXX) — chép / in / tải file .txt và cất kỹ: dùng để đặt lại mật khẩu Quản trị khi quên (hoặc dùng công cụ khôi phục của nhóm — xem mục 🛡 bên dưới). Dữ liệu cũ (danh mục, lưu trữ, đợt Excel…) giữ nguyên.
 - **Mỗi lần mở app**: đăng nhập; giữ đăng nhập tới khi đóng trình duyệt. Nút **🔒 Đăng xuất** ở góc trên. Sai mật khẩu 5 lần → chờ 30 giây.
