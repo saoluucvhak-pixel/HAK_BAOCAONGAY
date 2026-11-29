@@ -170,7 +170,7 @@ async function run() {
   await start();
   assert.equal(notices.length, 1);
   assert.equal(notices[0].type, 'warning');
-  assert.deepEqual(notices[0].buttons, ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy']);
+  assert.deepEqual(notices[0].buttons, ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy (lần mở sau sẽ hỏi lại)']);
   assert.equal(fs.existsSync(path.join(tmp, 'Local Storage')), false, 'dữ liệu cũ đã được tách');
   const archived = fs.readdirSync(path.join(tmp, 'Du-lieu-cu'));
   assert.equal(archived.length, 1);

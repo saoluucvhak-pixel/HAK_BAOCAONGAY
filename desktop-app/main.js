@@ -292,7 +292,7 @@ async function confirmCompanyChange(profile, canSplitNow) {
   }
   const choice = await dialog.showMessageBox(mainWindow || undefined, {
     type: 'warning', title: info.title, message: info.title, detail: info.message, noLink: true,
-    buttons: ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy'], defaultId: 0, cancelId: 2,
+    buttons: ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy (lần mở sau sẽ hỏi lại)'], defaultId: 0, cancelId: 2,
   });
   if (choice.response === 2) return { proceed: false };
   if (choice.response === 1) return { proceed: true };
@@ -330,6 +330,8 @@ async function importCompanyFile() {
     const next = readVerifiedProfile(pending.stdout);
     const decision = await confirmCompanyChange(next, false);
     if (!decision.proceed) return { ok: true, canceled: true };
+    // Ghi lời hẹn tách TRƯỚC khi đổi cấu hình: lỗi ghi thì chưa đổi gì.
+    if (decision.splitAfter) fs.writeFileSync(PENDING_SPLIT, JSON.stringify({ mst: assess(decision.oldConfig, next).oldMst, oldConfig: decision.oldConfig }), 'utf8');
     applyProfile(next);
     try {
       await runLicense('commit-change', [session]);
@@ -340,10 +342,9 @@ async function importCompanyFile() {
     }
     authorizedProfile = next;
     if (decision.splitAfter) {
-      fs.writeFileSync(PENDING_SPLIT, JSON.stringify({ mst: assess(decision.oldConfig, next).oldMst, oldConfig: decision.oldConfig }), 'utf8');
       dialog.showMessageBoxSync(mainWindow, { type: 'info', message: 'Đã đổi cấu hình công ty.', detail: 'Ứng dụng sẽ khởi động lại để tách dữ liệu cũ sang thư mục riêng.', buttons: ['Khởi động lại'] });
       app.relaunch();
-      app.exit(0);
+      app.quit();
       return { ok: true };
     }
     await mainWindow?.loadFile(REPORT_HTML);
@@ -408,7 +409,7 @@ async function authorizeInstalledApp() {
 }
 
 async function startApp() {
-  if (app.isPackaged) runPendingSplit();
+  if (app.isPackaged && !process.argv.includes('--hak-check-license')) runPendingSplit();
   const authorized = app.isPackaged ? await authorizeInstalledApp() : true;
   if (!authorized) {
     app.quit();

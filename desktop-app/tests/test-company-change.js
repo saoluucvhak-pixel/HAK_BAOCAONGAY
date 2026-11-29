@@ -15,6 +15,11 @@ assert.equal(assess(A, { ...A }).kind, 'same');
 assert.equal(assess(A, { ...A, TenCty: '  Công ty A  ', DiaChi: '1  Lê Lợi' }).kind, 'same', 'khác khoảng trắng không tính');
 assert.equal(assess(A, { ...A, MST: '0401-234 567' }).kind, 'same', 'MST khác dấu cách/gạch ngang là cùng MST');
 assert.equal(normalizeMst(' 0401.234.567-001 '), '0401234567001');
+assert.equal(normalizeMst('ab12'), 'AB12', 'không phân biệt hoa thường');
+const branch = assess(A, { ...A, MST: '0401234567-001' });
+assert.equal(branch.kind, 'details-changed', 'cùng 10 số đầu (chi nhánh) là cùng pháp nhân: chỉ báo thay đổi, không mời tách');
+assert.equal(branch.changes[0].field, 'MST');
+assert.equal(assess({ TenCty: 'Công ty A' }, { ...A, TenCty: 'Công ty B' }).kind, 'mst-changed', 'cũ chưa có MST nhưng tên công ty khác hẳn: cho tách');
 
 const other = assess(A, { ...A, TenCty: 'Công ty B', MST: '0309999999' });
 assert.equal(other.kind, 'mst-changed');

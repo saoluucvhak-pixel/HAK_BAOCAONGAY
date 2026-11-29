@@ -8,7 +8,9 @@ const FIELDS = [['TenCty', 'Tên công ty'], ['DiaChi', 'Địa chỉ'], ['SDT',
 const DATA_FOLDERS = ['Local Storage', 'IndexedDB'];
 
 const text = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
-const normalizeMst = (value) => String(value ?? '').replace(/[^0-9A-Za-z]/g, '');
+const normalizeMst = (value) => String(value ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+// MST doanh nghiệp là 10 số; mã chi nhánh là 3 số đứng sau (0123456789-001). Cùng 10 số đầu là cùng pháp nhân.
+const mstRoot = (key) => key.slice(0, 10);
 
 function assess(previous, next) {
   const old = previous && typeof previous === 'object' ? previous : {};
@@ -18,7 +20,11 @@ function assess(previous, next) {
     oldName: text(old.TenCty), newName: text(next?.TenCty),
   };
   const oldKey = normalizeMst(old.MST), newKey = normalizeMst(next?.MST);
-  if (oldKey !== newKey) { result.kind = oldKey ? 'mst-changed' : 'mst-added'; }
+  if (oldKey !== newKey) {
+    if (!oldKey) result.kind = result.oldName && result.newName && result.oldName.toLowerCase() !== result.newName.toLowerCase() ? 'mst-changed' : 'mst-added';
+    else if (!newKey || mstRoot(oldKey) !== mstRoot(newKey)) result.kind = 'mst-changed';
+    else result.changes.push({ field: 'MST', label: 'Mã số thuế', old: result.oldMst, new: result.newMst }); // cùng pháp nhân, khác mã chi nhánh
+  }
   for (const [field, label] of FIELDS) {
     if (text(old[field]) !== text(next?.[field])) result.changes.push({ field, label, old: text(old[field]), new: text(next?.[field]) });
   }
