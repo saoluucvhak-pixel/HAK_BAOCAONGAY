@@ -30,9 +30,33 @@ internal static class Program
             reopened.Disable("HAK", password);
             Ensure(!new AccountStore(path).Read().Enabled, "Valid disable must restore direct access");
 
+            // Quên mật khẩu: đặt lại bằng giấy phép giữ nguyên tên tài khoản, đổi mật khẩu, và ghi nhật ký.
+            const string newPassword = "New-Windows-QA-pass";
+            Reject<InvalidOperationException>(() => new AccountStore(path).ResetPassword(newPassword));
+            reopened.Enable("HAK", password);
+            Reject<ArgumentException>(() => reopened.ResetPassword("short"));
+            Reject<ArgumentException>(() => reopened.ResetPassword(new string('x', 129)));
+            Reject<UnauthorizedAccessException>(() => reopened.Verify("HAK", newPassword));
+            reopened.ResetPassword(newPassword);
+            var afterReset = new AccountStore(path);
+            Ensure(afterReset.Read().Enabled && afterReset.Read().Username == "HAK", "Reset must keep the account and its name");
+            afterReset.Verify("hak", newPassword);
+            Reject<UnauthorizedAccessException>(() => afterReset.Verify("HAK", password));
+            Ensure(!Encoding.UTF8.GetString(File.ReadAllBytes(path)).Contains(newPassword), "Plaintext new password on disk");
+            afterReset.Disable("HAK", newPassword);
+
+            string audit = Path.Combine(directory, "logs", "auth-audit.log");
+            AuditLog.Append(audit, "AUTH_RESET_BY_LICENSE", "HAK", "request=0123456789ab");
+            AuditLog.Append(audit, "AUTH_RESET_BY_LICENSE", "evil\r\nFAKE_EVENT user=x", "request=ba9876543210");
+            string[] lines = File.ReadAllLines(audit, Encoding.UTF8);
+            Ensure(lines.Length == 2, "One line per event, even with line breaks in the user name");
+            Ensure(lines[0].Contains("AUTH_RESET_BY_LICENSE") && lines[0].Contains("user=HAK") && lines[0].Contains("request=0123456789ab"), "Audit line content");
+            Ensure(!File.ReadAllText(audit).Contains(password) && !File.ReadAllText(audit).Contains(newPassword), "No password in the log");
+            Ensure(lines[1].StartsWith("20") && lines[1].Contains("Z AUTH_RESET_BY_LICENSE"), "UTC timestamp then event name");
+
             File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
             Reject<CryptographicException>(() => reopened.Read());
-            Console.WriteLine("PASS: setup mode, credentials, protected storage, authenticated disable and corrupted state.");
+            Console.WriteLine("PASS: setup mode, credentials, protected storage, authenticated disable, license password reset, audit log and corrupted state.");
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }

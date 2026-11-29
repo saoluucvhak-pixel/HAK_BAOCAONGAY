@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../licensing/AccountStore.cs" Link="AccountStore.cs" />
+    <Compile Include="../../licensing/AuditLog.cs" Link="AuditLog.cs" />
     <Reference Include="System.Security" />
     <Reference Include="System.Web.Extensions" />
   </ItemGroup>
