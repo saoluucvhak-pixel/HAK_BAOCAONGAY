@@ -17,6 +17,7 @@ internal static class Program
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HAK", "BaoCaoNgay", "license.haklic");
     private static readonly AccountStore Accounts = new AccountStore(
         Path.Combine(Path.GetDirectoryName(LicensePath), "account.hakaccount"));
+    private static readonly string AuditPath = Path.Combine(Path.GetDirectoryName(LicensePath), "auth-audit.log");
 
     [STAThread]
     private static int Main(string[] args)
@@ -33,7 +34,8 @@ internal static class Program
                 var mode = Accounts.Read();
                 if (mode == null) return AccountDialog.ChooseMode(Accounts) ? 0 : 1;
                 if (!mode.Enabled) return 0;
-                return AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập", Accounts.Verify) ? 0 : 1;
+                return AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập", Accounts.Verify,
+                    false, null, null, () => RecoverPassword(policy)) ? 0 : 1;
             }
             if (args.Length == 1 && args[0] == "account-mode")
             {
@@ -112,6 +114,34 @@ internal static class Program
                 if (Accounts.Read() == null) Accounts.InitializeDirect();
                 return 0;
             }
+            // QA CI only: password recovery by license, without dialogs.
+            if (policy.qa && args.Length == 3 && args[0] == "enable-account-qa")
+            {
+                Accounts.Enable(args[1], args[2]);
+                return 0;
+            }
+            if (policy.qa && args.Length == 3 && args[0] == "login-qa")
+            {
+                Accounts.Verify(args[1], args[2]);
+                return 0;
+            }
+            if (policy.qa && args.Length == 2 && args[0] == "prepare-reset-qa")
+            {
+                var session = LicenseProtocol.NewSession();
+                Directory.CreateDirectory(Path.GetDirectoryName(LicensePath));
+                File.WriteAllBytes(LicensePath + ".pending-reset-qa", Protect(Json.Serialize(session)));
+                File.WriteAllText(args[1], Json.Serialize(new { device = session.wire }), Utf8);
+                return 0;
+            }
+            if (policy.qa && args.Length == 4 && args[0] == "accept-reset-qa")
+            {
+                string pending = LicensePath + ".pending-reset-qa";
+                var session = Json.Deserialize<LicenseProtocol.Session>(Unprotect(ReadLimited(pending)));
+                File.Delete(pending); // a pending request is good for one attempt
+                VerifyRecovery(policy, session, Utf8.GetString(ReadLimited(args[2])), ReadLimited(args[1]));
+                ApplyReset(args[3], session);
+                return 0;
+            }
             Console.Error.WriteLine("Usage: HAK-License check | enroll | enroll-install | login | account-mode");
             return 2;
         }
@@ -124,6 +154,51 @@ internal static class Program
                     "Kích hoạt HAK", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
             return 1;
         }
+    }
+
+    /// <summary>Xác minh trả lời của HAK cho yêu cầu khôi phục: chữ ký HAK, đúng yêu cầu đang chờ, đúng máy, còn hạn. Không lưu giấy phép.</summary>
+    private static void VerifyRecovery(Policy policy, LicenseProtocol.Session session, string responseText, byte[] setupFile)
+    {
+        LicenseProtocol.VerifyResponse(Regex.Replace(responseText ?? "", @"\s+", ""), policy.publicKey, session);
+        Verify(setupFile, policy, session);
+    }
+
+    /// <summary>Ghi nhật ký TRƯỚC rồi mới đổi mật khẩu: không có lần đặt lại nào mà không có dòng AUTH_RESET_BY_LICENSE.</summary>
+    private static void ApplyReset(string newPassword, LicenseProtocol.Session session)
+    {
+        var state = Accounts.Read();
+        if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
+        AccountStore.CheckPassword(newPassword);
+        string request;
+        using (var sha = SHA256.Create())
+            request = BitConverter.ToString(sha.ComputeHash(Utf8.GetBytes(session.wire))).Replace("-", "").ToLowerInvariant().Substring(0, 12);
+        try { AuditLog.Append(AuditPath, "AUTH_RESET_BY_LICENSE", state.Username, "request=" + request); }
+        catch (Exception error) { throw new IOException("Không ghi được nhật ký nên chưa đổi mật khẩu. " + error.Message); }
+        Accounts.ResetPassword(newPassword);
+    }
+
+    /// <summary>Quên mật khẩu: tạo yêu cầu HAK4 mới, chờ HAK cấp mã HAKA4 và file .haksetup, rồi cho đặt mật khẩu mới.</summary>
+    private static bool RecoverPassword(Policy policy)
+    {
+        var state = Accounts.Read();
+        if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
+        var session = LicenseProtocol.NewSession();
+        var info = new ActivationDialog.Info
+        {
+            Application = "Báo cáo ngày HAK", LicenseCode = Product, MachineCode = MachineIdentity.Fingerprint.Value
+        };
+        var options = new ActivationDialog.Options
+        {
+            WindowTitle = "Khôi phục mật khẩu quản trị Báo cáo ngày HAK", Heading = "Quên mật khẩu quản trị",
+            Subtitle = "Gửi mã yêu cầu cho HAK. Có mã phản hồi và file thì làm tiếp để đặt mật khẩu mới."
+        };
+        bool approved = ActivationDialog.Run(info, session.wire,
+            () => { session = LicenseProtocol.NewSession(); return session.wire; },
+            text => LicenseProtocol.VerifyResponse(Regex.Replace(text, @"\s+", ""), policy.publicKey, session),
+            file => Verify(ReadLimited(file), policy, session), options);
+        if (!approved) return false;
+        return AccountDialog.Credentials("Đặt mật khẩu mới", "Đặt mật khẩu", (user, password) => ApplyReset(password, session),
+            true, null, state.Username);
     }
 
     private static void WriteAccountMode()

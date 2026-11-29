@@ -14,6 +14,13 @@ internal static class ActivationDialog
         public string MachineCode;
     }
 
+    internal sealed class Options
+    {
+        public string WindowTitle = "Kích hoạt và cấu hình Báo cáo ngày HAK";
+        public string Heading = "Kích hoạt giấy phép HAK";
+        public string Subtitle = "Chưa có giấy phép cho lần cài này. Làm theo 3 bước dưới đây để kích hoạt.";
+    }
+
     private static readonly Color Primary = Color.FromArgb(0x17, 0x5C, 0x9C);
     private static readonly Color PrimaryDisabled = Color.FromArgb(0x9D, 0xB8, 0xD0);
     private static readonly Color Ink = Color.FromArgb(0x10, 0x29, 0x40);
@@ -76,8 +83,10 @@ internal static class ActivationDialog
         return new Label { Text = text, Location = new Point(x, y), Size = new Size(width, height), Font = font, ForeColor = color, BackColor = Color.Transparent };
     }
 
-    internal static bool Run(Info info, string requestCode, Func<string> newRequest, Action<string> verifyResponse, Action<string> import)
+    internal static bool Run(Info info, string requestCode, Func<string> newRequest, Action<string> verifyResponse, Action<string> import,
+        Options options = null)
     {
+        options = options ?? new Options();
         Application.EnableVisualStyles();
         var heading = new Font("Segoe UI", 10.5F, FontStyle.Bold);
         var body = new Font("Segoe UI", 9.5F);
@@ -86,15 +95,15 @@ internal static class ActivationDialog
         int height = Math.Min(780, Screen.PrimaryScreen.WorkingArea.Height - 80);
         using (var dialog = new Form
         {
-            Text = "Kích hoạt và cấu hình Báo cáo ngày HAK", AutoScaleMode = AutoScaleMode.Dpi,
+            Text = options.WindowTitle, AutoScaleMode = AutoScaleMode.Dpi,
             ClientSize = new Size(680, height), StartPosition = FormStartPosition.CenterScreen,
             FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
             Font = body, BackColor = PageColor
         })
         using (var page = new Panel { Dock = DockStyle.Fill, AutoScroll = true, AutoScrollMinSize = new Size(0, 820), BackColor = PageColor })
         {
-            page.Controls.Add(MakeLabel("Kích hoạt giấy phép HAK", CardLeft, 16, CardWidth, 32, new Font("Segoe UI", 16F, FontStyle.Bold), Ink));
-            page.Controls.Add(MakeLabel("Chưa có giấy phép cho lần cài này. Làm theo 3 bước dưới đây để kích hoạt.", CardLeft, 52, CardWidth, 22, body, Muted));
+            page.Controls.Add(MakeLabel(options.Heading, CardLeft, 16, CardWidth, 32, new Font("Segoe UI", 16F, FontStyle.Bold), Ink));
+            page.Controls.Add(MakeLabel(options.Subtitle, CardLeft, 52, CardWidth, 22, body, Muted));
 
             var infoCard = MakeCard(88, 120);
             infoCard.Controls.Add(MakeLabel("Thông tin bản cài", Inner, 12, 300, 24, heading, Ink));

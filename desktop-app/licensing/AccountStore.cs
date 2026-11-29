@@ -60,14 +60,19 @@ internal sealed class AccountStore
         finally { Array.Clear(hash, 0, hash.Length); }
     }
 
+    internal static void CheckPassword(string password)
+    {
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 8 || password.Length > 128)
+            throw new ArgumentException("Nhập mật khẩu từ 8 đến 128 ký tự.");
+    }
+
     /// <summary>Đặt mật khẩu mới sau khi giấy phép HAK đã được xác minh. Giữ nguyên tên tài khoản và chế độ đăng nhập.</summary>
     internal void ResetPassword(string newPassword)
     {
         var state = Read();
         if (state == null || !state.Enabled)
             throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
-        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 8 || newPassword.Length > 128)
-            throw new ArgumentException("Nhập mật khẩu từ 8 đến 128 ký tự.");
+        CheckPassword(newPassword);
         var salt = new byte[16];
         using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(salt);
         var hash = Derive(newPassword, salt);

@@ -134,6 +134,9 @@ jobs:
           Write-Host "Published installer signature: $((Get-AuthenticodeSignature $env:HAK_QA_OLD).Status)"
           if ((Get-AuthenticodeSignature $env:HAK_QA_NEW).Status -ne 'Valid') { throw 'QA installer signature invalid.' }
           node app/tests/windows-installer-upgrade.mjs $env:HAK_QA_OLD $env:HAK_QA_NEW
+      - name: Verify password recovery by license
+        timeout-minutes: 4
+        run: node desktop-app/tests/test-password-recovery.mjs
       - name: Remove the QA signing certificate
         if: always()
         run: |
