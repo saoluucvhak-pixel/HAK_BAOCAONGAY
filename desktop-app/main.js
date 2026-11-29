@@ -7,6 +7,7 @@ app.commandLine.appendSwitch('lang', 'vi');
 const path = require('path');
 const fs = require('fs');
 const { validateUrl } = require('./app/source-validator.js');
+const { assess, describe, splitOldData } = require('./company-change');
 
 let mainWindow = null;
 let authorizedProfile = null;
@@ -273,6 +274,46 @@ function applyProfile(config) {
   if (!saved.ok) throw new Error(saved.error);
 }
 
+const PENDING_SPLIT = path.join(app.getPath('userData'), 'pending-split.json');
+
+function readSavedConfig() {
+  try { return JSON.parse(fs.readFileSync(CONFIG_JSON, 'utf8')); } catch { return null; }
+}
+
+/** So giấy phép với thông tin công ty cũ trên máy. Trả về { proceed, splitAfter, oldConfig } — proceed=false là người dùng hủy. */
+async function confirmCompanyChange(profile, canSplitNow) {
+  const oldConfig = readSavedConfig();
+  const result = assess(oldConfig, profile);
+  const info = describe(result);
+  if (!info) return { proceed: true };
+  if (result.kind !== 'mst-changed') {
+    await dialog.showMessageBox(mainWindow || undefined, { type: 'info', title: info.title, message: info.title, detail: info.message, buttons: ['Tiếp tục'], noLink: true });
+    return { proceed: true };
+  }
+  const choice = await dialog.showMessageBox(mainWindow || undefined, {
+    type: 'warning', title: info.title, message: info.title, detail: info.message, noLink: true,
+    buttons: ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy'], defaultId: 0, cancelId: 2,
+  });
+  if (choice.response === 2) return { proceed: false };
+  if (choice.response === 1) return { proceed: true };
+  if (!canSplitNow) return { proceed: true, splitAfter: true, oldConfig }; // cửa sổ đang mở: tách ở lần khởi động lại
+  const split = splitOldData(app.getPath('userData'), { mst: result.oldMst, config: oldConfig });
+  if (!split.ok) {
+    dialog.showErrorBox('Không tách được dữ liệu cũ', split.error);
+    return { proceed: false };
+  }
+  return { proceed: true };
+}
+
+/** Việc tách đã hẹn từ lần đổi cấu hình trước: làm ngay khi khởi động, trước khi mở cửa sổ. */
+function runPendingSplit() {
+  let pending;
+  try { pending = JSON.parse(fs.readFileSync(PENDING_SPLIT, 'utf8')); } catch { return; }
+  const split = splitOldData(app.getPath('userData'), { mst: String(pending.mst || ''), config: pending.oldConfig || null });
+  if (split.ok) fs.rmSync(PENDING_SPLIT, { force: true });
+  else dialog.showErrorBox('Không tách được dữ liệu cũ', split.error + '\nDữ liệu cũ vẫn còn nguyên và đang được dùng.');
+}
+
 let importingCompanyFile = false;
 async function importCompanyFile() {
   if (importingCompanyFile || !mainWindow) return { ok: false, error: 'Đang mở xác minh của HAK.' };
@@ -287,6 +328,8 @@ async function importCompanyFile() {
       throw error;
     }
     const next = readVerifiedProfile(pending.stdout);
+    const decision = await confirmCompanyChange(next, false);
+    if (!decision.proceed) return { ok: true, canceled: true };
     applyProfile(next);
     try {
       await runLicense('commit-change', [session]);
@@ -296,6 +339,13 @@ async function importCompanyFile() {
       throw error;
     }
     authorizedProfile = next;
+    if (decision.splitAfter) {
+      fs.writeFileSync(PENDING_SPLIT, JSON.stringify({ mst: assess(decision.oldConfig, next).oldMst, oldConfig: decision.oldConfig }), 'utf8');
+      dialog.showMessageBoxSync(mainWindow, { type: 'info', message: 'Đã đổi cấu hình công ty.', detail: 'Ứng dụng sẽ khởi động lại để tách dữ liệu cũ sang thư mục riêng.', buttons: ['Khởi động lại'] });
+      app.relaunch();
+      app.exit(0);
+      return { ok: true };
+    }
     await mainWindow?.loadFile(REPORT_HTML);
     return { ok: true };
   } catch (error) {
@@ -342,6 +392,8 @@ async function authorizeInstalledApp() {
         dialog.showErrorBox('Không thể đăng nhập', error.stderr?.trim() || error.message);
       return false;
     }
+    const decision = await confirmCompanyChange(profile, true);
+    if (!decision.proceed) return false;
     applyProfile(profile);
     authorizedProfile = profile;
     return true;
@@ -356,6 +408,7 @@ async function authorizeInstalledApp() {
 }
 
 async function startApp() {
+  if (app.isPackaged) runPendingSplit();
   const authorized = app.isPackaged ? await authorizeInstalledApp() : true;
   if (!authorized) {
     app.quit();
