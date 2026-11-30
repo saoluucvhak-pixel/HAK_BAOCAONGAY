@@ -45,7 +45,9 @@ try {
   assert.match(status, /Đã lập/, 'lập báo cáo được: ' + status);
   assert(await page.locator('#forestryPdf').isEnabled(), 'lập xong thì nút PDF mở');
   await page.waitForFunction(() => /Đã lập/.test(document.querySelector('#forestryStatus').textContent));
-  assert.match(await page.locator('#forestryHistory').textContent(), /\d{4}/, 'báo cáo vừa lập có trong lịch sử');
+  assert.match(await page.locator('#forestryHistory').textContent(), /Chưa có báo cáo đã tạo/, 'lập xong mà chưa bấm Lưu thì chưa vào lịch sử');
+  await page.locator('#forestrySave').click();
+  assert.match(await page.locator('#forestryHistory').textContent(), /\d{4}/, 'bấm Lưu thì báo cáo có trong lịch sử');
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#forestryPdf').click()]);
   assert.match(download.suggestedFilename(), /^BaoCaoKiemLam_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.pdf$/, 'tên file: ' + download.suggestedFilename());
   const content = await readFile(await download.path());

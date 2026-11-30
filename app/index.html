@@ -205,6 +205,7 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
             <button class="btn" type="button" id="forestryExport" disabled>Xuất Excel</button>
             <button class="btn" type="button" id="forestryWord" disabled>Xuất Word</button>
             <button class="btn" type="button" id="forestryPdf" disabled>Xuất PDF</button>
+            <button class="btn primary" type="button" id="forestrySave" disabled>Lưu báo cáo</button>
           </div>
           <div id="forestryFolderOptions" class="tools forestry-action-row" hidden>
             <button class="btn" type="button" id="forestryChooseFolder">Chọn thư mục lưu</button>
@@ -215,9 +216,10 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
         <div id="forestryResults"></div>
         <div class="panel forestryHistory">
           <h3>Báo cáo đã tạo</h3>
+          <p class="loanSourceNote">Chỉ báo cáo đã bấm "Lưu báo cáo" mới có ở đây và mới được dùng để lấy tồn cuối kỳ trước. Bấm "Lập lại" để nạp kỳ, mẫu và tồn đầu của báo cáo đó vào biểu mẫu và lập lại với dữ liệu mới nhất.</p>
           <div class="scrollWrap">
             <table class="dataTbl" aria-label="Báo cáo kiểm lâm đã tạo">
-              <thead><tr><th scope="col">Ngày lập</th><th scope="col">Kỳ báo cáo</th><th scope="col">Mẫu</th><th scope="col">Quy định</th><th scope="col">Tồn đầu (tấn)</th><th scope="col">Tồn cuối (tấn)</th></tr></thead>
+              <thead><tr><th scope="col">Ngày lập</th><th scope="col">Kỳ báo cáo</th><th scope="col">Mẫu</th><th scope="col">Quy định</th><th scope="col">Tồn đầu (tấn)</th><th scope="col">Tồn cuối (tấn)</th><th scope="col">Thao tác</th></tr></thead>
               <tbody id="forestryHistory"></tbody>
             </table>
           </div>

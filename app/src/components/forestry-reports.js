@@ -141,6 +141,7 @@ export function initForestryReports() {
   const excelButton = document.getElementById('forestryExport');
   const wordButton = document.getElementById('forestryWord');
   const pdfButton = document.getElementById('forestryPdf');
+  const saveButton = document.getElementById('forestrySave');
   const priorButton = document.getElementById('forestryUsePrior');
   const openingSource = document.getElementById('forestryOpeningSource');
   const historyTable = document.getElementById('forestryHistory');
@@ -231,18 +232,25 @@ export function initForestryReports() {
     const stored = storageService.get(historyKey, []);
     if (!Array.isArray(stored) || stored.length !== entries.length) {
       const notice = historyTable.insertRow().insertCell();
-      notice.colSpan = 6;
+      notice.colSpan = 7;
       notice.textContent = 'Có mục lịch sử lâm sản không hợp lệ đang được bỏ qua.';
     }
     if (!entries.length) {
       const empty = historyTable.insertRow().insertCell();
-      empty.colSpan = 6;
+      empty.colSpan = 7;
       empty.textContent = 'Chưa có báo cáo đã tạo.';
     }
     for (const entry of entries) {
       appendRow(historyTable, [displayVietnamDateTime(new Date(entry.createdAt)),
         dateLabel(entry.from) + ' – ' + dateLabel(entry.to), entry.selected.map(key => reportLabels[key]).join('; '),
         entry.regulationCode ?? '—', displayStock(entry.opening), Number.isFinite(entry.closing) ? displayStock(entry.closing) : '—'], 'td');
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'btn small';
+      again.textContent = 'Lập lại';
+      again.setAttribute('aria-label', 'Lập lại báo cáo kỳ ' + dateLabel(entry.from) + ' – ' + dateLabel(entry.to));
+      again.addEventListener('click', () => recreate(entry));
+      historyTable.rows[historyTable.rows.length - 1].insertCell().append(again);
     }
     refreshOpening();
   }
@@ -250,6 +258,43 @@ export function initForestryReports() {
     excelButton.disabled = exporting || !result;
     wordButton.disabled = exporting || !result;
     pdfButton.disabled = exporting || !result;
+    saveButton.disabled = exporting || !result || result.saved;
+  }
+
+  /** Đưa kỳ, mẫu và tồn đầu của một báo cáo đã lưu về biểu mẫu rồi lập lại (đọc lại dữ liệu mới nhất). */
+  function recreate(entry) {
+    const chosen = entry.selected.find(key => periodChoices[key]);
+    const [year, month] = entry.from.split('-').map(Number);
+    let restored = false;
+    // Báo cáo chỉ có Mẫu 04/14 không ghi loại kỳ: suy ra từ ngày (đúng 1 tháng, 1 quý, 6 tháng hoặc 1 năm), không khớp thì dùng kỳ tùy chọn.
+    for (const kind of [chosen, 'M', 'Q', '6T', 'Y']) {
+      if (!kind || kind === 'CUSTOM') continue;
+      const index = { M: month, Q: Math.ceil(month / 3), '6T': Math.ceil(month / 6), Y: 1 }[kind];
+      const expected = forestryPeriodRange(kind, year, index);
+      if (expected?.from === entry.from && expected?.to === entry.to) {
+        elements.periodType.value = kind;
+        elements.year.value = year;
+        renderPeriodChoices();
+        if (periodChoices[kind].options.length) elements.periodIndex.value = index;
+        restored = true;
+        break;
+      }
+    }
+    if (!restored) {
+      elements.periodType.value = 'CUSTOM';
+      renderPeriodChoices();
+      elements.customFrom.value = entry.from;
+      elements.customTo.value = entry.to;
+    }
+    refreshPeriod();
+    const wanted = new Set(entry.selected.flatMap(key => key === 'M04_14' ? ['M04', 'M14'] : [key]));
+    for (const box of form.querySelectorAll('input[name="reports"]')) {
+      box.checked = box.value === 'M29' ? [...wanted].some(key => periodChoices[key]) : wanted.has(box.value);
+    }
+    elements.opening.value = entry.opening;
+    manualOpening = true;
+    form.requestSubmit();
+    form.scrollIntoView({ block: 'start' });
   }
   renderHistory();
   priorButton.addEventListener('click', () => {
@@ -315,18 +360,29 @@ export function initForestryReports() {
       if (currentRevision !== revision) return;
       const reports = buildForestryReports({ ...data, calendar: [], settings: config.rows }, { from, to, opening, selected, commodityCode: CONFIG.MA_HS });
       showResults(output, reports);
-      result = { reports, from, to };
-      updateExportButtons();
       const entry = { createdAt: new Date().toISOString(), source, company: CONFIG.TEN_CONG_TY, intake: CONFIG.HOSOKEO, from, to, selected, opening, regulationCode: config.code, closing: closingStock(reports) };
-      const savedHistory = storageService.set(historyKey, [entry, ...readHistory()]);
-      renderHistory();
-      status.textContent = 'Đã lập ' + reports.length + ' bảng theo quy định ' + config.code + '.' +
-        (savedHistory ? '' : ' Không lưu được lịch sử trên trình duyệt này.');
+      result = { reports, from, to, entry, saved: false };
+      updateExportButtons();
+      status.textContent = 'Đã lập ' + reports.length + ' bảng theo quy định ' + config.code + '. Báo cáo chưa được lưu: bấm "Lưu báo cáo" để đưa vào danh sách Báo cáo đã tạo.';
     } catch (error) {
       if (currentRevision === revision) status.textContent = 'Lỗi lập báo cáo: ' + error.message;
     } finally {
       submitButton.disabled = false;
     }
+  });
+  saveButton.addEventListener('click', () => {
+    if (!result || result.saved) return;
+    const { entry } = result;
+    const sameReport = other => other.source === entry.source && other.company === entry.company && other.intake === entry.intake &&
+      other.from === entry.from && other.to === entry.to && [...other.selected].sort().join() === [...entry.selected].sort().join();
+    // Lập lại cùng kỳ và cùng mẫu thì bản lưu mới thay bản cũ, danh sách không bị trùng.
+    const saved = storageService.set(historyKey, [entry, ...readHistory().filter(other => !sameReport(other))]);
+    if (saved) result.saved = true;
+    renderHistory();
+    updateExportButtons();
+    status.textContent = saved
+      ? 'Đã lưu báo cáo kỳ ' + dateLabel(entry.from) + ' – ' + dateLabel(entry.to) + ' vào danh sách Báo cáo đã tạo.'
+      : 'Không lưu được báo cáo trên trình duyệt này.';
   });
   const desktop = window.api;
   const folderButton = document.getElementById('forestryChooseFolder');
