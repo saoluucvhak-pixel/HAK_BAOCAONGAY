@@ -64,6 +64,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm run release
 
+      - name: Verify Electron security fuses of the packaged app
+        working-directory: desktop-app
+        run: node scripts/verify-fuses.mjs release/win-unpacked
+
       - name: Verify the installer and record SHA-256
         run: ./desktop-app/scripts/audit-installer.ps1 -ReleaseDir ./desktop-app/release
 
