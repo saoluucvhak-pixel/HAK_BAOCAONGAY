@@ -45,6 +45,7 @@ jobs:
       - run: node desktop-app/tests/test-template-refresh.js
       - run: node desktop-app/tests/test-source-validator.js
       - run: node desktop-app/tests/test-forestry-export-folder.js
+      - run: node desktop-app/tests/test-company-change.js
       - run: node desktop-app/tests/test-backup-folder.js
 
   desktop-windows-tests:
@@ -57,6 +58,7 @@ jobs:
       - run: node desktop-app/tests/test-template-refresh.js
       - run: node desktop-app/tests/test-source-validator.js
       - run: node desktop-app/tests/test-forestry-export-folder.js
+      - run: node desktop-app/tests/test-company-change.js
       - run: node desktop-app/tests/test-backup-folder.js
       - name: Verify the local Windows account store
         run: |
