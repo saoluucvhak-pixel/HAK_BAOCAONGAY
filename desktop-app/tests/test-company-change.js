@@ -84,6 +84,18 @@ try {
   assert.equal(again.ok, true);
   assert.notEqual(again.folder, result.folder);
   assert.equal(fs.readFileSync(path.join(result.folder, 'Local Storage', 'leveldb', '000003.log'), 'utf8'), 'du lieu cong ty A', 'lần tách trước không bị đụng');
+  // Tiếp tục lần tách dở dang: cùng thư mục, không tạo thư mục thứ hai; thư mục ngoài Du-lieu-cu bị bỏ qua.
+  const resumeDir = path.join(ud, 'Du-lieu-cu', 'dang-do');
+  fs.mkdirSync(resumeDir, { recursive: true });
+  fs.mkdirSync(path.join(ud, 'IndexedDB'));
+  fs.writeFileSync(path.join(ud, 'IndexedDB', 'tiep'), 'phan con lai');
+  const resumed = splitOldData(ud, { mst: '0401234567', now: when, folder: resumeDir });
+  assert.equal(resumed.folder, resumeDir);
+  assert.equal(fs.readFileSync(path.join(resumeDir, 'IndexedDB', 'tiep'), 'utf8'), 'phan con lai');
+  fs.mkdirSync(path.join(ud, 'IndexedDB'));
+  const outside = splitOldData(ud, { mst: '0401234567', now: when, folder: path.join(tmp, 'ngoai') });
+  assert.notEqual(outside.folder, path.join(tmp, 'ngoai'), 'không dùng thư mục ngoài Du-lieu-cu');
+  assert.equal(path.dirname(outside.folder), path.join(ud, 'Du-lieu-cu'));
   // MST lạ không thể thoát khỏi thư mục Du-lieu-cu.
   fs.mkdirSync(path.join(ud, 'Local Storage'));
   const evil = splitOldData(ud, { mst: '..\\..\\x', now: when });

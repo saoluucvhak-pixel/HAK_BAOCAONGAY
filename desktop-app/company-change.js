@@ -58,13 +58,15 @@ function stampOf(now) {
 }
 
 /** Chuyển dữ liệu người dùng cũ sang Du-lieu-cu/<ngày-giờ>-<MST>. Không xóa gì, không đụng tài khoản đăng nhập. */
-function splitOldData(userDataDir, { mst = '', now = new Date(), config = null } = {}) {
+function splitOldData(userDataDir, { mst = '', now = new Date(), config = null, folder: resume = '' } = {}) {
   const present = DATA_FOLDERS.filter((name) => fs.existsSync(path.join(userDataDir, name)));
   if (!present.length) return { ok: true, moved: [], folder: '' };
   const root = path.join(userDataDir, 'Du-lieu-cu');
   const base = stampOf(now) + '-' + (String(mst).replace(/[^0-9A-Za-z]/g, '') || 'khong-MST');
   let folder = path.join(root, base);
-  for (let n = 2; fs.existsSync(folder); n++) folder = path.join(root, base + '-' + n);
+  // Tiếp tục một lần tách dở dang: dùng lại đúng thư mục đó (chỉ khi nằm trong Du-lieu-cu), không tạo thư mục thứ hai.
+  if (resume && path.dirname(path.resolve(resume)) === root && fs.existsSync(resume)) folder = path.resolve(resume);
+  else for (let n = 2; fs.existsSync(folder); n++) folder = path.join(root, base + '-' + n);
   const moved = [];
   try {
     fs.mkdirSync(folder, { recursive: true });

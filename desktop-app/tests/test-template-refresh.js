@@ -170,12 +170,26 @@ async function run() {
   await start();
   assert.equal(notices.length, 1);
   assert.equal(notices[0].type, 'warning');
+  assert.equal(notices[0].defaultId, 1, 'Enter nhầm phải chọn nút an toàn (Giữ), không phải Tách');
   assert.deepEqual(notices[0].buttons, ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy (lần mở sau sẽ hỏi lại)']);
   assert.equal(fs.existsSync(path.join(tmp, 'Local Storage')), false, 'dữ liệu cũ đã được tách');
   const archived = fs.readdirSync(path.join(tmp, 'Du-lieu-cu'));
   assert.equal(archived.length, 1);
   assert.equal(fs.readFileSync(path.join(tmp, 'Du-lieu-cu', archived[0], 'Local Storage', 'du-lieu'), 'utf8'), 'cong ty cu');
   assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, 'Du-lieu-cu', archived[0], 'company-config.json'), 'utf8')).MST, '0400000001');
+
+  // company-config.json hỏng: không coi là cài lần đầu, phải báo người dùng và ghi lại từ giấy phép.
+  fs.writeFileSync(config, '{hong');
+  notices.length = 0;
+  await start();
+  assert.equal(notices.length, 1);
+  assert.match(notices[0].detail, /bị hỏng/);
+  assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).TenCty, profile.TenCty, 'cấu hình được ghi lại từ giấy phép');
+
+  // Lời hẹn tách hỏng không được làm kẹt việc mở app và phải được bỏ đi.
+  fs.writeFileSync(path.join(tmp, 'pending-split.json'), '{hong');
+  await start();
+  assert.equal(fs.existsSync(path.join(tmp, 'pending-split.json')), false);
 
   const trusted = { sender: reportContents, senderFrame: { url: pathToFileURL(report).href } };
   const untrusted = { senderFrame: { url: 'https://untrusted.example/' } };

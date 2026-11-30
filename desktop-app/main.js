@@ -282,13 +282,24 @@ function showNotice(options) {
   Promise.resolve(dialog.showMessageBox(options)).catch(() => {}); // không gắn vào cửa sổ chính: không khóa thao tác
 }
 
+/** null = chưa có file (cài lần đầu); { _unreadable: true } = có file nhưng hỏng/không đọc được. */
 function readSavedConfig() {
-  try { return JSON.parse(fs.readFileSync(CONFIG_JSON, 'utf8')); } catch { return null; }
+  let text;
+  try { text = fs.readFileSync(CONFIG_JSON, 'utf8'); } catch (error) { return error.code === 'ENOENT' ? null : { _unreadable: true }; }
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : { _unreadable: true };
+  } catch { return { _unreadable: true }; }
 }
 
 /** So giấy phép với thông tin công ty cũ trên máy. Trả về { proceed, splitAfter, oldConfig } — proceed=false là người dùng hủy. */
 async function confirmCompanyChange(profile, canSplitNow) {
-  const oldConfig = readSavedConfig();
+  let oldConfig = readSavedConfig();
+  if (oldConfig && oldConfig._unreadable) {
+    showNotice({ type: 'warning', title: 'Không đọc được thông tin công ty cũ', message: 'Không đọc được thông tin công ty cũ',
+      detail: 'File thông tin công ty đã lưu trên máy bị hỏng nên không so sánh được với giấy phép. Ứng dụng sẽ ghi lại từ giấy phép hiện tại. Dữ liệu bạn đã nhập không bị đổi.', buttons: ['Đã hiểu'], noLink: true });
+    oldConfig = null;
+  }
   const result = assess(oldConfig, profile);
   const info = describe(result);
   if (!info) return { proceed: true };
@@ -299,7 +310,7 @@ async function confirmCompanyChange(profile, canSplitNow) {
   }
   const choice = await dialog.showMessageBox(mainWindow || undefined, {
     type: 'warning', title: info.title, message: info.title, detail: info.message, noLink: true,
-    buttons: ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy (lần mở sau sẽ hỏi lại)'], defaultId: 0, cancelId: 2,
+    buttons: ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy (lần mở sau sẽ hỏi lại)'], defaultId: 1, cancelId: 2, // mặc định là nút an toàn: Enter nhầm không tách dữ liệu
   });
   if (choice.response === 2) return { proceed: false };
   if (choice.response === 1) return { proceed: true };
@@ -314,11 +325,24 @@ async function confirmCompanyChange(profile, canSplitNow) {
 
 /** Việc tách đã hẹn từ lần đổi cấu hình trước: làm ngay khi khởi động, trước khi mở cửa sổ. */
 function runPendingSplit() {
-  let pending;
-  try { pending = JSON.parse(fs.readFileSync(PENDING_SPLIT, 'utf8')); } catch { return; }
-  const split = splitOldData(app.getPath('userData'), { mst: String(pending.mst || ''), config: pending.oldConfig || null });
-  if (split.ok) fs.rmSync(PENDING_SPLIT, { force: true });
-  else dialog.showErrorBox('Không tách được dữ liệu cũ', split.error + '\nDữ liệu cũ vẫn còn nguyên và đang được dùng.');
+  try {
+    let pending;
+    try { pending = JSON.parse(fs.readFileSync(PENDING_SPLIT, 'utf8')); } catch (error) {
+      if (error.code !== 'ENOENT') fs.rmSync(PENDING_SPLIT, { force: true }); // lời hẹn hỏng: bỏ, không để lặp mãi
+      return;
+    }
+    const split = splitOldData(app.getPath('userData'), {
+      mst: String(pending.mst || ''), config: pending.oldConfig || null, folder: typeof pending.folder === 'string' ? pending.folder : '',
+    });
+    if (split.ok) { fs.rmSync(PENDING_SPLIT, { force: true }); return; }
+    // Lỗi giữa chừng (ví dụ file đang bị khóa): nhớ thư mục đang dở để lần sau tách tiếp vào đúng chỗ đó.
+    if (split.folder) fs.writeFileSync(PENDING_SPLIT, JSON.stringify({ ...pending, folder: split.folder }), 'utf8');
+    dialog.showErrorBox('Không tách được dữ liệu cũ', split.error + (split.moved.length
+      ? '\nĐã chuyển một phần dữ liệu cũ sang "' + split.folder + '"; lần mở sau ứng dụng sẽ tách tiếp.'
+      : '\nDữ liệu cũ vẫn còn nguyên và đang được dùng.'));
+  } catch (error) {
+    try { dialog.showErrorBox('Không tách được dữ liệu cũ', error.message); } catch { /* không để lỗi này chặn mở app */ }
+  }
 }
 
 let importingCompanyFile = false;
@@ -326,6 +350,7 @@ async function importCompanyFile() {
   if (importingCompanyFile || !mainWindow) return { ok: false, error: 'Đang mở xác minh của HAK.' };
   importingCompanyFile = true;
   const session = randomBytes(16).toString('hex');
+  let wrotePending = false;
   try {
     let pending;
     try {
@@ -337,8 +362,8 @@ async function importCompanyFile() {
     const next = readVerifiedProfile(pending.stdout);
     const decision = await confirmCompanyChange(next, false);
     if (!decision.proceed) return { ok: true, canceled: true };
-    // Ghi lời hẹn tách TRƯỚC khi đổi cấu hình: lỗi ghi thì chưa đổi gì.
-    if (decision.splitAfter) fs.writeFileSync(PENDING_SPLIT, JSON.stringify({ mst: assess(decision.oldConfig, next).oldMst, oldConfig: decision.oldConfig }), 'utf8');
+    // Ghi lời hẹn tách TRƯỚC khi đổi cấu hình (lỗi ghi thì chưa đổi gì); mọi lỗi sau đó phải xóa lời hẹn.
+    if (decision.splitAfter) { wrotePending = true; fs.writeFileSync(PENDING_SPLIT, JSON.stringify({ mst: assess(decision.oldConfig, next).oldMst, oldConfig: decision.oldConfig }), 'utf8'); }
     applyProfile(next);
     try {
       await runLicense('commit-change', [session]);
@@ -348,6 +373,7 @@ async function importCompanyFile() {
       throw error;
     }
     authorizedProfile = next;
+    wrotePending = false; // đổi thành công: lời hẹn có hiệu lực ở lần khởi động tới
     if (decision.splitAfter) {
       dialog.showMessageBoxSync(mainWindow, { type: 'info', message: 'Đã đổi cấu hình công ty.', detail: 'Ứng dụng sẽ khởi động lại để tách dữ liệu cũ sang thư mục riêng.', buttons: ['Khởi động lại'] });
       app.relaunch();
@@ -357,12 +383,13 @@ async function importCompanyFile() {
     await mainWindow?.loadFile(REPORT_HTML);
     return { ok: true };
   } catch (error) {
+    if (wrotePending) { try { fs.rmSync(PENDING_SPLIT, { force: true }); } catch { /* bỏ qua */ } } // cấu hình không đổi thì không được tách
     const message = error.stderr?.trim() || error.message;
     dialog.showErrorBox('Không đổi được cấu hình công ty', message);
     return { ok: false, error: message };
   } finally {
-    await runLicense('discard-change', [session]).catch(() => {});
-    importingCompanyFile = false;
+    importingCompanyFile = false; // đặt trước: lỗi ở bước dọn dẹp không được làm kẹt menu
+    try { await runLicense('discard-change', [session]); } catch { /* runLicense có thể ném đồng bộ */ }
   }
 }
 
@@ -416,7 +443,7 @@ async function authorizeInstalledApp() {
 }
 
 async function startApp() {
-  if (app.isPackaged && !process.argv.includes('--hak-check-license')) runPendingSplit();
+  if (app.isPackaged && !process.argv.includes('--hak-check-license')) runPendingSplit(); // tự bắt mọi lỗi
   const authorized = app.isPackaged ? await authorizeInstalledApp() : true;
   if (!authorized) {
     app.quit();
