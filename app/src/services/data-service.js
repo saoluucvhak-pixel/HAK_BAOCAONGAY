@@ -110,6 +110,7 @@ function fmtStamp(d) {
  * @param {string} name @param {string} url @param {Array} offlineUsed
  */
 function loadSheet(name, url, offlineUsed) {
+  // .then(...).catch(...): CSV rỗng/thiếu tiêu đề (HTTP 200 nhưng nội dung hỏng) cũng rơi về bản offline như lỗi mạng.
   return fetchCSVText(url).then(function (text) {
     const parsed = parseCSV(text);
     // Một phản hồi HTTP 200 nhưng CSV rỗng không được ghi đè cache hợp lệ.
@@ -117,8 +118,10 @@ function loadSheet(name, url, offlineUsed) {
       throw new Error('CSV trống hoặc thiếu hàng tiêu đề — kiểm tra nguồn Google Sheets.');
     }
     if (url) saveSheetText(url, name, text);
-    return csvToObjects(parsed);
-  }, function (err) {
+    try { return csvToObjects(parsed); }
+    catch (parseError) { parseError.parseFailure = true; throw parseError; }
+  }).catch(function (err) {
+    if (err && err.parseFailure) throw err; // dữ liệu tải được nhưng không đọc được: báo lỗi thật, không giả làm mất mạng
     return loadSheetText(url).then(function (cached) {
       if (!cached) throw err;
       offlineUsed.push({ name: name, savedAt: cached.savedAt, reason: err.message });

@@ -32,6 +32,7 @@ async function newApp({ init } = {}) {
   await page.route('https://docs.google.com/**', (route) => {
     const k = which(route.request().url());
     if (state.net === 'offline' || (state.net === 'hk-down' && k === 'HK')) return route.abort('internetdisconnected');
+    if (state.net === 'empty') return route.fulfill({ status: 200, contentType: 'text/csv', body: '' }); // HTTP 200 nhưng nội dung rỗng
     return route.fulfill({ status: 200, contentType: 'text/csv', body: state.data[k] });
   });
   return { context, page, state };
@@ -89,6 +90,16 @@ const idbCount = (p) => p.evaluate(() => new Promise((res) => { const r = indexe
   await page.goto('file://' + DIST); await waitLoaded(page);
   const s = await status(page);
   check('Chưa có bản lưu + mất mạng: báo lỗi kết nối như trước (không hiện dữ liệu rỗng giả)', s.dot === 'dot err' && /kiểm tra kết nối Internet/.test(s.text), s.text.slice(0, 90));
+  await context.close();
+}
+// ---- F2: Google trả HTTP 200 nhưng CSV rỗng → dùng bản lưu offline như khi mất mạng (không báo lỗi trống khi đã có bản lưu)
+{
+  const { context, page, state } = await newApp();
+  await page.goto('file://' + DIST); await waitLoaded(page); await page.waitForTimeout(500);
+  state.net = 'empty';
+  await page.reload(); await waitLoaded(page);
+  const s = await status(page);
+  check('CSV rỗng (HTTP 200) + đã có bản lưu: dùng bản offline, báo rõ', /Đã tải 40 phiếu cân/.test(s.text) && s.dot === 'dot warn' && /OFFLINE/.test(s.text), s.text.slice(0, 100));
   await context.close();
 }
 // ---- G: trình duyệt không có IndexedDB → online vẫn chạy y như cũ

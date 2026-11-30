@@ -112,7 +112,7 @@ try {
   const [pdf] = await Promise.all([
     page.waitForEvent('download'), page.click('[data-tools="nhapkeo"] [data-act="pdf"]')
   ]);
-  const pdfText = execFileSync('pdftotext', [await pdf.path(), '-'], { encoding: 'utf8' });
+  const pdfText = execFileSync('pdftotext', [await pdf.path(), '-'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   assert.match(pdfText, /\(1\.234,50\)/);
   assert.match(pdfText, /1\.234,567/);
   await page.locator('.toast-success').filter({ hasText: 'Đã tạo file' }).last().waitFor();

@@ -83,4 +83,5 @@ export function fmtKL(n) {
 }
 
 /** Làm tròn xuống hàng nghìn gần nhất (dùng cho tính tiền hỗ trợ/hoa hồng). @param {number} x */
-export function roundDown3(x) { return Math.floor(x / 1000) * 1000; }
+// +1e-9: sai số số thực của phép nhân (vd 4999999.999999999 thay vì 5000000) không được làm mất 1.000đ.
+export function roundDown3(x) { return Math.floor(x / 1000 + 1e-9) * 1000; }
