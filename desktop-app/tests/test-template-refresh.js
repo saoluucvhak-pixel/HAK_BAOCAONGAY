@@ -15,6 +15,7 @@ const main = path.join(appDir, 'main.js');
 fs.mkdirSync(path.dirname(template), { recursive: true });
 fs.copyFileSync(path.join(__dirname, '..', 'main.js'), main);
 fs.copyFileSync(path.join(__dirname, '..', 'forestry-export.js'), path.join(appDir, 'forestry-export.js'));
+fs.copyFileSync(path.join(__dirname, '..', 'company-change.js'), path.join(appDir, 'company-change.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir, 'backup-folder.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
@@ -68,7 +69,10 @@ const electron = {
     this.on = () => {};
   }, { getAllWindows: () => [] }),
   Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({}) },
-  dialog: { showErrorBox: (_title, message) => { showError = message; } },
+  dialog: {
+    showErrorBox: (_title, message) => { showError = message; },
+    showMessageBox: async (...args) => { notices.push(args[args.length - 1]); return { response: 0 }; },
+  },
   shell: { openExternal(url) { external.push(url); return Promise.resolve(); } },
   ipcMain: { handle: (name, fn) => { handlers[name] = fn; } }
 };
@@ -120,6 +124,8 @@ Module._load = function (name) {
   return originalLoad.apply(this, arguments);
 };
 
+const notices = [];
+
 async function start() {
   delete require.cache[require.resolve(main)];
   require(main);
@@ -149,9 +155,41 @@ async function run() {
   fs.writeFileSync(config, JSON.stringify({ TenCty: 'Tên tự sửa' }));
   fs.writeFileSync(report, '<html>Tên tự sửa</html>');
   fs.writeFileSync(template, html.replace('</body>', '<!--NEW-TEMPLATE--></body>'));
+  notices.length = 0;
   await start();
+  assert.equal(notices.length, 1, 'thông tin công ty đổi: phải báo người dùng một lần');
+  assert.match(notices[0].detail, /Tên công ty: Tên tự sửa → /);
   assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).TenCty, profile.TenCty);
   assert(fs.readFileSync(report, 'utf8').includes('NEW-TEMPLATE'));
+
+  // Giấy phép của công ty khác (MST khác): hỏi, chọn "Tách" thì dữ liệu cũ sang Du-lieu-cu, không xóa.
+  fs.writeFileSync(config, JSON.stringify({ TenCty: 'Công ty Cũ', MST: '0400000001' }));
+  fs.mkdirSync(path.join(tmp, 'Local Storage'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'cong ty cu');
+  notices.length = 0;
+  await start();
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].type, 'warning');
+  assert.equal(notices[0].defaultId, 1, 'Enter nhầm phải chọn nút an toàn (Giữ), không phải Tách');
+  assert.deepEqual(notices[0].buttons, ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy (lần mở sau sẽ hỏi lại)']);
+  assert.equal(fs.existsSync(path.join(tmp, 'Local Storage')), false, 'dữ liệu cũ đã được tách');
+  const archived = fs.readdirSync(path.join(tmp, 'Du-lieu-cu'));
+  assert.equal(archived.length, 1);
+  assert.equal(fs.readFileSync(path.join(tmp, 'Du-lieu-cu', archived[0], 'Local Storage', 'du-lieu'), 'utf8'), 'cong ty cu');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, 'Du-lieu-cu', archived[0], 'company-config.json'), 'utf8')).MST, '0400000001');
+
+  // company-config.json hỏng: không coi là cài lần đầu, phải báo người dùng và ghi lại từ giấy phép.
+  fs.writeFileSync(config, '{hong');
+  notices.length = 0;
+  await start();
+  assert.equal(notices.length, 1);
+  assert.match(notices[0].detail, /bị hỏng/);
+  assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).TenCty, profile.TenCty, 'cấu hình được ghi lại từ giấy phép');
+
+  // Lời hẹn tách hỏng không được làm kẹt việc mở app và phải được bỏ đi.
+  fs.writeFileSync(path.join(tmp, 'pending-split.json'), '{hong');
+  await start();
+  assert.equal(fs.existsSync(path.join(tmp, 'pending-split.json')), false);
 
   const trusted = { sender: reportContents, senderFrame: { url: pathToFileURL(report).href } };
   const untrusted = { senderFrame: { url: 'https://untrusted.example/' } };
