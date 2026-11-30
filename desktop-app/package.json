@@ -27,6 +27,7 @@
       "forestry-export.js",
       "company-change.js",
       "backup-folder.js",
+      "workspaces.js",
       "preload.js",
       "app/**/*"
     ],

@@ -7,6 +7,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hak-managed-report-'));
+process.env.LOCALAPPDATA = tmp; // sổ danh mục công ty và giấy phép thử nằm trong thư mục tạm, không đụng máy thật
+fs.mkdirSync(path.join(tmp, 'HAK', 'BaoCaoNgay'), { recursive: true });
 const appDir = path.join(tmp, 'appdir');
 const template = path.join(appDir, 'app', 'index.html');
 const report = path.join(tmp, 'report.html');
@@ -17,6 +19,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'main.js'), main);
 fs.copyFileSync(path.join(__dirname, '..', 'forestry-export.js'), path.join(appDir, 'forestry-export.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'company-change.js'), path.join(appDir, 'company-change.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir, 'backup-folder.js'));
+fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);
@@ -49,13 +52,15 @@ let navigation;
 let openWindow;
 let external = [];
 let quits = 0;
+let newWorkspaceAnswer = null;
+const relaunched = [];
 const handlers = {};
 const switches = {};
 const electron = {
   app: {
     isPackaged: true, requestSingleInstanceLock: () => true, getPath: () => tmp,
     whenReady: () => ({ then: (callback) => { ready = callback; } }),
-    on() {}, quit() { quits++; },
+    on() {}, quit() { quits++; }, relaunch(options) { relaunched.push(options); },
     commandLine: { appendSwitch: (key, value) => { switches[key] = value; } }
   },
   BrowserWindow: Object.assign(function () {
@@ -99,6 +104,10 @@ Module._load = function (name) {
         case 'configure-account':
           accountMode = id === 'enable' ? 'account' : 'direct';
           callback(null, { stdout: accountMode });
+          return;
+        case 'new-workspace':
+          if (newWorkspaceAnswer === null) callback(Object.assign(new Error('Canceled'), { code: 1 }));
+          else callback(null, { stdout: Buffer.from(newWorkspaceAnswer).toString('base64') });
           return;
         case 'enroll-change':
           if (pending) callback(null, { stdout: encode(pending) });
@@ -162,21 +171,48 @@ async function run() {
   assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).TenCty, profile.TenCty);
   assert(fs.readFileSync(report, 'utf8').includes('NEW-TEMPLATE'));
 
-  // Giấy phép của công ty khác (MST khác): hỏi, chọn "Tách" thì dữ liệu cũ sang Du-lieu-cu, không xóa.
+  // Giấy phép của công ty khác (MST khác): hiện màn "Tạo dữ liệu công ty mới" (trợ giúp C#), không còn hộp thoại tách dữ liệu.
+  const registryFile = path.join(tmp, 'HAK', 'BaoCaoNgay', 'workspaces.json');
+  const licenseFile = path.join(tmp, 'HAK', 'BaoCaoNgay', 'license.haklic');
   fs.writeFileSync(config, JSON.stringify({ TenCty: 'Công ty Cũ', MST: '0400000001' }));
   fs.mkdirSync(path.join(tmp, 'Local Storage'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'cong ty cu');
-  notices.length = 0;
+  fs.writeFileSync(licenseFile, 'GIAY-PHEP-CONG-TY-MOI');
+
+  // a) "Dùng dữ liệu hiện tại": mở bình thường, không di chuyển gì.
+  newWorkspaceAnswer = 'KEEP';
+  notices.length = 0; commands.length = 0;
   await start();
-  assert.equal(notices.length, 1);
-  assert.equal(notices[0].type, 'warning');
-  assert.equal(notices[0].defaultId, 1, 'Enter nhầm phải chọn nút an toàn (Giữ), không phải Tách');
-  assert.deepEqual(notices[0].buttons, ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy (lần mở sau sẽ hỏi lại)']);
-  assert.equal(fs.existsSync(path.join(tmp, 'Local Storage')), false, 'dữ liệu cũ đã được tách');
-  const archived = fs.readdirSync(path.join(tmp, 'Du-lieu-cu'));
-  assert.equal(archived.length, 1);
-  assert.equal(fs.readFileSync(path.join(tmp, 'Du-lieu-cu', archived[0], 'Local Storage', 'du-lieu'), 'utf8'), 'cong ty cu');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, 'Du-lieu-cu', archived[0], 'company-config.json'), 'utf8')).MST, '0400000001');
+  assert.deepEqual(loaded, [report]);
+  assert.equal(notices.length, 0);
+  assert.equal(commands.find((step) => step.command === 'new-workspace').command, 'new-workspace');
+  assert.equal(fs.readFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'utf8'), 'cong ty cu', 'dữ liệu cũ nằm nguyên chỗ');
+  assert.equal(fs.existsSync(path.join(tmp, 'Du-lieu-cu')), false);
+
+  // b) Hủy: không mở app, không đổi gì.
+  fs.writeFileSync(config, JSON.stringify({ TenCty: 'Công ty Cũ', MST: '0400000001' }));
+  newWorkspaceAnswer = null;
+  const quitsBefore = quits;
+  await start();
+  assert.deepEqual(loaded, []);
+  assert.equal(quits, quitsBefore + 1);
+
+  // c) Tạo dữ liệu mới ở thư mục chọn: giấy phép chuyển sang thư mục mới, công ty cũ vẫn trong danh mục, app mở lại vào công ty mới.
+  const created = path.join(tmp, 'Du-lieu-moi');
+  newWorkspaceAnswer = created;
+  relaunched.length = 0;
+  await start();
+  assert.deepEqual(loaded, [], 'chưa mở báo cáo: app khởi động lại vào công ty mới');
+  assert.equal(fs.readFileSync(path.join(created, 'license.haklic'), 'utf8'), 'GIAY-PHEP-CONG-TY-MOI');
+  assert.equal(fs.existsSync(licenseFile), false, 'giấy phép công ty mới được gỡ khỏi chỗ của công ty cũ');
+  assert.equal(fs.readFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'utf8'), 'cong ty cu', 'dữ liệu công ty cũ không bị đụng');
+  const registry = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
+  assert.equal(registry.items.length, 2);
+  assert.deepEqual(registry.items.map((item) => item.name), ['Công ty Cũ', profile.TenCty]);
+  assert.equal(registry.lastId, registry.items[1].id);
+  assert.equal(relaunched[0].args.at(-1), '--hak-workspace=' + registry.items[1].id);
+  fs.rmSync(registryFile); // các bước sau chạy như máy chỉ có một công ty
+  fs.rmSync(created, { recursive: true });
 
   // company-config.json hỏng: không coi là cài lần đầu, phải báo người dùng và ghi lại từ giấy phép.
   fs.writeFileSync(config, '{hong');

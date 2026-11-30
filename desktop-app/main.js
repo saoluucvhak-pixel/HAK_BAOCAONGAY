@@ -33,6 +33,73 @@ function isTrustedAppUrl(value) {
   } catch (e) { return false; }
 }
 
+// ---- Không gian dữ liệu theo công ty: phải chọn xong TRƯỚC khi tính mọi đường dẫn trong userData. ----
+const { createWorkspaces } = require('./workspaces');
+const checkLicenseOnly = process.argv.includes('--hak-check-license');
+const workspaceRoot = path.join(process.env.LOCALAPPDATA || app.getPath('appData'), 'HAK', 'BaoCaoNgay');
+const workspaces = createWorkspaces({
+  rootDir: workspaceRoot, defaultDataDir: app.getPath('userData'), documentsDir: app.getPath('documents'),
+});
+const WORKSPACE_ARG = '--hak-workspace=';
+const NEW_WORKSPACE_ARG = '--hak-new-workspace';
+let startWithNewWorkspace = false;
+
+/** Kiểm tra trình trợ giúp đúng bản đóng gói (băm SHA-256) rồi trả đường dẫn. Khai báo hàm để dùng được trước các hằng bên dưới. */
+function verifiedHelper() {
+  const { createHash } = require('node:crypto');
+  const reference = path.join(__dirname, 'app', 'license-verifier.json');
+  const helper = path.join(process.resourcesPath, 'HAK-License-runtime.exe');
+  const { sha256, cryptoSha256 } = JSON.parse(fs.readFileSync(reference, 'utf8'));
+  const cryptoLibrary = path.join(process.resourcesPath, 'BouncyCastle.Cryptography.dll');
+  for (const [file, digest] of [[helper, sha256], [cryptoLibrary, cryptoSha256]]) {
+    if (createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== digest) {
+      throw new Error('Công cụ xác minh giấy phép không khớp với bản đóng gói.');
+    }
+  }
+  return helper;
+}
+const workspaceEnv = (workspace) => ({ ...process.env, HAK_WORKSPACE_DIR: workspace.licenseDir });
+const b64Text = (stdout) => Buffer.from(String(stdout).trim(), 'base64').toString('utf8');
+
+function hostWorkspace(items, lastId) {
+  return items.find((item) => item.id === lastId && !item.missing) || items.find((item) => !item.missing) || items[0];
+}
+
+/** Chọn không gian dữ liệu của lần mở này. null = người dùng thoát. */
+function pickWorkspaceSync() {
+  const { items, lastId } = workspaces.list();
+  if (process.argv.includes(NEW_WORKSPACE_ARG)) { startWithNewWorkspace = true; return hostWorkspace(items, lastId); }
+  const wanted = (process.argv.find((arg) => arg.startsWith(WORKSPACE_ARG)) || '').slice(WORKSPACE_ARG.length);
+  const requested = wanted && items.find((item) => item.id === wanted && !item.missing);
+  if (requested) return requested;
+  if (items.length === 1 && !items[0].missing) return items[0];
+  const host = hostWorkspace(items, lastId);
+  const input = path.join(fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-ws-')), 'choose.json');
+  try {
+    fs.writeFileSync(input, JSON.stringify({ items, lastId }), 'utf8');
+    const stdout = require('node:child_process').execFileSync(verifiedHelper(), ['choose-workspace', input],
+      { env: workspaceEnv(host), encoding: 'utf8', windowsHide: false });
+    const choice = b64Text(stdout);
+    if (choice === 'NEW') { startWithNewWorkspace = true; return host; }
+    return items.find((item) => item.id === choice && !item.missing) || null;
+  } catch (error) {
+    if (error.status === 1) return null; // người dùng bấm Thoát
+    dialog.showErrorBox('Không mở được màn hình chọn công ty', String(error.stderr || error.message));
+    return null;
+  } finally { fs.rmSync(path.dirname(input), { recursive: true, force: true }); }
+}
+
+let activeWorkspace = { id: 'default', name: '', mst: '', dataDir: app.getPath('userData'), licenseDir: workspaceRoot };
+if (app.isPackaged && !checkLicenseOnly) {
+  activeWorkspace = pickWorkspaceSync();
+  if (!activeWorkspace) app.exit(0);
+}
+if (activeWorkspace && path.resolve(activeWorkspace.dataDir) !== path.resolve(app.getPath('userData'))) {
+  fs.mkdirSync(activeWorkspace.dataDir, { recursive: true });
+  app.setPath('userData', activeWorkspace.dataDir);
+  app.setPath('sessionData', activeWorkspace.dataDir);
+}
+
 const TEMPLATE_HTML = path.join(__dirname, 'app', 'index.html');
 const CONFIG_JSON = path.join(app.getPath('userData'), 'company-config.json');
 const REPORT_HTML = path.join(app.getPath('userData'), 'report.html');
@@ -218,6 +285,7 @@ function buildMenu() {
         { type: 'separator' },
         ...(!app.isPackaged ? [{ label: 'Công cụ hỗ trợ (DevTools)', accelerator: 'CmdOrCtrl+Shift+I', click: () => mainWindow && mainWindow.webContents.toggleDevTools() }] : []),
         ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: importCompanyFile }] : []),
+        ...(app.isPackaged ? [{ label: 'Chọn công ty khác…', click: () => relaunchInto('') }] : []),
         { role: 'quit', label: 'Thoát' }
       ]
     },
@@ -242,24 +310,16 @@ function buildMenu() {
 }
 
 const { execFile } = require('node:child_process');
-const { createHash, randomBytes } = require('node:crypto');
+const { randomBytes } = require('node:crypto');
 const { promisify } = require('node:util');
 const execLicense = promisify(execFile);
 
-function runLicense(command, args = []) {
-  const reference = path.join(__dirname, 'app', 'license-verifier.json');
-  const helper = path.join(process.resourcesPath, 'HAK-License-runtime.exe');
-  const { sha256, cryptoSha256 } = JSON.parse(fs.readFileSync(reference, 'utf8'));
-  const cryptoLibrary = path.join(process.resourcesPath, 'BouncyCastle.Cryptography.dll');
-  for (const [file, digest] of [[helper, sha256], [cryptoLibrary, cryptoSha256]]) {
-    if (createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== digest) {
-      throw new Error('Công cụ xác minh giấy phép không khớp với bản đóng gói.');
-    }
-  }
+function runLicense(command, args = [], workspace = activeWorkspace) {
+  const helper = verifiedHelper();
   // Node's windowsHide also starts the child's first window hidden (SW_HIDE), so the
   // interactive WinForms dialogs must not use it or they wait invisibly for input.
-  const interactive = /^(enroll|login$|configure-account$)/.test(command);
-  return execLicense(helper, [command, ...args], { windowsHide: !interactive, timeout: interactive ? 0 : 45000 });
+  const interactive = /^(enroll|login$|configure-account$|choose-workspace$|new-workspace$)/.test(command);
+  return execLicense(helper, [command, ...args], { windowsHide: !interactive, timeout: interactive ? 0 : 45000, env: workspaceEnv(workspace) });
 }
 
 function readVerifiedProfile(stdout) {
@@ -292,8 +352,31 @@ function readSavedConfig() {
   } catch { return { _unreadable: true }; }
 }
 
-/** So giấy phép với thông tin công ty cũ trên máy. Trả về { proceed, splitAfter, oldConfig } — proceed=false là người dùng hủy. */
-async function confirmCompanyChange(profile, canSplitNow) {
+/** Hỏi người dùng bằng màn "Tạo dữ liệu công ty mới". Trả về thư mục đã chọn, 'KEEP' (dùng dữ liệu hiện tại) hoặc null (hủy). */
+async function askNewWorkspace(profile, result, allowKeep) {
+  const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-nw-'));
+  const input = path.join(dir, 'new.json');
+  try {
+    fs.writeFileSync(input, JSON.stringify({
+      name: profile.TenCty || '', mst: profile.MST || '', address: profile.DiaChi || '',
+      suggested: workspaces.suggestFolder(profile.TenCty, profile.MST), allowKeep: !!allowKeep,
+      current: result ? { name: result.oldName || '', mst: result.oldMst || '' } : null,
+    }), 'utf8');
+    // Lặp tới khi thư mục hợp lệ hoặc người dùng hủy: màn hình trả về đường dẫn, kiểm tra lại ở đây.
+    for (;;) {
+      let answer;
+      try { answer = b64Text((await runLicense('new-workspace', [input])).stdout); }
+      catch (error) { if (error.code === 1 && !error.stderr?.trim()) return null; throw error; }
+      if (answer === 'KEEP' && allowKeep) return 'KEEP';
+      const checked = workspaces.checkFolder(answer);
+      if (checked.ok) return checked.folder;
+      await dialog.showMessageBox(mainWindow || undefined, { type: 'warning', title: 'Thư mục chưa dùng được', message: checked.error, buttons: ['Chọn lại'], noLink: true });
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+/** So giấy phép với thông tin công ty cũ trên máy. Trả về { proceed, newFolder } — proceed=false là người dùng hủy; newFolder = tạo không gian dữ liệu mới ở đó. */
+async function confirmCompanyChange(profile) {
   let oldConfig = readSavedConfig();
   if (oldConfig && oldConfig._unreadable) {
     showNotice({ type: 'warning', title: 'Không đọc được thông tin công ty cũ', message: 'Không đọc được thông tin công ty cũ',
@@ -308,19 +391,33 @@ async function confirmCompanyChange(profile, canSplitNow) {
     showNotice({ type: 'info', title: info.title, message: info.title, detail: info.message, buttons: ['Đã hiểu'], noLink: true });
     return { proceed: true };
   }
-  const choice = await dialog.showMessageBox(mainWindow || undefined, {
-    type: 'warning', title: info.title, message: info.title, detail: info.message, noLink: true,
-    buttons: ['Tách dữ liệu cũ và tiếp tục', 'Giữ dữ liệu cũ và tiếp tục', 'Hủy (lần mở sau sẽ hỏi lại)'], defaultId: 1, cancelId: 2, // mặc định là nút an toàn: Enter nhầm không tách dữ liệu
-  });
-  if (choice.response === 2) return { proceed: false };
-  if (choice.response === 1) return { proceed: true };
-  if (!canSplitNow) return { proceed: true, splitAfter: true, oldConfig }; // cửa sổ đang mở: tách ở lần khởi động lại
-  const split = splitOldData(app.getPath('userData'), { mst: result.oldMst, config: oldConfig });
-  if (!split.ok) {
-    dialog.showErrorBox('Không tách được dữ liệu cũ', split.error);
-    return { proceed: false };
+  const answer = await askNewWorkspace(profile, result, true);
+  if (answer === null) return { proceed: false };
+  if (answer === 'KEEP') return { proceed: true };
+  return { proceed: true, newFolder: answer, oldConfig };
+}
+
+function relaunchInto(id) {
+  const keep = process.argv.slice(1).filter((arg) => !arg.startsWith(WORKSPACE_ARG) && arg !== NEW_WORKSPACE_ARG);
+  app.relaunch({ args: id ? keep.concat(WORKSPACE_ARG + id) : keep });
+  app.quit();
+}
+
+/** Tạo không gian dữ liệu cho công ty mới từ giấy phép đã xác minh, kiểm lại ở đó rồi mở lại app vào đó. */
+async function createWorkspaceFor(profile, folder, licenseFile, oldConfig) {
+  // Không gian đang dùng phải có trong danh mục trước, để công ty cũ không biến mất khỏi màn chọn.
+  workspaces.remember(activeWorkspace, oldConfig && !oldConfig._unreadable ? oldConfig : undefined);
+  const made = workspaces.create({ folder, licenseFile, company: profile });
+  if (!made.ok) throw new Error(made.error);
+  try {
+    const checked = readVerifiedProfile((await runLicense('check', [], made.entry)).stdout);
+    if (checked.TenCty !== profile.TenCty) throw new Error('Giấy phép trong thư mục mới không khớp.');
+  } catch (error) {
+    fs.rmSync(path.join(folder, 'license.haklic'), { force: true });
+    throw error;
   }
-  return { proceed: true };
+  workspaces.setLast(made.entry.id);
+  return made.entry;
 }
 
 /** Việc tách đã hẹn từ lần đổi cấu hình trước: làm ngay khi khởi động, trước khi mở cửa sổ. */
@@ -350,7 +447,6 @@ async function importCompanyFile() {
   if (importingCompanyFile || !mainWindow) return { ok: false, error: 'Đang mở xác minh của HAK.' };
   importingCompanyFile = true;
   const session = randomBytes(16).toString('hex');
-  let wrotePending = false;
   try {
     let pending;
     try {
@@ -360,10 +456,14 @@ async function importCompanyFile() {
       throw error;
     }
     const next = readVerifiedProfile(pending.stdout);
-    const decision = await confirmCompanyChange(next, false);
+    const decision = await confirmCompanyChange(next);
     if (!decision.proceed) return { ok: true, canceled: true };
-    // Ghi lời hẹn tách TRƯỚC khi đổi cấu hình (lỗi ghi thì chưa đổi gì); mọi lỗi sau đó phải xóa lời hẹn.
-    if (decision.splitAfter) { wrotePending = true; fs.writeFileSync(PENDING_SPLIT, JSON.stringify({ mst: assess(decision.oldConfig, next).oldMst, oldConfig: decision.oldConfig }), 'utf8'); }
+    if (decision.newFolder) {
+      await createWorkspaceFor(next, decision.newFolder, path.join(activeWorkspace.licenseDir, 'license.haklic.pending-' + session), decision.oldConfig);
+      dialog.showMessageBoxSync(mainWindow, { type: 'info', message: 'Đã tạo dữ liệu cho ' + next.TenCty + '.', detail: 'Dữ liệu lưu tại:\n' + decision.newFolder + '\n\nỨng dụng sẽ mở lại vào công ty này. Dữ liệu công ty cũ vẫn còn nguyên và chọn lại được khi mở app.', buttons: ['Mở lại'] });
+      relaunchInto(workspaces.read().lastId);
+      return { ok: true };
+    }
     applyProfile(next);
     try {
       await runLicense('commit-change', [session]);
@@ -373,23 +473,35 @@ async function importCompanyFile() {
       throw error;
     }
     authorizedProfile = next;
-    wrotePending = false; // đổi thành công: lời hẹn có hiệu lực ở lần khởi động tới
-    if (decision.splitAfter) {
-      dialog.showMessageBoxSync(mainWindow, { type: 'info', message: 'Đã đổi cấu hình công ty.', detail: 'Ứng dụng sẽ khởi động lại để tách dữ liệu cũ sang thư mục riêng.', buttons: ['Khởi động lại'] });
-      app.relaunch();
-      app.quit();
-      return { ok: true };
-    }
+    workspaces.remember(activeWorkspace, next);
     await mainWindow?.loadFile(REPORT_HTML);
     return { ok: true };
   } catch (error) {
-    if (wrotePending) { try { fs.rmSync(PENDING_SPLIT, { force: true }); } catch { /* bỏ qua */ } } // cấu hình không đổi thì không được tách
     const message = error.stderr?.trim() || error.message;
     dialog.showErrorBox('Không đổi được cấu hình công ty', message);
     return { ok: false, error: message };
   } finally {
     importingCompanyFile = false; // đặt trước: lỗi ở bước dọn dẹp không được làm kẹt menu
     try { await runLicense('discard-change', [session]); } catch { /* runLicense có thể ném đồng bộ */ }
+  }
+}
+
+/** Từ màn "Chọn công ty" bấm "Thêm công ty mới…": kích hoạt giấy phép mới rồi tạo không gian dữ liệu riêng. */
+async function addCompanyFromPicker() {
+  const session = randomBytes(16).toString('hex');
+  try {
+    let pending;
+    try { pending = await runLicense('enroll-change', [session]); }
+    catch (error) { if (error.code === 1) { relaunchInto(''); return; } throw error; } // hủy: về lại màn chọn công ty
+    const next = readVerifiedProfile(pending.stdout);
+    const folder = await askNewWorkspace(next, null, false);
+    if (folder === null) { relaunchInto(''); return; }
+    const entry = await createWorkspaceFor(next, folder, path.join(activeWorkspace.licenseDir, 'license.haklic.pending-' + session), null);
+    relaunchInto(entry.id);
+  } catch (error) {
+    dialog.showErrorBox('Không tạo được dữ liệu công ty mới', error.stderr?.trim() || error.message);
+  } finally {
+    try { await runLicense('discard-change', [session]); } catch { /* không che lỗi chính */ }
   }
 }
 
@@ -427,10 +539,20 @@ async function authorizeInstalledApp() {
         dialog.showErrorBox('Không thể đăng nhập', error.stderr?.trim() || error.message);
       return false;
     }
-    const decision = await confirmCompanyChange(profile, true);
+    const decision = await confirmCompanyChange(profile);
     if (!decision.proceed) return false;
+    if (decision.newFolder) {
+      // Giấy phép trên máy đã là của công ty mới (cài lại cho công ty khác): chuyển sang không gian mới,
+      // gỡ khỏi chỗ cũ để công ty cũ phải kích hoạt lại bằng giấy phép của chính nó.
+      const current = path.join(activeWorkspace.licenseDir, 'license.haklic');
+      const entry = await createWorkspaceFor(profile, decision.newFolder, current, decision.oldConfig);
+      fs.rmSync(current, { force: true });
+      relaunchInto(entry.id);
+      return false;
+    }
     applyProfile(profile);
     authorizedProfile = profile;
+    workspaces.remember(activeWorkspace, profile);
     return true;
   } catch (error) {
     if (checkOnly) {
@@ -444,6 +566,7 @@ async function authorizeInstalledApp() {
 
 async function startApp() {
   if (app.isPackaged && !process.argv.includes('--hak-check-license')) runPendingSplit(); // tự bắt mọi lỗi
+  if (startWithNewWorkspace) { await addCompanyFromPicker(); app.quit(); return; }
   const authorized = app.isPackaged ? await authorizeInstalledApp() : true;
   if (!authorized) {
     app.quit();
