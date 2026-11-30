@@ -63,10 +63,10 @@ internal static class WorkspaceDialogs
         var exit = UiKit.MakeButton("Thoát", false, 100);
         exit.DialogResult = DialogResult.Cancel;
         var shell = UiKit.Shell.Create("Chọn công ty - Báo cáo ngày HAK", "Chọn công ty",
-            "Mỗi công ty có dữ liệu và giấy phép riêng, lưu ở thư mục riêng. Chọn công ty cần mở.", open, add, exit);
+            "Mỗi công ty có dữ liệu và giấy phép riêng, lưu ở thư mục riêng. Chọn công ty cần mở.", 632, open, add, exit);
         string selected = null;
         string result = null;
-        var rows = new List<Panel>();
+        var rows = new List<UiKit.RoundedCard>();
         var ids = new List<string>();
         using (shell.Form)
         {
@@ -75,8 +75,8 @@ internal static class WorkspaceDialogs
                 selected = ids[index];
                 for (int i = 0; i < rows.Count; i++)
                 {
-                    rows[i].BackColor = i == index ? UiKit.PrimarySoft : Color.White;
-                    rows[i].Invalidate();
+                    if (i == index) rows[i].Mark(UiKit.PrimarySoft, UiKit.Primary);
+                    else rows[i].Mark(Color.White, UiKit.Line);
                 }
                 open.Enabled = true;
             };
@@ -153,7 +153,7 @@ internal static class WorkspaceDialogs
             input.allowKeep
                 ? "Giấy phép vừa nhập khác công ty của dữ liệu đang dùng. Nên tạo dữ liệu riêng để hai công ty không lẫn vào nhau."
                 : "Chọn nơi lưu dữ liệu của công ty này. Dữ liệu các công ty khác không bị đổi hay xóa.",
-            buttons);
+            632, buttons);
         using (shell.Form)
         {
             var company = UiKit.Card();
@@ -188,7 +188,9 @@ internal static class WorkspaceDialogs
             };
             folderCard.Controls.Add(path);
             var browse = UiKit.MakeButton("Chọn thư mục…", false, 150);
+            var banner = new UiKit.Banner();
             folderCard.Controls.Add(browse);
+            folderCard.Controls.Add(banner);
             shell.Stack.Controls.Add(folderCard);
 
             if (input.allowKeep)
@@ -218,7 +220,7 @@ internal static class WorkspaceDialogs
                 string text = path.Text.Trim();
                 if (text.Length == 0 || !System.IO.Path.IsPathRooted(text))
                 {
-                    shell.Say("Hãy chọn một thư mục lưu dữ liệu hợp lệ.", false);
+                    banner.Say("Hãy chọn một thư mục lưu dữ liệu hợp lệ.", false);
                     return;
                 }
                 picked = text;

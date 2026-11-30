@@ -30,15 +30,15 @@ internal static class ActivationDialog
     {
         options = options ?? new Options();
         Application.EnableVisualStyles();
-        var copy = UiKit.MakeButton("Sao chép mã yêu cầu", true, 176);
-        var fresh = UiKit.MakeButton("Tạo mã yêu cầu mới", false, 176);
+        var copy = UiKit.MakeButton("Sao chép mã yêu cầu", true, 180);
+        var fresh = UiKit.MakeButton("Tạo mã yêu cầu mới", false, 180);
         var confirm = UiKit.MakeButton("Kiểm tra mã phản hồi", true, 200);
         var importFile = UiKit.MakeButton("Chọn file .haksetup…", true, 200);
         importFile.Enabled = false;
         var cancel = UiKit.MakeButton("Thoát", false, 110);
         cancel.DialogResult = DialogResult.Cancel;
 
-        var shell = UiKit.Shell.Create(options.WindowTitle, options.Heading, options.Subtitle, cancel);
+        var shell = UiKit.Shell.Create(options.WindowTitle, options.Heading, options.Subtitle, 632, cancel);
         var dialog = shell.Form;
         var stack = shell.Stack;
         using (dialog)
@@ -53,38 +53,36 @@ internal static class ActivationDialog
             }));
             stack.Controls.Add(infoCard);
 
-            var badgeOne = new UiKit.Badge(1) { State = UiKit.Badge.Kind.Active };
-            var badgeTwo = new UiKit.Badge(2);
-            var badgeThree = new UiKit.Badge(3);
+            var bannerOne = new UiKit.Banner();
+            var bannerTwo = new UiKit.Banner();
+            var bannerThree = new UiKit.Banner();
 
             var stepOne = UiKit.Card();
-            stepOne.Controls.Add(UiKit.CardTitle("Gửi mã yêu cầu cho HAK", badgeOne));
-            stepOne.Controls.Add(UiKit.Wrap("Mỗi lần cài hoặc cài lại cần một mã yêu cầu mới. Gửi mã dưới đây cho HAK và giữ cửa sổ này đang mở.", UiKit.Body, UiKit.Muted));
+            stepOne.Controls.Add(UiKit.CardTitle("Bước 1 · Gửi mã yêu cầu cho HAK"));
+            stepOne.Controls.Add(UiKit.Wrap("Mỗi lần cài hoặc cài lại cần một mã yêu cầu mới. Gửi mã dưới đây cho HAK và giữ cửa sổ này đang mở.", UiKit.Body, UiKit.Muted, 10));
             var request = new TextBox
             {
                 Text = requestCode, ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical, Font = UiKit.Mono,
-                Height = 78, Anchor = AnchorStyles.Left | AnchorStyles.Right, BackColor = Color.White,
-                Margin = new Padding(0, 0, 0, 10), AccessibleName = "Mã yêu cầu"
+                AccessibleName = "Mã yêu cầu"
             };
-            stepOne.Controls.Add(request);
+            stepOne.Controls.Add(UiKit.Field(request, 96));
             stepOne.Controls.Add(Row(copy, fresh));
+            stepOne.Controls.Add(bannerOne);
             stack.Controls.Add(stepOne);
 
             var stepTwo = UiKit.Card();
-            stepTwo.Controls.Add(UiKit.CardTitle("Nhập mã phản hồi HAKA4", badgeTwo));
-            var response = new TextBox
-            {
-                MaxLength = 256, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 0, 0, 10),
-                AccessibleName = "Mã trả lời"
-            };
-            stepTwo.Controls.Add(response);
+            stepTwo.Controls.Add(UiKit.CardTitle("Bước 2 · Nhập mã phản hồi HAKA4"));
+            var response = new TextBox { MaxLength = 256, AccessibleName = "Mã trả lời" };
+            stepTwo.Controls.Add(UiKit.Field(response));
             stepTwo.Controls.Add(Row(confirm));
+            stepTwo.Controls.Add(bannerTwo);
             stack.Controls.Add(stepTwo);
 
             var stepThree = UiKit.Card();
-            stepThree.Controls.Add(UiKit.CardTitle("Nạp file .haksetup", badgeThree));
-            stepThree.Controls.Add(UiKit.Wrap("Chỉ nạp được sau khi mã phản hồi ở bước 2 hợp lệ.", UiKit.Body, UiKit.Muted));
+            stepThree.Controls.Add(UiKit.CardTitle("Bước 3 · Nạp file .haksetup"));
+            stepThree.Controls.Add(UiKit.Wrap("Chỉ nạp được sau khi mã phản hồi ở bước 2 hợp lệ.", UiKit.Body, UiKit.Muted, 10));
             stepThree.Controls.Add(Row(importFile));
+            stepThree.Controls.Add(bannerThree);
             stack.Controls.Add(stepThree);
 
             bool approved = false;
@@ -93,18 +91,14 @@ internal static class ActivationDialog
                 try
                 {
                     Clipboard.SetText(request.Text);
-                    if (!approved)
-                    {
-                        badgeOne.State = UiKit.Badge.Kind.Done;
-                        badgeTwo.State = UiKit.Badge.Kind.Active;
-                    }
-                    shell.Say("Đã sao chép. Gửi mã yêu cầu cho người duyệt của HAK.", true);
+                    copy.Text = "\u2713 Đã sao chép";
+                    bannerOne.Say("Đã sao chép mã yêu cầu (" + request.Text.Length + " ký tự). Dán vào tin nhắn hoặc email gửi HAK.", true);
                 }
                 catch (ExternalException)
                 {
                     request.SelectAll();
                     request.Focus();
-                    shell.Say("Bộ nhớ tạm đang bận. Bấm Ctrl+C để sao chép mã.", false);
+                    bannerOne.Say("Bộ nhớ tạm đang bận. Bấm Ctrl+C để sao chép mã.", false);
                 }
             };
             fresh.Click += (sender, args) =>
@@ -117,14 +111,14 @@ internal static class ActivationDialog
                     response.ReadOnly = false;
                     confirm.Enabled = true;
                     importFile.Enabled = false;
-                    badgeOne.State = UiKit.Badge.Kind.Active;
-                    badgeTwo.State = UiKit.Badge.Kind.Idle;
-                    badgeThree.State = UiKit.Badge.Kind.Idle;
+                    copy.Text = "Sao chép mã yêu cầu";
+                    bannerTwo.Clear();
+                    bannerThree.Clear();
                     dialog.AcceptButton = confirm;
-                    shell.Say("Đã tạo mã yêu cầu mới. Mã phản hồi và file của mã cũ không còn dùng được.", true);
+                    bannerOne.Say("Đã tạo mã yêu cầu mới. Mã phản hồi và file của mã cũ không còn dùng được.", true);
                     response.Focus();
                 }
-                catch (Exception error) { shell.Say(error.Message, false); }
+                catch (Exception error) { bannerOne.Say(error.Message, false); }
             };
             confirm.Click += (sender, args) =>
             {
@@ -135,14 +129,12 @@ internal static class ActivationDialog
                     confirm.Enabled = false;
                     response.ReadOnly = true;
                     importFile.Enabled = true;
-                    badgeOne.State = UiKit.Badge.Kind.Done;
-                    badgeTwo.State = UiKit.Badge.Kind.Done;
-                    badgeThree.State = UiKit.Badge.Kind.Active;
                     dialog.AcceptButton = importFile;
-                    shell.Say("Mã hợp lệ. Bấm Chọn file .haksetup… và chọn file HAK gửi.", true);
+                    bannerTwo.Say("Mã phản hồi hợp lệ.", true);
+                    bannerThree.Say("Bấm Chọn file .haksetup… và chọn file HAK gửi.", true);
                     importFile.Focus();
                 }
-                catch (Exception error) { shell.Say(error.Message, false); }
+                catch (Exception error) { bannerTwo.Say(error.Message, false); }
             };
             importFile.Click += (sender, args) =>
             {
@@ -155,7 +147,7 @@ internal static class ActivationDialog
                         import(picker.FileName);
                         dialog.DialogResult = DialogResult.OK;
                     }
-                    catch (Exception error) { shell.Say(error.Message, false); }
+                    catch (Exception error) { bannerThree.Say(error.Message, false); }
                 }
             };
             dialog.Shown += (sender, args) =>
