@@ -5,6 +5,13 @@
 > PERF-01/02/03, BUG-01/02/03, sửa tên công ty — nằm trong `package/CHANGELOG.md`, không lặp
 > lại ở đây.
 
+## [Chưa phát hành] — 30/11/2026
+
+- Cấu hình → Sao lưu: chọn thư mục sao lưu (bản desktop), nhật ký sao lưu/khôi phục, khôi phục từ nhật ký. File sao lưu ghi tạm rồi đổi tên; file bị cắt cụt không được đọc như bản tốt.
+- Bản desktop cảnh báo khi giấy phép khác công ty cũ: MST khác (cho tách dữ liệu cũ sang `Du-lieu-cu`, không xóa), dữ liệu chưa có MST, đổi tên/địa chỉ/SĐT.
+- Excel/PDF/In đủ dòng của kỳ khi đang lọc; tiêu đề kỳ theo kỳ đã lập; khôi phục kiểm kiểu dữ liệu; báo lỗi khi lưu thất bại; CSV rỗng dùng bản offline.
+- Giấy phép: thử lại WMI khi lấy mã máy, dung sai 10 phút cho `issuedAt`, thông báo rõ khi tệp tài khoản không giải mã được. Workflow phát hành kiểm tra bản dựng khớp commit và CI xanh trước khi `publish=true`.
+
 ## [2.7.0] — 28/11/2026 — Tích hợp Báo cáo kiểm lâm & nguồn xuất hàng XUATHANG
 
 - Tích hợp trọn vẹn nghiệp vụ Báo cáo kiểm lâm (Mẫu 04, Mẫu 14, Mẫu 29 định kỳ) và quản lý quy định kiểm lâm từ nhánh feature/bao-cao-kiem-lam vào hệ thống chính.

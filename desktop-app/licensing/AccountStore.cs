@@ -21,8 +21,15 @@ internal sealed class AccountStore
         catch (DirectoryNotFoundException) { return null; }
         if (data.Length == 0 || data.Length > 8192) throw InvalidState();
 
-        var value = json.Deserialize<State>(Encoding.UTF8.GetString(
-            ProtectedData.Unprotect(data, Context, DataProtectionScope.CurrentUser)));
+        byte[] plain;
+        try { plain = ProtectedData.Unprotect(data, Context, DataProtectionScope.CurrentUser); }
+        catch (CryptographicException)
+        {
+            // Windows không giải mã được (đổi tài khoản/mật khẩu Windows bằng quản trị viên, chép file sang máy khác).
+            throw new InvalidDataException("Không đọc được tệp tài khoản đăng nhập trên tài khoản Windows này (" + path +
+                "). Nếu bạn là người quản trị: đóng ứng dụng, đổi tên hoặc xóa tệp này rồi mở lại để chọn chế độ đăng nhập mới. Dữ liệu báo cáo không bị ảnh hưởng.");
+        }
+        var value = json.Deserialize<State>(Encoding.UTF8.GetString(plain));
         if (value == null || value.Version != 1) throw InvalidState();
         if (value.Enabled && (string.IsNullOrWhiteSpace(value.Username) ||
             Convert.FromBase64String(value.Salt ?? "").Length != 16 ||

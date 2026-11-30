@@ -66,7 +66,8 @@ internal static class LicenseProtocol
             throw new InvalidDataException("Giấy phép thuộc ứng dụng hoặc thiết bị khác.");
 
         long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (setup.issuedAt > now || setup.expiresAt <= now || setup.expiresAt <= setup.issuedAt)
+        // issuedAt lấy từ đồng hồ máy người cấp: cho lệch tối đa 10 phút để đồng hồ máy cài chậm không làm giấy phép vừa cấp bị từ chối.
+        if (setup.issuedAt > now + 600 || setup.expiresAt <= now || setup.expiresAt <= setup.issuedAt)
             throw new InvalidDataException("Giấy phép đã hết hạn hoặc chưa có hiệu lực.");
 
         var privateKey = new X25519PrivateKeyParameters(Decode(session.secret, 32), 0);
@@ -180,8 +181,23 @@ internal static class MachineIdentity
         }
     }
 
+    /// <summary>Đọc serial qua WMI. Lỗi tạm thời (WMI bận lúc Windows vừa khởi động) thử lại tối đa 3 lần để mã máy không đổi
+    /// chỉ vì một truy vấn quá hạn; "không có giá trị" (null) thì không thử lại.</summary>
     private static string ReadSerial(string query, string field)
     {
+        for (int attempt = 1; attempt <= 3; attempt++)
+        {
+            bool failed;
+            string value = ReadSerialOnce(query, field, out failed);
+            if (!failed || attempt == 3) return value;
+            System.Threading.Thread.Sleep(500);
+        }
+        return null;
+    }
+
+    private static string ReadSerialOnce(string query, string field, out bool failed)
+    {
+        failed = false;
         try
         {
             using (var search = new ManagementObjectSearcher(new ManagementScope(), new ObjectQuery(query),
@@ -199,7 +215,7 @@ internal static class MachineIdentity
             }
         }
         catch (Exception error) when (error is ManagementException || error is UnauthorizedAccessException ||
-            error is System.Runtime.InteropServices.COMException) { }
+            error is System.Runtime.InteropServices.COMException) { failed = true; }
         return null;
     }
 
