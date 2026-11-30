@@ -524,9 +524,63 @@ async function addCompanyFromPicker() {
   }
 }
 
+/**
+ * Bộ cài gặp giấy phép của công ty KHÁC thì không ghi đè giấy phép đang dùng mà để chờ ở license.haklic.incoming.
+ * Trả về 'none' (không có gì chờ), 'replaced' (đã nhận giấy phép mới), 'relaunch' (đã tạo dữ liệu riêng, app đang mở lại), 'canceled'.
+ */
+async function resolveIncomingLicense() {
+  const incoming = path.join(activeWorkspace.licenseDir, 'license.haklic.incoming');
+  if (!fs.existsSync(incoming)) return 'none';
+  let next;
+  try {
+    next = readVerifiedProfile((await runLicense('check-incoming')).stdout);
+  } catch (error) {
+    dialog.showErrorBox('Không đọc được giấy phép mới cài', (error.stderr?.trim() || error.message) + '\nỨng dụng vẫn dùng giấy phép hiện tại.');
+    return 'none';
+  }
+  let old = readSavedConfig();
+  if (!old || old._unreadable) {
+    try { old = readVerifiedProfile((await runLicense('check')).stdout); } catch { old = null; }
+  }
+  const result = assess(old, next);
+  if (result.kind !== 'mst-changed') { // cùng công ty (hoặc chỉ đổi thông tin): nhận giấy phép mới như thường
+    await runLicense('accept-incoming');
+    return 'replaced';
+  }
+  const answer = await askNewWorkspace(next, result, true);
+  if (answer === null) return 'canceled'; // giấy phép mới còn chờ, lần mở sau hỏi lại
+  if (answer === 'KEEP') {
+    await runLicense('accept-incoming');
+    return 'replaced';
+  }
+  try {
+    workspaces.remember(activeWorkspace, old && !old._unreadable ? old : undefined);
+    const made = workspaces.create({ folder: answer, licenseFile: incoming, company: next });
+    if (!made.ok) throw new Error(made.error);
+    try {
+      const checked = readVerifiedProfile((await runLicense('check', [], made.entry)).stdout);
+      if (checked.TenCty !== next.TenCty) throw new Error('Giấy phép trong thư mục mới không khớp.');
+    } catch (error) {
+      fs.rmSync(path.join(answer, 'license.haklic'), { force: true });
+      throw error;
+    }
+    fs.rmSync(incoming, { force: true }); // giấy phép cũ của công ty hiện tại vẫn nguyên chỗ
+    workspaces.setLast(made.entry.id);
+    relaunchInto(made.entry.id);
+    return 'relaunch';
+  } catch (error) {
+    dialog.showErrorBox('Không tạo được dữ liệu công ty mới', error.stderr?.trim() || error.message);
+    return 'canceled';
+  }
+}
+
 async function authorizeInstalledApp() {
   let verified;
   const checkOnly = process.argv.includes('--hak-check-license');
+  if (!checkOnly) {
+    const incoming = await resolveIncomingLicense();
+    if (incoming === 'relaunch' || incoming === 'canceled') return false;
+  }
   try {
     verified = await runLicense('check');
   } catch (error) {

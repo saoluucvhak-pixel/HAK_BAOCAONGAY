@@ -19,3 +19,9 @@ thì tạo không gian dữ liệu mới đúng công ty đó, người dùng ch
 ## Việc của người làm
 Màn kích hoạt dựng lại bằng bố cục tự co giãn (số bước tròn, nút Thoát luôn thấy); giữ tiêu đề cửa sổ kết thúc "Báo cáo ngày HAK" và hủy → mã 31.
 C# chỉ biên dịch được trên CI Windows; logic danh mục viết bằng Node và có test (`desktop-app/tests/test-workspaces.js`).
+
+## Bổ sung: bộ cài không ghi đè giấy phép của công ty khác
+Lúc cài, nếu giấy phép vừa nhập thuộc công ty khác với giấy phép đang có (cùng luật `company-change.js`), `enroll-install` KHÔNG ghi đè
+`license.haklic` mà để chờ ở `license.haklic.incoming` và báo ngay trong lúc cài. Lần mở app đầu tiên (`resolveIncomingLicense`) hỏi: tạo dữ liệu riêng
+(giấy phép chờ chuyển sang thư mục mới, công ty cũ nguyên vẹn), dùng dữ liệu hiện tại (mới nhận giấy phép chờ), hoặc hủy (còn chờ, hỏi lại lần sau).
+Cùng công ty thì nhận giấy phép mới như thường.

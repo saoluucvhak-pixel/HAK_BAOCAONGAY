@@ -44,6 +44,19 @@ internal static class Program
                 return AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập", Accounts.Verify,
                     false, null, null, () => RecoverPassword(policy)) ? 0 : 1;
             }
+            if (args.Length == 1 && args[0] == "check-incoming")
+            {
+                // Giấy phép của công ty khác do bộ cài để chờ (chưa ghi đè giấy phép đang dùng).
+                WriteCompany(ReadLicense(policy, LicensePath + ".incoming"));
+                return 0;
+            }
+            if (args.Length == 1 && args[0] == "accept-incoming")
+            {
+                string incoming = LicensePath + ".incoming";
+                ReadLicense(policy, incoming);
+                ReplaceFile(incoming, LicensePath);
+                return 0;
+            }
             if (args.Length == 2 && args[0] == "choose-workspace")
             {
                 var input = Json.Deserialize<WorkspaceDialogs.ChooseInput>(Utf8.GetString(ReadLimited(args[1], MaxFileBytes * 8)));
@@ -242,10 +255,51 @@ internal static class Program
         try
         {
             if (Enroll(policy, pending, false) != 0 || !EnsureAccountMode()) return 1;
-            ReplaceFile(pending, LicensePath);
+            string target = LicensePath;
+            if (File.Exists(LicensePath))
+            {
+                License existing = null;
+                try { existing = ReadLicense(policy, LicensePath); }
+                catch (Exception) { /* giấy phép cũ không đọc được: coi như chưa có, ghi giấy phép mới như thường */ }
+                var added = ReadLicense(policy, pending);
+                if (existing != null && !SameCompany(existing.company, added.company))
+                {
+                    // Khác công ty: KHÔNG ghi đè giấy phép đang dùng. Để chờ; lần mở app đầu tiên sẽ hỏi tạo dữ liệu riêng cho công ty mới.
+                    target = LicensePath + ".incoming";
+                    System.Windows.Forms.MessageBox.Show(
+                        "Giấy phép vừa nhập thuộc công ty khác với giấy phép đang có trên máy.\n\n" +
+                        "Đang dùng: " + Describe(existing.company) + "\nVừa nhập: " + Describe(added.company) + "\n\n" +
+                        "Cài đặt KHÔNG ghi đè giấy phép và dữ liệu hiện tại. Khi mở Báo cáo ngày lần đầu, ứng dụng sẽ hỏi bạn " +
+                        "tạo dữ liệu riêng cho công ty mới và chọn thư mục lưu.",
+                        "Kích hoạt HAK", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
+                }
+            }
+            ReplaceFile(pending, target);
             return 0;
         }
         finally { if (File.Exists(pending)) File.Delete(pending); }
+    }
+
+    private static string MstKey(string value)
+    {
+        return Regex.Replace(value ?? "", "[^0-9A-Za-z]", "").ToUpperInvariant();
+    }
+
+    private static string Describe(Company company)
+    {
+        string mst = MstKey(company.MST);
+        return (company.TenCty ?? "") + (mst.Length > 0 ? " (MST " + company.MST + ")" : " (chưa có MST)");
+    }
+
+    /// <summary>Cùng luật với company-change.js: MST khác (10 số đầu) là công ty khác; chưa có MST thì so tên.</summary>
+    private static bool SameCompany(Company oldCompany, Company newCompany)
+    {
+        string x = MstKey(oldCompany.MST), y = MstKey(newCompany.MST);
+        bool sameName = string.Equals((oldCompany.TenCty ?? "").Trim(), (newCompany.TenCty ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+        if (x.Length == 0 && y.Length == 0) return sameName;
+        if (x.Length == 0) return sameName;
+        if (y.Length == 0) return false;
+        return x.Substring(0, Math.Min(10, x.Length)) == y.Substring(0, Math.Min(10, y.Length));
     }
 
     private static int Enroll(Policy policy, string path, bool reportCompany)

@@ -53,6 +53,9 @@ let openWindow;
 let external = [];
 let quits = 0;
 let released = 0;
+let acceptedIncoming = 0;
+let incomingProfile = null;
+let incomingFile = '';
 const chooserCalls = [];
 let newWorkspaceAnswer = null;
 const relaunched = [];
@@ -92,9 +95,13 @@ Module._load = function (name) {
     execFile(_file, [command, id], _options, callback) {
       commands.push({ command, id });
       switch (command) {
-        case 'check':
-          callback(null, { stdout: active ? encode(active) : '' });
+        case 'check': {
+          // Giấy phép nằm trong thư mục của không gian được chọn (HAK_WORKSPACE_DIR): mỗi thư mục trả đúng công ty của nó.
+          const file = path.join(_options.env.HAK_WORKSPACE_DIR, 'license.haklic');
+          const own = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === 'GIAY-PHEP-CHO' ? incomingProfile : active;
+          callback(null, { stdout: own ? encode(own) : '' });
           return;
+        }
         case 'login':
           if (!allowLogin) {
             callback(Object.assign(new Error('Login canceled'), { code: 1 }));
@@ -111,6 +118,15 @@ Module._load = function (name) {
         case 'new-workspace':
           if (newWorkspaceAnswer === null) callback(Object.assign(new Error('Canceled'), { code: 1 }));
           else callback(null, { stdout: Buffer.from(newWorkspaceAnswer).toString('base64') });
+          return;
+        case 'check-incoming':
+          callback(null, { stdout: encode(incomingProfile) });
+          return;
+        case 'accept-incoming':
+          acceptedIncoming++;
+          active = incomingProfile; // giấy phép chờ trở thành giấy phép đang dùng
+          fs.rmSync(incomingFile, { force: true });
+          callback(null, { stdout: '' });
           return;
         case 'enroll-change':
           if (pending) callback(null, { stdout: encode(pending) });
@@ -216,6 +232,55 @@ async function run() {
   assert.equal(relaunched[0].args.at(-1), '--hak-workspace=' + registry.items[1].id);
   fs.rmSync(registryFile); // các bước sau chạy như máy chỉ có một công ty
   fs.rmSync(created, { recursive: true });
+
+  // Bộ cài gặp giấy phép của công ty KHÁC: không ghi đè giấy phép đang dùng, để chờ ở .incoming; mở app lần đầu mới hỏi.
+  incomingFile = licenseFile + '.incoming';
+  const oldCompany = { TenCty: 'Công ty Thử nghiệm', MST: '0100000001' };
+  const otherCompany = { ...profile, TenCty: 'Công ty Khác', MST: '0300000009' };
+  const stageIncoming = (company) => {
+    incomingProfile = company;
+    fs.writeFileSync(config, JSON.stringify(oldCompany));
+    fs.writeFileSync(licenseFile, 'GIAY-PHEP-CU');
+    fs.writeFileSync(incomingFile, 'GIAY-PHEP-CHO');
+    acceptedIncoming = 0; relaunched.length = 0; loaded = [];
+  };
+  // d1) Khác công ty, chọn thư mục mới: giấy phép cũ NGUYÊN, giấy phép chờ chuyển sang thư mục mới.
+  stageIncoming(otherCompany);
+  const madeDir = path.join(tmp, 'Cong-ty-khac');
+  newWorkspaceAnswer = madeDir;
+  await start();
+  assert.deepEqual(loaded, []);
+  assert.equal(fs.readFileSync(licenseFile, 'utf8'), 'GIAY-PHEP-CU', 'giấy phép của công ty hiện tại không bị ghi đè');
+  assert.equal(fs.existsSync(path.join(madeDir, 'license.haklic')), true, 'lỗi: ' + showError);
+  assert.equal(fs.readFileSync(path.join(madeDir, 'license.haklic'), 'utf8'), 'GIAY-PHEP-CHO');
+  assert.equal(fs.existsSync(incomingFile), false);
+  assert.equal(acceptedIncoming, 0);
+  assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).TenCty, oldCompany.TenCty, 'thông tin công ty cũ không bị đổi');
+  assert.equal(relaunched.length, 1);
+  fs.rmSync(registryFile, { force: true }); fs.rmSync(madeDir, { recursive: true, force: true });
+  // d2) Khác công ty, chọn "Dùng dữ liệu hiện tại": mới nhận giấy phép chờ (người dùng đã chủ động chọn).
+  stageIncoming(otherCompany);
+  newWorkspaceAnswer = 'KEEP';
+  await start();
+  assert.equal(acceptedIncoming, 1);
+  assert.deepEqual(loaded, [report]);
+  // d3) Khác công ty, hủy: giấy phép chờ còn đó, giấy phép cũ nguyên, không mở app.
+  stageIncoming(otherCompany);
+  newWorkspaceAnswer = null;
+  await start();
+  assert.deepEqual(loaded, []);
+  assert.equal(acceptedIncoming, 0);
+  assert.equal(fs.existsSync(incomingFile), true, 'còn chờ, lần mở sau hỏi lại');
+  assert.equal(fs.readFileSync(licenseFile, 'utf8'), 'GIAY-PHEP-CU');
+  // d4) Cùng công ty: nhận như thường, không hỏi.
+  stageIncoming({ ...profile, TenCty: oldCompany.TenCty, MST: oldCompany.MST });
+  newWorkspaceAnswer = null;
+  commands.length = 0;
+  await start();
+  assert.equal(acceptedIncoming, 1);
+  assert(!commands.some((step) => step.command === 'new-workspace'));
+  fs.rmSync(incomingFile, { force: true });
+  active = profile;
 
   // company-config.json hỏng: không coi là cài lần đầu, phải báo người dùng và ghi lại từ giấy phép.
   fs.writeFileSync(config, '{hong');
