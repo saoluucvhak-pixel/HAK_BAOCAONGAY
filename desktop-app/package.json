@@ -68,7 +68,9 @@
     "electronFuses": {
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true,
-      "enableNodeOptionsEnvironmentVariable": false
+      "enableNodeOptionsEnvironmentVariable": false,
+      "runAsNode": false,
+      "enableNodeCliInspectArguments": false
     },
     "extraResources": [
       {

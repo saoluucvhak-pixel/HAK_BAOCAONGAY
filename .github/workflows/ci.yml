@@ -47,6 +47,7 @@ jobs:
       - run: node desktop-app/tests/test-forestry-export-folder.js
       - run: node desktop-app/tests/test-company-change.js
       - run: node desktop-app/tests/test-backup-folder.js
+      - run: node desktop-app/tests/test-fuses.js
 
   desktop-windows-tests:
     runs-on: windows-latest
@@ -60,6 +61,7 @@ jobs:
       - run: node desktop-app/tests/test-forestry-export-folder.js
       - run: node desktop-app/tests/test-company-change.js
       - run: node desktop-app/tests/test-backup-folder.js
+      - run: node desktop-app/tests/test-fuses.js
       - name: Verify the local Windows account store
         run: |
           $testDir = Join-Path $env:RUNNER_TEMP 'hak-account-tests'
@@ -112,7 +114,10 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           npm ci
-          npm run dist -- --publish never
+          # Bản QA: chỉ bật --inspect để Playwright điều khiển được app; RunAsNode vẫn tắt như bản phát hành.
+          npm run dist -- --publish never --config.electronFuses.enableNodeCliInspectArguments=true
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node scripts/verify-fuses.mjs release/win-unpacked --qa
       - name: Fetch the published legacy installer
         env:
           GH_TOKEN: ${{ github.token }}
