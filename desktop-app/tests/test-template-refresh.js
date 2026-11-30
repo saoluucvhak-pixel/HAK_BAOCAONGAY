@@ -164,14 +164,14 @@ async function run() {
   assert.equal(handlers['get-config'], undefined);
 
   // A replacement of the local projections is discarded on reopening.
-  fs.writeFileSync(config, JSON.stringify({ TenCty: 'Tên tự sửa' }));
-  fs.writeFileSync(report, '<html>Tên tự sửa</html>');
+  fs.writeFileSync(config, JSON.stringify({ TenCty: profile.TenCty, DiaChi: 'Địa chỉ tự sửa' }));
+  fs.writeFileSync(report, '<html>Địa chỉ tự sửa</html>');
   fs.writeFileSync(template, html.replace('</body>', '<!--NEW-TEMPLATE--></body>'));
   notices.length = 0;
   await start();
   assert.equal(notices.length, 1, 'thông tin công ty đổi: phải báo người dùng một lần');
-  assert.match(notices[0].detail, /Tên công ty: Tên tự sửa → /);
-  assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).TenCty, profile.TenCty);
+  assert.match(notices[0].detail, /Địa chỉ: Địa chỉ tự sửa → /);
+  assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).DiaChi, profile.DiaChi);
   assert(fs.readFileSync(report, 'utf8').includes('NEW-TEMPLATE'));
 
   // Giấy phép của công ty khác (MST khác): hiện màn "Tạo dữ liệu công ty mới" (trợ giúp C#), không còn hộp thoại tách dữ liệu.
