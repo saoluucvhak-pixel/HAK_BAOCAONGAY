@@ -136,6 +136,7 @@ async function restoreDataCore(file) {
     var beforeRestore = storageService.snapshotRaw();
     pushUndoSnapshot();
     var result = storageService.importAll(backup);
+    if (!result.ok && result.invalid) throw new Error('File sao lưu có mục sai định dạng (' + result.invalid.join(', ') + '). Chưa thay đổi dữ liệu.');
     if (!result.ok) throw new Error(result.rollbackFailed
       ? 'Không thể ghi và hoàn nguyên dữ liệu. Cần kiểm tra bộ nhớ trình duyệt và bản sao lưu trước khi tiếp tục.'
       : 'Không thể ghi dữ liệu khôi phục vào bộ nhớ (đầy dung lượng hoặc bị chặn). Dữ liệu cũ đã được giữ lại.');

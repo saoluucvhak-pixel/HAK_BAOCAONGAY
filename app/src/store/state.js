@@ -39,9 +39,11 @@ export function loadDM() {
   STATE.dmdl = storageService.get(CONFIG.STORAGE_KEYS.DM_DL, null) || DEFAULT_DM_DL.slice();
   STATE.dmht = storageService.get(CONFIG.STORAGE_KEYS.DM_HT, null) || DEFAULT_DM_HT.slice();
 }
+/** @returns {boolean} false nếu không ghi được (bộ nhớ trình duyệt đầy/bị chặn): danh mục sẽ mất khi mở lại. */
 export function saveDM() {
-  storageService.set(CONFIG.STORAGE_KEYS.DM_DL, STATE.dmdl);
-  storageService.set(CONFIG.STORAGE_KEYS.DM_HT, STATE.dmht);
+  const dl = storageService.set(CONFIG.STORAGE_KEYS.DM_DL, STATE.dmdl);
+  const ht = storageService.set(CONFIG.STORAGE_KEYS.DM_HT, STATE.dmht);
+  return dl !== false && ht !== false;
 }
 
 /**

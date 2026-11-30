@@ -12,8 +12,8 @@ export function $$(s, root) { return Array.prototype.slice.call((root || documen
 
 /** Escape HTML đặc biệt khi chèn chuỗi vào innerHTML. @param {*} s */
 export function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
-    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
   });
 }
 

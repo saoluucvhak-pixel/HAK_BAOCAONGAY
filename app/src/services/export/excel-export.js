@@ -51,7 +51,7 @@ async function buildWorksheets(workbook, sheets) {
   const dateLabel = reportDateLabel();
   const prepared = sheets.flatMap(([key, name]) => {
     const table = TABLES[key];
-    return table ? [[key, name, table.cols, table.view || table.rows || [], table.totals, dateLabel]] : [];
+    return table ? [[key, name, table.cols, table.sorted || table.rows || [], table.totals, dateLabel]] : []; // toàn bộ dòng (không bị ô tìm kiếm lọc) để khớp dòng Tổng cộng
   });
   await buildPreparedSheets(workbook, prepared);
 }
@@ -237,7 +237,7 @@ export async function exportNgayExcel(){
     ['thanhtoan', 'BK_TTTKEO', THANHTOAN_COLS, tt.rows, { 'Khối lượng': tt.totalKL, 'Thành tiền': tt.totalTien }, ngayLabel],
     ['congno', 'BC_CONGNO', CONGNO_COLS, congno.rows, { 'KL hàng (KG)': congno.totalKL, 'Thành tiền': congno.totalTien }, ngayLabel],
     ['xecho', 'BK_NHAPKEO_1H', XECHO_COLS, xecho, null, ngayLabel],
-    ['tonghop', 'TH_NXT', tonghop.cols, tonghop.rows, tonghop.totals, reportDateLabel()],
+    ['tonghop', 'TH_NXT', tonghop.cols, tonghop.rows, tonghop.totals, reportDateLabel(true)],
     ['hotro', 'BK_TIENHT', HOTRO_COLS, hotro.rows, { 'Khối lượng_Tấn': hotro.totalKL, 'Tiền hỗ trợ': hotro.totalTien }, ngayLabel],
     ['trogia', 'BK_TROGIA', TROGIA_COLS, trogia.rows, { 'Khối lượng_Tấn': trogia.totalKL, 'Tiền trợ giá': trogia.totalTien }, ngayLabel],
     ['tonghoptro', 'TH_TIENHOTRO', TONGHOPTRO_COLS, tonghoptro, sumCols(tonghoptro, ['Khối lượng_Tấn','Tiền hỗ trợ','Khấu trừ thuế TNCN','Còn thanh toán']), ngayLabel],

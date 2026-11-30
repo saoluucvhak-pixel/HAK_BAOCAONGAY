@@ -11,6 +11,16 @@ import { logger } from './logger.js';
 
 const DATA_VERSION = 1;
 
+const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Hình dạng bắt buộc của từng mục khi khôi phục: mục sai kiểu làm hỏng mọi báo cáo nên bị từ chối TRƯỚC khi ghi bất kỳ khóa nào. */
+const SHAPES = {
+  DM_DL: (v) => Array.isArray(v) && v.every(isPlainObject),
+  DM_HT: (v) => Array.isArray(v) && v.every(isPlainObject),
+  forestryHistory: (v) => Array.isArray(v) && v.every(isPlainObject),
+  forestrySettings: isPlainObject, BANK_INFO: isPlainObject, WO_INFO: isPlainObject,
+  TAU_ASSIGN: isPlainObject, PRECISION_SETTINGS: isPlainObject, APP_STATE_BACKUP: isPlainObject,
+};
+
 class StorageService {
   /**
    * Đọc 1 giá trị đã lưu (JSON.parse tự động). Trả về defaultValue nếu chưa có/lỗi.
@@ -95,6 +105,8 @@ class StorageService {
     }
     const entries = Object.entries(CONFIG.STORAGE_KEYS)
       .filter(([name]) => Object.hasOwn(backup.data, name) && backup.data[name] != null);
+    const invalid = entries.filter(([name]) => SHAPES[name] && !SHAPES[name](backup.data[name])).map(([name]) => name);
+    if (invalid.length) return { ok: false, restoredKeys: [], invalid };
     const previous = new Map();
     const restoredKeys = [];
     try {

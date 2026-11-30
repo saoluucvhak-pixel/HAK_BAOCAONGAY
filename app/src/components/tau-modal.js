@@ -91,6 +91,7 @@ export function confirmTauAssignClick(){
   var list = getCheckedSoBKLS();
   if (!list.length){ notify('warning', 'Chưa chọn dòng nào.'); return; }
   var result = assignTau(list, tau, khachHang);
+  if (result.saved === false){ notify('error', 'Không lưu được việc gán tàu (bộ nhớ trình duyệt đầy hoặc bị chặn). Chưa có dòng nào được gán.'); return; }
   if (result.skipped.length) notify('warning', 'Đã gán ' + result.assigned.length + ' dòng cho tàu "' + tau + '". Bỏ qua ' + result.skipped.length + ' dòng vì đã bị khoá bởi tàu khác.');
   else notify('success', 'Đã gán ' + result.assigned.length + ' dòng cho tàu "' + tau + '".');
   closeTauModal();
@@ -100,7 +101,7 @@ export function confirmTauUnassignClick(){
   var list = getCheckedSoBKLS();
   if (!list.length){ notify('warning', 'Chưa chọn dòng nào để gỡ gán.'); return; }
   if (!confirm('Gỡ gán Tàu cho ' + list.length + ' dòng đã chọn? (Có thể gán lại cho tàu khác sau khi gỡ.)')) return;
-  unassignTau(list);
+  if (unassignTau(list) === false){ notify('error', 'Không lưu được việc gỡ gán (bộ nhớ trình duyệt đầy hoặc bị chặn).'); return; }
   closeTauModal();
   refreshReport();
 }

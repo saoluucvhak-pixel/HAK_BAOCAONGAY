@@ -21,7 +21,7 @@ import { storageService } from './storage-service.js';
 export function loadTauAssignments() {
   return storageService.get(CONFIG.STORAGE_KEYS.TAU_ASSIGN, {}) || {};
 }
-function saveTauAssignments(map) { storageService.set(CONFIG.STORAGE_KEYS.TAU_ASSIGN, map); }
+function saveTauAssignments(map) { return storageService.set(CONFIG.STORAGE_KEYS.TAU_ASSIGN, map) !== false; }
 
 /** @param {string} soBKLS @returns {{tau:string, khachHang:string, ngayGan:string}|null} */
 export function getTauInfo(soBKLS, assignments) {
@@ -66,13 +66,14 @@ export function assignTau(soBKLSList, tau, khachHang) {
     map[soBKLS] = { tau: tau, khachHang: khachHang, ngayGan: nowIso };
     assigned.push(soBKLS);
   });
-  saveTauAssignments(map);
-  return { assigned: assigned, skipped: skipped };
+  var saved = saveTauAssignments(map);
+  // Không ghi được thì không có dòng nào thật sự được gán: không báo "đã gán".
+  return { assigned: saved ? assigned : [], skipped: skipped, saved: saved };
 }
 
 /** Gỡ gán (chỉ dùng khi người dùng chọn "Gỡ gán" để sửa nhầm) — xoá hẳn key khỏi map. */
 export function unassignTau(soBKLSList) {
   var map = loadTauAssignments();
   (soBKLSList || []).forEach(function (soBKLS) { delete map[soBKLS]; });
-  saveTauAssignments(map);
+  return saveTauAssignments(map);
 }
