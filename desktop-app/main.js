@@ -42,6 +42,7 @@ const workspaces = createWorkspaces({
 });
 const WORKSPACE_ARG = '--hak-workspace=';
 const NEW_WORKSPACE_ARG = '--hak-new-workspace';
+const CHOOSE_WORKSPACE_ARG = '--hak-choose-workspace'; // đổi công ty chủ động: luôn hiện màn chọn, kể cả khi mới có một công ty
 let startWithNewWorkspace = false;
 
 /** Kiểm tra trình trợ giúp đúng bản đóng gói (băm SHA-256) rồi trả đường dẫn. Khai báo hàm để dùng được trước các hằng bên dưới. */
@@ -72,7 +73,7 @@ function pickWorkspaceSync() {
   const wanted = (process.argv.find((arg) => arg.startsWith(WORKSPACE_ARG)) || '').slice(WORKSPACE_ARG.length);
   const requested = wanted && items.find((item) => item.id === wanted && !item.missing);
   if (requested) return requested;
-  if (items.length === 1 && !items[0].missing) return items[0];
+  if (items.length === 1 && !items[0].missing && !process.argv.includes(CHOOSE_WORKSPACE_ARG)) return items[0];
   const host = hostWorkspace(items, lastId);
   const input = path.join(fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-ws-')), 'choose.json');
   try {
@@ -412,8 +413,12 @@ async function confirmCompanyChange(profile) {
 }
 
 function relaunchInto(id) {
-  const keep = process.argv.slice(1).filter((arg) => !arg.startsWith(WORKSPACE_ARG) && arg !== NEW_WORKSPACE_ARG);
-  app.relaunch({ args: id ? keep.concat(WORKSPACE_ARG + id) : keep });
+  const own = [WORKSPACE_ARG, NEW_WORKSPACE_ARG, CHOOSE_WORKSPACE_ARG];
+  const keep = process.argv.slice(1).filter((arg) => !own.some((name) => arg.startsWith(name)));
+  // id rỗng = "đổi công ty": mở lại ở màn chọn công ty (hiện cả khi mới có một công ty để còn bấm "Thêm công ty mới…").
+  app.relaunch({ args: keep.concat(id ? WORKSPACE_ARG + id : CHOOSE_WORKSPACE_ARG) });
+  // Nhả khóa một cửa sổ để bản mở lại không bị chặn bởi bản đang đóng.
+  try { app.releaseSingleInstanceLock(); } catch { /* không có khóa: bỏ qua */ }
   app.quit();
 }
 

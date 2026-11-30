@@ -52,6 +52,8 @@ let navigation;
 let openWindow;
 let external = [];
 let quits = 0;
+let released = 0;
+const chooserCalls = [];
 let newWorkspaceAnswer = null;
 const relaunched = [];
 const handlers = {};
@@ -60,7 +62,7 @@ const electron = {
   app: {
     isPackaged: true, requestSingleInstanceLock: () => true, getPath: () => tmp,
     whenReady: () => ({ then: (callback) => { ready = callback; } }),
-    on() {}, quit() { quits++; }, relaunch(options) { relaunched.push(options); },
+    on() {}, releaseSingleInstanceLock() { released++; }, quit() { quits++; }, relaunch(options) { relaunched.push(options); },
     commandLine: { appendSwitch: (key, value) => { switches[key] = value; } }
   },
   BrowserWindow: Object.assign(function () {
@@ -86,6 +88,7 @@ const originalLoad = Module._load;
 Module._load = function (name) {
   if (name === 'electron') return electron;
   if (name === 'node:child_process') return {
+    execFileSync(_file, [command]) { chooserCalls.push(command); return Buffer.from('default').toString('base64'); },
     execFile(_file, [command, id], _options, callback) {
       commands.push({ command, id });
       switch (command) {
@@ -240,7 +243,9 @@ async function run() {
   relaunched.length = 0;
   assert.deepEqual(await handlers['switch-company'](trusted), { ok: true });
   assert.equal(relaunched.length, 1);
-  assert(!relaunched[0].args.some((arg) => arg.startsWith('--hak-workspace=')), 'mở lại không chỉ định công ty nên hiện màn chọn');
+  assert(!relaunched[0].args.some((arg) => arg.startsWith('--hak-workspace=')), 'mở lại không chỉ định công ty');
+  assert(relaunched[0].args.includes('--hak-choose-workspace'), 'đổi công ty chủ động luôn hiện màn chọn, kể cả khi mới có một công ty');
+  assert(released >= 1, 'nhả khóa một cửa sổ trước khi mở lại');
 
   const before = commands.length;
   assert.equal((await handlers['open-config'](untrusted)).ok, false);
@@ -278,6 +283,16 @@ async function run() {
   navigation(event, 'file:///tmp/untrusted.html');
   navigation(event, trusted.senderFrame.url);
   assert.equal(prevented, 2);
+  // Đổi công ty chủ động khi máy mới có MỘT công ty: vẫn hiện màn chọn (mở lại với cờ), chọn xong thì vào công ty đó.
+  chooserCalls.length = 0;
+  await start();
+  assert.deepEqual(chooserCalls, [], 'mở bình thường với một công ty: vào thẳng, không hỏi');
+  process.argv.push('--hak-choose-workspace');
+  try {
+    await start();
+  } finally { process.argv.pop(); }
+  assert.deepEqual(chooserCalls, ['choose-workspace'], 'đổi công ty: hiện màn chọn dù chỉ có một công ty');
+  assert.deepEqual(loaded, [report], 'chọn công ty xong thì mở báo cáo của công ty đó');
   console.log('PASS: login gate, trusted account settings, managed profiles and rollback.');
 }
 
