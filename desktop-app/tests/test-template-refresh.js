@@ -235,6 +235,13 @@ async function run() {
   assert.deepEqual(await handlers['configure-account'](trusted, 'enable'), { ok: true, mode: 'account' });
   assert.deepEqual(await handlers['configure-account'](trusted, 'disable'), { ok: true, mode: 'direct' });
 
+  // Đổi công ty ngay trong app: chỉ từ báo cáo tin cậy; xác nhận rồi mở lại ở màn chọn công ty (không kèm mã công ty).
+  assert.equal((await handlers['switch-company'](untrusted)).ok, false);
+  relaunched.length = 0;
+  assert.deepEqual(await handlers['switch-company'](trusted), { ok: true });
+  assert.equal(relaunched.length, 1);
+  assert(!relaunched[0].args.some((arg) => arg.startsWith('--hak-workspace=')), 'mở lại không chỉ định công ty nên hiện màn chọn');
+
   const before = commands.length;
   assert.equal((await handlers['open-config'](untrusted)).ok, false);
   assert.equal(commands.length, before);

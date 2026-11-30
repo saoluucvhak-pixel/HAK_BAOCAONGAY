@@ -158,6 +158,20 @@ ipcMain.handle('open-config', (event) => {
   return importCompanyFile();
 });
 
+ipcMain.handle('switch-company', async (event) => {
+  if (!app.isPackaged || !event?.senderFrame || !isTrustedAppUrl(event.senderFrame.url)) {
+    return { ok: false, error: 'Nguồn yêu cầu không được phép.' };
+  }
+  const choice = await dialog.showMessageBox(mainWindow || undefined, {
+    type: 'question', title: 'Đổi công ty', message: 'Đóng công ty hiện tại và chọn công ty khác?',
+    detail: 'Ứng dụng sẽ mở lại ở màn hình chọn công ty. Dữ liệu của công ty hiện tại được giữ nguyên.',
+    buttons: ['Chọn công ty khác', 'Ở lại'], defaultId: 1, cancelId: 1, noLink: true,
+  });
+  if (choice.response !== 0) return { ok: true, canceled: true };
+  relaunchInto('');
+  return { ok: true };
+});
+
 const { createForestryExport } = require('./forestry-export');
 const forestryExport = createForestryExport({ dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData') });
 function trustedSender(event) {

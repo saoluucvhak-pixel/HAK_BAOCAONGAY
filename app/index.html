@@ -33,6 +33,9 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
   <!-- ================= SIDEBAR ================= -->
   <aside class="side" id="side">
     <div class="brand">HỆ THỐNG BÁO CÁO<small id="brandCompanyName">Công ty TNHH SXTMDV Đại Hiệp</small></div>
+    <div class="companySwitch" id="companySwitch" hidden>
+      <button class="btn" type="button" id="btnSwitchCompany" title="Đóng dữ liệu công ty này và chọn công ty khác để làm việc">&#8646; Đổi công ty</button>
+    </div>
     <nav id="navList">
       <div class="item active" data-target="dashboard"><span class="ic">&#9632;</span> Dashboard</div>
       <div class="item" data-target="baocao"><span class="ic">&#9776;</span> Báo cáo tổng hợp</div>

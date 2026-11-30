@@ -50,7 +50,8 @@
     "test:yearly-backup": "node tests/test-yearly-backup.mjs",
     "test:backup-log": "node tests/test-backup-log-ui.mjs",
     "test:control-style": "node tests/test-control-style.mjs",
-    "test:forestry-save-ui": "node tests/test-forestry-save-ui.mjs"
+    "test:forestry-save-ui": "node tests/test-forestry-save-ui.mjs",
+    "test:company-switch-ui": "node tests/test-company-switch-ui.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",

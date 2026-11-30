@@ -299,6 +299,24 @@ function initManagedCompanySettings() {
   });
 }
 
+function initCompanySwitch() {
+  if (!MANAGED_COMPANY || typeof window.api?.switchCompany !== 'function') return;
+  const box = $('#companySwitch');
+  const button = $('#btnSwitchCompany');
+  box.hidden = false;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const result = await window.api.switchCompany();
+      if (result && result.ok === false) throw new Error(result.error || 'Không mở được màn hình chọn công ty.');
+    } catch (error) {
+      setStatus(error.message, 'err');
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 function initDesktopAccountSettings() {
   if (!MANAGED_COMPANY || typeof window.api?.getAccountMode !== 'function' ||
       typeof window.api.configureAccount !== 'function') return;
@@ -340,6 +358,7 @@ function initEvents(){
   on('#btnReload', 'click', loadAllData);
   initManagedCompanySettings();
   initDesktopAccountSettings();
+  initCompanySwitch();
   // [2026-09-22] Tách "Xuất tất cả Excel" thành 2 nút riêng (trước đó gộp 1 nút ra 2 file, nay
   // theo yêu cầu người dùng tách hẳn 2 nút bấm riêng): "BÁO CÁO TỔNG HỢP THÁNG" = đúng
   // exportAllExcel() cũ (Từ ngày→Đến ngày, không đổi gì); "BÁO CÁO TỔNG HỢP NGÀY" = exportNgayExcel().
