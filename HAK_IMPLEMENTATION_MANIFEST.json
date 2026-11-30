@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "3.3",
+  "status": "IN_PROGRESS_SURVEY",
+  "repository": {
+    "url": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY",
+    "baseBranch": "main",
+    "baseSha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
+    "workBranch": "claude/admiring-newton-5fwfib",
+    "headSha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
+    "pullRequest": null,
+    "sourceVersion": "desktop-app 2.6.1",
+    "targetVersion": null
+  },
+  "permissions": {
+    "commit": false,
+    "push": false,
+    "pullRequest": false,
+    "merge": false,
+    "release": false,
+    "tag": false,
+    "sign": false,
+    "production": false
+  },
+  "identity": {
+    "appName": "Báo cáo ngày HAK",
+    "productId": "com.hakgroup.baocaongay",
+    "appId": "com.hakgroup.baocaongay (electron-builder appId)",
+    "userData": "mặc định Electron userData (workspace \"default\"); workspace khác: thư mục do người dùng chọn; registry workspaces.json ở %LOCALAPPDATA%\\HAK\\BaoCaoNgay",
+    "databaseIdStrategy": "CHƯA CÓ (gap)"
+  },
+  "runtime": {
+    "stack": "Electron 45.5.0 + Vite web app (app/) + helper C# .NET Framework (HAK-License.exe, WinForms)",
+    "versions": {},
+    "platforms": [
+      "win32-x64"
+    ],
+    "nativeHelpers": [
+      "desktop-app/licensing -> HAK-License.exe + BouncyCastle"
+    ]
+  },
+  "storage": {
+    "dataRoots": [],
+    "dbEngine": "Không có DB server: Chromium Local Storage + IndexedDB trong userData; company-config.json; license.haklic; account.hakaccount (DPAPI); auth-audit.log",
+    "schemaVersions": [],
+    "registry": "desktop-app/workspaces.js -> workspaces.json (version 1; items id,name,mst,dataDir,licenseDir,lastOpened; lastId)",
+    "accountStore": "licensing/AccountStore.cs (DPAPI)",
+    "audit": "licensing/AuditLog.cs (auth-audit.log, chỉ sự kiện tài khoản)",
+    "backup": [],
+    "cacheTempDrafts": [],
+    "browserStorage": [],
+    "integrationTokenStores": [],
+    "canonicalPathPolicy": "CHƯA: chỉ path.resolve + so sánh trùng thư mục; chưa realpath/junction/UNC/overlap",
+    "lockPolicy": "CHƯA xác minh: chưa thấy khóa OS theo dữ liệu hồ sơ"
+  },
+  "license": {
+    "protocol": "HAK4/HAKA4/.haksetup haksetup-ed25519-v4 (LicenseProtocol.cs)",
+    "issuerPublicFingerprint": "desktop-app/licensing/HAK-PublicKey.jwk (cần tính fingerprint)",
+    "bindingPolicy": null,
+    "clockPolicy": null,
+    "capabilities": {
+      "activation": "CÓ",
+      "renewal": "CHƯA XÁC MINH",
+      "recoveryCompany": "CHƯA ĐẠT: reset dùng lại HAKA4 kích hoạt, không có purpose",
+      "recoveryInstall": "KHÔNG CÓ"
+    },
+    "lockedFields": [
+      "TenCty",
+      "DiaChi",
+      "MST",
+      "SDT",
+      "DiaChiThuMua",
+      "MaHS",
+      "PhieuCan",
+      "DNTT"
+    ],
+    "expiryPolicy": null,
+    "goldenFixtures": []
+  },
+  "auth": {
+    "installAdmin": "KHÔNG CÓ",
+    "roles": [
+      "single/account mode; chưa có admin/entry/view"
+    ],
+    "kdf": "chưa xác minh (AccountStore.cs)",
+    "lockout": "KHÔNG CÓ (ngoài phạm vi theo spec 2026-11-29)",
+    "stepUp": null,
+    "endpointPermissions": []
+  },
+  "migration": {
+    "supportedSources": [],
+    "previousProductionInstaller": null,
+    "journal": null,
+    "rollback": null
+  },
+  "build": {
+    "commands": {
+      "desktopTests": "node desktop-app/tests/test-*.js",
+      "appTests": "cd app && npm test / test:ui",
+      "dist": "cd desktop-app && npm run dist"
+    },
+    "installer": "NSIS qua electron-builder (build/installer.nsh)",
+    "ciWorkflows": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/release-installer.yml"
+    ],
+    "qaProductionSeparation": null
+  },
+  "business": {
+    "invariants": [],
+    "reports": [],
+    "integrations": [],
+    "appSpecificTests": []
+  },
+  "evidence": {
+    "baseline": [
+      {
+        "cmd": "node desktop-app/tests/test-{template-refresh,source-validator,forestry-export-folder,company-change,backup-folder,workspaces,fuses}.js",
+        "env": "Linux, Node 22.23.5",
+        "sha": "4e994de",
+        "result": "7/7 PASS"
+      },
+      {
+        "cmd": "node desktop-app/tests/test-password-recovery.mjs",
+        "result": "không chạy được trên Linux (yêu cầu runner Windows) -> NOT_RUN"
+      },
+      {
+        "cmd": "app: npm ci/test/test:ui",
+        "result": "NOT_RUN"
+      }
+    ],
+    "requirements": [],
+    "tests": [],
+    "ciRuns": [],
+    "artifacts": []
+  },
+  "progress": {
+    "blockers": [
+      "BLOCKED: recovery có purpose (Install Admin / Admin công ty) cần capability trong issuer+verifier; HAK-CapPhep-MoiApp_2.html hiện chỉ có HAK4->HAKA4+.haksetup, không có purpose recovery",
+      "Chưa có quyền commit/push/PR/merge được giao rõ"
+    ],
+    "decisions": [],
+    "nextAction": "Chủ dự án xác nhận phạm vi + quyền; sau đó dựng registry v2 (databaseId, tombstone, journal, canonical path)"
+  },
+  "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted."
+}
