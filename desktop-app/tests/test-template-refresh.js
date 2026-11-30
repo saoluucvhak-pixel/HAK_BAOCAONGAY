@@ -20,6 +20,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'forestry-export.js'), path.join(appD
 fs.copyFileSync(path.join(__dirname, '..', 'company-change.js'), path.join(appDir, 'company-change.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir, 'backup-folder.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
+fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);
@@ -172,22 +173,25 @@ async function run() {
   assert(fs.readFileSync(report, 'utf8').includes('NEW-TEMPLATE'));
 
   // Giấy phép của công ty khác (MST khác): hiện màn "Tạo dữ liệu công ty mới" (trợ giúp C#), không còn hộp thoại tách dữ liệu.
-  const registryFile = path.join(tmp, 'HAK', 'BaoCaoNgay', 'workspaces.json');
+  profile.MST = '0400000002'; // giấy phép thật luôn có MST; registry v2 từ chối MST thiếu/sai khi tạo hồ sơ
+  const registryFile = path.join(tmp, 'HAK', 'BaoCaoNgay', 'companies.json');
   const licenseFile = path.join(tmp, 'HAK', 'BaoCaoNgay', 'license.haklic');
   fs.writeFileSync(config, JSON.stringify({ TenCty: 'Công ty Cũ', MST: '0400000001' }));
   fs.mkdirSync(path.join(tmp, 'Local Storage'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'cong ty cu');
   fs.writeFileSync(licenseFile, 'GIAY-PHEP-CONG-TY-MOI');
 
-  // a) "Dùng dữ liệu hiện tại": mở bình thường, không di chuyển gì.
+  // a) "Dùng dữ liệu hiện tại" với giấy phép MST khác: bị từ chối MST_MISMATCH (V3.3 §07/§14), không áp giấy phép, không đụng dữ liệu cũ.
   newWorkspaceAnswer = 'KEEP';
-  notices.length = 0; commands.length = 0;
+  notices.length = 0; commands.length = 0; showError = '';
   await start();
-  assert.deepEqual(loaded, [report]);
-  assert.equal(notices.length, 0);
+  assert.deepEqual(loaded, [], 'không mở báo cáo bằng giấy phép của công ty khác');
+  assert.match(showError, /MST khác/);
   assert.equal(commands.find((step) => step.command === 'new-workspace').command, 'new-workspace');
+  assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).MST, '0400000001', 'cấu hình công ty cũ không bị ghi đè');
   assert.equal(fs.readFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'utf8'), 'cong ty cu', 'dữ liệu cũ nằm nguyên chỗ');
   assert.equal(fs.existsSync(path.join(tmp, 'Du-lieu-cu')), false);
+  showError = '';
 
   // b) Hủy: không mở app, không đổi gì.
   fs.writeFileSync(config, JSON.stringify({ TenCty: 'Công ty Cũ', MST: '0400000001' }));
@@ -198,20 +202,26 @@ async function run() {
   assert.equal(quits, quitsBefore + 1);
 
   // c) Tạo dữ liệu mới ở thư mục chọn: giấy phép chuyển sang thư mục mới, công ty cũ vẫn trong danh mục, app mở lại vào công ty mới.
-  const created = path.join(tmp, 'Du-lieu-moi');
+  // Ngang hàng với userData mặc định (tmp), không lồng bên trong: chuẩn V3.3 §05 cấm chồng lấn thư mục giữa các hồ sơ.
+  const created = tmp + '-Du-lieu-moi';
   newWorkspaceAnswer = created;
   relaunched.length = 0;
   await start();
+  assert.equal(showError, '', 'lỗi hiện ra: ' + showError);
   assert.deepEqual(loaded, [], 'chưa mở báo cáo: app khởi động lại vào công ty mới');
   assert.equal(fs.readFileSync(path.join(created, 'license.haklic'), 'utf8'), 'GIAY-PHEP-CONG-TY-MOI');
   assert.equal(fs.existsSync(licenseFile), false, 'giấy phép công ty mới được gỡ khỏi chỗ của công ty cũ');
   assert.equal(fs.readFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'utf8'), 'cong ty cu', 'dữ liệu công ty cũ không bị đụng');
   const registry = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
+  assert.equal(registry.schemaVersion, 2);
   assert.equal(registry.items.length, 2);
-  assert.deepEqual(registry.items.map((item) => item.name), ['Công ty Cũ', profile.TenCty]);
-  assert.equal(registry.lastId, registry.items[1].id);
+  assert.deepEqual(registry.items.map((item) => item.ten), ['Công ty Cũ', profile.TenCty]);
+  assert.deepEqual(registry.items.map((item) => item.mst), ['0400000001', '0400000002']);
+  assert.equal(registry.lastUsedId, registry.items[1].id);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(created, 'hak-binding.json'), 'utf8')).databaseId, registry.items[1].databaseId, 'binding khớp registry');
   assert.equal(relaunched[0].args.at(-1), '--hak-workspace=' + registry.items[1].id);
-  fs.rmSync(registryFile); // các bước sau chạy như máy chỉ có một công ty
+  fs.rmSync(registryFile); fs.rmSync(registryFile + '.lkg', { force: true }); // các bước sau chạy như máy chỉ có một công ty
+  delete profile.MST;
   fs.rmSync(created, { recursive: true });
 
   // company-config.json hỏng: không coi là cài lần đầu, phải báo người dùng và ghi lại từ giấy phép.
@@ -287,4 +297,5 @@ run().catch((error) => {
 }).finally(() => {
   Module._load = originalLoad;
   fs.rmSync(tmp, { recursive: true, force: true });
+  fs.rmSync(tmp + '-Du-lieu-moi', { recursive: true, force: true });
 });

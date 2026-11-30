@@ -59,9 +59,19 @@ state = ws.list();
 assert.equal(state.items.find((i) => i.name === 'Công ty B').missing, true);
 assert.equal(state.items.find((i) => i.id === 'default').missing, false);
 
-// File danh mục hỏng: coi như chưa có, không ném lỗi.
-fs.writeFileSync(path.join(root, 'workspaces.json'), '{hỏng');
-assert.equal(ws.list().items[0].id, 'default');
+// File danh mục hỏng (chuẩn V3.3 §05): có bản last-known-good thì phục hồi; KHÔNG rơi về "default" âm thầm.
+const registryFile = path.join(root, 'companies.json');
+fs.writeFileSync(registryFile, '{hỏng');
+state = ws.list();
+assert.equal(state.error, undefined, 'phục hồi được từ bản dự phòng');
+assert.deepEqual(state.items.map((i) => i.name), ['Công ty A', 'Công ty B']);
+// Hỏng cả hai: báo lỗi, giữ nguyên file hỏng làm bằng chứng, không tạo danh mục trắng.
+fs.writeFileSync(registryFile, '{hỏng');
+fs.writeFileSync(path.join(root, 'companies.json.lkg'), '{hỏng');
+state = ws.list();
+assert.equal(state.error.code, 'RECOVERY_REQUIRED');
+assert.equal(state.items.length, 0, 'không mở không gian mặc định khi danh mục hỏng');
+assert.equal(fs.readFileSync(registryFile, 'utf8'), '{hỏng');
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('OK test-workspaces');

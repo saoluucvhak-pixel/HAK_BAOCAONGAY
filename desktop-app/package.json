@@ -28,6 +28,7 @@
       "company-change.js",
       "backup-folder.js",
       "workspaces.js",
+      "registry.js",
       "preload.js",
       "app/**/*"
     ],

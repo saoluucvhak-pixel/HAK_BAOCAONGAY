@@ -1,0 +1,373 @@
+// Registry hồ sơ công ty v2 (HAK Group V3.3 §05). Không phụ thuộc Electron; không bao giờ xóa dữ liệu nghiệp vụ.
+//  - companies.json: schemaVersion 2, productId, defaultId, lastUsedId, items[], removed[] (tombstone).
+//  - Ghi atomic (temp cùng thư mục + fsync + rename), tuần tự hóa bằng khóa file, giữ bản last-known-good (.lkg).
+//  - File hỏng: thử .lkg; không có bản tốt thì RECOVERY_REQUIRED và KHÔNG ghi đè, KHÔNG tạo registry rỗng.
+//  - Migration từ workspaces.json (v1) idempotent, giữ nguyên file v1; MST không hợp lệ/trùng vào recovery, không sửa âm thầm.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const SCHEMA_VERSION = 2;
+const FILE = 'companies.json';
+const LKG_FILE = 'companies.json.lkg';
+const LOCK_FILE = 'companies.json.lock';
+const V1_FILE = 'workspaces.json';
+const LOCK_STALE_MS = 30000;
+const LOCK_WAIT_MS = 3000;
+const isWindows = process.platform === 'win32';
+
+class RegistryError extends Error {
+  constructor(code, safeMessage, extra = {}) {
+    super(safeMessage);
+    this.name = 'RegistryError';
+    this.code = code;
+    this.safeMessage = safeMessage;
+    this.operationId = extra.operationId || '';
+    this.retryable = !!extra.retryable;
+  }
+}
+
+const clean = (value, max = 200) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const fold = (value) => (isWindows ? value.toLowerCase() : value);
+
+/** 10 số, hoặc 10 số-3 số; chấp nhận 13 số liền. Từ chối kiểu số (mất số 0 đầu), ký tự lạ, dấu gạch sai. */
+function normalizeMst(raw) {
+  if (typeof raw !== 'string') throw new RegistryError('INVALID_MST', 'Mã số thuế phải là chuỗi ký tự.');
+  const match = /^(\d{10})(?:-(\d{3})|(\d{3}))?$/.exec(raw.trim());
+  if (!match) throw new RegistryError('INVALID_MST', 'Mã số thuế không đúng định dạng (10 số, 10 số-3 số hoặc 13 số liền).');
+  const branch = match[2] || match[3];
+  return branch ? match[1] + '-' + branch : match[1];
+}
+
+function isInside(child, parent) {
+  const rel = path.relative(fold(parent), fold(child));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/**
+ * Đường dẫn chuẩn tắc: tuyệt đối, không '..', không UNC, không đi qua symlink/junction/reparse point.
+ * Phần chưa tồn tại được nối vào tổ tiên gần nhất đã tồn tại (đã realpath).
+ */
+function canonicalize(input) {
+  const invalid = (message) => new RegistryError('PATH_INVALID', message);
+  if (typeof input !== 'string' || !input.trim() || input.includes('\0')) throw invalid('Đường dẫn không hợp lệ.');
+  if (!path.isAbsolute(input)) throw invalid('Đường dẫn phải là đường dẫn tuyệt đối.');
+  if (input.split(/[\\/]+/).includes('..')) throw invalid('Đường dẫn không được chứa "..".');
+  if (isWindows && /^[\\/]{2}/.test(input)) throw invalid('Chưa hỗ trợ thư mục mạng (UNC); hãy dùng ổ đĩa cục bộ.');
+  const absolute = path.resolve(input);
+  const rest = [];
+  let probe = absolute;
+  // lstat (không theo liên kết): symlink treo vẫn tính là tồn tại và sẽ bị realpath từ chối.
+  const present = (target) => { try { fs.lstatSync(target); return true; } catch { return false; } };
+  while (!present(probe)) {
+    const parent = path.dirname(probe);
+    if (parent === probe) break;
+    rest.unshift(path.basename(probe));
+    probe = parent;
+  }
+  let real;
+  try { real = fs.realpathSync(probe); } catch { throw invalid('Không đọc được đường dẫn.'); }
+  if (fold(real) !== fold(probe)) throw invalid('Đường dẫn đi qua liên kết (symlink/junction), chưa được hỗ trợ.');
+  return path.join(real, ...rest);
+}
+
+function sleep(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
+
+function atomicWrite(file, text) {
+  const temp = file + '.tmp-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
+  const fd = fs.openSync(temp, 'w');
+  try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  try { fs.renameSync(temp, file); } catch (error) { fs.rmSync(temp, { force: true }); throw error; }
+}
+
+const uuid = () => crypto.randomUUID();
+
+function validateState(value, productId) {
+  const bad = (why) => new RegistryError('DATA_CORRUPTED', 'File danh mục công ty không hợp lệ (' + why + ').');
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw bad('không phải đối tượng');
+  if (!Number.isInteger(value.schemaVersion)) throw bad('thiếu schemaVersion');
+  if (value.schemaVersion > SCHEMA_VERSION) throw new RegistryError('SCHEMA_INCOMPATIBLE', 'Danh mục công ty do bản app mới hơn tạo ra; hãy cập nhật ứng dụng. Không ghi để tránh mất dữ liệu.');
+  if (value.schemaVersion !== SCHEMA_VERSION) throw bad('schemaVersion không được hỗ trợ');
+  if (value.productId !== productId) throw new RegistryError('PRODUCT_MISMATCH', 'Danh mục công ty thuộc sản phẩm khác.');
+  if (!Array.isArray(value.items) || !Array.isArray(value.removed)) throw bad('thiếu items/removed');
+  const ids = new Set(), msts = new Set();
+  const str = (v) => typeof v === 'string' && v.length > 0;
+  for (const item of value.items) {
+    if (!item || !str(item.id) || !str(item.dataDir) || !path.isAbsolute(item.dataDir) || !str(item.licenseDir) || !str(item.databaseId) ||
+        typeof item.ten !== 'string' || !(item.mst === null || typeof item.mst === 'string') ||
+        !(item.backupDir === null || (typeof item.backupDir === 'string' && path.isAbsolute(item.backupDir))) ||
+        !['registered', 'recovery_required'].includes(item.lifecycle)) throw bad('mục công ty sai cấu trúc');
+    if (ids.has(item.id)) throw bad('trùng id');
+    ids.add(item.id);
+    if (item.mst !== null) {
+      if (msts.has(item.mst)) throw bad('trùng MST');
+      msts.add(item.mst);
+    }
+  }
+  for (const gone of value.removed) {
+    if (!gone || !str(gone.id) || !str(gone.databaseId) || !str(gone.dataDir) || ids.has(gone.id)) throw bad('tombstone sai cấu trúc');
+  }
+  for (const key of ['defaultId', 'lastUsedId']) {
+    if (!(value[key] === null || (typeof value[key] === 'string' && ids.has(value[key])))) throw bad(key + ' không trỏ tới hồ sơ');
+  }
+  return value;
+}
+
+const emptyState = (productId) => ({ schemaVersion: SCHEMA_VERSION, productId, defaultId: null, lastUsedId: null, items: [], removed: [] });
+
+/** v1 (workspaces.json) → v2, thuần hàm. Không ghi file. */
+function migrateV1(v1, productId, now) {
+  const state = emptyState(productId);
+  const seen = new Set();
+  for (const old of Array.isArray(v1?.items) ? v1.items : []) {
+    if (!old || typeof old.id !== 'string' || typeof old.dataDir !== 'string' || !path.isAbsolute(old.dataDir) || seen.has(old.id)) continue;
+    seen.add(old.id);
+    let mst = null, lifecycle = 'registered', note;
+    if (clean(old.mst, 40)) {
+      try { mst = normalizeMst(clean(old.mst, 40)); } catch { lifecycle = 'recovery_required'; note = 'INVALID_MST: ' + clean(old.mst, 40); }
+      if (mst && state.items.some((item) => item.mst === mst)) { mst = null; lifecycle = 'recovery_required'; note = 'DUPLICATE_MST: ' + clean(old.mst, 40); }
+    }
+    state.items.push({
+      id: old.id, mst, ten: clean(old.name), dataDir: old.dataDir, backupDir: null,
+      licenseDir: typeof old.licenseDir === 'string' && path.isAbsolute(old.licenseDir) ? old.licenseDir : old.dataDir,
+      databaseId: uuid(), createdAt: now, lastUsedAt: clean(old.lastOpened, 40) || null, lifecycle, bindingState: 'unverified',
+      ...(note ? { note } : {}),
+    });
+  }
+  const last = typeof v1?.lastId === 'string' ? v1.lastId : '';
+  state.lastUsedId = state.items.some((item) => item.id === last) ? last : null;
+  return state;
+}
+
+function createRegistry({ rootDir, productId, reserved = () => [], now = () => new Date() }) {
+  const file = path.join(rootDir, FILE), lkgFile = path.join(rootDir, LKG_FILE), lockFile = path.join(rootDir, LOCK_FILE), v1File = path.join(rootDir, V1_FILE);
+  const stamp = () => now().toISOString();
+
+  function acquire() {
+    fs.mkdirSync(rootDir, { recursive: true });
+    const deadline = Date.now() + LOCK_WAIT_MS;
+    for (;;) {
+      try {
+        const fd = fs.openSync(lockFile, 'wx');
+        fs.writeSync(fd, String(process.pid));
+        fs.closeSync(fd);
+        return;
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw new RegistryError('DATA_LOCKED', 'Không tạo được khóa danh mục công ty.', { retryable: true });
+        try {
+          if (Date.now() - fs.statSync(lockFile).mtimeMs > LOCK_STALE_MS) { fs.rmSync(lockFile, { force: true }); continue; }
+        } catch (statError) {
+          if (statError.code === 'ENOENT') continue; // khóa vừa được nhả: thử lại ngay
+        }
+        if (Date.now() > deadline) throw new RegistryError('DATA_LOCKED', 'Danh mục công ty đang được tiến trình khác sử dụng.', { retryable: true });
+        sleep(25);
+      }
+    }
+  }
+  const release = () => fs.rmSync(lockFile, { force: true });
+
+  const parseFile = (target) => validateState(JSON.parse(fs.readFileSync(target, 'utf8')), productId);
+
+  function save(state) {
+    const text = JSON.stringify(state, null, 2);
+    if (fs.existsSync(file)) {
+      try { atomicWrite(lkgFile, JSON.stringify(parseFile(file), null, 2)); } catch { /* file hiện tại không tốt: giữ nguyên bản LKG cũ */ }
+    }
+    atomicWrite(file, text);
+  }
+
+  /** Đọc (có phục hồi/migrate được ghi bền). Gọi trong khóa. */
+  function load() {
+    let exists = true;
+    try { fs.accessSync(file); } catch { exists = false; }
+    if (exists) {
+      try { return { state: parseFile(file), recovered: false }; } catch (error) {
+        if (error.code === 'SCHEMA_INCOMPATIBLE' || error.code === 'PRODUCT_MISMATCH') throw error;
+      }
+    }
+    // File thiếu hoặc hỏng: bản last-known-good
+    try {
+      const good = parseFile(lkgFile);
+      if (exists) { try { fs.renameSync(file, file + '.corrupt-' + stamp().replace(/[:.]/g, '')); } catch { /* giữ bằng chứng nếu được */ } }
+      save(good);
+      return { state: good, recovered: true };
+    } catch (error) {
+      if (error.code === 'SCHEMA_INCOMPATIBLE' || error.code === 'PRODUCT_MISMATCH') throw error;
+    }
+    if (exists) throw new RegistryError('RECOVERY_REQUIRED', 'File danh mục công ty bị hỏng và không có bản sao tốt. Không tự tạo danh mục mới; cần khôi phục thủ công.');
+    if (fs.existsSync(lkgFile)) throw new RegistryError('RECOVERY_REQUIRED', 'Mất danh mục công ty và bản sao dự phòng cũng hỏng. Cần khôi phục thủ công.');
+    if (fs.existsSync(v1File)) {
+      let v1;
+      try { v1 = JSON.parse(fs.readFileSync(v1File, 'utf8')); } catch { throw new RegistryError('RECOVERY_REQUIRED', 'Danh mục công ty phiên bản cũ bị hỏng. Không tự tạo danh mục mới.'); }
+      const state = migrateV1(v1, productId, stamp());
+      save(state);
+      return { state, recovered: false, migrated: true };
+    }
+    return { state: emptyState(productId), recovered: false, fresh: true };
+  }
+
+  function transact(mutate) {
+    acquire();
+    try {
+      const loaded = load();
+      const before = JSON.stringify(loaded.state);
+      const result = mutate(loaded.state);
+      if (JSON.stringify(loaded.state) !== before) save(validateState(loaded.state, productId));
+      return result;
+    } finally { release(); }
+  }
+
+  const copy = (value) => JSON.parse(JSON.stringify(value));
+
+  /** Kiểm tra thư mục theo thao tác; trả đường dẫn chuẩn tắc. Không ghi dữ liệu. */
+  function validateDir(target, { operation = 'OPEN_EXISTING', ignoreId = '', state = null, forbid = [] } = {}) {
+    const dir = canonicalize(target);
+    if (path.dirname(dir) === dir) throw new RegistryError('DATA_DIR_CONFLICT', 'Không dùng được ổ đĩa gốc. Hãy chọn một thư mục con.');
+    const claimed = [];
+    const add = (owner, ...dirs) => { for (const d of dirs) if (typeof d === 'string' && d) claimed.push([owner, d]); };
+    const snapshot = state || (() => { acquire(); try { return load().state; } finally { release(); } })();
+    for (const item of snapshot.items) add(item.id, item.dataDir, item.backupDir, item.licenseDir);
+    for (const gone of snapshot.removed) add(gone.id, gone.dataDir, gone.backupDir, gone.licenseDir);
+    for (const entry of reserved()) add(entry.id, ...entry.dirs);
+    for (const other of forbid) add('forbidden', other);
+    for (const [owner, claimedDir] of claimed) {
+      if (owner === ignoreId) continue;
+      let other;
+      try { other = canonicalize(claimedDir); } catch { other = path.resolve(claimedDir); }
+      if (isInside(dir, other) || isInside(other, dir)) {
+        throw new RegistryError('DATA_DIR_CONFLICT', 'Thư mục này trùng hoặc chồng lấn với dữ liệu của một công ty khác hoặc thư mục hệ thống.');
+      }
+    }
+    if (operation === 'CREATE_NEW' && fs.existsSync(dir)) {
+      if (!fs.statSync(dir).isDirectory()) throw new RegistryError('DATA_DIR_CONFLICT', 'Đường dẫn này là một file, không phải thư mục.');
+      if (fs.readdirSync(dir).length) throw new RegistryError('DATA_DIR_CONFLICT', 'Thư mục này đã có file. Hãy chọn thư mục trống hoặc thư mục mới.');
+    }
+    return dir;
+  }
+
+  function checkBackupDir(dataDir, backupDir, state, ignoreId) {
+    if (backupDir == null) return null;
+    const backup = canonicalize(backupDir);
+    const data = canonicalize(dataDir);
+    if (fold(backup) === fold(data) || isInside(data, backup)) throw new RegistryError('DATA_DIR_CONFLICT', 'Thư mục sao lưu không được trùng hoặc chứa thư mục dữ liệu.');
+    // Mặc định <dataDir>/backups thuộc cùng hồ sơ: hợp lệ. Mọi chồng lấn khác trong cùng hồ sơ bị từ chối.
+    if (isInside(backup, data) && fold(backup) !== fold(path.join(data, 'backups'))) throw new RegistryError('DATA_DIR_CONFLICT', 'Thư mục sao lưu nằm trong thư mục dữ liệu ngoài vị trí mặc định.');
+    if (!isInside(backup, data)) validateDir(backup, { ignoreId, state });
+    return backup;
+  }
+
+  function applyKnown(state, { id, ten, mst, dataDir, licenseDir }) {
+      let item = state.items.find((candidate) => candidate.id === id);
+      if (!item) {
+        item = { id, mst: null, ten: '', dataDir: path.resolve(dataDir), backupDir: null, licenseDir: path.resolve(licenseDir || dataDir),
+          databaseId: uuid(), createdAt: stamp(), lastUsedAt: null, lifecycle: 'registered', bindingState: 'unverified' };
+        state.items.push(item);
+      }
+      if (typeof ten === 'string' && clean(ten)) item.ten = clean(ten);
+      if (typeof mst === 'string' && clean(mst, 40)) {
+        let key = null;
+        try { key = normalizeMst(mst); } catch { item.lifecycle = 'recovery_required'; item.note = 'INVALID_MST: ' + clean(mst, 40); }
+        if (key) {
+          if (item.mst && item.mst !== key) throw new RegistryError('MST_MISMATCH', 'Giấy phép có MST khác MST đã đăng ký cho hồ sơ này.');
+          const owner = state.items.find((other) => other.mst === key && other.id !== id) || state.removed.find((gone) => gone.mst === key);
+          if (owner) throw new RegistryError('DUPLICATE_MST', 'Mã số thuế ' + key + ' đã thuộc hồ sơ khác.');
+          item.mst = key;
+          if (item.lifecycle === 'recovery_required' && /^INVALID_MST/.test(item.note || '')) { item.lifecycle = 'registered'; delete item.note; }
+        }
+      }
+      item.lastUsedAt = stamp();
+      state.lastUsedId = id;
+      if (!state.defaultId) state.defaultId = id;
+      return copy(item);
+  }
+
+  const api = {
+    file, normalizeMst, canonicalize, RegistryError,
+
+    snapshot() { return transact((state) => copy(state)); },
+
+    /** Thêm hồ sơ mới. Từ chối MST sai/trùng (kể cả tombstone) và thư mục xung đột. */
+    add({ id, mst, ten, dataDir, backupDir = null, licenseDir, operation = 'CREATE_NEW', forbid = [] }) {
+      const key = normalizeMst(mst);
+      return transact((state) => {
+        if (state.items.some((item) => item.mst === key) || state.removed.some((gone) => gone.mst === key)) {
+          throw new RegistryError('DUPLICATE_MST', 'Mã số thuế ' + key + ' đã có trong danh mục (hoặc đang chờ đăng ký lại).');
+        }
+        const newId = id || 'co-' + uuid();
+        if (state.items.some((item) => item.id === newId) || state.removed.some((gone) => gone.id === newId)) throw new RegistryError('DUPLICATE_MST', 'Mã hồ sơ đã tồn tại.');
+        const data = validateDir(dataDir, { operation, state, forbid, ignoreId: newId });
+        const license = licenseDir ? validateDir(licenseDir, { operation: 'OPEN_EXISTING', state, forbid, ignoreId: newId }) : data;
+        const backup = checkBackupDir(data, backupDir, state, newId);
+        const entry = {
+          id: newId, mst: key, ten: clean(ten), dataDir: data, backupDir: backup, licenseDir: license, databaseId: uuid(),
+          createdAt: stamp(), lastUsedAt: null, lifecycle: 'registered', bindingState: 'verified',
+        };
+        state.items.push(entry);
+        if (!state.defaultId) state.defaultId = newId;
+        return copy(entry);
+      });
+    },
+
+    /**
+     * Ghi nhận hồ sơ legacy/đang dùng (đã xác minh giấy phép): thêm nếu chưa có, cập nhật tên/MST/lần dùng nếu có.
+     * Không đổi MST đã đăng ký (MST_MISMATCH); MST không hợp lệ → recovery_required, giữ nguyên, không sửa âm thầm.
+     */
+    upsertKnown(args) { return transact((state) => applyKnown(state, args)); },
+
+    /** Chạy thử đúng các kiểm tra của upsertKnown trên bản sao, không ghi. Gọi TRƯỚC mọi tác dụng phụ (áp license, commit). */
+    checkKnown(args) { return transact((state) => { applyKnown(copy(state), args); }); },
+
+    setLastUsed(id) {
+      return transact((state) => {
+        const item = state.items.find((candidate) => candidate.id === id);
+        if (!item) throw new RegistryError('RECOVERY_REQUIRED', 'Hồ sơ không có trong danh mục.');
+        item.lastUsedAt = stamp();
+        state.lastUsedId = id;
+      });
+    },
+
+    /** Gỡ khỏi danh mục: chuyển sang tombstone, không xóa dữ liệu. Quyền/xác thực do trusted layer kiểm trước. */
+    remove(id, { confirmMst, operationId = uuid() } = {}) {
+      return transact((state) => {
+        const at = state.items.findIndex((candidate) => candidate.id === id);
+        if (at < 0) throw new RegistryError('RECOVERY_REQUIRED', 'Hồ sơ không có trong danh mục.', { operationId });
+        const item = state.items[at];
+        if (!item.mst || normalizeMst(String(confirmMst ?? '')) !== item.mst) throw new RegistryError('MST_MISMATCH', 'Gõ đúng MST của hồ sơ để gỡ.', { operationId });
+        state.items.splice(at, 1);
+        state.removed.push({ id: item.id, mst: item.mst, ten: item.ten, databaseId: item.databaseId, dataDir: item.dataDir, backupDir: item.backupDir,
+          licenseDir: item.licenseDir, createdAt: item.createdAt, removedAt: stamp(), operationId });
+        for (const key of ['defaultId', 'lastUsedId']) if (state[key] === id) state[key] = null;
+        return { operationId };
+      });
+    },
+
+    /** Đăng ký lại từ tombstone với đúng identity (MST, databaseId, đường dẫn). */
+    reattach(id) {
+      return transact((state) => {
+        const at = state.removed.findIndex((gone) => gone.id === id);
+        if (at < 0) throw new RegistryError('RECOVERY_REQUIRED', 'Không có tombstone này.');
+        const gone = state.removed[at];
+        if (state.items.some((item) => item.mst === gone.mst)) throw new RegistryError('DUPLICATE_MST', 'MST này đã được đăng ký bởi hồ sơ khác.');
+        const item = { id: gone.id, mst: gone.mst, ten: gone.ten, dataDir: gone.dataDir, backupDir: gone.backupDir, licenseDir: gone.licenseDir,
+          databaseId: gone.databaseId, createdAt: gone.createdAt, lastUsedAt: null, lifecycle: 'registered', bindingState: 'unverified' };
+        state.removed.splice(at, 1);
+        state.items.push(item);
+        return copy(item);
+      });
+    },
+
+    /** Kiểm tra lại ngay trước ghi/move/restore (giảm TOCTOU). Ném PATH_INVALID/DATA_DIR_CONFLICT nếu đường dẫn đã đổi bản chất. */
+    revalidate(id) {
+      const state = api.snapshot();
+      const item = state.items.find((candidate) => candidate.id === id);
+      if (!item) throw new RegistryError('RECOVERY_REQUIRED', 'Hồ sơ không có trong danh mục.');
+      validateDir(item.dataDir, { operation: 'OPEN_EXISTING', ignoreId: id, state });
+      return true;
+    },
+
+    validateDir(target, options = {}) { return validateDir(target, options); },
+  };
+  return api;
+}
+
+module.exports = { createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };

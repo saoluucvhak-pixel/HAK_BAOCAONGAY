@@ -67,7 +67,13 @@ function hostWorkspace(items, lastId) {
 
 /** Chọn không gian dữ liệu của lần mở này. null = người dùng thoát. */
 function pickWorkspaceSync() {
-  const { items, lastId } = workspaces.list();
+  const { items, lastId, error } = workspaces.list();
+  if (error) {
+    // Danh mục công ty hỏng/không đọc được: KHÔNG mở không gian mặc định (tránh tạo dữ liệu trắng hoặc lẫn công ty).
+    dialog.showErrorBox('Không mở được danh mục công ty', error.safeMessage + '\n\nMã lỗi: ' + error.code +
+      '\nDữ liệu công ty không bị thay đổi. Hãy liên hệ HAK để khôi phục, không xóa file companies.json.');
+    return null;
+  }
   if (process.argv.includes(NEW_WORKSPACE_ARG)) { startWithNewWorkspace = true; return hostWorkspace(items, lastId); }
   const wanted = (process.argv.find((arg) => arg.startsWith(WORKSPACE_ARG)) || '').slice(WORKSPACE_ARG.length);
   const requested = wanted && items.find((item) => item.id === wanted && !item.missing);
@@ -407,7 +413,12 @@ async function confirmCompanyChange(profile) {
   }
   const answer = await askNewWorkspace(profile, result, true);
   if (answer === null) return { proceed: false };
-  if (answer === 'KEEP') return { proceed: true };
+  if (answer === 'KEEP') {
+    // Giữ dữ liệu hiện tại mà giấy phép là của công ty khác: ghi nhận định danh cũ để bước kiểm tra phía sau
+    // từ chối MST_MISMATCH, thay vì gán MST mới lên dữ liệu của công ty cũ.
+    if (oldConfig && !oldConfig._unreadable) workspaces.remember(activeWorkspace, oldConfig);
+    return { proceed: true };
+  }
   return { proceed: true, newFolder: answer, oldConfig };
 }
 
@@ -478,6 +489,7 @@ async function importCompanyFile() {
       relaunchInto(workspaces.read().lastId);
       return { ok: true };
     }
+    workspaces.assertCompatible(activeWorkspace, next); // MST khác hồ sơ đang mở: từ chối TRƯỚC khi áp dụng/commit (V3.3 §07)
     applyProfile(next);
     try {
       await runLicense('commit-change', [session]);
@@ -564,6 +576,7 @@ async function authorizeInstalledApp() {
       relaunchInto(entry.id);
       return false;
     }
+    workspaces.assertCompatible(activeWorkspace, profile);
     applyProfile(profile);
     authorizedProfile = profile;
     workspaces.remember(activeWorkspace, profile);

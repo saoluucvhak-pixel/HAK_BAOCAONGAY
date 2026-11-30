@@ -7,7 +7,7 @@
     "baseBranch": "main",
     "baseSha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
     "workBranch": "claude/admiring-newton-5fwfib",
-    "headSha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
+    "headSha": null,
     "pullRequest": null,
     "sourceVersion": "desktop-app 2.6.1",
     "targetVersion": null
@@ -27,7 +27,7 @@
     "productId": "com.hakgroup.baocaongay",
     "appId": "com.hakgroup.baocaongay (electron-builder appId)",
     "userData": "mặc định Electron userData (workspace \"default\"); workspace khác: thư mục do người dùng chọn; registry workspaces.json ở %LOCALAPPDATA%\\HAK\\BaoCaoNgay",
-    "databaseIdStrategy": "CHƯA CÓ (gap)"
+    "databaseIdStrategy": "UUID (registry + hak-binding.json cho hồ sơ mới)"
   },
   "runtime": {
     "stack": "Electron 45.5.0 + Vite web app (app/) + helper C# .NET Framework (HAK-License.exe, WinForms)",
@@ -43,15 +43,16 @@
     "dataRoots": [],
     "dbEngine": "Không có DB server: Chromium Local Storage + IndexedDB trong userData; company-config.json; license.haklic; account.hakaccount (DPAPI); auth-audit.log",
     "schemaVersions": [],
-    "registry": "desktop-app/workspaces.js -> workspaces.json (version 1; items id,name,mst,dataDir,licenseDir,lastOpened; lastId)",
+    "registry": "desktop-app/registry.js -> companies.json (schemaVersion 2; productId, defaultId, lastUsedId, items[id,mst,ten,dataDir,backupDir,licenseDir,databaseId,createdAt,lastUsedAt,lifecycle,bindingState], removed[] tombstone) + companies.json.lkg; lớp tương thích workspaces.js; migrate từ workspaces.json v1",
     "accountStore": "licensing/AccountStore.cs (DPAPI)",
     "audit": "licensing/AuditLog.cs (auth-audit.log, chỉ sự kiện tài khoản)",
     "backup": [],
     "cacheTempDrafts": [],
     "browserStorage": [],
     "integrationTokenStores": [],
-    "canonicalPathPolicy": "CHƯA: chỉ path.resolve + so sánh trùng thư mục; chưa realpath/junction/UNC/overlap",
-    "lockPolicy": "CHƯA xác minh: chưa thấy khóa OS theo dữ liệu hồ sơ"
+    "canonicalPathPolicy": "registry.canonicalize: tuyệt đối, realpath, cấm .., UNC, symlink/junction; chồng lấn giữa hồ sơ/tombstone/hệ thống; revalidate trước ghi",
+    "lockPolicy": "Chỉ khóa file ghi registry (companies.json.lock, O_EXCL, stale 30s); CHƯA có khóa OS theo dữ liệu hồ sơ",
+    "databaseIdStrategy": "UUID cấp khi tạo/migrate, lưu trong registry và hak-binding.json (hồ sơ mới)"
   },
   "license": {
     "protocol": "HAK4/HAKA4/.haksetup haksetup-ed25519-v4 (LicenseProtocol.cs)",
@@ -127,6 +128,12 @@
       {
         "cmd": "app: npm ci/test/test:ui",
         "result": "NOT_RUN"
+      },
+      {
+        "cmd": "node desktop-app/tests/test-{template-refresh,source-validator,forestry-export-folder,company-change,backup-folder,workspaces,registry,fuses}.js",
+        "env": "Linux, Node 22.23.5",
+        "note": "sau Registry v2, chưa đúng SHA CI",
+        "result": "8/8 PASS"
       }
     ],
     "requirements": [],
@@ -139,8 +146,10 @@
       "BLOCKED: recovery có purpose (Install Admin / Admin công ty) cần capability trong issuer+verifier; HAK-CapPhep-MoiApp_2.html hiện chỉ có HAK4->HAKA4+.haksetup, không có purpose recovery",
       "Chưa có quyền commit/push/PR/merge được giao rõ"
     ],
-    "decisions": [],
-    "nextAction": "Chủ dự án xác nhận phạm vi + quyền; sau đó dựng registry v2 (databaseId, tombstone, journal, canonical path)"
+    "decisions": [
+      "P0 ưu tiên: Registry v2 (chủ dự án)"
+    ],
+    "nextAction": "Journal giao dịch cho tạo/gỡ/đăng ký lại; quyết định về nút KEEP khi MST khác; chạy CI Windows"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted."
 }
