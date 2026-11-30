@@ -87,16 +87,20 @@ export function applySortSearch(key) {
   // gõ "nguyen van a" (không dấu) vẫn tìm ra "Nguyễn Văn A". Vẫn là khớp chuỗi con (substring)
   // như bản gốc, không đổi ngữ nghĩa tìm kiếm nào khác — chỉ thêm khả năng bỏ qua dấu.
   var q = normalizeSearch((st.search || '').trim());
-  var view = q ? rows.filter(function (r) { return st.cols.some(function (c) { return normalizeSearch(r[c[0]] == null ? '' : r[c[0]]).indexOf(q) >= 0; }); }) : rows.slice();
+  // Sắp xếp TOÀN BỘ dòng trước, lọc sau (sort ổn định nên thứ tự giống lọc rồi sắp xếp). `st.sorted` là toàn bộ dòng
+  // theo thứ tự đang xem, KHÔNG bị ô tìm kiếm lọc: Excel/In dùng nó để dòng Tổng cộng (tính trên toàn kỳ) luôn khớp.
+  var sorted = rows.slice();
   if (st.sortCol >= 0) {
     var col = st.cols[st.sortCol], dir = st.sortDir;
-    view.sort(function (a, b) {
+    sorted.sort(function (a, b) {
       var va = a[col[0]], vb = b[col[0]];
       if (alignOf(col[2]) === 'right' || col[2] === 'datekey') { va = va || 0; vb = vb || 0; return (va - vb) * dir; }
       if (col[2] === 'date') { va = dateKey(va) || 0; vb = dateKey(vb) || 0; return (va - vb) * dir; }
       return VI_COLLATOR.compare(String(va || ''), String(vb || '')) * dir;
     });
   }
+  var view = q ? sorted.filter(function (r) { return st.cols.some(function (c) { return normalizeSearch(r[c[0]] == null ? '' : r[c[0]]).indexOf(q) >= 0; }); }) : sorted;
+  st.sorted = sorted;
   st.view = view; st.page = Math.min(st.page, Math.max(0, Math.ceil(view.length / st.pageSize) - 1));
   var countEl = $('[data-count="' + key + '"]'); if (countEl) countEl.textContent = displayDecimal(view.length, 3) + ' dòng';
   renderTableRows(key);

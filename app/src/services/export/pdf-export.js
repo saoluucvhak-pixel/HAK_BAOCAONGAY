@@ -78,7 +78,7 @@ export async function exportPDF(key){
   // render SAI "đ" thành "d" (mất gạch ngang) khi đứng ngay sau NBSP. Đã bỏ hẳn phần này, chỉ
   // giữ lại cách ép bề rộng cột (an toàn, không đụng tới ký tự hiển thị).
   var head = [st.cols.map(function(c){ return c[1]; })];
-  var body = (st.view||[]).map(function(r){ return st.cols.map(function(c, i){ return (i === 0 && r._label) ? r._label : fmtCell(r[c[0]], c[2]); }); });
+  var body = (st.sorted || st.view || []).map(function(r){ return st.cols.map(function(c, i){ return (i === 0 && r._label) ? r._label : fmtCell(r[c[0]], c[2]); }); });
   var foot = st.totals ? [st.cols.map(function(c,i){
     if (i===0) return 'Tổng cộng';
     return Object.hasOwn(st.totals, c[0]) ? fmtCell(st.totals[c[0]], c[2]) : '';

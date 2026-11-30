@@ -11,6 +11,7 @@ import { makeVNNumberInput, parseVNNumber } from './number-input.js';
 import { pushUndoSnapshot } from '../store/app-state.js';
 import { STATE, saveDM } from '../store/state.js';
 import { $ } from '../utils/dom-utils.js';
+import { notify } from '../utils/event-bus.js';
 import { refreshReport } from '../store/report-runtime.js';
 
 /**
@@ -20,7 +21,7 @@ import { refreshReport } from '../store/report-runtime.js';
  * tự tính lại). Nay sửa/thêm/xoá dòng Danh mục → lưu + lập lại báo cáo ngay (nếu đã lập báo cáo).
  */
 export function onDMChanged(){
-  saveDM();
+  if (!saveDM()) notify('error', 'Không lưu được danh mục (bộ nhớ trình duyệt đầy hoặc bị chặn). Thay đổi sẽ mất khi mở lại; hãy sao lưu dữ liệu rồi giải phóng dung lượng.');
   refreshReport();
 }
 export function renderDMTables(){

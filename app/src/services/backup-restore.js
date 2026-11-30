@@ -134,11 +134,12 @@ async function restoreDataCore(file) {
     if (yearly) backup.data.forestryHistory = mergeYearlyHistory(backup);
     // Lưu bản gốc trước khi khôi phục để có thể hoàn nguyên localStorage nếu kho khoản vay lỗi.
     var beforeRestore = storageService.snapshotRaw();
-    pushUndoSnapshot();
     var result = storageService.importAll(backup);
+    if (!result.ok && result.invalid) throw new Error('File sao lưu có mục sai định dạng (' + result.invalid.join(', ') + '). Chưa thay đổi dữ liệu.');
     if (!result.ok) throw new Error(result.rollbackFailed
       ? 'Không thể ghi và hoàn nguyên dữ liệu. Cần kiểm tra bộ nhớ trình duyệt và bản sao lưu trước khi tiếp tục.'
       : 'Không thể ghi dữ liệu khôi phục vào bộ nhớ (đầy dung lượng hoặc bị chặn). Dữ liệu cũ đã được giữ lại.');
+    pushUndoSnapshot(); // STATE vẫn là dữ liệu trước khi khôi phục; chỉ đẩy khi file đã được nhận (file bị từ chối không tạo bước hoàn tác thừa)
     // File sao lưu cũ (trước 29/10/2026) không có "khoanVay" ⇒ GIỮ NGUYÊN khoản vay đang có, không xoá.
     var loanNote = '';
     if (backup.khoanVay) {

@@ -21,16 +21,25 @@ const bank = CONFIG.STORAGE_KEYS.BANK_INFO;
 localStorage.setItem(dm, '"original-dm"');
 localStorage.setItem(bank, '"original-bank"');
 failOnceFor = bank;
-const failed = storageService.importAll({ data: { DM_DL: ['new'], BANK_INFO: { name: 'new' } } });
+const failed = storageService.importAll({ data: { DM_DL: [{ n: 'new' }], BANK_INFO: { name: 'new' } } });
 assert.equal(failed.ok, false, 'phải báo lỗi khi có một key không ghi được');
 assert.deepEqual(failed.restoredKeys, [], 'không được công bố đã khôi phục khi chưa hoàn tất');
 assert.equal(localStorage.getItem(dm), '"original-dm"', 'phải hoàn nguyên mục đã ghi trước khi lỗi');
 assert.equal(localStorage.getItem(bank), '"original-bank"', 'phải giữ mục bị lỗi');
-const ok = storageService.importAll({ data: { DM_DL: ['new'], BANK_INFO: { name: 'new' } } });
+const ok = storageService.importAll({ data: { DM_DL: [{ n: 'new' }], BANK_INFO: { name: 'new' } } });
 assert.equal(ok.ok, true);
 assert.deepEqual(ok.restoredKeys, ['DM_DL', 'BANK_INFO']);
-assert.deepEqual(storageService.get(dm), ['new']);
+assert.deepEqual(storageService.get(dm), [{ n: 'new' }]);
 assert.deepEqual(storageService.get(bank), { name: 'new' });
+// Mục sai kiểu (làm hỏng mọi báo cáo) bị từ chối TRƯỚC khi ghi bất kỳ khóa nào.
+for (const data of [{ DM_DL: 'abc' }, { DM_HT: {} }, { DM_DL: ['chuoi'] }, { forestryHistory: 5 }, { BANK_INFO: [] }, { TAU_ASSIGN: 'x' },
+  { BANK_INFO: { ok: 1 }, DM_DL: 'abc' }]) {
+  const before = JSON.stringify([...records]);
+  const bad = storageService.importAll({ data });
+  assert.equal(bad.ok, false, 'từ chối ' + JSON.stringify(data));
+  assert(bad.invalid.length >= 1);
+  assert.equal(JSON.stringify([...records]), before, 'không ghi gì khi có mục sai kiểu: ' + JSON.stringify(data));
+}
 // Snapshot nguyên trạng phải nhớ cả khoá CHƯA TỒN TẠI, không chỉ giá trị != null.
 const wo = CONFIG.STORAGE_KEYS.WO_INFO;
 records.delete(wo);
@@ -39,5 +48,5 @@ localStorage.setItem(wo, '"introduced-by-restore"');
 storageService.set(dm, ['changed-again']);
 assert.equal(storageService.restoreRaw(snap), true);
 assert.equal(localStorage.getItem(wo), null, 'khôi phục phải xoá khoá vốn không tồn tại');
-assert.deepEqual(storageService.get(dm), ['new'], 'khôi phục giá trị cũ byte-for-byte');
+assert.deepEqual(storageService.get(dm), [{ n: 'new' }], 'khôi phục giá trị cũ byte-for-byte');
 console.log('PASS: restore validates backup, rolls back failed writes, preserves existing data');

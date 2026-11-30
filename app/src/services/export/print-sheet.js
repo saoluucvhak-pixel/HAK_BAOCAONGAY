@@ -19,7 +19,7 @@ import { companyNameFor, reportDateLabel, reportTitle, unitNote } from './report
 function buildPrintSheet(key){
   var st = TABLES[key];
   if (!st) return '';
-  var rows = st.view || st.rows || [];
+  var rows = st.sorted || st.rows || []; // toàn bộ dòng (không bị ô tìm kiếm lọc) để khớp dòng Tổng cộng
   var cols = st.cols;
   var thead = '<tr>' + cols.map(function(c){
     var numCls = alignClass(c[2]) ? ' class="'+alignClass(c[2]).trim()+'"' : '';

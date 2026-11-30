@@ -51,6 +51,7 @@ import { closeTauModal, confirmTauAssignClick, confirmTauUnassignClick, openTauM
 import { BANK_INFO_MODAL_MODE, closeBankInfoModal, downloadTienVayTemplate, exportKhoanVayExcel, exportPNKPdf, exportTNDNExcel, exportTNDNPDF, openBankInfoModal } from './services/export/bank-forms.js';
 import { exportAllExcel, exportBankExcel, exportLamSanExcel, exportNgayExcel } from './services/export/excel-export.js';
 import { showReportTab } from './services/export/print-sheet.js';
+import { setRenderedPeriod } from './services/export/report-meta.js';
 import { getPendingReport, refreshReport, registerRunReport, setPendingReport, setResults } from './store/report-runtime.js';
 import { closeWOModal, exportWOExcel, exportWOPDF, openWOModal } from './services/export/wo-form.js';
 
@@ -90,7 +91,9 @@ export function runReport() {
     vayRecords: STATE.vayRecords, dntt: STATE.dntt, soDuDauSo: STATE.soDuDauSo,
     tienVayLuyKe: STATE.tienVayLuyKe, hdnccBySoHopDong: STATE.hdnccBySoHopDong,
     plantCode: CONFIG.NHA_MAY, hsCode: CONFIG.MA_HS };
+  const period = [$('#fFrom').value, $('#fTo').value];
   const show = (result) => {
+    setRenderedPeriod(period[0], period[1]); // tiêu đề Excel/PDF/In theo kỳ của số liệu, không theo ô ngày đã bị đổi sau đó
     STATE.filtered = ctx;
     renderedReport = { input, result };
     renderReports(input, result);
