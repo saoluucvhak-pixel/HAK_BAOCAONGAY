@@ -38,7 +38,7 @@ function loadWOInfo(){
   var saved = storageService.get(CONFIG.STORAGE_KEYS.WO_INFO, null);
   return saved || Object.assign({}, CONFIG.DEFAULT_WO_INFO || {});
 }
-function saveWOInfo(info){ storageService.set(CONFIG.STORAGE_KEYS.WO_INFO, info); }
+function saveWOInfo(info){ if (storageService.set(CONFIG.STORAGE_KEYS.WO_INFO, info) === false) notify('error', 'Không lưu được thông tin WO (bộ nhớ trình duyệt đầy hoặc bị chặn).'); }
 function fillWOForm(info){
   $('#woMaSoThue').value = info.maSoThue || '';
   $('#woToKhai').value = info.toKhai || '';

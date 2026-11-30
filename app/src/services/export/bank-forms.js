@@ -35,7 +35,7 @@ function loadBankInfo(){
   var saved = storageService.get(CONFIG.STORAGE_KEYS.BANK_INFO, null);
   return saved || Object.assign({}, CONFIG.DEFAULT_BANK_INFO || {});
 }
-function saveBankInfo(info){ storageService.set(CONFIG.STORAGE_KEYS.BANK_INFO, info); }
+function saveBankInfo(info){ if (storageService.set(CONFIG.STORAGE_KEYS.BANK_INFO, info) === false) notify('error', 'Không lưu được thông tin ngân hàng (bộ nhớ trình duyệt đầy hoặc bị chặn).'); }
 
 /* ============================================================
    [EXPORT_SERVICE] Báo cáo ngân hàng (dùng chung CONFIG.TEN_CONG_TY — Đại Hiệp — không có

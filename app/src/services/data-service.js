@@ -118,8 +118,10 @@ function loadSheet(name, url, offlineUsed) {
       throw new Error('CSV trống hoặc thiếu hàng tiêu đề — kiểm tra nguồn Google Sheets.');
     }
     if (url) saveSheetText(url, name, text);
-    return csvToObjects(parsed);
+    try { return csvToObjects(parsed); }
+    catch (parseError) { parseError.parseFailure = true; throw parseError; }
   }).catch(function (err) {
+    if (err && err.parseFailure) throw err; // dữ liệu tải được nhưng không đọc được: báo lỗi thật, không giả làm mất mạng
     return loadSheetText(url).then(function (cached) {
       if (!cached) throw err;
       offlineUsed.push({ name: name, savedAt: cached.savedAt, reason: err.message });
