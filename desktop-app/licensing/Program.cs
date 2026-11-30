@@ -13,8 +13,15 @@ internal static class Program
     private const int MaxFileBytes = 32768;
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = MaxFileBytes * 2 };
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
-    private static readonly string LicensePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HAK", "BaoCaoNgay", "license.haklic");
+    // Không gian dữ liệu của công ty đang chọn do ứng dụng truyền qua HAK_WORKSPACE_DIR; không có thì dùng chỗ mặc định cũ.
+    private static readonly string LicensePath = Path.Combine(ResolveWorkspaceDir(), "license.haklic");
+
+    private static string ResolveWorkspaceDir()
+    {
+        string requested = Environment.GetEnvironmentVariable("HAK_WORKSPACE_DIR");
+        if (!string.IsNullOrWhiteSpace(requested) && Path.IsPathRooted(requested)) return Path.GetFullPath(requested);
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HAK", "BaoCaoNgay");
+    }
     private static readonly AccountStore Accounts = new AccountStore(
         Path.Combine(Path.GetDirectoryName(LicensePath), "account.hakaccount"));
     private static readonly string AuditPath = Path.Combine(Path.GetDirectoryName(LicensePath), "auth-audit.log");
@@ -36,6 +43,22 @@ internal static class Program
                 if (!mode.Enabled) return 0;
                 return AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập", Accounts.Verify,
                     false, null, null, () => RecoverPassword(policy)) ? 0 : 1;
+            }
+            if (args.Length == 2 && args[0] == "choose-workspace")
+            {
+                var input = Json.Deserialize<WorkspaceDialogs.ChooseInput>(Utf8.GetString(ReadLimited(args[1], MaxFileBytes * 8)));
+                string chosen = WorkspaceDialogs.Choose(input);
+                if (chosen == null) return 1;
+                Console.WriteLine(Convert.ToBase64String(Utf8.GetBytes(chosen)));
+                return 0;
+            }
+            if (args.Length == 2 && args[0] == "new-workspace")
+            {
+                var input = Json.Deserialize<WorkspaceDialogs.NewInput>(Utf8.GetString(ReadLimited(args[1])));
+                string choice;
+                if (!WorkspaceDialogs.CreateNew(input, out choice)) return 1;
+                Console.WriteLine(Convert.ToBase64String(Utf8.GetBytes(choice)));
+                return 0;
             }
             if (args.Length == 1 && args[0] == "account-mode")
             {
