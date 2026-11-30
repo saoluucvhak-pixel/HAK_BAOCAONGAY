@@ -55,7 +55,9 @@ internal static class Program
             Ensure(lines[1].StartsWith("20") && lines[1].Contains("Z AUTH_RESET_BY_LICENSE"), "UTC timestamp then event name");
 
             File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
-            Reject<CryptographicException>(() => reopened.Read());
+            // Tệp không giải mã được: báo lỗi có hướng dẫn (InvalidDataException), không để lộ CryptographicException thô.
+            try { reopened.Read(); throw new InvalidOperationException("Expected InvalidDataException"); }
+            catch (InvalidDataException error) { Ensure(error.Message.Contains("Không đọc được tệp tài khoản"), "Corrupted state message is actionable"); }
             Console.WriteLine("PASS: setup mode, credentials, protected storage, authenticated disable, license password reset, audit log and corrupted state.");
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }

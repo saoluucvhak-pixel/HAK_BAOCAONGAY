@@ -6,6 +6,8 @@ Một bộ cài Electron chưa có chữ ký Authenticode có thể bị trình 
 ## Cơ chế kiểm soát khi build trên main
 1. Tạo EXE Windows từ đúng commit đã kiểm thử.
 2. Nếu đã cấu hình chứng thư ký số hợp lệ qua GitHub Actions secrets `HAK_WINDOWS_CSC_LINK` và `HAK_WINDOWS_CSC_PASSWORD`, electron-builder ký EXE. Khi có cấu hình chứng thư, job **bắt buộc** xác nhận chữ ký Authenticode `Valid` hoặc từ chối phát hành.
+> **Hiện trạng:** workflow `Release installer` CHƯA nối hai secret trên (đang đặt `CSC_IDENTITY_AUTO_DISCOVERY=false`), nên mọi bản phát hành hiện là `NotSigned`. Muốn ký: thêm `WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD` (từ secrets) và `HAK_REQUIRE_SIGNING=1` vào `env` của bước build, bỏ `CSC_IDENTITY_AUTO_DISCOVERY`.
+
 3. Nếu **chưa có chứng thư**, phát hành được đánh dấu minh bạch là `NotSigned` trong `INSTALLER_SECURITY.json`. Không được mô tả bộ cài là đã ký số.
 4. Ghi SHA-256 của EXE vào `SHA256SUMS.txt`; tạo báo cáo chữ ký, người ký, thời gian và kết quả kiểm tra Microsoft Defender (nếu máy runner hỗ trợ).
 5. Tạo GitHub build-provenance attestation cho EXE từ đúng workflow và commit. **Attestation chứng minh nguồn gốc build, không phải chữ ký Windows hay chứng chỉ an toàn.**

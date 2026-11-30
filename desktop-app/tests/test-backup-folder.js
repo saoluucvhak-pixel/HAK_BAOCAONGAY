@@ -59,6 +59,9 @@ const NAME = 'BaoCaoNgay_Backup_2026-11-29.json';
   // Đọc lại để khôi phục.
   assert.deepEqual(await api.read(NAME), { ok: true, text: '{"a":1}' });
   assert.deepEqual(await api.read('BaoCaoNgay_Backup_2030-01-01.json'), { ok: false, code: 'missing', error: 'Không thấy file trong thư mục sao lưu hiện tại.' });
+  fs.writeFileSync(path.join(chosen, 'BaoCaoNgay_Backup_2029-01-01.json'), '{"data":{"a":');
+  assert.equal((await api.read('BaoCaoNgay_Backup_2029-01-01.json')).ok, false, 'file cắt cụt không được đọc như bản sao lưu tốt');
+  assert.deepEqual(fs.readdirSync(chosen).filter((n) => n.includes('.tmp-')), [], 'không để lại file tạm');
   fs.mkdirSync(path.join(chosen, 'BaoCaoNgay_Backup_2031-01-01.json'));
   assert.equal((await api.read('BaoCaoNgay_Backup_2031-01-01.json')).ok, false, 'thư mục trùng tên không phải file');
   fs.writeFileSync(path.join(chosen, 'BaoCaoNgay_Backup_2032-01-01.json'), Buffer.alloc(100 * 1024 * 1024 + 1));

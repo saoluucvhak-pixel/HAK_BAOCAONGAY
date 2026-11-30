@@ -7,6 +7,22 @@ const MAX_BYTES = 100 * 1024 * 1024;
 const NAME = /^BaoCaoNgay_Backup_(?:Nam_\d{4}_)?\d{4}-\d{2}-\d{2}\.json$/;
 const NO_FOLDER = { ok: false, code: 'no-folder', error: 'Chưa chọn thư mục sao lưu.' };
 
+/** Ghi file mới, không ghi đè: ghi vào file tạm rồi đưa vào tên đích. Đĩa đầy/rút USB giữa chừng chỉ để lại file tạm (đã dọn), không để lại file sao lưu cắt cụt mang tên hợp lệ. */
+function writeNew(destination, data) {
+  const temp = destination + '.tmp-' + process.pid + '-' + Date.now();
+  try {
+    const fd = fs.openSync(temp, 'wx');
+    try { fs.writeSync(fd, data, 0, data.length); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    try { fs.linkSync(temp, destination); } // nguyên tử và không ghi đè: trùng tên báo EEXIST
+    catch (error) {
+      if (error.code === 'EEXIST') throw error;
+      // Ổ không hỗ trợ liên kết cứng (FAT/exFAT của USB): đổi tên sau khi kiểm tra tên chưa có.
+      if (fs.existsSync(destination)) { const exists = new Error('exists'); exists.code = 'EEXIST'; throw exists; }
+      fs.renameSync(temp, destination);
+    }
+  } finally { fs.rmSync(temp, { force: true }); }
+}
+
 function createBackupFolder({ dialog, getWindow, userDataDir }) {
   const stateFile = path.join(userDataDir, 'backup-folder.json');
 
@@ -48,7 +64,7 @@ function createBackupFolder({ dialog, getWindow, userDataDir }) {
       const destination = path.join(directory, stem + (copy > 1 ? ' (' + copy + ')' : '') + '.json');
       if (path.dirname(destination) !== directory) return { ok: false, error: 'Tên file không hợp lệ.' };
       try {
-        fs.writeFileSync(destination, data, { flag: 'wx' });
+        writeNew(destination, data);
         return { ok: true, destination };
       } catch (error) {
         if (error.code === 'EEXIST') continue;
@@ -70,7 +86,9 @@ function createBackupFolder({ dialog, getWindow, userDataDir }) {
       const info = fs.statSync(target);
       if (!info.isFile()) return { ok: false, error: 'Đây không phải file sao lưu.' };
       if (info.size > MAX_BYTES) return { ok: false, error: 'File quá lớn (tối đa 100 MB).' };
-      return { ok: true, text: fs.readFileSync(target, 'utf8') };
+      const text = fs.readFileSync(target, 'utf8');
+      try { JSON.parse(text); } catch { return { ok: false, error: 'File sao lưu bị hỏng hoặc bị cắt cụt, không dùng để khôi phục.' }; }
+      return { ok: true, text };
     } catch (error) {
       if (error.code === 'ENOENT') return { ok: false, code: 'missing', error: 'Không thấy file trong thư mục sao lưu hiện tại.' };
       return { ok: false, error: 'Không đọc được file: ' + error.message };
