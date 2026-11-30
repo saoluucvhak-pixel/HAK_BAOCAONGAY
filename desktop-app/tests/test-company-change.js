@@ -29,6 +29,8 @@ assert.equal(other.oldName, 'Công ty A'); assert.equal(other.newName, 'Công ty
 assert.equal(assess({ ...A, MST: '' }, A).kind, 'mst-added', 'dữ liệu chưa có MST, giấy phép có');
 assert.equal(assess(A, { ...A, MST: '' }).kind, 'mst-changed', 'giấy phép bỏ MST là khác công ty, phải báo');
 assert.equal(assess({ ...A, MST: '' }, { ...A, MST: '' }).kind, 'same');
+assert.equal(assess({ ...A, MST: '' }, { ...A, MST: '', TenCty: 'Công ty B' }).kind, 'mst-changed', 'cả hai chưa có MST nhưng tên công ty khác: là công ty khác, phải hỏi, không được ghi đè lặng lẽ');
+assert.equal(assess({ ...A, MST: '' }, { ...A, MST: '', TenCty: '  CÔNG TY A ' }).kind, 'details-changed', 'chỉ khác hoa/thường: cùng công ty, chỉ báo thay đổi thông tin, không mời tạo dữ liệu mới');
 
 const changed = assess(A, { ...A, TenCty: 'Công ty A mới', SDT: '0905999888' });
 assert.equal(changed.kind, 'details-changed');

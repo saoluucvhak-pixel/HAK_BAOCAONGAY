@@ -25,6 +25,10 @@ function assess(previous, next) {
     else if (!newKey || mstRoot(oldKey) !== mstRoot(newKey)) result.kind = 'mst-changed';
     else result.changes.push({ field: 'MST', label: 'Mã số thuế', old: result.oldMst, new: result.newMst }); // cùng pháp nhân, khác mã chi nhánh
   }
+  // Cả hai bên đều chưa có MST thì không còn gì để phân biệt công ty ngoài tên: tên khác hẳn là công ty khác, phải hỏi
+  // (đổi tên cùng một công ty vẫn có MST nên đi nhánh "thay đổi thông tin").
+  if (result.kind === 'same' && !oldKey && !newKey && result.oldName && result.newName &&
+      result.oldName.toLowerCase() !== result.newName.toLowerCase()) result.kind = 'mst-changed';
   for (const [field, label] of FIELDS) {
     if (text(old[field]) !== text(next?.[field])) result.changes.push({ field, label, old: text(old[field]), new: text(next?.[field]) });
   }
