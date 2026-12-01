@@ -94,6 +94,9 @@ internal static class Program
                 }
                 return InstallAuth.Verify(args[1]) ? 0 : 1;
             }
+            // QA: kiểm tra đường LogonUser/tách domain của xác thực quản trị cài đặt với tài khoản Windows thật (không qua hộp thoại). 0 = đúng tài khoản đang chạy.
+            if (policy.qa && args.Length == 4 && args[0] == "install-auth-credential-qa")
+                return InstallAuth.CheckLogon(args[1], args[2] == "-" ? null : args[2], args[3]) ? 0 : 1;
             if (args.Length == 2 && args[0] == "choose-workspace")
             {
                 var input = Json.Deserialize<WorkspaceDialogs.ChooseInput>(Utf8.GetString(ReadLimited(args[1], MaxFileBytes * 8)));

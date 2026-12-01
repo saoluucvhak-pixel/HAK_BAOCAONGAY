@@ -106,7 +106,7 @@ jobs:
           }
           # Bản dựng này KHÔNG dùng chính sách QA (giống bản phát hành): mọi lệnh QA phải không tồn tại (rơi xuống Usage, mã 2)...
           foreach ($qa in @(@('enable-account-qa', 'u', 'p'), @('login-qa', 'u', 'p'), @('prepare-reset-qa', 'x'), @('accept-reset-qa', 'a', 'b', 'c'),
-                            @('check-other-machine-qa'), @('prepare-install-qa', 'x'), @('accept-install-qa', 'a', 'b'))) {
+                            @('check-other-machine-qa'), @('prepare-install-qa', 'x'), @('accept-install-qa', 'a', 'b'), @('install-auth-credential-qa', 'a', 'b', 'c'))) {
             & $helper @qa 2>$null
             if ($LASTEXITCODE -ne 2) { throw "QA command $($qa[0]) must not exist outside a QA policy build (exit $LASTEXITCODE)" }
           }
@@ -197,6 +197,14 @@ jobs:
       - name: Verify password recovery by license
         timeout-minutes: 4
         run: node desktop-app/tests/test-password-recovery.mjs
+      - name: Drive the real login and recovery dialogs (UI Automation)
+        timeout-minutes: 4
+        shell: pwsh
+        run: ./desktop-app/tests/test-dialogs-ui.ps1
+      - name: Verify install-admin Windows authentication with real local accounts
+        timeout-minutes: 4
+        shell: pwsh
+        run: ./desktop-app/tests/test-install-auth-credentials.ps1
       - name: Remove the QA signing certificate
         if: always()
         run: |

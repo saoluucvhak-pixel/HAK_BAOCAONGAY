@@ -98,6 +98,31 @@ internal static class InstallAuth
         return false;
     }
 
+    /// <summary>Xác thực tên/domain/mật khẩu bằng LogonUser và chỉ chấp nhận ĐÚNG tài khoản Windows đang chạy ứng dụng.
+    /// internal để lệnh QA của CI kiểm tra cùng một đường xử lý với hộp thoại thật (không có đường riêng cho test).</summary>
+    internal static bool CheckLogon(string userName, string domainName, string password)
+    {
+        if (string.IsNullOrEmpty(userName) || string.IsNullOrEmpty(password)) return false; // không chấp nhận mật khẩu trống
+        IntPtr token;
+        // CredUnPackAuthenticationBuffer thường trả "MAY\\nguoidung" trong ô tên và để trống ô domain; LogonUser cần tách riêng
+        // (trừ dạng UPN user@domain, khi đó domain phải là null). Tài khoản cục bộ không có domain thì dùng ".".
+        if (string.IsNullOrEmpty(domainName))
+        {
+            domainName = null;
+            int slash = userName.IndexOf('\\');
+            if (slash > 0) { domainName = userName.Substring(0, slash); userName = userName.Substring(slash + 1); }
+            else if (userName.IndexOf('@') < 0) domainName = ".";
+        }
+        if (!LogonUser(userName, domainName, password, LOGON32_LOGON_INTERACTIVE, LOGON32_PROVIDER_DEFAULT, out token)) return false;
+        try
+        {
+            using (var logged = new WindowsIdentity(token))
+            using (var current = WindowsIdentity.GetCurrent())
+                return logged.User != null && logged.User.Equals(current.User);
+        }
+        finally { CloseHandle(token); }
+    }
+
     private static bool CheckCurrentUser(IntPtr buffer, uint size)
     {
         int userMax = 513, domainMax = 256, passwordMax = 256;
@@ -108,25 +133,7 @@ internal static class InstallAuth
         {
             if (!CredUnPackAuthenticationBuffer(0, buffer, size, user, ref userMax, domain, ref domainMax, password, ref passwordMax)) return false;
             if (password.Length == 0) return false; // không chấp nhận mật khẩu trống
-            IntPtr token;
-            string userName = user.ToString();
-            string domainName = domain.Length == 0 ? null : domain.ToString();
-            // CredUnPackAuthenticationBuffer thường trả "MAY\\nguoidung" trong ô tên và để trống ô domain; LogonUser cần tách riêng
-            // (trừ dạng UPN user@domain, khi đó domain phải là null). Tài khoản cục bộ không có domain thì dùng ".".
-            if (domainName == null)
-            {
-                int slash = userName.IndexOf('\\');
-                if (slash > 0) { domainName = userName.Substring(0, slash); userName = userName.Substring(slash + 1); }
-                else if (userName.IndexOf('@') < 0) domainName = ".";
-            }
-            if (!LogonUser(userName, domainName, password.ToString(), LOGON32_LOGON_INTERACTIVE, LOGON32_PROVIDER_DEFAULT, out token)) return false;
-            try
-            {
-                using (var logged = new WindowsIdentity(token))
-                using (var current = WindowsIdentity.GetCurrent())
-                    return logged.User != null && logged.User.Equals(current.User); // chỉ đúng tài khoản Windows đang chạy app
-            }
-            finally { CloseHandle(token); }
+            return CheckLogon(user.ToString(), domain.Length == 0 ? null : domain.ToString(), password.ToString());
         }
         finally
         {
