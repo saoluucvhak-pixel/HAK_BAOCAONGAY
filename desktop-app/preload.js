@@ -65,6 +65,8 @@ function installFormDirtyTracker(doc, report) {
   doc.addEventListener('submit', clear, true);
   doc.addEventListener('reset', clear, true);
   doc.addEventListener('close', clear, true);
+  // Tải lại/điều hướng trang: biểu mẫu cũ không còn, trạng thái "chưa lưu" cũng hết.
+  if (doc.defaultView && doc.defaultView.addEventListener) doc.defaultView.addEventListener('pagehide', () => { dirty.clear(); publish(); });
   return { isDirty: () => dirty.size > 0 };
 }
 

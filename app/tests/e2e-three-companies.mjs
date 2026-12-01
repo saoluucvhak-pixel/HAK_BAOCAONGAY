@@ -26,7 +26,7 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'hak-e2e3-'));
 const local = path.join(tmp, 'local'), roaming = path.join(tmp, 'roaming'), docs = path.join(tmp, 'docs');
 const rootDir = path.join(local, 'HAK', 'BaoCaoNgay');
 for (const dir of [local, roaming, docs, rootDir]) mkdirSync(dir, { recursive: true });
-const baseEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow' };
+const baseEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_DRAIN_TIMEOUT_MS: '2000' };
 const sheet = (key, name) => 'https://docs.google.com/spreadsheets/d/e/e2e3-' + key + '-' + name + '/pub?output=csv';
 const COMPANIES = ['A', 'B', 'C'].map((key, index) => ({
   key, TenCty: 'Công ty E2E ' + key, DiaChi: 'Đắk Lắk', MST: '040100000' + (index + 1), SDT: '0255 3 888 88' + index,
@@ -159,6 +159,54 @@ let backupA = '';
     await page.waitForFunction(() => /Đã khôi phục|Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
     assert.match(await page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/, 'khôi phục đúng công ty A phải được chấp nhận');
   } finally { await electron.close(); }
+}
+// 4) Task drain trên Electron thật (HAK_TASK_DRAIN_STANDARD D02/D06): form nhập dở và tác vụ đang chạy chặn việc đổi công ty.
+{
+  const { electron, page } = await open(COMPANIES[2]);
+  const answers = [];
+  try {
+    await electron.evaluate(({ dialog }) => {
+      globalThis.__hakAsked = []; globalThis.__hakAnswer = {};
+      dialog.showMessageBox = async (_window, options) => {
+        globalThis.__hakAsked.push(options.title);
+        const answer = globalThis.__hakAnswer[options.title];
+        return { response: answer === undefined ? 1 : answer };
+      };
+    });
+    const answer = (title, response) => electron.evaluate((args) => { globalThis.__hakAnswer[args.title] = args.response; }, { title, response });
+    const asked = () => electron.evaluate(() => globalThis.__hakAsked.splice(0));
+    // D02: gõ dở vào biểu mẫu khoản vay → hỏi; "Ở lại để lưu" (0) không đổi; dữ liệu đang nhập còn nguyên.
+    await page.locator('[data-target="nganhang"]').click();
+    await page.locator('[data-rtab="khoanvay"]').click();
+    await page.locator('#btnLoanAdd').click();
+    await page.locator('#loan_tongTienVay').fill('12345');
+    await answer('Đổi công ty', 0); await answer('Có thay đổi chưa lưu', 0);
+    const stayed = await page.evaluate(() => window.api.switchCompany());
+    assert.equal(stayed.canceled, true); assert.equal(stayed.reason, 'UNSAVED_CHANGES');
+    assert.deepEqual(await asked(), ['Đổi công ty', 'Có thay đổi chưa lưu']);
+    assert.equal(await page.locator('#loan_tongTienVay').inputValue(), '12345', 'Ở lại: dữ liệu đang nhập không mất');
+    answers.push('D02 form chưa lưu → ở lại: không đổi công ty, dữ liệu nhập còn nguyên');
+    // D06: tác vụ đang chạy (cửa sổ xác minh giấy phép của helper C# thật) → drain hết hạn → hỏi → Hủy: không đổi, không ép thoát.
+    await page.locator('#btnLoanCancel, [data-close], .modalActions button.secondary').first().click().catch(() => {});
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    const longTask = page.evaluate(() => window.api.openConfig()).catch(() => null);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await answer('Đổi công ty', 0); await answer('Còn tác vụ đang chạy', 1);
+    const started = Date.now();
+    const blocked = await page.evaluate(() => window.api.switchCompany());
+    assert.equal(blocked.canceled, true); assert.equal(blocked.reason, 'TASKS_RUNNING');
+    assert(Date.now() - started >= 1500, 'phải chờ drain trước khi hỏi');
+    assert((await asked()).includes('Còn tác vụ đang chạy'));
+    const stillAlive = await page.evaluate(() => window.api.backupFolder());
+    assert.equal(typeof stillAlive, 'string', 'Hủy: ứng dụng vẫn hoạt động, không bị ép thoát');
+    answers.push('D06 tác vụ đang chạy → drain hết hạn → hỏi → Hủy: không đổi công ty, không ép thoát');
+    void longTask;
+  } finally {
+    await electron.close();
+    spawnSync('taskkill', ['/F', '/IM', 'HAK-License-runtime.exe'], { stdio: 'ignore' });
+  }
+  seen.push(...answers);
 }
 rmSync(tmp, { recursive: true, force: true });
 console.log('PASS: E2E 3 công ty trên Electron thật (A→B→C→A, relaunch), userData/sessionData/giấy phép/Local Storage/IndexedDB riêng; sao lưu của A bị chặn ở B, khôi phục đúng A được:\n- ' + seen.join('\n- '));

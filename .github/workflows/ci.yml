@@ -61,6 +61,7 @@ jobs:
       - run: node desktop-app/tests/test-readonly-config.js
       - run: node desktop-app/tests/test-preload-guard.js
       - run: node desktop-app/tests/test-task-registry.js
+      - run: node desktop-app/tests/test-compare-backups.mjs
       - run: node desktop-app/tests/test-fuses.js
 
   desktop-windows-tests:
@@ -88,6 +89,7 @@ jobs:
       - run: node desktop-app/tests/test-readonly-config.js
       - run: node desktop-app/tests/test-preload-guard.js
       - run: node desktop-app/tests/test-task-registry.js
+      - run: node desktop-app/tests/test-compare-backups.mjs
       - run: node desktop-app/tests/test-fuses.js
       - name: Verify the local Windows account store
         run: |
@@ -192,6 +194,12 @@ jobs:
       - name: Verify interactive installer shows the activation window
         timeout-minutes: 2
         run: ./desktop-app/tests/test-installer-activation-window.ps1 -Installer $env:HAK_QA_NEW
+      - name: Verify the production 2.6.1 installer source (hash, no QA commands)
+        timeout-minutes: 8
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.6.1-27.1
       - name: Install both versions and verify upgrade and restore
         timeout-minutes: 8
         run: |
