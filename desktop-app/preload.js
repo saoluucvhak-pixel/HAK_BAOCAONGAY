@@ -49,22 +49,29 @@ installRestoreGate(document, {
   verify: (filePath) => ipcRenderer.invoke('hak-verify-restore-file', filePath),
 });
 
-// Theo dõi "form chưa lưu" (V3.3 §12, TC-17): gõ vào ô nằm trong <form>/<dialog> thì form đó chưa lưu cho đến khi submit/reset/đóng hộp thoại.
+// Theo dõi "form chưa lưu" (V3.3 §12, TC-17): gõ (phím thật) vào ô nằm trong form/hộp thoại thì chưa lưu cho đến khi submit/reset/đóng hộp thoại.
 // Ô lọc/tìm kiếm ngoài form/dialog không tính; sự kiện giả lập (isTrusted=false) bị bỏ qua. Preload chạy sandbox nên không require được tệp khác.
 function installFormDirtyTracker(doc, report) {
   const dirty = new Set();
   let last = false;
   const publish = () => { const now = dirty.size > 0; if (now !== last) { last = now; try { report(now); } catch { /* main không trả lời: bỏ qua */ } } };
-  const holder = (node) => (node && node.closest ? node.closest('dialog, form') : null);
+  // Khung nhập: <dialog>, <form>, hoặc lớp phủ hộp thoại của ứng dụng (div role="dialog" / .modalOverlay, mở khi có class "active").
+  const holder = (node) => (node && node.closest ? node.closest('dialog, form, [role="dialog"], .modalOverlay') : null);
+  const isOpen = (box) => box.isConnected !== false && (box.tagName === 'DIALOG' ? box.open === true : !(box.classList && box.classList.contains('modalOverlay')) || box.classList.contains('active'));
+  const prune = () => { if (!dirty.size) return; for (const box of [...dirty]) if (!isOpen(box)) dirty.delete(box); publish(); };
   doc.addEventListener('input', (event) => {
     if (!event.isTrusted) return;
-    const form = holder(event.target);
-    if (form) { dirty.add(form); publish(); }
+    const box = holder(event.target);
+    if (box) { dirty.add(box); publish(); }
   }, true);
-  const clear = (event) => { const form = holder(event.target) || event.target; if (dirty.delete(form)) publish(); };
+  const clear = (event) => { const box = holder(event.target) || event.target; if (dirty.delete(box)) publish(); };
   doc.addEventListener('submit', clear, true);
   doc.addEventListener('reset', clear, true);
   doc.addEventListener('close', clear, true);
+  // Hộp thoại đóng bằng cách đổi class/thuộc tính (nút Lưu/Huỷ của ứng dụng): kiểm lại khung còn mở không.
+  if (typeof MutationObserver === 'function' && doc.documentElement) {
+    new MutationObserver(prune).observe(doc.documentElement, { attributes: true, attributeFilter: ['class', 'open'], subtree: true });
+  }
   // Tải lại/điều hướng trang: biểu mẫu cũ không còn, trạng thái "chưa lưu" cũng hết.
   if (doc.defaultView && doc.defaultView.addEventListener) doc.defaultView.addEventListener('pagehide', () => { dirty.clear(); publish(); });
   return { isDirty: () => dirty.size > 0 };
