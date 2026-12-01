@@ -84,8 +84,11 @@ function Get-ElementValue($element) {
     ''
 }
 function Type-Into($control, [string]$text) {
-    $control.SetFocus()
-    Start-Sleep -Milliseconds 150
+    # Ô nhập WinForms hiện dưới dạng Pane và không nhận SetFocus của UI Automation: nhấp chuột vào giữa ô để lấy tiêu điểm.
+    $rect = $control.Current.BoundingRectangle
+    if ($rect.IsEmpty -or $rect.Width -le 0) { throw 'Ô nhập không có kích thước.' }
+    [HakMouse]::Click([int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2))
+    Start-Sleep -Milliseconds 250
     [System.Windows.Forms.SendKeys]::SendWait('^a')
     [System.Windows.Forms.SendKeys]::SendWait('{DEL}')
     [System.Windows.Forms.SendKeys]::SendWait($text)
