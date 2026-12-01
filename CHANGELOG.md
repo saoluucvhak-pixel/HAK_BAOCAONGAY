@@ -7,6 +7,9 @@
 Version package đã nâng lên 2.7.0 (chưa tag, chưa phát hành). Production hiện hành: 2.6.1.
 
 ### Thêm (đợt này)
+- **Đổi công ty an toàn** (V3.3 §12): mỗi thao tác đang chạy ở main được ghi vào sổ tác vụ; "Chọn công ty khác…" chờ chúng xong (tối đa 15 giây mỗi lần), hết hạn thì hỏi *Chờ thêm* hoặc *Hủy đổi công ty* (không ép dừng); nếu còn biểu mẫu nhập dở (form/hộp thoại) thì hỏi *Ở lại để lưu* hoặc *Bỏ thay đổi và đổi công ty*.
+- **HAKR1 không chạy trong production**: bản phát hành dùng lại đường khôi phục mật khẩu của 2.6.1 (HAK4/HAKA4); HAKR1 chỉ còn ở bản QA của CI; issuer mặc định từ chối `HAKR1Q`. `install_admin` đã gỡ.
+- NSIS: `warningsAsErrors` đặt tường minh.
 - **Khôi phục mật khẩu HAKR1** (`company_admin`; Install Admin dùng Windows Authentication nên không có đường HAKR1, theo Recovery Master §05/D13): yêu cầu `HAKR1Q`, phản hồi `HAKR1` do issuer ký trong miền `hak-recovery-v1`, ràng buộc sản phẩm/thiết bị/bản cài/MST/databaseId/tài khoản (và SID Windows cho `install_admin`), hạn 15 phút do issuer ký, dùng một lần, mã hóa chuẩn tắc, journal chịu mất điện. Thay thiết kế tạm dùng trường `purpose` trong HAK4 (đã gỡ; HAK4/HAKA4/.haksetup trở về nguyên bản). Đặc tả: `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` — đã chọn theo đề xuất, chưa ký duyệt chính thức.
 
 ### Sửa sau rà soát mã

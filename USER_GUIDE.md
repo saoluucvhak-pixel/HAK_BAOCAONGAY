@@ -4,7 +4,7 @@ Tài liệu cho người dùng và quản trị viên của công ty. Một số
 
 ## 1. Nhiều công ty trên một máy
 - Mở ứng dụng: nếu máy có nhiều công ty, ứng dụng hiện màn **Chọn công ty**. Mỗi công ty có dữ liệu, giấy phép, tài khoản, sao lưu và nhật ký riêng.
-- Đổi công ty khi đang làm việc: menu **Chọn công ty khác…** (ứng dụng đóng và mở lại ở màn chọn).
+- Đổi công ty khi đang làm việc: menu **Chọn công ty khác…** (ứng dụng đóng và mở lại ở màn chọn). Nếu còn thao tác đang chạy, ứng dụng chờ và hỏi *Chờ thêm* hoặc *Hủy*. Nếu còn biểu mẫu chưa lưu, ứng dụng hỏi *Ở lại để lưu* hoặc *Bỏ thay đổi và đổi công ty*.
 - **Thêm công ty mới**: chọn "Thêm công ty mới…" ở màn chọn. Cần xác thực bằng mật khẩu Windows của bạn. Mỗi công ty cần giấy phép riêng do HAK cấp; một mã số thuế (MST) chỉ dùng cho một công ty trên máy.
 - Thư mục dữ liệu của công ty mới không được nằm trong thư mục dữ liệu của công ty khác.
 - Nếu ổ chứa dữ liệu của một công ty (ví dụ ổ USB) chưa được cắm, ứng dụng báo **"Không tìm thấy dữ liệu của công ty"** và không tạo dữ liệu trắng. Cắm lại ổ rồi mở lại ứng dụng.

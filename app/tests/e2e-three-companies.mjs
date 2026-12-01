@@ -119,25 +119,26 @@ for (const key of ['B', 'C']) {
   } finally { await electron.close(); }
 }
 // 3) Sao lưu/khôi phục chéo công ty trên Electron thật (TC-11/12/34): bản sao lưu của A bị chặn khi khôi phục vào B; vào đúng A thì được.
-async function backupTo(electron, page, destination) {
-  await page.locator('[data-target="cauhinh"]').click();
-  await electron.evaluate(({ BrowserWindow }, target) => {
-    globalThis.hakBackupComplete = new Promise((resolve) => {
-      BrowserWindow.getAllWindows()[0].webContents.session.prependOnceListener('will-download', (_event, item) => {
-        item.setSavePath(target);
-        item.once('done', (_event, status) => resolve(status));
-      });
-    });
-  }, destination);
-  await page.locator('#btnBackupData').click();
-  assert.equal(await electron.evaluate(() => Promise.race([globalThis.hakBackupComplete, new Promise((resolve) => setTimeout(() => resolve('timeout'), 30_000))])), 'completed');
-}
-const backupA = path.join(tmp, 'backup-A.json');
+// Thư mục sao lưu của A được đăng ký trong danh mục (như người dùng đã chọn); ứng dụng ghi file + manifest định danh vào đó.
+mkdirSync(path.join(docs, 'backup-A'), { recursive: true });
+const checkedBackup = ws.registry.checkBackupFolder(ids.A.id, path.join(docs, 'backup-A'), { persist: true });
+assert.equal(checkedBackup.ok !== false, true, 'đăng ký thư mục sao lưu: ' + JSON.stringify(checkedBackup));
+let backupA = '';
 {
   const { electron, page } = await open(COMPANIES[0]);
-  try { await backupTo(electron, page, backupA); } finally { await electron.close(); }
-  const manifest = JSON.parse(readFileSync(backupA, 'utf8'));
-  assert(JSON.stringify(manifest).includes(ids.A.databaseId) || JSON.stringify(manifest).includes(COMPANIES[0].MST), 'bản sao lưu phải mang định danh công ty A');
+  try {
+    await page.locator('[data-target="cauhinh"]').click();
+    await page.locator('#btnBackupData').click();
+    await page.waitForFunction(() => /Đã lưu file sao lưu|Lỗi tạo file sao lưu|Đã tải file sao lưu/.test(document.body.innerText));
+    const text = await page.evaluate(() => document.body.innerText);
+    const found = text.match(/Đã lưu file sao lưu "([^"]+)"/);
+    assert(found, 'sao lưu phải lưu vào thư mục sao lưu của A. Trang báo: ' + text.slice(0, 400));
+    backupA = found[1];
+  } finally { await electron.close(); }
+  assert(existsSync(backupA) && existsSync(backupA + '.manifest.json'), 'có file sao lưu và manifest định danh');
+  const manifest = JSON.parse(readFileSync(backupA + '.manifest.json', 'utf8'));
+  assert.equal(manifest.productId, 'com.hakgroup.baocaongay');
+  assert(JSON.stringify(manifest).includes(ids.A.databaseId) || JSON.stringify(manifest).includes(COMPANIES[0].MST.replace(/\D/g, '')), 'manifest mang định danh công ty A');
 }
 {
   const { electron, page } = await open(COMPANIES[1]);
