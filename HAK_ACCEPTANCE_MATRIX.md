@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `7f099ae` | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `3d76086` | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
@@ -15,15 +15,15 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | Gate | Điều kiện | Trạng thái | Bằng chứng |
 |---|---|---|---|
 | G0 | Manifest, baseline, quyền hạn | PARTIAL | HAK_IMPLEMENTATION_MANIFEST.json, HAK_PROGRESS.md; baseline chạy; quyền merge/release chưa được giao. |
-| G1 | Security/unit/integration/fault injection | PARTIAL | 15 file test desktop (14 chạy trên Ubuntu và Windows, test-password-recovery chỉ trên Windows) + 60 test web + AccountStoreTests/ClockGuardTests trên CI. Còn BLOCKED recovery có purpose và chưa có thử tay các hộp thoại. |
+| G1 | Security/unit/integration/fault injection | PARTIAL | 15 file test desktop (14 chạy trên Ubuntu và Windows, test-password-recovery chỉ trên Windows) + 60 test web + AccountStoreTests/ClockGuardTests trên CI. Chưa có thử tay các hộp thoại và chưa có test C# cho sai scope. |
 | G2 | E2E thật và nghiệp vụ | NOT_RUN | Chưa có E2E ≥3 công ty, chưa chạy nghiệp vụ thật. |
 | G3 | Bộ cài, upgrade, QA/production | PARTIAL | CI nâng cấp từ 1.0.0 trên Windows thật; chưa gỡ/cài lại, chưa quét artifact production. |
 | G4 | Full CI đúng SHA và không blocker | PARTIAL | CI xanh trên SHA đã ghi, nhưng còn blocker P0 (recovery có purpose) và các mục chưa nghiệm thu. |
 | G5 | Quyền merge và kiểm tra main | N/A | Không có quyền merge được giao. |
 
 ## Tổng kết số liệu
-- TC (72): PASS 18, PARTIAL 39, BLOCKED 3, NOT_RUN 7, N/A 5
-- LC (48): PASS 4, PARTIAL 25, BLOCKED 1, FAIL 1, NOT_RUN 12, N/A 5
+- TC (72): PASS 18, PARTIAL 42, NOT_RUN 7, N/A 5
+- LC (48): PASS 6, PARTIAL 28, NOT_RUN 9, N/A 5
 - APP: PARTIAL 1
 
 ## TC — ứng dụng
@@ -61,7 +61,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-30 | Windows sạch: new/update/uninstall/reinstall | PARTIAL | CI (7f099ae, bộ cài thật) cài mới + nâng cấp + gỡ cài đặt giữ nguyên dữ liệu và giấy phép. Chưa có cài lại sau gỡ (chính sách kích hoạt chờ quyết định). |
 | TC-31 | Launcher chưa auth, entry thao tác license: từ chối mutation | PARTIAL | Thao tác license cần quyền + xác thực (authz). Màn chọn công ty (C#) chưa có xác thực riêng. |
 | TC-32 | Single và chuyển account mode: step-up, không bypass | PARTIAL | AccountStore (Enable/Disable cần xác thực) + authz step-up. Hộp thoại chưa thử tay. |
-| TC-33 | Reset mật khẩu A bằng recovery B: từ chối | BLOCKED | Cần recovery có purpose/binding (protocol chưa được duyệt). |
+| TC-33 | Reset mật khẩu A bằng recovery B: từ chối | PARTIAL | Yêu cầu khôi phục gắn scope = tài khoản đích và verifier C# so khớp scope. Chưa có test C# với hai tài khoản quản trị (CLI QA chỉ tạo yêu cầu cho một tài khoản). |
 | TC-34 | Gói backup hỏng/traversal/schema mới: từ chối trước swap | PARTIAL | Manifest, hash, kích thước, schema, tên file (test-backup-binding). Chưa có restore theo giai đoạn staging/snapshot. |
 | TC-35 | DB cùng MST khác databaseId: xác nhận admin trước thay thế | PASS | Hộp thoại xác nhận thay thế, mặc định Hủy (test-backup-binding; hộp thoại được mô phỏng). |
 | TC-36 | DB chưa rõ binding: recovery, không tự gán MST | PARTIAL | Hồ sơ legacy ở bindingState "unverified", MST sai vào recovery_required (test-registry). Chưa có giao diện recovery. |
@@ -77,14 +77,14 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-46 | Backup auth/clock/license từ gói nghiệp vụ: không ghi đè trạng thái bảo mật | PASS | test-security-config.js (CI Windows): khóa sao lưu của app không chứa giấy phép/tài khoản/đồng hồ/token; khôi phục chỉ ghi qua storageService.importAll; thư mục sao lưu không đụng tệp bảo mật. |
 | TC-47 | License hết hạn giữa phiên: dừng ghi mới, đóng giao dịch an toàn | PARTIAL | Kiểm định kỳ 5 phút, khóa ghi + hạn chế quyền (test-template-refresh, Electron giả). Chưa hoàn tất/rollback tác vụ nền. |
 | TC-48 | Fault injection registry commit, audit fail: không mất dữ liệu | PASS | test-journal (crash từng pha), test-registry (atomic/LKG), test-authz (audit bắt buộc không ghi được thì không chạy). |
-| TC-49 | Quên mật khẩu admin hồ sơ, recovery CapPhep hợp lệ | BLOCKED | Đang dùng lại luồng HAKA4 kích hoạt (hoạt động nhưng không có purpose riêng); cần protocol được duyệt. |
+| TC-49 | Quên mật khẩu admin hồ sơ, recovery CapPhep hợp lệ | PARTIAL | Yêu cầu khôi phục có purpose COMPANY_ADMIN_RESET (id, createdAt, scope=tài khoản, 15 phút, một lần); test-password-recovery trên Windows CI (3d76086) đặt lại thành công qua helper thật. Chưa thử tay hộp thoại thật; chưa chạy với file MoiApp thật vào HAK-License.exe. |
 | TC-50 | Quên mật khẩu quản trị bản cài | N/A | Install Admin xác thực bằng tài khoản Windows, không có mật khẩu riêng của app để quên. |
-| TC-51 | Recovery sai product/install/request/tài khoản/phạm vi | PARTIAL | test-password-recovery (Windows thật): sai yêu cầu, file sửa, khóa lạ bị từ chối. Chưa có purpose/phạm vi. |
+| TC-51 | Recovery sai product/install/request/tài khoản/phạm vi | PARTIAL | CI Windows: sai yêu cầu, file sửa, khóa lạ, yêu cầu không có purpose khôi phục, quá 15 phút, tạo từ tương lai đều bị từ chối. Issuer (Chromium CI) từ chối purpose lạ, sai product, thiếu id/scope. Chưa có test C# riêng cho sai scope/tài khoản. |
 | TC-52 | Recovery hết hạn, giả mạo hoặc phát lại: từ chối; một lần | PASS | test-password-recovery.mjs chạy trên Windows CI (hết hạn, giả mạo, dùng lại). |
 | TC-53 | Hủy/crash khi đặt mật khẩu mới: nhất quán | PARTIAL | Ghi audit trước khi đổi, ghi atomic. Chưa có test crash riêng. |
 | TC-54 | Reset khi lockout hoặc license hết hạn | PARTIAL | Reset xóa khóa tạm của tài khoản đích (AccountStoreTests); không bỏ qua kiểm tra license. |
 | TC-55 | Reset thành công: thu hồi phiên cũ, không đổi tài khoản khác | PARTIAL | Chỉ đổi hash tài khoản đích (AccountStoreTests). Phiên nằm trong tiến trình, reset xảy ra trước phiên. |
-| TC-56 | E2E app và CapPhep chính thức | BLOCKED | Issuer chính thức đã chọn: HAK-CapPhep-MoiApp_2.html (người dùng xác nhận). Còn thiếu: protocol recovery có purpose trong issuer đó và verifier; chưa chạy E2E với file này. |
+| TC-56 | E2E app và CapPhep chính thức | PARTIAL | Issuer chính thức MoiApp đã vào repo; test Chromium CI chứng minh cấp HAK4→HAKA4 + .haksetup v4 mở được bằng khóa HAK (cùng giao thức C#). Chưa nạp file do chính MoiApp tạo vào HAK-License.exe (cần thử tay hoặc cầu nối CI). |
 | TC-57 | Đọc DB lỗi/schema lạ/MST sai trước Store/migrator | N/A | App không có DB engine; dữ liệu nằm trong trình duyệt nhúng. Tương đương: registry/tài khoản/sao lưu đọc có xác thực trước khi dùng (TC-39/42). |
 | TC-58 | Crash đăng ký mới từng pha registry/license/settings | PASS | test-journal: crash ở PREPARED..COMMITTED, rollback/roll-forward, tạo lại cùng MST sau rollback. |
 | TC-59 | Migration license legacy, đích tồn tại, lỗi giữa copy và commit | N/A | Không di chuyển license legacy: không gian mặc định giữ nguyên tại chỗ; tạo mới có kiểm hash và rollback (TC-58). |
@@ -108,7 +108,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | LC-01 | V4 golden fixture: HAK4/HAKA4/.haksetup tương thích verifier cũ | PARTIAL | Giao thức không đổi; CI dùng luồng V4 thật với khóa QA. Chưa có fixture golden cố định trong repo. |
 | LC-02 | Sai chữ ký, encoding, key, nonce, size: từ chối | PARTIAL | test-password-recovery (chữ ký, file sửa, khóa lạ), giới hạn kích thước file (ReadLimited). Chưa có ma trận đầy đủ. |
 | LC-03 | Sai product/machine/request: không kích hoạt | PARTIAL | CI: máy khác (mã 31), phản hồi cho yêu cầu khác. Chưa có ca product riêng. |
-| LC-04 | Product ngoài danh mục: không ký | NOT_RUN | Thuộc issuer (CapPhep); issuer chính thức chưa xác định. File CapPhep-MoiApp_2 nhận mọi com.hakgroup.* (chưa đạt). |
+| LC-04 | Product ngoài danh mục: không ký | PASS | test-license-admin-moiapp.mjs (CI 3d76086): app HAK ngoài danh mục (quan-ly-kho) bị từ chối, không lộ mã trả lời; app ngoài HAK bị từ chối. Danh mục hiện có 2 app: baocaongay, xuathang (cần bạn xác nhận danh mục đầy đủ). |
 | LC-05 | MST 10/13 số, giữ zero đầu, canonical | PARTIAL | Phía app: chuẩn hóa MST trong registry (test-registry). Phía issuer: ngoài phạm vi repo. |
 | LC-06 | Migration v1 trùng MST khác tên: không mất dữ liệu | PARTIAL | Registry v1→v2 giữ mọi hồ sơ, trùng/sai vào recovery (test-registry). Danh mục issuer: ngoài phạm vi. |
 | LC-07 | MST sai/thiếu hoặc xung đột: cách ly, xử lý thủ công | PARTIAL | Như LC-06 (phía app). |
@@ -122,19 +122,19 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | LC-15 | Hủy/lỗi update giữ license cũ | PARTIAL | Như TC-07. |
 | LC-16 | Upgrade thông thường theo policy giữ license | PARTIAL | Như TC-08 (CI nâng cấp). |
 | LC-17 | Cấp lại từng hồ sơ; lỗi một không chặn hồ sơ khác | PARTIAL | Giấy phép theo từng hồ sơ; chưa có luồng cấp lại hàng loạt. |
-| LC-18 | Reset admin công ty thành công, không đổi license | PARTIAL | Hoạt động qua luồng HAKA4 hiện hành, không đổi license (AccountStoreTests/test-password-recovery); không có purpose riêng. |
+| LC-18 | Reset admin công ty thành công, không đổi license | PARTIAL | Đặt lại qua yêu cầu có purpose, không đổi license (AccountStoreTests, test-password-recovery trên Windows CI 3d76086). Chưa thử tay. |
 | LC-19 | Reset admin bản cài không mở dữ liệu công ty | N/A | Install Admin dùng tài khoản Windows, không có reset riêng. |
-| LC-20 | Reset sai scope/MST/account/product/binding/request: từ chối | BLOCKED | Thiếu scope/purpose trong protocol; chỉ có kiểm theo yêu cầu/máy/chữ ký. |
+| LC-20 | Reset sai scope/MST/account/product/binding/request: từ chối | PARTIAL | Protocol có purpose/scope/id; verifier C# kiểm purpose+scope; issuer kiểm trường. CI chứng minh từ chối không purpose, quá hạn, tương lai, purpose lạ, sai product. Chưa có test riêng cho sai scope ở C#. |
 | LC-21 | Recovery hết hạn, giả mạo, phát lại: từ chối | PASS | test-password-recovery.mjs trên Windows CI. |
 | LC-22 | Crash/hủy reset: trạng thái nhất quán | PARTIAL | Như TC-53. |
 | LC-23 | Reset khi lockout/hết hạn: không bypass license | PARTIAL | Như TC-54. |
 | LC-24 | Reset thu hồi session đích, giữ tài khoản khác | PARTIAL | Như TC-55. |
 | LC-25 | Tự khóa, khóa tay, reload: cần xác thực lại | NOT_RUN | Thuộc công cụ issuer (kho khóa); ngoài phạm vi repo. |
-| LC-26 | Re-auth cho reset/export vault/đổi password/batch | NOT_RUN | Thuộc issuer. |
+| LC-26 | Re-auth cho reset/export vault/đổi password/batch | PARTIAL | Issuer bắt nhập lại mật khẩu khóa mỗi lần ký khôi phục (CI). Chưa áp dụng cho xuất vault, đổi mật khẩu, ký hàng loạt. |
 | LC-27 | Đổi mật khẩu vault giữ fingerprint | NOT_RUN | Thuộc issuer. |
 | LC-28 | Restore .hakkey cũ hợp lệ; sai pass/key/file lỗi bị chặn | NOT_RUN | Thuộc issuer. |
 | LC-29 | Không sinh key mới âm thầm khi mất browser storage | NOT_RUN | Thuộc issuer. |
-| LC-30 | Sổ phát hành có journal; lỗi ghi sổ không báo thành công | NOT_RUN | Thuộc issuer; file CapPhep-MoiApp_2 không có sổ phát hành. |
+| LC-30 | Sổ phát hành có journal; lỗi ghi sổ không báo thành công | PARTIAL | Issuer có sổ phát hành (localStorage, tải HAK-SoPhatHanh.json, không chứa bí mật, chỉ ghi lần cấp thành công). Chưa là journal giao dịch; chưa test lỗi ghi sổ. |
 | LC-31 | Nhiều tab/thao tác ký đồng thời không ghi đè lịch sử | NOT_RUN | Thuộc issuer. |
 | LC-32 | Backup/restore danh mục không đổi key, không mất lịch sử | NOT_RUN | Thuộc issuer. |
 | LC-33 | Log/export không lộ private material hoặc token; CSV an toàn | PARTIAL | Phía app: audit chỉ ghi trường cho phép, không ghi mật khẩu/token/nội dung giấy phép (test-authz). Phía issuer chưa đánh giá. |
@@ -147,7 +147,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | LC-40 | Chrome/Edge hỗ trợ Web Crypto, reload/mất storage/bản cài Windows | NOT_RUN | Thuộc issuer (HTML). |
 | LC-41 | Máy cũ offline sau chuyển thiết bị: không tuyên bố vô hiệu tức thì | PARTIAL | Tài liệu nêu giới hạn; app không tuyên bố vô hiệu tức thì. |
 | LC-42 | Không có chức năng chưa hỗ trợ được báo PASS giả | PASS | Tài liệu này: mọi mục chưa chạy ghi NOT_RUN/N/A/BLOCKED kèm lý do. |
-| LC-43 | HAKA4 kích hoạt thông thường đưa vào recovery: từ chối | FAIL | SAI LỆCH ĐÃ BIẾT: recovery hiện dùng lại HAKA4 kích hoạt, không phân biệt purpose. Chờ duyệt protocol (BLOCKED). |
+| LC-43 | HAKA4 kích hoạt thông thường đưa vào recovery: từ chối | PASS | CI Windows: yêu cầu kích hoạt (không purpose) đưa vào luồng khôi phục bị từ chối dù chữ ký đúng; mật khẩu cũ giữ nguyên, không có dòng audit. |
 | LC-44 | Recovery Install Admin dùng phản hồi admin công ty và ngược lại | N/A | Install Admin xác thực bằng Windows; không có recovery của Install Admin. |
 | LC-45 | Hai yêu cầu cùng lúc, phản hồi cũ, crash sau consume | PARTIAL | Mỗi yêu cầu chỉ dùng một lần, yêu cầu mới thay yêu cầu cũ (test-password-recovery). Chưa có test crash sau consume. |
 | LC-46 | Renewal thất bại ở từng pha ghi license/metadata | PASS | test-renewal.js (như TC-14). |
@@ -160,6 +160,6 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | APP-01 | Test nghiệp vụ riêng của Báo cáo ngày (export golden, báo cáo, khoản vay, kiểm lâm...) | PARTIAL | build-test: 60/60 test tự động xanh trên SHA. Nghiệm thu nghiệp vụ bởi chủ dự án (mẫu in, số liệu thật) chưa chạy. |
 
 ## Kết luận
-**PARTIAL.** Không gọi release-ready: còn BLOCKED (recovery có purpose cho Install Admin và Admin công ty, cần phê duyệt protocol tương thích), FAIL đã biết (LC-43), chưa thử tay các hộp thoại Windows, chưa có E2E ≥3 công ty, chưa nâng cấp từ bản production liền trước, và các mục chưa khảo sát. Quyền merge/release/tag/sign chưa được giao; không phát hành.
+**PARTIAL.** Không gọi release-ready: đã có recovery có purpose COMPANY_ADMIN_RESET (CI xanh); INSTALL_ADMIN_RESET chưa làm vì chưa xác định nó đặt lại gì; chưa thử tay các hộp thoại Windows, chưa có E2E ≥3 công ty, chưa nâng cấp từ bản production liền trước, và các mục chưa khảo sát. Quyền merge/release/tag/sign chưa được giao; không phát hành.
 Rollback: gỡ nhánh này quay về hành vi cũ; file registry v1 (`workspaces.json`) và file tài khoản v1 (`.v1.bak`) được giữ nguyên (xem DATABASE_MIGRATION.md).
-Người/phạm vi cần quyết định: duyệt protocol recovery có purpose; bổ sung recovery có purpose vào issuer chính thức `HAK-CapPhep-MoiApp_2.html` (người dùng đã chọn; file này chưa nằm trong repo; bản `HAK-CapPhep.html` trong repo không còn là issuer chính thức); quyền merge/release; thử tay trên Windows.
+Người/phạm vi cần quyết định: xác nhận danh mục app của issuer; INSTALL_ADMIN_RESET (đặt lại cái gì); quyền merge/release (khi phát hành: chuyển workflow/README sang `HAK-CapPhep-MoiApp.html`, bỏ `HAK-CapPhep.html`); thử tay trên Windows; E2E ≥3 công ty.

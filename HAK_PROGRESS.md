@@ -164,3 +164,10 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - `desktop-upgrade-tests` xanh với bước mới: bộ cài thật gỡ chương trình nhưng giữ nguyên dữ liệu người dùng, `company-config.json` và giấy phép (TC-30 vẫn PARTIAL vì chưa có cài lại sau gỡ).
 - `build-test` xanh sau khi nâng `cross-spawn` 7.1.2 (chỉ lockfile) để qua `npm audit` do advisory mới, không do PR này gây ra.
 - Ma trận: TC PASS 18 / PARTIAL 39 / BLOCKED 3 / NOT_RUN 7 / N/A 5. TC-45 PARTIAL (chỉ có test tĩnh, chưa có E2E).
+
+## Issuer MoiApp, recovery có purpose, cài lại (kết quả CI `3d76086`)
+- `desktop-app/licensing/HAK-CapPhep-MoiApp.html` là issuer chính thức (người dùng chọn), đã vào repo; test Chromium `app/tests/test-license-admin-moiapp.mjs` chạy trong `build-test`. Chưa thay `HAK-CapPhep.html`, workflow phát hành và README (chờ quyền release).
+- Issuer chỉ ký cho `baocaongay` và `xuathang` (hằng `approvedProducts`); danh mục đầy đủ cần người dùng xác nhận.
+- Recovery có purpose `COMPANY_ADMIN_RESET`: request có `purpose`, `id`, `createdAt`, `scope`; hạn 15 phút; một lần; issuer bắt nhập lại mật khẩu khóa và ghi sổ phát hành. Yêu cầu kích hoạt giữ định dạng cũ. `INSTALL_ADMIN_RESET` chưa làm.
+- Cài lại sau khi gỡ: cần phê duyệt mới (cổng cài đặt), dữ liệu và giấy phép cũ được giữ (CI xanh, bộ cài thật).
+- Ma trận: TC PASS 18 / PARTIAL 42 / NOT_RUN 7 / N/A 5; LC PASS 6 / PARTIAL 28 / NOT_RUN 9 / N/A 5.
