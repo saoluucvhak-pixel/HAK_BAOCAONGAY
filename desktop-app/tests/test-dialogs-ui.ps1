@@ -52,11 +52,22 @@ function Get-Windows([int]$processId) {
     $list = $AE::RootElement.FindAll($TS::Children, $cond)
     @($list | ForEach-Object { $_ })
 }
+function Find-Dialog($process, [string]$titleLike) {
+    # Hộp thoại phụ (ShowDialog) là cửa sổ CON của cửa sổ chủ trong cây UI Automation: tìm cả ở cấp trên cùng lẫn trong cây con.
+    $windowType = New-Object $PC ($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
+    foreach ($top in (Get-Windows $process.Id)) {
+        if ($top.Current.Name -like $titleLike) { return $top }
+        foreach ($inner in $top.FindAll($TS::Descendants, $windowType)) {
+            if ($inner.Current.Name -like $titleLike) { return $inner }
+        }
+    }
+    $null
+}
 function Wait-Window($process, [string]$titleLike, [int]$seconds = 25, [switch]$NoFail) {
     $deadline = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $deadline) {
         if ($process.HasExited) { Fail "Tiến trình thoát (mã $($process.ExitCode)) trước khi hiện cửa sổ '$titleLike'." $null }
-        $found = Get-Windows $process.Id | Where-Object { $_.Current.Name -like $titleLike } | Select-Object -First 1
+        $found = Find-Dialog $process $titleLike
         if ($found) { return $found }
         Start-Sleep -Milliseconds 300
     }
@@ -229,7 +240,7 @@ try {
     Type-Into (Get-Edits $window)[0] 'HAK'
     Click-Control (Need-Control $window $forgotInstall $null $process) -Mouse
     Start-Sleep -Seconds 3
-    if (Get-Windows $process.Id | Where-Object { $_.Current.Name -like 'Khôi phục mật khẩu quản trị*' }) { Fail 'Xác thực Windows bị từ chối nhưng cửa sổ khôi phục vẫn hiện.' $process }
+    if (Find-Dialog $process 'Khôi phục mật khẩu quản trị*') { Fail 'Xác thực Windows bị từ chối nhưng cửa sổ khôi phục vẫn hiện.' $process }
     if ($process.HasExited) { Fail "Hộp thoại đăng nhập đóng (mã $($process.ExitCode)) khi quản trị cài đặt bị từ chối." $null }
     $banner = (Dump-Tree $window | Out-String)
     # Phân biệt chữ hoa: chính chữ của liên kết có "cần tài khoản Windows" (chữ c thường).
