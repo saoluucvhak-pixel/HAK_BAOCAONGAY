@@ -107,7 +107,7 @@ jobs:
             if ($LASTEXITCODE -ne 1) { throw "$command must reject an invalid session id with exit code 1 (got $LASTEXITCODE)" }
           }
           # Bản dựng này KHÔNG dùng chính sách QA (giống bản phát hành): mọi lệnh QA phải không tồn tại (rơi xuống Usage, mã 2)...
-          foreach ($qa in @(@('enable-account-qa', 'u', 'p'), @('login-qa', 'u', 'p'), @('prepare-reset-qa', 'x'), @('accept-reset-qa', 'a', 'b', 'c'),
+          foreach ($qa in @(@('enable-account-qa', 'u', 'p'), @('login-qa', 'u', 'p'), @('prepare-reset-qa', 'x', 'company_admin'), @('accept-reset-qa', 'a', 'b', 'company_admin'), @('recover-reset-qa'), @('hakr1-vector-qa', 'x'),
                             @('check-other-machine-qa'), @('prepare-install-qa', 'x'), @('accept-install-qa', 'a', 'b'), @('install-auth-credential-qa', 'a', 'b', 'c'))) {
             & $helper @qa 2>$null
             if ($LASTEXITCODE -ne 2) { throw "QA command $($qa[0]) must not exist outside a QA policy build (exit $LASTEXITCODE)" }

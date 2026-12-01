@@ -1,6 +1,6 @@
 # Điều khiển hộp thoại THẬT của HAK-License.exe (bản QA trên runner Windows có màn hình tương tác) bằng UI Automation:
 # đăng nhập sai/đúng, hai liên kết khôi phục (bố cục không đè nhau, nằm trong cửa sổ), cửa sổ khôi phục hiện đúng mục đích
-# (COMPANY_ADMIN_RESET / INSTALL_ADMIN_RESET), quản trị cài đặt bị từ chối khi xác thực Windows không qua.
+# (company_admin / install_admin, HAKR1), quản trị cài đặt bị từ chối khi xác thực Windows không qua.
 # Chỉ chạy trong CI (cần bản QA: HAK_LICENSE_QA=1) vì dùng lệnh enable-account-qa và biến HAK_QA_INSTALL_AUTH.
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
@@ -135,6 +135,9 @@ function Start-Helper([string[]]$arguments, [string]$installAuth) {
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
     if ($installAuth) { $info.EnvironmentVariables['HAK_QA_INSTALL_AUTH'] = $installAuth } else { $info.EnvironmentVariables.Remove('HAK_QA_INSTALL_AUTH') }
+    # Hộp thoại khôi phục cần MST (lấy từ giấy phép ở bản thật) và mã cơ sở dữ liệu (do ứng dụng truyền): bản QA nhận qua biến môi trường.
+    $info.EnvironmentVariables['HAK_QA_COMPANY_MST'] = '0401000001'
+    $info.EnvironmentVariables['HAK_DATABASE_ID'] = '11111111-2222-4333-8444-555555555555'
     $process = [System.Diagnostics.Process]::Start($info)
     $script:procs += $process
     $process
@@ -166,17 +169,17 @@ function Assert-Layout($window, $named, $process) {
     }
 }
 function Decode-Request([string]$wire) {
-    if (!$wire.StartsWith('HAK4.')) { throw "Mã yêu cầu không đúng định dạng: $wire" }
-    $b64 = $wire.Substring(5).Replace('-', '+').Replace('_', '/')
+    if (!$wire.StartsWith('HAKR1Q.')) { throw "Mã yêu cầu không đúng định dạng HAKR1Q: $wire" }
+    $b64 = $wire.Substring(7).Replace('-', '+').Replace('_', '/')
     $b64 = $b64.PadRight([int]([Math]::Ceiling($b64.Length / 4.0) * 4), '=')
     [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64)) | ConvertFrom-Json
 }
 function Read-RequestCode($window, $process) {
     foreach ($edit in (Get-Edits $window)) {
         $value = Get-ElementValue $edit
-        if ($value -and $value.StartsWith('HAK4.')) { return $value }
+        if ($value -and $value.StartsWith('HAKR1Q.')) { return $value }
     }
-    Fail 'Không đọc được mã yêu cầu HAK4 trong cửa sổ khôi phục.' $process
+    Fail 'Không đọc được mã yêu cầu HAKR1Q trong cửa sổ khôi phục.' $process
 }
 
 try {
@@ -209,10 +212,10 @@ try {
     if ($identity -notmatch 'admin') { Fail "Danh tính phiên không có vai trò quản trị: $identity" $null }
     Write-Host 'Đăng nhập: sai mật khẩu bị giữ lại, đúng mật khẩu vào được với vai trò quản trị.'
 
-    # 2) Liên kết "Quên mật khẩu quản trị?": cửa sổ khôi phục thường, mục đích COMPANY_ADMIN_RESET.
+    # 2) Liên kết "Quên mật khẩu quản trị?": cửa sổ khôi phục thường, mục đích company_admin.
     foreach ($case in @(
-        @{ link = $forgot; purpose = 'COMPANY_ADMIN_RESET'; auth = 'allow'; title = 'Khôi phục mật khẩu quản trị*' },
-        @{ link = $forgotInstall; purpose = 'INSTALL_ADMIN_RESET'; auth = 'allow'; title = 'Khôi phục mật khẩu quản trị*' })) {
+        @{ link = $forgot; purpose = 'company_admin'; auth = 'allow'; title = 'Khôi phục mật khẩu quản trị*' },
+        @{ link = $forgotInstall; purpose = 'install_admin'; auth = 'allow'; title = 'Khôi phục mật khẩu quản trị*' })) {
         $process = Start-Helper @('login') $case.auth
         $window = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
         Type-Into (Get-Edits $window)[0] 'HAK'
@@ -228,8 +231,12 @@ try {
         $wire = Read-RequestCode $recovery $process
         $request = Decode-Request $wire
         if ($request.purpose -ne $case.purpose) { Fail "Mục đích yêu cầu là '$($request.purpose)', cần '$($case.purpose)'." $process }
-        if (!$request.id -or !$request.scope -or !$request.createdAt) { Fail 'Yêu cầu thiếu id/scope/createdAt.' $process }
-        if ($request.scope -notlike 'HAK*' -and $request.scope -notlike 'hak*') { Fail "Phạm vi yêu cầu là '$($request.scope)'." $process }
+        if (!$request.request -or !$request.install -or !$request.createdAt) { Fail 'Yêu cầu thiếu request/install/createdAt.' $process }
+        if ($request.scope.account -notlike 'hak*' -or $request.scope.mst -ne '0401000001' -or $request.scope.database -ne '11111111-2222-4333-8444-555555555555') {
+            Fail "Phạm vi yêu cầu sai: $($request.scope | ConvertTo-Json -Compress)" $process
+        }
+        $hasSid = [bool]($request.scope.PSObject.Properties.Name -contains 'sidHash')
+        if (($case.purpose -eq 'install_admin') -ne $hasSid) { Fail 'sidHash chỉ có ở yêu cầu install_admin.' $process }
         Write-Host "Liên kết '$($case.link)': cửa sổ khôi phục hiện, mã yêu cầu mang mục đích $($case.purpose)."
         Stop-Helper $process
     }

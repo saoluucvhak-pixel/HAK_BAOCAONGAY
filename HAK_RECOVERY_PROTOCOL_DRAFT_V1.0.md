@@ -1,8 +1,8 @@
 # HAK_RECOVERY_PROTOCOL_DRAFT V1.0 — Đặc tả nháp giao thức khôi phục mật khẩu (HAKR1)
 
-**Trạng thái: BẢN NHÁP ĐỂ CHỦ DỰ ÁN PHÊ DUYỆT. HAKR1 CHƯA ĐƯỢC BAN HÀNH.** Tài liệu này không phải chuẩn nhóm, không thay đổi giao thức cấp phép V4, khóa công khai Ed25519, Product ID hay bất kỳ bản production nào. Cho tới khi được phê duyệt, các tiêu chí recovery phụ thuộc giao thức này giữ trạng thái PARTIAL/BLOCKED trong `HAK_ACCEPTANCE_MATRIX.md`.
+**Trạng thái: ĐÃ ĐƯỢC CHỦ DỰ ÁN CHỌN THEO ĐỀ XUẤT (Q1–Q8) VÀ ĐÃ TÍCH HỢP VÀO NHÁNH `claude/admiring-newton-5fwfib`; CHƯA PHÁT HÀNH, CHƯA CÓ VĂN BẢN KÝ DUYỆT CHÍNH THỨC.** Phê duyệt được ghi nhận bằng xác nhận trong phiên làm việc ("làm theo đề xuất") — chưa phải chữ ký của chủ dự án. Vì vậy tài liệu này vẫn là *đặc tả nháp*: **không gọi là HAKR1 chính thức/ban hành**, không thay đổi giao thức cấp phép V4, khóa công khai Ed25519, Product ID hay bất kỳ bản production nào đã phát hành. Các tiêu chí recovery vẫn ở PARTIAL cho tới khi chủ dự án ký duyệt và kiểm thử trên máy thật (mục 14).
 
-Prototype kiểm chứng thiết kế (khóa thử, không tích hợp production): `docs/recovery-protocol-draft/hakr1-prototype.mjs`; test: `desktop-app/tests/test-recovery-protocol-draft.mjs`.
+Prototype kiểm chứng thiết kế (khóa thử): `docs/recovery-protocol-draft/hakr1-prototype.mjs`; test: `desktop-app/tests/test-recovery-protocol-draft.mjs`; vector kiểm chéo Node↔C#: `docs/recovery-protocol-draft/vectors.json`. **Tích hợp trong mã:** `desktop-app/licensing/Hakr1.cs`, `RecoveryDialog.cs`, `AccountStore.cs` (credential idempotent), `HAK-CapPhep-MoiApp.html` (issuer HAKR1); test Windows: `test-password-recovery.mjs`, `test-dialogs-ui.ps1`.
 
 ---
 
@@ -173,18 +173,20 @@ Chỉ thay băm mật khẩu của tài khoản đích (và đặt lại bộ đ
 - Giai đoạn chuyển tiếp: giữ thiết kế tạm (mục 1.2) cho tới khi issuer chính thức hỗ trợ HAKR1; sau đó **gỡ** thiết kế tạm (không giữ hai đường song song).
 - Thay đổi cần làm khi được phê duyệt: (a) sinh/lưu `installId`; (b) `RecoveryProtocol` trong C# (canonical, verify, journal `RESET_PASSWORD`); (c) issuer: màn hiển thị mục đích/tài khoản/MST, ký miền `hak-recovery-v1`; (d) test Windows CI; (e) cập nhật `LICENSE_PROTOCOL_COMPATIBILITY.md`.
 
-## 12. Quyết định cần chủ dự án phê duyệt
+## 12. Quyết định của chủ dự án (Q1–Q8)
 
-| # | Câu hỏi | Đề xuất của bản nháp |
+Chủ dự án chọn **theo đề xuất** của bản nháp cho mọi câu hỏi (xác nhận trong phiên làm việc):
+
+| # | Câu hỏi | Quyết định (đề xuất được chọn) |
 |---|---|---|
-| Q1 | Định nghĩa `install_admin`: đặt lại mật khẩu quản trị công ty từ ngữ cảnh cài đặt (hiện tại) hay gắn lại Install Admin sang tài khoản Windows khác? | Theo hiện tại; phương án gắn lại SID làm một `purpose` riêng sau nếu cần |
-| Q2 | `installId`: sinh khi cài (cần sửa bộ cài) hay khi chạy lần đầu? | Khi chạy lần đầu, lưu DPAPI; cài lại bản mới → mã mới (phải có yêu cầu mới) |
-| Q3 | Khóa ký khôi phục: dùng chung khóa HAK hay khóa con riêng | Chung khóa hiện hành (không đổi khóa theo ràng buộc); phân tách bằng miền chữ ký |
-| Q4 | Hạn 15 phút và dung sai đồng hồ 2 phút | Giữ 900 giây / 120 giây |
-| Q5 | Phản hồi dạng chuỗi dán và/hoặc tệp `.hakr1` | Cả hai, cùng nội dung |
-| Q6 | Danh mục sản phẩm được phép dùng HAKR1 | Chỉ `com.hakgroup.baocaongay` ban đầu |
-| Q7 | Số lần thử xác minh sai cho phép trước khi hủy yêu cầu chờ | Chưa quy định; đề xuất 5 lần rồi hủy yêu cầu |
-| Q8 | Công cụ cấp phép chính thức (`HAK-CapPhep-MoiApp.html`) có được chỉnh sửa để hỗ trợ HAKR1 trong repo này không | Có, sau phê duyệt |
+| Q1 | Định nghĩa `install_admin` | Đặt lại mật khẩu quản trị công ty từ ngữ cảnh quản trị bản cài (xác thực Windows + `sidHash`). Gắn lại Install Admin sang SID khác là mục đích riêng, **chưa làm** |
+| Q2 | `installId` | Sinh khi chạy lần đầu, lưu DPAPI ở thư mục gốc của bản cài (`install-id.hak`); cài lại bản mới thì mã mới |
+| Q3 | Khóa ký khôi phục | Dùng chung khóa HAK hiện hành; phân tách bằng miền chữ ký `hak-recovery-v1` |
+| Q4 | Hạn và dung sai | 900 giây / 120 giây |
+| Q5 | Dạng phản hồi | Chuỗi dán và tệp `.hakr1`, cùng nội dung |
+| Q6 | Sản phẩm dùng HAKR1 | Chỉ `com.hakgroup.baocaongay` |
+| Q7 | Số lần xác minh sai trước khi hủy yêu cầu chờ | Đề xuất 5 lần — **chưa tích hợp** (hiện không giới hạn số lần dán thử trong hạn 15 phút; yêu cầu mới thay yêu cầu cũ) |
+| Q8 | Chỉnh `HAK-CapPhep-MoiApp.html` trong repo | Có; đã chỉnh để cấp `HAKR1` |
 
 ## 13. Kiểm chứng bằng prototype
 
@@ -203,9 +205,10 @@ Kiểm tra đột biến: bỏ lần lượt kiểm tra mục đích, kiểm tra
 
 ## 14. Phê duyệt
 
-| Việc | Người | Quyết định | Ngày |
+| Việc | Người | Quyết định | Ghi chú |
 |---|---|---|---|
-| Phê duyệt đặc tả HAKR1 (sau khi trả lời Q1–Q8) | Chủ dự án | ☐ Phê duyệt  ☐ Sửa  ☐ Từ chối | |
-| Cho phép tích hợp vào bản production | Chủ dự án | ☐ Có  ☐ Không | |
+| Phê duyệt đặc tả (Q1–Q8) | Chủ dự án | ☑ Theo đề xuất (xác nhận trong phiên làm việc) | Chưa có văn bản/chữ ký; cần ký duyệt chính thức trước khi gọi là HAKR1 ban hành |
+| Cho phép tích hợp vào nhánh phát triển | Chủ dự án | ☑ Đã tích hợp vào `claude/admiring-newton-5fwfib` | Không bao hàm merge, tag, ký số, phát hành |
+| Cho phép phát hành bản có HAKR1 | Chủ dự án | ☐ Chưa giao | Quyền riêng |
 
-Không tích hợp vào bản production và không gọi giao thức là "HAKR1 chính thức" cho tới khi hai ô trên được chọn.
+Chưa làm so với đặc tả: giới hạn 5 lần xác minh sai (Q7); `install_admin` theo nghĩa gắn lại SID (Q1, phương án B); thử tay trên Windows thật.

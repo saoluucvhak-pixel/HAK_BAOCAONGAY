@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Management;
 using System.Security.Cryptography;
@@ -26,43 +25,20 @@ internal static class LicenseProtocol
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 65536 };
 
-    /// <summary>Mục đích duy nhất của yêu cầu khôi phục: đặt lại mật khẩu MỘT tài khoản quản trị (scope = tên tài khoản). Yêu cầu kích hoạt không có purpose.</summary>
-    internal const string RecoveryPurpose = "COMPANY_ADMIN_RESET";
-    /// <summary>Quản trị cài đặt (đã xác thực tài khoản Windows) đặt lại mật khẩu tài khoản quản trị. Khác mục đích trên: phản hồi của bên này không dùng được cho bên kia.</summary>
-    internal const string InstallRecoveryPurpose = "INSTALL_ADMIN_RESET";
-    /// <summary>Yêu cầu có mục đích chỉ có hiệu lực 15 phút kể từ lúc tạo (cho phép đồng hồ lệch 2 phút).</summary>
-    internal const long PurposeLifetimeSeconds = 900;
-    private const long PurposeClockSkewSeconds = 120;
-
-    /// <summary>purpose == null: yêu cầu kích hoạt (định dạng cũ, không đổi). purpose != null: yêu cầu có mục đích, kèm id, createdAt và scope.</summary>
-    internal static Session NewSession(string purpose = null, string scope = null, long backdateSeconds = 0)
+    internal static Session NewSession()
     {
         var random = new SecureRandom();
         var privateKey = new X25519PrivateKeyParameters(random);
         var nonce = new byte[16];
         random.NextBytes(nonce);
-        var machine = MachineIdentity.Fingerprint.Value;
-        var key = Encode(privateKey.GeneratePublicKey().GetEncoded());
-        string json;
-        if (purpose == null)
+        var request = new Request
         {
-            json = Json.Serialize(new Request { product = Product, machine = machine, nonce = Encode(nonce), key = key });
-        }
-        else
-        {
-            if ((purpose != RecoveryPurpose && purpose != InstallRecoveryPurpose) || string.IsNullOrWhiteSpace(scope) || scope.Length > 64)
-                throw new InvalidOperationException("Mục đích yêu cầu không được hỗ trợ.");
-            var id = new byte[16];
-            random.NextBytes(id);
-            json = Json.Serialize(new Dictionary<string, object>
-            {
-                { "product", Product }, { "machine", machine }, { "nonce", Encode(nonce) }, { "key", key },
-                { "purpose", purpose }, { "id", Encode(id) }, { "createdAt", DateTimeOffset.UtcNow.ToUnixTimeSeconds() - backdateSeconds }, { "scope", scope }
-            });
-        }
+            product = Product, machine = MachineIdentity.Fingerprint.Value, nonce = Encode(nonce),
+            key = Encode(privateKey.GeneratePublicKey().GetEncoded())
+        };
         return new Session
         {
-            wire = RequestPrefix + Encode(Utf8.GetBytes(json)),
+            wire = RequestPrefix + Encode(Utf8.GetBytes(Json.Serialize(request))),
             secret = Encode(privateKey.GetEncoded())
         };
     }
@@ -74,7 +50,7 @@ internal static class LicenseProtocol
         VerifySignature(issuer, UnlockDomain + session.wire, Decode(response.Substring(ResponsePrefix.Length), 64));
     }
 
-    internal static Program.License OpenSetup(byte[] file, string issuer, Session session, string machine, string purpose = null, string scope = null)
+    internal static Program.License OpenSetup(byte[] file, string issuer, Session session, string machine)
     {
         var envelope = Json.Deserialize<Envelope>(Utf8.GetString(file));
         if (envelope?.format != FileFormat || string.IsNullOrEmpty(envelope.body))
@@ -88,14 +64,8 @@ internal static class LicenseProtocol
         var request = ReadRequest(session.wire);
         if (request.product != Product || request.machine != machine)
             throw new InvalidDataException("Giấy phép thuộc ứng dụng hoặc thiết bị khác.");
-        // Phản hồi chỉ dùng đúng mục đích đã yêu cầu: kích hoạt (không purpose) không dùng được để khôi phục và ngược lại.
-        if (!string.Equals(request.purpose, purpose, StringComparison.Ordinal) || !string.Equals(request.scope, scope, StringComparison.Ordinal))
-            throw new InvalidDataException("Phản hồi không đúng mục đích của yêu cầu này.");
 
         long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (purpose != null && (string.IsNullOrEmpty(request.id) || request.createdAt <= 0 ||
-            now - request.createdAt > PurposeLifetimeSeconds || request.createdAt - now > PurposeClockSkewSeconds))
-            throw new InvalidDataException("Yêu cầu khôi phục đã quá 15 phút hoặc không hợp lệ. Tạo yêu cầu mới.");
         // issuedAt lấy từ đồng hồ máy người cấp: cho lệch tối đa 10 phút để đồng hồ máy cài chậm không làm giấy phép vừa cấp bị từ chối.
         if (setup.issuedAt > now + 600 || setup.expiresAt <= now || setup.expiresAt <= setup.issuedAt)
             throw new InvalidDataException("Giấy phép đã hết hạn hoặc chưa có hiệu lực.");
@@ -173,10 +143,6 @@ internal static class LicenseProtocol
         public string machine { get; set; }
         public string nonce { get; set; }
         public string key { get; set; }
-        public string purpose { get; set; }
-        public string id { get; set; }
-        public long createdAt { get; set; }
-        public string scope { get; set; }
     }
     public sealed class Envelope { public string format { get; set; } public string body { get; set; } public string signature { get; set; } }
     public sealed class Setup

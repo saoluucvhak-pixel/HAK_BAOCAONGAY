@@ -1,0 +1,90 @@
+{
+  "note": "Vector HAKR1 sinh bởi make-vectors.mjs bằng khóa thử cố định; không chứa khóa HAK thật.",
+  "publicKey": "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw",
+  "keyId": "Mkvi3qi8REY",
+  "canonical": [
+    {
+      "input": {
+        "b": 1,
+        "a": "x"
+      },
+      "expected": "{\"a\":\"x\",\"b\":1}"
+    },
+    {
+      "input": {
+        "z": [
+          3,
+          1,
+          {
+            "y": "b",
+            "x": "a"
+          }
+        ],
+        "a": 0
+      },
+      "expected": "{\"a\":0,\"z\":[3,1,{\"x\":\"a\",\"y\":\"b\"}]}"
+    },
+    {
+      "input": {
+        "n": -42,
+        "big": 9007199254740991
+      },
+      "expected": "{\"big\":9007199254740991,\"n\":-42}"
+    },
+    {
+      "input": {
+        "ten": "Công ty Thử Nghiệm",
+        "diaChi": "Đắk Lắk"
+      },
+      "expected": "{\"diaChi\":\"Đắk Lắk\",\"ten\":\"Công ty Thử Nghiệm\"}"
+    },
+    {
+      "input": {
+        "q": "a\"b\\c",
+        "nl": "dòng 1\ndòng 2",
+        "tab": "a\tb",
+        "ctl": "\u0001\u001f",
+        "slash": "a/b"
+      },
+      "expected": "{\"ctl\":\"\\u0001\\u001f\",\"nl\":\"dòng 1\\ndòng 2\",\"q\":\"a\\\"b\\\\c\",\"slash\":\"a/b\",\"tab\":\"a\\tb\"}"
+    },
+    {
+      "input": {
+        "empty": "",
+        "arr": [],
+        "obj": {}
+      },
+      "expected": "{\"arr\":[],\"empty\":\"\",\"obj\":{}}"
+    }
+  ],
+  "rejectCanonical": [
+    "{\"b\":1,\"a\":2}",
+    "{\"a\":1,\"a\":2}",
+    "{ \"a\":1 }",
+    "{\"a\":1.0}",
+    "{\"a\":1.5}",
+    "{\"a\":null}",
+    "{\"a\":true}",
+    "{\"a\":\"é\"}",
+    "[1,2"
+  ],
+  "grants": [
+    {
+      "wire": "HAKR1.eyJleHBpcmVzQXQiOjE4MDAwMDEwMDAsImluc3RhbGwiOiJBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnIiwiaXNzdWVkQXQiOjE4MDAwMDAxMDAsImtpZCI6Ik1rdmkzcWk4UkVZIiwibWFjaGluZSI6IkFRRUJBUUVCQVFFQkFRRUJBUUVCQVEiLCJwcm9kdWN0IjoiY29tLmhha2dyb3VwLmJhb2Nhb25nYXkiLCJwdXJwb3NlIjoiY29tcGFueV9hZG1pbiIsInJlcXVlc3QiOiJDZ29LQ2dvS0Nnb0tDZ29LQ2dvS0NnIiwicmVxdWVzdEhhc2giOiJkYVJaeGVMRmNUcDZzR1BubnIwd214cWk5cC1ZWE9LeTFGQWxVR2pfbmRNIiwic2NvcGUiOnsiYWNjb3VudCI6ImhhayIsImRhdGFiYXNlIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwibXN0IjoiMDQwMTAwMDAwMSJ9LCJ0eXBlIjoicmVjb3ZlcnktZ3JhbnQiLCJ2IjoxfQ.KR4B1oxWOiS7Wuk1TEL5aC9ROh3oKPLaE-xTeuHXEEfmKkvq9W0QKwJzHvVk2ILMPGBusFL8GE3QQB2zyBqGDQ",
+      "valid": true,
+      "canonical": "{\"expiresAt\":1800001000,\"install\":\"AgICAgICAgICAgICAgICAg\",\"issuedAt\":1800000100,\"kid\":\"Mkvi3qi8REY\",\"machine\":\"AQEBAQEBAQEBAQEBAQEBAQ\",\"product\":\"com.hakgroup.baocaongay\",\"purpose\":\"company_admin\",\"request\":\"CgoKCgoKCgoKCgoKCgoKCg\",\"requestHash\":\"daRZxeLFcTp6sGPnnr0wmxqi9p-YXOKy1FAlUGj_ndM\",\"scope\":{\"account\":\"hak\",\"database\":\"11111111-2222-4333-8444-555555555555\",\"mst\":\"0401000001\"},\"type\":\"recovery-grant\",\"v\":1}"
+    },
+    {
+      "wire": "HAKR1.eyJleHBpcmVzQXQiOjE4MDAwMDEwMDAsImluc3RhbGwiOiJBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnIiwiaXNzdWVkQXQiOjE4MDAwMDAxMDAsImtpZCI6Ik1rdmkzcWk4UkVZIiwibWFjaGluZSI6IkFRRUJBUUVCQVFFQkFRRUJBUUVCQVEiLCJwcm9kdWN0IjoiY29tLmhha2dyb3VwLmJhb2Nhb25nYXkiLCJwdXJwb3NlIjoiY29tcGFueV9hZG1pbiIsInJlcXVlc3QiOiJDZ29LQ2dvS0Nnb0tDZ29LQ2dvS0NnIiwicmVxdWVzdEhhc2giOiJkYVJaeGVMRmNUcDZzR1BubnIwd214cWk5cC1ZWE9LeTFGQWxVR2pfbmRNIiwic2NvcGUiOnsiYWNjb3VudCI6ImhiayIsImRhdGFiYXNlIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwibXN0IjoiMDQwMTAwMDAwMSJ9LCJ0eXBlIjoicmVjb3ZlcnktZ3JhbnQiLCJ2IjoxfQ.KR4B1oxWOiS7Wuk1TEL5aC9ROh3oKPLaE-xTeuHXEEfmKkvq9W0QKwJzHvVk2ILMPGBusFL8GE3QQB2zyBqGDQ",
+      "valid": false
+    },
+    {
+      "wire": "HAKR1.eyJleHBpcmVzQXQiOjE4MDAwMDEwMDAsImluc3RhbGwiOiJBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnIiwiaXNzdWVkQXQiOjE4MDAwMDAxMDAsImtpZCI6Ik1rdmkzcWk4UkVZIiwibWFjaGluZSI6IkFRRUJBUUVCQVFFQkFRRUJBUUVCQVEiLCJwcm9kdWN0IjoiY29tLmhha2dyb3VwLmJhb2Nhb25nYXkiLCJwdXJwb3NlIjoiY29tcGFueV9hZG1pbiIsInJlcXVlc3QiOiJDZ29LQ2dvS0Nnb0tDZ29LQ2dvS0NnIiwicmVxdWVzdEhhc2giOiJkYVJaeGVMRmNUcDZzR1BubnIwd214cWk5cC1ZWE9LeTFGQWxVR2pfbmRNIiwic2NvcGUiOnsiYWNjb3VudCI6ImhhayIsImRhdGFiYXNlIjoiMTExMTExMTEtMjIyMi00MzMzLTg0NDQtNTU1NTU1NTU1NTU1IiwibXN0IjoiMDQwMTAwMDAwMSJ9LCJ0eXBlIjoicmVjb3ZlcnktZ3JhbnQiLCJ2IjoxfQ.oyjnJ8K9iwgIPOdHjU9OarDJ8mrzINXfdzOmqcIkrMViHq2jIkbOGnbMHPgM5BcE19QVLmUkA0oQiqxasUjgCQ",
+      "valid": false
+    },
+    {
+      "wire": "HAKR1.ewogImV4cGlyZXNBdCI6IDE4MDAwMDEwMDAsCiAiaW5zdGFsbCI6ICJBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnIiwKICJpc3N1ZWRBdCI6IDE4MDAwMDAxMDAsCiAia2lkIjogIk1rdmkzcWk4UkVZIiwKICJtYWNoaW5lIjogIkFRRUJBUUVCQVFFQkFRRUJBUUVCQVEiLAogInByb2R1Y3QiOiAiY29tLmhha2dyb3VwLmJhb2Nhb25nYXkiLAogInB1cnBvc2UiOiAiY29tcGFueV9hZG1pbiIsCiAicmVxdWVzdCI6ICJDZ29LQ2dvS0Nnb0tDZ29LQ2dvS0NnIiwKICJyZXF1ZXN0SGFzaCI6ICJkYVJaeGVMRmNUcDZzR1BubnIwd214cWk5cC1ZWE9LeTFGQWxVR2pfbmRNIiwKICJzY29wZSI6IHsKICAiYWNjb3VudCI6ICJoYWsiLAogICJkYXRhYmFzZSI6ICIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLAogICJtc3QiOiAiMDQwMTAwMDAwMSIKIH0sCiAidHlwZSI6ICJyZWNvdmVyeS1ncmFudCIsCiAidiI6IDEKfQ.9Yd8rv_KcxMKdItqTzSib66rjlMcGvTBSTOxaGL2-vhNeoKFQxmcsaOy4_Lvn6cJpfKcMjH1Xox-gB0qFj6uBA",
+      "valid": false
+    }
+  ]
+}

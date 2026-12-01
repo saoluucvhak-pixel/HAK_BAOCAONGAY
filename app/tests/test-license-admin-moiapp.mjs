@@ -2,7 +2,7 @@
 // Chứng minh: khóa khôi phục từ .hakkey, cấp HAK4→HAKA4 + .haksetup v4 mà bên nhận (cùng giao thức với HAK-License.exe)
 // mở được bằng khóa công khai; sai máy / bị sửa bị từ chối; app ngoài danh mục không được ký.
 import assert from 'node:assert/strict';
-import { createCipheriv, generateKeyPairSync, pbkdf2Sync, randomBytes, verify } from 'node:crypto';
+import { createCipheriv, createHash, generateKeyPairSync, pbkdf2Sync, randomBytes, verify } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -29,13 +29,20 @@ const company = {
   MaHS: '4401220090', PhieuCan: sheet('PHIEUCAN'), DNTT: sheet('DNTT')
 };
 
-function purposedRequest(changes = {}, app = undefined) {
-  const base = newRequest(app);
-  const body = JSON.parse(Buffer.from(base.wire.slice(5), 'base64url'));
-  const merged = { ...body, purpose: 'COMPANY_ADMIN_RESET', id: randomBytes(16).toString('base64url'),
-    createdAt: Math.floor(Date.now() / 1000), scope: 'hak', ...changes };
-  for (const key of Object.keys(merged)) if (merged[key] === undefined) delete merged[key];
-  return { ...base, wire: 'HAK4.' + Buffer.from(JSON.stringify(merged)).toString('base64url') };
+const PROTO = '../../docs/recovery-protocol-draft/hakr1-prototype.mjs';
+const { createRequest, verifyGrant, newStore, canonicalize, RecoveryError } = await import(PROTO);
+const MACHINE = randomBytes(16).toString('base64url'), INSTALL = randomBytes(16).toString('base64url');
+const DATABASE = '11111111-2222-4333-8444-555555555555', RMST = '0401000001';
+const SID_HASH = createHash('sha256').update('S-1-5-21-test-1001').digest('base64url');
+const scopeOf = (purpose, account = 'hak') => (purpose === 'install_admin' ? { account, database: DATABASE, mst: RMST, sidHash: SID_HASH } : { account, database: DATABASE, mst: RMST });
+/** Yêu cầu HAKR1Q hợp lệ do prototype tạo (và lưu yêu cầu chờ trong `store`); `change(request)` sửa tùy ý để tạo biến thể sai. */
+function recoveryRequest(store, purpose = 'company_admin', { change, product = 'com.hakgroup.baocaongay', now = Math.floor(Date.now() / 1000) } = {}) {
+  const made = createRequest({ product, purpose, machine: MACHINE, install: INSTALL, scope: scopeOf(purpose), now, store });
+  if (!change) return made;
+  const request = JSON.parse(JSON.stringify(made.request));
+  change(request);
+  const text = canonicalize(request);
+  return { ...made, wire: 'HAKR1Q.' + Buffer.from(text).toString('base64url') };
 }
 async function fillCompany(page, values) {
   await page.getByRole('button', { name: 'Thêm công ty', exact: true }).click();
@@ -51,6 +58,7 @@ async function issue(page, request) {
   return readFile(await file.path());
 }
 async function refused(page, request, pattern) {
+  await page.evaluate(() => { const status = document.querySelector('#issueStatus'); status.textContent = ''; status.classList.remove('error'); });
   await page.locator('#requestCode').fill(request.wire);
   await page.getByRole('button', { name: 'Tạo mã và file HAK', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('#issueStatus').classList.contains('error'));
@@ -109,49 +117,80 @@ try {
   const shipping = newRequest('com.hakgroup.xuathang');
   assert.equal(openCompany(await issue(page, shipping), publicKey, shipping).TenCty, company.TenCty);
 
-  // Yêu cầu khôi phục có mục đích (đặt lại mật khẩu quản trị): hiển thị rõ, bắt nhập lại mật khẩu khóa, một mã chỉ cấp một lần, hạn 15 phút.
-  const reset = purposedRequest();
+  // Khôi phục mật khẩu HAKR1: hiển thị rõ mục đích/tài khoản/MST, bắt nhập lại mật khẩu khóa, một mã chỉ cấp một lần, hạn 15 phút.
+  const store = newStore({ hak: { hash: 'x' } }, { sha256: 'x' });
+  const env = { product: 'com.hakgroup.baocaongay', machine: MACHINE, install: INSTALL, mst: RMST, database: DATABASE, sidHash: SID_HASH, accountExists: (name) => name === 'hak' };
+  const codeOf = (fn) => { try { fn(); } catch (error) { return error instanceof RecoveryError ? error.code : 'OTHER:' + error.message; } return 'NO_ERROR'; };
+  const reset = recoveryRequest(store, 'company_admin');
   await page.locator('#requestCode').fill(reset.wire);
-  assert.match(await page.locator('#requestSummary').textContent(), /^ĐẶT LẠI MẬT KHẨU QUẢN TRỊ · tài khoản hak/);
+  assert.match(await page.locator('#requestSummary').textContent(), /^ĐẶT LẠI MẬT KHẨU QUẢN TRỊ · tài khoản hak · MST 0401000001/);
+  assert(!(await page.locator('#companyChooser').isVisible()), 'Khôi phục không cần thông tin công ty.');
   await page.getByRole('button', { name: 'Tạo mã và file HAK', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('#issueStatus').classList.contains('error'));
   assert.match(await page.locator('#issueStatus').textContent(), /Nhập mật khẩu mở khóa/, 'Khôi phục phải bắt nhập lại mật khẩu dù khóa đang mở.');
   assert.equal(await page.locator('#replyCode').inputValue(), '');
   await page.locator('#unlockIssuerPassword').fill(password);
-  const resetFile = await issue(page, reset);
-  assert.equal(openCompany(resetFile, publicKey, reset).TenCty, company.TenCty);
+  const [grantFile] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Tạo mã và file HAK', exact: true }).click()]);
+  assert.equal(grantFile.suggestedFilename(), 'HAK-PhucHoi.hakr1');
+  const grantWire = await page.locator('#replyCode').inputValue();
+  assert.match(grantWire, /^HAKR1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$/);
+  assert.equal(await readFile(await grantFile.path(), 'utf8'), grantWire, 'Tệp .hakr1 trùng mã phản hồi.');
+  // Phản hồi do TRÌNH DUYỆT cấp phải qua bộ kiểm tra theo đặc tả (prototype Node, cùng quy tắc với bộ kiểm tra C#).
+  const verifyAt = (wire, purpose, extra = {}) => verifyGrant({ publicKey, now: Math.floor(Date.now() / 1000), store, env: { ...env, ...extra }, expected: { purpose } }, wire);
+  const grant = verifyAt(grantWire, 'company_admin');
+  assert.equal(grant.purpose, 'company_admin');
+  assert.equal(grant.scope.account, 'hak');
+  assert.equal(grant.scope.mst, RMST);
+  assert.equal(grant.expiresAt - grant.issuedAt, 900, 'Hạn 15 phút do issuer ký.');
+  assert.equal(grant.requestHash, reset.requestHash);
+  assert.equal(codeOf(() => verifyAt(grantWire, 'install_admin')), 'PURPOSE_MISMATCH', 'Không dùng chéo mục đích.');
+  assert.equal(codeOf(() => verifyAt(grantWire, 'company_admin', { mst: '0401000002' })), 'MST_MISMATCH');
   assert.equal(await page.locator('#unlockIssuerPassword').isVisible(), true, 'Sau khi ký khôi phục phải khóa lại.');
   await page.locator('#unlockIssuerPassword').fill(password);
   await refused(page, reset, /đã được cấp một lần/);
   const now = Math.floor(Date.now() / 1000);
-  await refused(page, purposedRequest({ createdAt: now - 901 }), /quá 15 phút/);
-  await refused(page, purposedRequest({ createdAt: now + 600 }), /quá 15 phút/);
-  await refused(page, purposedRequest({ purpose: 'OTHER_ADMIN_RESET' }), /Mục đích yêu cầu không được hỗ trợ/);
-  await refused(page, purposedRequest({ purpose: '__proto__' }), /Mục đích yêu cầu không được hỗ trợ/);
-  await refused(page, purposedRequest({ purpose: 'toString' }), /Mục đích yêu cầu không được hỗ trợ/);
-  // Quản trị cài đặt đặt lại mật khẩu quản trị: hiển thị khác hẳn, cũng nhập lại mật khẩu khóa và chỉ cấp một lần.
-  const installReset = purposedRequest({ purpose: 'INSTALL_ADMIN_RESET' });
+  await refused(page, recoveryRequest(store, 'company_admin', { now: now - 901 }), /quá 15 phút/);
+  await refused(page, recoveryRequest(store, 'company_admin', { now: now + 600 }), /quá 15 phút/);
+  await refused(page, recoveryRequest(store, 'company_admin', { change: (r) => { r.purpose = 'root_reset'; } }), /Mục đích yêu cầu không được hỗ trợ/);
+  await refused(page, recoveryRequest(store, 'company_admin', { change: (r) => { r.purpose = '__proto__'; } }), /Mục đích yêu cầu không được hỗ trợ/);
+  await refused(page, recoveryRequest(store, 'company_admin', { change: (r) => { r.purpose = 'toString'; } }), /Mục đích yêu cầu không được hỗ trợ/);
+  await refused(page, recoveryRequest(store, 'company_admin', { product: 'com.hakgroup.xuathang' }), /Mục đích yêu cầu không được hỗ trợ/);
+  await refused(page, recoveryRequest(store, 'company_admin', { change: (r) => { r.extra = 'x'; } }), /trường thừa/);
+  await refused(page, recoveryRequest(store, 'company_admin', { change: (r) => { r.v = 2; } }), /sai loại/);
+  await refused(page, recoveryRequest(store, 'company_admin', { change: (r) => { r.type = 'recovery-grant'; } }), /sai loại/);
+  await refused(page, recoveryRequest(store, 'company_admin', { change: (r) => { delete r.scope.mst; } }), /Phạm vi yêu cầu/);
+  await refused(page, recoveryRequest(store, 'company_admin', { change: (r) => { r.scope.sidHash = SID_HASH; } }), /Phạm vi yêu cầu/);
+  await refused(page, recoveryRequest(store, 'company_admin', { change: (r) => { r.scope.mst = '123'; } }), /MST trong yêu cầu/);
+  await refused(page, recoveryRequest(store, 'company_admin', { change: (r) => { r.machine = 'abc'; } }), /Dữ liệu HAK không hợp lệ/);
+  // Không ở dạng chuẩn tắc (khoảng trắng) → từ chối.
+  const loose = recoveryRequest(store, 'company_admin');
+  await refused(page, { wire: 'HAKR1Q.' + Buffer.from(JSON.stringify(loose.request, null, 1)).toString('base64url') }, /chuẩn tắc/);
+  // Yêu cầu HAK4 mang trường khôi phục (thiết kế tạm đã gỡ) → từ chối.
+  const hak4 = newRequest();
+  const hak4Body = { ...JSON.parse(Buffer.from(hak4.wire.slice(5), 'base64url')), purpose: 'COMPANY_ADMIN_RESET', id: 'x', createdAt: now, scope: 'hak' };
+  await refused(page, { wire: 'HAK4.' + Buffer.from(JSON.stringify(hak4Body)).toString('base64url') }, /trường lạ/);
+  // Quản trị cài đặt: hiển thị khác hẳn, cũng nhập lại mật khẩu khóa và chỉ cấp một lần.
+  const installReset = recoveryRequest(store, 'install_admin');
   await page.locator('#requestCode').fill(installReset.wire);
-  assert.match(await page.locator('#requestSummary').textContent(), /^QUẢN TRỊ CÀI ĐẶT ĐẶT LẠI MẬT KHẨU QUẢN TRỊ · tài khoản hak/);
-  await page.locator('#unlockIssuerPassword').fill(''); // ô mật khẩu còn dữ liệu từ bước trước: phải trống để kiểm tra đòi nhập lại
-  await page.evaluate(() => { const status = document.querySelector('#issueStatus'); status.textContent = ''; status.classList.remove('error'); });
+  assert.match(await page.locator('#requestSummary').textContent(), /^QUẢN TRỊ CÀI ĐẶT ĐẶT LẠI MẬT KHẨU QUẢN TRỊ · tài khoản hak · MST 0401000001/);
+  await page.locator('#unlockIssuerPassword').fill('');
   await page.getByRole('button', { name: 'Tạo mã và file HAK', exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('#issueStatus').classList.contains('error'));
-  assert.match(await page.locator('#issueStatus').textContent(), /Nhập mật khẩu mở khóa/);
+  await page.waitForFunction(() => /Nhập mật khẩu mở khóa/.test(document.querySelector('#issueStatus').textContent));
   await page.locator('#unlockIssuerPassword').fill(password);
-  assert.equal(openCompany(await issue(page, installReset), publicKey, installReset).TenCty, company.TenCty);
+  await page.getByRole('button', { name: 'Tạo mã và file HAK', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('#replyCode').value.startsWith('HAKR1.'));
+  const installWire = await page.locator('#replyCode').inputValue();
+  assert.equal(verifyAt(installWire, 'install_admin').scope.sidHash, SID_HASH);
+  assert.equal(codeOf(() => verifyAt(installWire, 'install_admin', { sidHash: createHash('sha256').update('S-khac').digest('base64url') })), 'SID_MISMATCH');
+  assert.equal(codeOf(() => verifyAt(installWire, 'company_admin')), 'PURPOSE_MISMATCH');
   await page.locator('#unlockIssuerPassword').fill(password);
   await refused(page, installReset, /đã được cấp một lần/);
-  await refused(page, purposedRequest({}, 'com.hakgroup.xuathang'), /Mục đích yêu cầu không được hỗ trợ/);
-  await refused(page, purposedRequest({ id: 'x' }), /thiếu mã yêu cầu/);
-  await refused(page, purposedRequest({ scope: '' }), /thiếu mã yêu cầu/);
-  await refused(page, purposedRequest({ purpose: undefined }), /thiếu mục đích/);
   await page.locator('summary').filter({ hasText: /^Sao lưu danh sách công ty$/ }).click();
   const [ledgerFile] = await Promise.all([page.waitForEvent('download'), page.locator('#exportLedger').click()]);
   assert.equal(ledgerFile.suggestedFilename(), 'HAK-SoPhatHanh.json');
   const ledger = JSON.parse(await readFile(await ledgerFile.path(), 'utf8')).entries;
-  assert.equal(ledger.filter((entry) => entry.purpose === 'COMPANY_ADMIN_RESET').length, 1, 'Chỉ lần cấp thành công được ghi sổ.');
-  assert.equal(ledger.filter((entry) => entry.purpose === 'INSTALL_ADMIN_RESET').length, 1);
+  assert.equal(ledger.filter((entry) => entry.purpose === 'company_admin').length, 1, 'Chỉ lần cấp thành công được ghi sổ.');
+  assert.equal(ledger.filter((entry) => entry.purpose === 'install_admin').length, 1);
   assert(ledger.some((entry) => entry.purpose === 'ACTIVATION'));
   assert(!JSON.stringify(ledger).includes('secret') && !JSON.stringify(ledger).includes(password), 'Sổ không chứa bí mật.');
 

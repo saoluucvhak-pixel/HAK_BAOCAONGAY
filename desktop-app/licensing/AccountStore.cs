@@ -503,6 +503,70 @@ internal sealed class AccountStore
         });
     }
 
+    /// <summary>true nếu tên là một quản trị viên đang hoạt động (đích hợp lệ của khôi phục mật khẩu).</summary>
+    internal bool IsActiveAdmin(string username)
+    {
+        var state = Read();
+        if (state == null || state.Mode != "account") return false;
+        try { var user = Require(state, username); return user.Role == RoleAdmin && !user.Disabled; }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>Thông tin đăng nhập đã băm của một tài khoản (không chứa mật khẩu). Dùng để journal khôi phục phát lại idempotent khi crash.</summary>
+    public sealed class Credential
+    {
+        public string Salt { get; set; }
+        public string Hash { get; set; }
+        public KdfParams Kdf { get; set; }
+    }
+
+    /// <summary>Kiểm tra mật khẩu mới rồi băm; chưa ghi gì vào tệp tài khoản.</summary>
+    internal Credential PrepareCredential(string newPassword)
+    {
+        CheckPassword(newPassword);
+        var scratch = new User();
+        Rehash(scratch, newPassword);
+        return new Credential { Salt = scratch.Salt, Hash = scratch.Hash, Kdf = scratch.Kdf };
+    }
+
+    /// <summary>Dấu vân tay (SHA-256) của hash hiện tại, để journal ghi lại trạng thái cũ mà không lưu hash.</summary>
+    internal string CredentialDigest(string username)
+    {
+        var state = Read();
+        if (state == null) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
+        var user = Require(state, username);
+        using (var sha = SHA256.Create())
+            return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes((user.Salt ?? "") + "|" + (user.Hash ?? ""))));
+    }
+
+    internal bool HasCredential(string username, Credential credential)
+    {
+        var state = Read();
+        if (state == null || credential == null) return false;
+        User user;
+        try { user = Require(state, username); } catch (Exception) { return false; }
+        return string.Equals(user.Salt, credential.Salt, StringComparison.Ordinal) && string.Equals(user.Hash, credential.Hash, StringComparison.Ordinal);
+    }
+
+    /// <summary>Ghi thông tin đăng nhập mới cho ĐÚNG MỘT quản trị viên; idempotent. Không đổi tên, vai trò, chế độ hay tài khoản khác.</summary>
+    internal void ApplyCredential(string username, Credential credential)
+    {
+        if (credential == null || string.IsNullOrEmpty(credential.Salt) || string.IsNullOrEmpty(credential.Hash) || credential.Kdf == null)
+            throw new InvalidOperationException("Thông tin đăng nhập mới không hợp lệ.");
+        Update<bool>(state =>
+        {
+            if (state == null || state.Mode != "account") throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
+            var user = Require(state, username);
+            if (user.Role != RoleAdmin || user.Disabled) throw new InvalidOperationException("Chỉ đặt lại được mật khẩu của quản trị viên đang hoạt động.");
+            user.Salt = credential.Salt;
+            user.Hash = credential.Hash;
+            user.Kdf = credential.Kdf;
+            user.FailedCount = 0;
+            user.LockedUntil = null;
+            return true;
+        });
+    }
+
     /// <summary>Tương thích API cũ: đặt lại cho quản trị viên duy nhất.</summary>
     internal void ResetPassword(string newPassword)
     {

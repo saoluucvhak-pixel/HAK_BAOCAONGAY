@@ -4,6 +4,8 @@ import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import {
   DOMAIN, MAX_LIFETIME_S, SKEW_S, RecoveryError, applyRecovery, canonicalize, createRequest, issueGrant, keyId, newStore, parseCanonical, recover, verifyGrant,
 } from '../../docs/recovery-protocol-draft/hakr1-prototype.mjs';
+import { buildVectors } from '../../docs/recovery-protocol-draft/make-vectors.mjs';
+import { readFileSync } from 'node:fs';
 
 const b64 = (bytes) => Buffer.from(bytes).toString('base64url');
 const issuerKeys = generateKeyPairSync('ed25519');
@@ -199,4 +201,7 @@ for (const [point, outcome, changed] of [['after-journal', 'rolled_back', false]
   assert.throws(() => applyRecovery(ctx.store, grant, 'scrypt:new-hak', 'after-account'), /CRASH/);
   assert.equal(code(() => applyRecovery(ctx.store, grant, 'scrypt:khac')), 'JOURNAL_BUSY');
 }
+// ---- Vector kiểm chéo Node↔C#: tệp vectors.json phải đúng bằng kết quả sinh lại (bộ kiểm tra C# đọc tệp này trong CI Windows) ----
+assert.deepEqual(JSON.parse(readFileSync(new URL('../../docs/recovery-protocol-draft/vectors.json', import.meta.url), 'utf8')), JSON.parse(JSON.stringify(buildVectors())),
+  'vectors.json lệch: chạy node docs/recovery-protocol-draft/make-vectors.mjs');
 console.log('PASS: prototype HAKR1 — chuẩn tắc, hai phạm vi, ràng buộc mật mã/thiết bị/bản cài/MST/tài khoản/SID, hạn 15 phút, một lần, journal chịu crash.');
