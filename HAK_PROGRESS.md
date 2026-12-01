@@ -41,7 +41,7 @@ Quyền: chỉ khảo sát + build/test cục bộ. Commit/push/PR/merge/release
 ## Câu hỏi cần chủ dự án (chỉ những gì chặn thật)
 1. Cấp quyền: commit/push lên `claude/admiring-newton-5fwfib`? PR draft? (mặc định tôi **không** làm cho tới khi bạn xác nhận.)
 2. Phê duyệt hướng mở rộng protocol recovery có purpose (hay giữ BLOCKED)?
-3. Issuer chính thức là file `-MoiApp_2` hay `HAK-CapPhep.html` trong repo?
+3. ~~Issuer chính thức~~ ĐÃ CHỌN: `HAK-CapPhep-MoiApp_2.html` (người dùng xác nhận). Việc còn lại: đưa file này vào đúng nơi quản lý/phát hành (hiện chưa có trong repo; workflow `release-installer.yml` và README vẫn trỏ `HAK-CapPhep.html`), bổ sung recovery có purpose và chạy E2E với nó.
 4. Phạm vi lần này: toàn bộ TC-01..72 hay ưu tiên P0 (gap 1,2,3,5)?
 
 ## Bước tiếp theo (không cần hỏi)

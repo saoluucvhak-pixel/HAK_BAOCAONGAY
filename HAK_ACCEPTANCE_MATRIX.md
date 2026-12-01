@@ -84,7 +84,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-53 | Hủy/crash khi đặt mật khẩu mới: nhất quán | PARTIAL | Ghi audit trước khi đổi, ghi atomic. Chưa có test crash riêng. |
 | TC-54 | Reset khi lockout hoặc license hết hạn | PARTIAL | Reset xóa khóa tạm của tài khoản đích (AccountStoreTests); không bỏ qua kiểm tra license. |
 | TC-55 | Reset thành công: thu hồi phiên cũ, không đổi tài khoản khác | PARTIAL | Chỉ đổi hash tài khoản đích (AccountStoreTests). Phiên nằm trong tiến trình, reset xảy ra trước phiên. |
-| TC-56 | E2E app và CapPhep chính thức | BLOCKED | Cần protocol recovery và xác định issuer chính thức. |
+| TC-56 | E2E app và CapPhep chính thức | BLOCKED | Issuer chính thức đã chọn: HAK-CapPhep-MoiApp_2.html (người dùng xác nhận). Còn thiếu: protocol recovery có purpose trong issuer đó và verifier; chưa chạy E2E với file này. |
 | TC-57 | Đọc DB lỗi/schema lạ/MST sai trước Store/migrator | N/A | App không có DB engine; dữ liệu nằm trong trình duyệt nhúng. Tương đương: registry/tài khoản/sao lưu đọc có xác thực trước khi dùng (TC-39/42). |
 | TC-58 | Crash đăng ký mới từng pha registry/license/settings | PASS | test-journal: crash ở PREPARED..COMMITTED, rollback/roll-forward, tạo lại cùng MST sau rollback. |
 | TC-59 | Migration license legacy, đích tồn tại, lỗi giữa copy và commit | N/A | Không di chuyển license legacy: không gian mặc định giữ nguyên tại chỗ; tạo mới có kiểm hash và rollback (TC-58). |
@@ -162,4 +162,4 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 ## Kết luận
 **PARTIAL.** Không gọi release-ready: còn BLOCKED (recovery có purpose cho Install Admin và Admin công ty, cần phê duyệt protocol tương thích), FAIL đã biết (LC-43), chưa thử tay các hộp thoại Windows, chưa có E2E ≥3 công ty, chưa nâng cấp từ bản production liền trước, và các mục chưa khảo sát. Quyền merge/release/tag/sign chưa được giao; không phát hành.
 Rollback: gỡ nhánh này quay về hành vi cũ; file registry v1 (`workspaces.json`) và file tài khoản v1 (`.v1.bak`) được giữ nguyên (xem DATABASE_MIGRATION.md).
-Người/phạm vi cần quyết định: duyệt protocol recovery có purpose; xác định issuer chính thức (HAK-CapPhep.html trong repo hay HAK-CapPhep-MoiApp); quyền merge/release; thử tay trên Windows.
+Người/phạm vi cần quyết định: duyệt protocol recovery có purpose; bổ sung recovery có purpose vào issuer chính thức `HAK-CapPhep-MoiApp_2.html` (người dùng đã chọn; file này chưa nằm trong repo; bản `HAK-CapPhep.html` trong repo không còn là issuer chính thức); quyền merge/release; thử tay trên Windows.

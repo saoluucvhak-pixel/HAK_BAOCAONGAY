@@ -241,7 +241,7 @@
   },
   "progress": {
     "blockers": [
-      "BLOCKED: recovery có purpose (Install Admin / Admin công ty) cần capability trong issuer+verifier; HAK-CapPhep-MoiApp_2.html hiện chỉ có HAK4->HAKA4+.haksetup, không có purpose recovery",
+      "BLOCKED: recovery có purpose (Install Admin / Admin công ty) cần capability trong issuer+verifier; HAK-CapPhep-MoiApp_2.html (issuer chính thức do người dùng chọn) hiện chỉ có HAK4->HAKA4+.haksetup, không có purpose recovery",
       "Chưa có quyền commit/push/PR/merge được giao rõ",
       "C# (InstallAuth.cs, Program.cs) chưa biên dịch; cần PR để CI Windows chạy",
       "UserDialog/step-up/manage-users chưa thử tay trên Windows",
