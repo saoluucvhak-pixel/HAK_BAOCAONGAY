@@ -13,7 +13,8 @@ using Org.BouncyCastle.Crypto.Signers;
 
 // Giao thức khôi phục mật khẩu HAKR1 (đặc tả: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md; chủ dự án đã chọn các đề xuất Q1–Q8).
 // Không đổi HAK4/HAKA4/.haksetup v4 hay khóa công khai: HAKR1 là cặp định dạng riêng, ký trong miền "hak-recovery-v1\n".
-// Hai phạm vi: company_admin (quên mật khẩu) và install_admin (quản trị bản cài, đã xác thực Windows, ràng buộc SID).
+// Phạm vi duy nhất của Báo cáo ngày: company_admin (quên mật khẩu quản trị công ty). Install Admin dùng Windows Authentication nên KHÔNG khôi phục bằng
+// HAKR1 (HAK Recovery Master §05/D13: ghi N/A có bằng chứng); mọi yêu cầu/phản hồi install_admin bị từ chối (RECOVERY_UNSUPPORTED).
 
 internal sealed class RecoveryException : Exception
 {
@@ -23,7 +24,7 @@ internal sealed class RecoveryException : Exception
 
 internal sealed class RecoveryEnv
 {
-    public string Product, Machine, Install, Mst, Database, SidHash;
+    public string Product, Machine, Install, Mst, Database;
     public Func<string, bool> AccountExists;
 }
 
@@ -31,7 +32,6 @@ internal static class Hakr1
 {
     internal const string Domain = "hak-recovery-v1\n";
     internal const string PurposeCompany = "company_admin";
-    internal const string PurposeInstall = "install_admin";
     internal const long MaxLifetime = 900;   // 15 phút
     internal const long Skew = 120;          // dung sai đồng hồ 2 phút
     private const string RequestPrefix = "HAKR1Q.";
@@ -135,14 +135,6 @@ internal static class Hakr1
         using (var sha = SHA256.Create()) return LicenseProtocol.Encode(sha.ComputeHash(spki)).Substring(0, 11);
     }
 
-    internal static string SidHash()
-    {
-        var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
-        string sid = identity.User == null ? null : identity.User.Value;
-        if (string.IsNullOrEmpty(sid)) throw Fail("SID", "Không đọc được tài khoản Windows hiện tại.");
-        return Sha256B64(sid);
-    }
-
     // ---------- Kiểm tra trường ----------
 
     private static string Str(IDictionary<string, object> map, string key)
@@ -175,13 +167,11 @@ internal static class Hakr1
 
     private static void RequireScope(string purpose, IDictionary<string, object> scope)
     {
-        if (purpose == PurposeInstall) ExactKeys(scope, "account", "database", "mst", "sidHash");
-        else ExactKeys(scope, "account", "database", "mst");
+        ExactKeys(scope, "account", "database", "mst");
         string mst = Str(scope, "mst"), database = Str(scope, "database"), account = Str(scope, "account");
         if (mst == null || !Mst.IsMatch(mst)) throw Fail("SCOPE_MST", "MST không đúng định dạng.");
         if (database == null || !Uuid.IsMatch(database)) throw Fail("SCOPE_DB", "databaseId không đúng định dạng.");
         if (string.IsNullOrEmpty(account) || account.Length > 64) throw Fail("SCOPE_ACCOUNT", "Tài khoản đích không hợp lệ.");
-        if (purpose == PurposeInstall) Unb64(Str(scope, "sidHash"), 32);
     }
 
     private static void RequireRequest(IDictionary<string, object> request)
@@ -189,7 +179,7 @@ internal static class Hakr1
         ExactKeys(request, "createdAt", "install", "machine", "nonce", "product", "purpose", "request", "scope", "type", "v");
         if (Num(request, "v") != 1 || Str(request, "type") != "recovery-request") throw Fail("REQUEST_TYPE", "Sai loại hoặc phiên bản yêu cầu.");
         string purpose = Str(request, "purpose");
-        if (purpose != PurposeCompany && purpose != PurposeInstall) throw Fail("PURPOSE", "Mục đích không được hỗ trợ.");
+        if (purpose != PurposeCompany) throw Fail("RECOVERY_UNSUPPORTED", "Mục đích khôi phục không được hỗ trợ (Install Admin dùng Windows Authentication).");
         string product = Str(request, "product");
         if (product == null || !Product.IsMatch(product)) throw Fail("PRODUCT", "Mã ứng dụng không hợp lệ.");
         foreach (var field in new[] { "machine", "install", "request", "nonce" }) Unb64(Str(request, field), 16);
@@ -201,10 +191,9 @@ internal static class Hakr1
 
     /// <summary>Tạo yêu cầu, ghi yêu cầu chờ (DPAPI) TRƯỚC khi trả mã để hiển thị. backdate chỉ dùng cho kiểm thử QA.</summary>
     internal static string CreateRequest(RecoveryStore store, string purpose, string product, string machine, string install,
-        string account, string mst, string database, string sidHash, long now, long backdate = 0)
+        string account, string mst, string database, long now, long backdate = 0)
     {
         var scope = new Dictionary<string, object> { { "account", account }, { "database", database }, { "mst", mst } };
-        if (purpose == PurposeInstall) scope["sidHash"] = sidHash;
         var random = new byte[32];
         using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(random);
         var request = new Dictionary<string, object>
@@ -250,6 +239,7 @@ internal static class Hakr1
         ExactKeys(grant, "expiresAt", "install", "issuedAt", "kid", "machine", "product", "purpose", "request", "requestHash", "scope", "type", "v");
         if (Num(grant, "v") != 1 || Str(grant, "type") != "recovery-grant") throw Fail("GRANT_FIELDS", "Phản hồi sai loại hoặc phiên bản.");
         if (Str(grant, "kid") != KeyId(issuerPublicKeyB64)) throw Fail("KEY_ID", "Khóa cấp không khớp.");
+        if (expectedPurpose != PurposeCompany) throw Fail("RECOVERY_UNSUPPORTED", "Mục đích khôi phục không được hỗ trợ.");
         if (Str(grant, "purpose") != expectedPurpose) throw Fail("PURPOSE_MISMATCH", "Phản hồi không đúng mục đích.");
 
         // So với yêu cầu ĐANG CHỜ do chính ứng dụng lưu (không tin dữ liệu tự khai trong phản hồi).
@@ -271,7 +261,6 @@ internal static class Hakr1
         if (Str(scope, "mst") != env.Mst) throw Fail("MST_MISMATCH", "Sai MST.");
         if (Str(scope, "database") != env.Database) throw Fail("DATABASE_MISMATCH", "Sai cơ sở dữ liệu.");
         if (!env.AccountExists(Str(scope, "account"))) throw Fail("ACCOUNT_MISSING", "Tài khoản đích không còn là quản trị viên hoạt động.");
-        if (expectedPurpose == PurposeInstall && Str(scope, "sidHash") != env.SidHash) throw Fail("SID_MISMATCH", "Không phải tài khoản Windows đã yêu cầu.");
 
         // Thời hạn do ISSUER ký; đồng hồ máy cho lệch Skew.
         long issuedAt = Num(grant, "issuedAt"), expiresAt = Num(grant, "expiresAt"), createdAt = Num(request, "createdAt");
@@ -286,7 +275,7 @@ internal static class Hakr1
 
     private static string AuditEvent(string purpose)
     {
-        return purpose == PurposeInstall ? "AUTH_RESET_BY_INSTALL_ADMIN" : "AUTH_RESET_BY_LICENSE";
+        return "AUTH_RESET_BY_LICENSE";
     }
 
     /// <summary>crash(point) cho phép kiểm thử mô phỏng mất điện ở: after-journal, after-committing, after-account, after-consume.</summary>

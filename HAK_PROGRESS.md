@@ -219,3 +219,7 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - Bộ chuẩn Recovery đến SAU khi HAKR1 đã được cài đặt trên nhánh. Chúng coi HAKR1/HAKRA1 và `purpose/id/createdAt/scope` là **đề xuất chờ phê duyệt riêng**; Windows Install Admin **không reset bằng HAKR1** (RC-47 N/A).
 - Đã làm (chỉ tài liệu, không đổi mã/wire để tránh đổi nhiều lần): bảng **RC-01–60** trong `HAK_ACCEPTANCE_MATRIX.md` (PARTIAL 39, NOT_RUN 18, BLOCKED 2, FAIL 1); mục 15 của `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` liệt kê chỗ lệch; `HAK_RECOVERY_PRODUCT_MANIFEST.json`; cập nhật `HAK_IMPLEMENTATION_MANIFEST.json` (quyền, blocker, quyết định).
 - **Cần chủ dự án quyết định:** `install_admin` (đề xuất gỡ khỏi Báo cáo ngày); có căn chỉnh tên/miền/TTL/định danh theo Recovery Master (D01–D08) hay giữ như hiện tại. Bộ cài 2.7.0 `d88e29ae…` giữ nguyên cho tới khi quyết định, vì đổi wire sẽ làm các bản đã phát hành thử không còn khớp.
+
+## Gỡ install_admin (theo Recovery Master §05/D13)
+- Mã sản phẩm, issuer MoiApp và test đã bỏ `install_admin`/`sidHash`; Install Admin dùng Windows Authentication → không reset bằng HAKR1 (TC-50/LC-19/LC-44/RC-47 = N/A, phải xác nhận bằng CI trên SHA mới). Bộ cài `d88e29ae…` còn chứa install_admin, sẽ dựng lại sau khi CI xanh.
+- Chưa kiểm C# cục bộ (không có dotnet); chờ CI.

@@ -16,7 +16,7 @@ Bộ cài này **chưa phát hành** (chưa gắn thẻ, chưa ký Authenticode,
 | Cờ bảo mật Electron | Đạt (`verify-fuses`) |
 | Nguồn gốc bản dựng | Có chứng thực nguồn gốc GitHub (build provenance) cho file Setup |
 
-Bản này gồm các sửa sau rà soát mã, **khôi phục mật khẩu HAKR1** (`company_admin` và `install_admin`), xác thực Windows đã sửa tách tên tài khoản, và version 2.7.0. **Các bản dựng trước không dùng nữa:** 2.6.1 (SHA-256 bắt đầu `b1c6e99d…`, `a7f2a6ce…`) và 2.7.0 từ `5bdc3ab` (`9688024d…`, chưa có HAKR1).
+Bản này gồm các sửa sau rà soát mã, **khôi phục mật khẩu HAKR1** (`company_admin`), xác thực Windows đã sửa tách tên tài khoản, và version 2.7.0. **Các bản dựng trước không dùng nữa:** 2.6.1 (SHA-256 bắt đầu `b1c6e99d…`, `a7f2a6ce…`) và 2.7.0 từ `5bdc3ab` (`9688024d…`, chưa có HAKR1).
 
 ## 2. Tải về
 

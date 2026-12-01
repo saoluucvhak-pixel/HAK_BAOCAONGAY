@@ -1,6 +1,6 @@
 # Điều khiển hộp thoại THẬT của HAK-License.exe (bản QA trên runner Windows có màn hình tương tác) bằng UI Automation:
 # đăng nhập sai/đúng, hai liên kết khôi phục (bố cục không đè nhau, nằm trong cửa sổ), cửa sổ khôi phục hiện đúng mục đích
-# (company_admin / install_admin, HAKR1), quản trị cài đặt bị từ chối khi xác thực Windows không qua.
+# (company_admin, HAKR1; Install Admin dùng Windows Authentication nên không có đường HAKR1), quản trị cài đặt bị từ chối khi xác thực Windows không qua.
 # Chỉ chạy trong CI (cần bản QA: HAK_LICENSE_QA=1) vì dùng lệnh enable-account-qa và biến HAK_QA_INSTALL_AUTH.
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
@@ -186,7 +186,6 @@ try {
     $q = & $helper enable-account-qa HAK 'Old-password-1'
     if ($LASTEXITCODE) { throw "enable-account-qa lỗi ($LASTEXITCODE)" }
     $forgot = 'Quên mật khẩu quản trị?'
-    $forgotInstall = 'Quản trị cài đặt: đặt lại mật khẩu quản trị (cần tài khoản Windows)'
 
     # 1) Đăng nhập: bố cục + sai mật khẩu + đúng mật khẩu.
     $login = Start-Helper @('login') 'allow'
@@ -195,7 +194,7 @@ try {
     if ($edits.Count -ne 2) { Fail "Hộp thoại đăng nhập cần đúng 2 ô nhập, thấy $($edits.Count)." $login }
     $loginButton = Need-Control $window 'Đăng nhập' '*.BUTTON.*' $login
     $named = @{ 'Tên tài khoản' = $edits[0]; 'Mật khẩu' = $edits[1]; 'Đăng nhập' = $loginButton
-                $forgot = (Need-Control $window $forgot $null $login); $forgotInstall = (Need-Control $window $forgotInstall $null $login) }
+                $forgot = (Need-Control $window $forgot $null $login) }
     Assert-Layout $window $named $login
     if ($named[$forgot].Current.BoundingRectangle.Top -lt $edits[1].Current.BoundingRectangle.Bottom) { Fail 'Liên kết khôi phục nằm trên ô mật khẩu.' $login }
     Write-Host 'Hộp thoại đăng nhập: có đủ điều khiển, trong cửa sổ, không đè nhau.'
@@ -214,8 +213,7 @@ try {
 
     # 2) Liên kết "Quên mật khẩu quản trị?": cửa sổ khôi phục thường, mục đích company_admin.
     foreach ($case in @(
-        @{ link = $forgot; purpose = 'company_admin'; auth = 'allow'; title = 'Khôi phục mật khẩu quản trị*' },
-        @{ link = $forgotInstall; purpose = 'install_admin'; auth = 'allow'; title = 'Khôi phục mật khẩu quản trị*' })) {
+        @{ link = $forgot; purpose = 'company_admin'; auth = 'allow'; title = 'Khôi phục mật khẩu quản trị*' })) {
         $process = Start-Helper @('login') $case.auth
         $window = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
         Type-Into (Get-Edits $window)[0] 'HAK'
@@ -235,24 +233,17 @@ try {
         if ($request.scope.account -notlike 'hak*' -or $request.scope.mst -ne '0401000001' -or $request.scope.database -ne '11111111-2222-4333-8444-555555555555') {
             Fail "Phạm vi yêu cầu sai: $($request.scope | ConvertTo-Json -Compress)" $process
         }
-        $hasSid = [bool]($request.scope.PSObject.Properties.Name -contains 'sidHash')
-        if (($case.purpose -eq 'install_admin') -ne $hasSid) { Fail 'sidHash chỉ có ở yêu cầu install_admin.' $process }
+        if ($request.scope.PSObject.Properties.Name -contains 'sidHash') { Fail 'Yêu cầu không được mang sidHash (không có đường Install Admin).' $process }
         Write-Host "Liên kết '$($case.link)': cửa sổ khôi phục hiện, mã yêu cầu mang mục đích $($case.purpose)."
         Stop-Helper $process
     }
 
-    # 3) Quản trị cài đặt bị từ chối khi xác thực Windows không qua: không hiện cửa sổ khôi phục, báo lỗi trên hộp thoại đăng nhập.
-    $process = Start-Helper @('login') 'deny'
+    # 3) Không có liên kết khôi phục cho Install Admin (Windows Authentication).
+    $process = Start-Helper @('login') 'allow'
     $window = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
-    Type-Into (Get-Edits $window)[0] 'HAK'
-    Click-Control (Need-Control $window $forgotInstall $null $process) -Mouse
-    Start-Sleep -Seconds 3
-    if (Find-Dialog $process 'Khôi phục mật khẩu quản trị*') { Fail 'Xác thực Windows bị từ chối nhưng cửa sổ khôi phục vẫn hiện.' $process }
-    if ($process.HasExited) { Fail "Hộp thoại đăng nhập đóng (mã $($process.ExitCode)) khi quản trị cài đặt bị từ chối." $null }
-    $banner = (Dump-Tree $window | Out-String)
-    # Phân biệt chữ hoa: chính chữ của liên kết có "cần tài khoản Windows" (chữ c thường).
-    if ($banner -cnotmatch 'Cần xác thực tài khoản Windows') { Fail "Không thấy thông báo yêu cầu xác thực Windows trên hộp thoại. Cây điều khiển:`n$banner" $null }
-    Write-Host 'Quản trị cài đặt bị từ chối: không có cửa sổ khôi phục, hộp thoại báo cần tài khoản Windows.'
+    if ((Dump-Tree $window | Out-String) -match 'Quản trị cài đặt: đặt lại') { Fail 'Còn liên kết khôi phục Install Admin.' $process }
+    Stop-Helper $process
+    Write-Host 'Không có liên kết khôi phục Install Admin (dùng Windows Authentication).'
     Stop-Helper $process
 
     Write-Host 'PASS: hộp thoại đăng nhập và khôi phục thật — bố cục, sai/đúng mật khẩu, hai đường khôi phục đúng mục đích, từ chối quản trị cài đặt.'

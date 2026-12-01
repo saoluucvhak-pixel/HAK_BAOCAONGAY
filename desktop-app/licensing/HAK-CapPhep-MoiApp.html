@@ -128,11 +128,11 @@ const setupFormat = 'haksetup-ed25519-v4';
 const reportingProduct = 'com.hakgroup.baocaongay';
 // Danh mục app được phép cấp phép (HAK Group V3.3 mục 07). Thêm app mới = thêm một dòng ở đây rồi phát hành lại công cụ này.
 const approvedProducts = new Set([reportingProduct, 'com.hakgroup.xuathang']);
-// Khôi phục mật khẩu HAKR1 (đặc tả HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md): chỉ cho Báo cáo ngày, hai phạm vi dưới đây, phản hồi do công cụ này ký
+// Khôi phục mật khẩu HAKR1 (đặc tả HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md): chỉ cho Báo cáo ngày, phạm vi dưới đây, phản hồi do công cụ này ký
 // trong miền "hak-recovery-v1\n", hiệu lực 15 phút do chính công cụ quyết định, mỗi mã yêu cầu cấp một lần, ký lại cần nhập mật khẩu khóa.
+// Chỉ company_admin: Install Admin của Báo cáo ngày dùng Windows Authentication nên KHÔNG khôi phục bằng HAKR1 (Recovery Master §05, D13).
 const recoveryPurposes = {
-  company_admin: 'ĐẶT LẠI MẬT KHẨU QUẢN TRỊ',
-  install_admin: 'QUẢN TRỊ CÀI ĐẶT ĐẶT LẠI MẬT KHẨU QUẢN TRỊ'
+  company_admin: 'ĐẶT LẠI MẬT KHẨU QUẢN TRỊ'
 };
 const recoveryDomain = 'hak-recovery-v1\n';
 const recoveryLifetime = 900;
@@ -195,13 +195,12 @@ function parseRecoveryRequest(wire) {
   for (const field of ['machine', 'install', 'request', 'nonce']) fromBase64Url(request[field], 16);
   if (!Number.isSafeInteger(request.createdAt) || request.createdAt <= 0) throw new Error('Thời điểm tạo yêu cầu không hợp lệ.');
   const scope = request.scope;
-  if (!scope || typeof scope !== 'object' || !sameKeys(scope, request.purpose === 'install_admin' ? ['account', 'database', 'mst', 'sidHash'] : ['account', 'database', 'mst']))
+  if (!scope || typeof scope !== 'object' || !sameKeys(scope, ['account', 'database', 'mst']))
     throw new Error('Phạm vi yêu cầu có trường thừa hoặc thiếu. Không ký.');
   if (typeof scope.mst !== 'string' || !/^\d{10}(-\d{3})?$/.test(scope.mst)) throw new Error('MST trong yêu cầu không hợp lệ.');
   if (typeof scope.database !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(scope.database))
     throw new Error('Mã cơ sở dữ liệu trong yêu cầu không hợp lệ.');
   if (typeof scope.account !== 'string' || !scope.account || scope.account.length > 64) throw new Error('Tài khoản đích không hợp lệ.');
-  if (request.purpose === 'install_admin') fromBase64Url(scope.sidHash, 32);
   const age = Math.floor(Date.now() / 1000) - request.createdAt;
   if (age > recoveryLifetime || age < -recoverySkew)
     throw new Error('Yêu cầu khôi phục đã quá 15 phút (hoặc đồng hồ lệch). Người dùng cần tạo yêu cầu mới.');

@@ -55,8 +55,7 @@ internal static class Program
                 AccountStore.Identity who = null;
                 bool loggedIn = AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập",
                     (user, password) => { who = Accounts.Authenticate(user, password); },
-                    false, null, null, typed => RecoverPassword(policy, typed, Hakr1.PurposeCompany),
-                    typed => RecoverPassword(policy, typed, Hakr1.PurposeInstall));
+                    false, null, null, typed => RecoverPassword(policy, typed));
                 if (!loggedIn) return 1;
                 WriteIdentity(who); // vai trò thật của phiên để ứng dụng phân quyền; không có mật khẩu hay hash
                 return 0;
@@ -222,14 +221,14 @@ internal static class Program
                 Accounts.Verify(args[1], args[2]);
                 return 0;
             }
-            // QA (chỉ bản dựng CI): khôi phục mật khẩu HAKR1 không qua hộp thoại. purpose = company_admin | install_admin.
+            // QA (chỉ bản dựng CI): khôi phục mật khẩu HAKR1 không qua hộp thoại. Chỉ purpose = company_admin; install_admin phải bị từ chối.
             if (policy.qa && (args.Length == 3 || args.Length == 4) && args[0] == "prepare-reset-qa")
             {
                 long backdate = args.Length == 4 ? long.Parse(args[3]) : 0;
                 var env = BuildRecoveryEnv(policy);
                 string account = Accounts.ResolveRecoveryTarget(null);
                 string wire = Hakr1.CreateRequest(Recovery, args[2], env.Product, env.Machine, env.Install, account, env.Mst, env.Database,
-                    args[2] == Hakr1.PurposeInstall ? env.SidHash : null, NowChecked(), backdate);
+                    NowChecked(), backdate);
                 File.WriteAllText(args[1], wire, Utf8);
                 return 0;
             }
@@ -293,7 +292,7 @@ internal static class Program
         return new RecoveryEnv
         {
             Product = Product, Machine = MachineIdentity.Fingerprint.Value, Install = RecoveryStore.InstallId(ClockRoot),
-            Mst = mst, Database = database, SidHash = Hakr1.SidHash(), AccountExists = Accounts.IsActiveAdmin
+            Mst = mst, Database = database, AccountExists = Accounts.IsActiveAdmin
         };
     }
 
@@ -304,16 +303,11 @@ internal static class Program
         catch (Exception) { /* không chặn đăng nhập; lần khôi phục kế tiếp sẽ báo JOURNAL_BUSY nếu còn dở */ }
     }
 
-    /// <summary>Quên mật khẩu (company_admin) hoặc quản trị cài đặt (install_admin): yêu cầu HAKR1, chờ phản hồi HAKR1 của HAK, rồi đặt mật khẩu mới.</summary>
-    private static bool RecoverPassword(Policy policy, string typedName, string purpose)
+    /// <summary>Quên mật khẩu quản trị công ty (company_admin): yêu cầu HAKR1, chờ phản hồi HAKR1 của HAK, rồi đặt mật khẩu mới.
+    /// Install Admin dùng Windows Authentication nên không có đường khôi phục bằng HAKR1.</summary>
+    private static bool RecoverPassword(Policy policy, string typedName)
     {
-        // Quản trị cài đặt: phải chứng minh là tài khoản Windows đang chạy ứng dụng TRƯỚC khi tạo yêu cầu (ngoài phê duyệt của HAK).
-        if (purpose == Hakr1.PurposeInstall)
-        {
-            string qaAnswer = policy.qa ? Environment.GetEnvironmentVariable("HAK_QA_INSTALL_AUTH") : null;
-            bool authenticated = qaAnswer == "allow" || (qaAnswer != "deny" && InstallAuth.Verify("account.recover"));
-            if (!authenticated) throw new UnauthorizedAccessException("Cần xác thực tài khoản Windows của quản trị cài đặt.");
-        }
+        const string purpose = Hakr1.PurposeCompany;
         var state = Accounts.Read();
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
         // Chỉ khôi phục được MỘT tài khoản quản trị rõ ràng; không đổi mật khẩu/vai trò/chế độ của tài khoản khác.
@@ -321,12 +315,12 @@ internal static class Program
         if (Recovery.ReadJournal() != null) { RecoverInterruptedReset(); if (Recovery.ReadJournal() != null) throw new InvalidOperationException("Còn giao dịch khôi phục dở dang. Khởi động lại ứng dụng."); }
         var env = BuildRecoveryEnv(policy);
         Func<string> newRequest = () => Hakr1.CreateRequest(Recovery, purpose, env.Product, env.Machine, env.Install, target, env.Mst, env.Database,
-            purpose == Hakr1.PurposeInstall ? env.SidHash : null, NowChecked());
+            NowChecked());
         var info = new RecoveryDialog.Info
         {
             Application = "Báo cáo ngày HAK", Account = target, Mst = env.Mst, Machine = env.Machine,
-            Purpose = purpose == Hakr1.PurposeInstall ? "Quản trị cài đặt đặt lại mật khẩu quản trị" : "Quên mật khẩu quản trị công ty",
-            Heading = purpose == Hakr1.PurposeInstall ? "Quản trị cài đặt đặt lại mật khẩu quản trị" : "Quên mật khẩu quản trị",
+            Purpose = "Quên mật khẩu quản trị công ty",
+            Heading = "Quên mật khẩu quản trị",
             Subtitle = "Gửi mã yêu cầu cho HAK. Có mã phản hồi thì dán vào để đặt mật khẩu mới."
         };
         string grantText = null;

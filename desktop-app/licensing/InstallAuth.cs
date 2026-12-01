@@ -27,7 +27,6 @@ internal static class InstallAuth
         { "period.close", "chốt hoặc mở kỳ báo cáo" },
         { "license.update", "cập nhật giấy phép" },
         { "account.manage", "quản lý tài khoản đăng nhập" },
-        { "account.recover", "đặt lại mật khẩu tài khoản quản trị" },
     };
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

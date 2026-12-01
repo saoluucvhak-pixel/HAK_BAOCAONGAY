@@ -53,8 +53,7 @@ internal static class AccountDialog
     }
 
     internal static bool Credentials(string title, string action, Action<string, string> apply,
-        bool create = false, IWin32Window owner = null, string lockedUser = null, Func<string, bool> forgot = null,
-        Func<string, bool> forgotInstall = null)
+        bool create = false, IWin32Window owner = null, string lockedUser = null, Func<string, bool> forgot = null)
     {
         Application.EnableVisualStyles();
         var confirm = UiKit.MakeButton(action, true, 170);
@@ -105,8 +104,6 @@ internal static class AccountDialog
                 card.Controls.Add(link);
             };
             if (forgot != null) addRecoveryLink("Quên mật khẩu quản trị?", "Quên mật khẩu quản trị", forgot);
-            if (forgotInstall != null)
-                addRecoveryLink("Quản trị cài đặt: đặt lại mật khẩu quản trị (cần tài khoản Windows)", "Quản trị cài đặt đặt lại mật khẩu quản trị", forgotInstall);
             card.Controls.Add(banner);
             shell.Stack.Controls.Add(card);
 

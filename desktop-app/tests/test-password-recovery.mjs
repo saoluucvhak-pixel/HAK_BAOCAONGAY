@@ -80,7 +80,7 @@ try {
   ok(['login-qa', 'hak', current], 'đăng nhập bằng mật khẩu cũ');
 
   // ---- Từ chối: mật khẩu cũ giữ nguyên, mật khẩu mới không dùng được, không có dòng nhật ký ----
-  for (const purpose of ['company_admin', 'install_admin']) {
+  for (const purpose of ['company_admin']) {
     const wire = prepare(purpose);
     const good = grantFor(wire);
     const [head, body, signature] = good.split('.');
@@ -89,7 +89,7 @@ try {
     rejects([head, swapped, signature].join('.'), purpose, purpose + ': payload bị sửa');
     rejects('', purpose, purpose + ': phản hồi bỏ trống');
     rejects('HAKA4.' + signature, purpose, purpose + ': mã HAKA4 kích hoạt dùng làm phản hồi khôi phục');
-    rejects(good, purpose === 'company_admin' ? 'install_admin' : 'company_admin', purpose + ': dùng chéo mục đích');
+    rejects(good, 'install_admin', purpose + ': dùng chéo mục đích');
     rejects(good, purpose, purpose + ': sai MST', { HAK_QA_COMPANY_MST: '0401000002' });
     rejects(good, purpose, purpose + ': sai cơ sở dữ liệu', { HAK_DATABASE_ID: '99999999-2222-4333-8444-555555555555' });
     rmSync(path.join(dataDir, 'install-id.hak'), { force: true });   // bản cài khác: mã bản cài mới
@@ -135,18 +135,9 @@ try {
   rejects(companyGrant, 'company_admin', 'dùng lại phản hồi đã tiêu thụ');
   assert.equal(resetLines('AUTH_RESET_BY_LICENSE').length, 1, 'lần dùng lại không thêm dòng đặt lại');
 
-  // ---- Đường hợp lệ: install_admin (quản trị cài đặt, ràng buộc SID Windows) ----
-  const installWire = prepare('install_admin');
-  assert.equal(JSON.parse(canonicalOf(installWire)).purpose, 'install_admin');
-  const installFile = path.join(work, 'g-install.txt');
-  writeFileSync(installFile, grantFor(installWire));
-  ok(['accept-reset-qa', installFile, 'Inst-password-4', 'install_admin'], 'đặt lại install_admin');
-  ok(['login-qa', 'HAK', 'Inst-password-4'], 'đăng nhập bằng mật khẩu do quản trị cài đặt đặt');
-  fails(['login-qa', 'HAK', current], 'mật khẩu cũ hết hiệu lực');
-  current = 'Inst-password-4';
-  assert.equal(resetLines('AUTH_RESET_BY_INSTALL_ADMIN').length, 1);
-  assert.match(resetLines('AUTH_RESET_BY_INSTALL_ADMIN')[0], /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ AUTH_RESET_BY_INSTALL_ADMIN user=HAK request=[0-9a-f]{12}$/);
-  assert.equal(resetLines('AUTH_RESET_BY_LICENSE').length, 1, 'khôi phục thường không bị đếm thêm');
+  // ---- install_admin không được hỗ trợ (Install Admin dùng Windows Authentication, Recovery Master §05/D13) ----
+  fails(['prepare-reset-qa', path.join(work, 'r-install.txt'), 'install_admin'], 'không tạo được yêu cầu install_admin');
+  assert.equal(resetLines('AUTH_RESET_BY_INSTALL_ADMIN').length, 0, 'không có dòng nhật ký install_admin');
 
   // ---- Mất điện ở từng điểm của giao dịch: nhất quán sau khi khởi động lại ----
   for (const [point, outcome] of [['after-journal', 'rolled_back'], ['after-committing', 'rolled_forward'], ['after-account', 'rolled_forward'], ['after-consume', 'rolled_forward']]) {

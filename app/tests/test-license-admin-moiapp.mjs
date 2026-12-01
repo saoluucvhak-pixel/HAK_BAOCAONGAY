@@ -169,28 +169,14 @@ try {
   const hak4 = newRequest();
   const hak4Body = { ...JSON.parse(Buffer.from(hak4.wire.slice(5), 'base64url')), purpose: 'COMPANY_ADMIN_RESET', id: 'x', createdAt: now, scope: 'hak' };
   await refused(page, { wire: 'HAK4.' + Buffer.from(JSON.stringify(hak4Body)).toString('base64url') }, /trường lạ/);
-  // Quản trị cài đặt: hiển thị khác hẳn, cũng nhập lại mật khẩu khóa và chỉ cấp một lần.
-  const installReset = recoveryRequest(store, 'install_admin');
-  await page.locator('#requestCode').fill(installReset.wire);
-  assert.match(await page.locator('#requestSummary').textContent(), /^QUẢN TRỊ CÀI ĐẶT ĐẶT LẠI MẬT KHẨU QUẢN TRỊ · tài khoản hak · MST 0401000001/);
-  await page.locator('#unlockIssuerPassword').fill('');
-  await page.getByRole('button', { name: 'Tạo mã và file HAK', exact: true }).click();
-  await page.waitForFunction(() => /Nhập mật khẩu mở khóa/.test(document.querySelector('#issueStatus').textContent));
-  await page.locator('#unlockIssuerPassword').fill(password);
-  await page.getByRole('button', { name: 'Tạo mã và file HAK', exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('#replyCode').value.startsWith('HAKR1.'));
-  const installWire = await page.locator('#replyCode').inputValue();
-  assert.equal(verifyAt(installWire, 'install_admin').scope.sidHash, SID_HASH);
-  assert.equal(codeOf(() => verifyAt(installWire, 'install_admin', { sidHash: createHash('sha256').update('S-khac').digest('base64url') })), 'SID_MISMATCH');
-  assert.equal(codeOf(() => verifyAt(installWire, 'company_admin')), 'PURPOSE_MISMATCH');
-  await page.locator('#unlockIssuerPassword').fill(password);
-  await refused(page, installReset, /đã được cấp một lần/);
+  // install_admin không được hỗ trợ cho Báo cáo ngày (Install Admin dùng Windows Authentication): issuer từ chối, kể cả khi mang sidHash.
+  await refused(page, recoveryRequest(store, 'install_admin'), /Mục đích yêu cầu không được hỗ trợ/);
   await page.locator('summary').filter({ hasText: /^Sao lưu danh sách công ty$/ }).click();
   const [ledgerFile] = await Promise.all([page.waitForEvent('download'), page.locator('#exportLedger').click()]);
   assert.equal(ledgerFile.suggestedFilename(), 'HAK-SoPhatHanh.json');
   const ledger = JSON.parse(await readFile(await ledgerFile.path(), 'utf8')).entries;
   assert.equal(ledger.filter((entry) => entry.purpose === 'company_admin').length, 1, 'Chỉ lần cấp thành công được ghi sổ.');
-  assert.equal(ledger.filter((entry) => entry.purpose === 'install_admin').length, 1);
+  assert.equal(ledger.filter((entry) => entry.purpose === 'install_admin').length, 0, 'install_admin không bao giờ được ký.');
   assert(ledger.some((entry) => entry.purpose === 'ACTIVATION'));
   assert(!JSON.stringify(ledger).includes('secret') && !JSON.stringify(ledger).includes(password), 'Sổ không chứa bí mật.');
 
