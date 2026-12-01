@@ -110,6 +110,16 @@ if (app.isPackaged && !checkLicenseOnly) {
   activeWorkspace = pickWorkspaceSync();
   if (!activeWorkspace) app.exit(0);
 }
+if (activeWorkspace && app.isPackaged && !checkLicenseOnly) {
+  // Binding kho vật lý: kho phải thuộc đúng công ty (databaseId, MST, sản phẩm) TRƯỚC khi Chromium mở Local Storage/IndexedDB của nó.
+  const bound = workspaces.verifyBinding(activeWorkspace);
+  if (!bound.ok) {
+    dialog.showErrorBox('Không mở được kho dữ liệu công ty', bound.safeMessage + '\n\nMã lỗi: ' + bound.code +
+      '\nDữ liệu không bị thay đổi. Hãy chọn đúng công ty hoặc liên hệ HAK để kiểm tra thư mục dữ liệu.');
+    app.exit(0);
+    activeWorkspace = null;
+  }
+}
 if (activeWorkspace && path.resolve(activeWorkspace.dataDir) !== path.resolve(app.getPath('userData'))) {
   if (!fs.existsSync(activeWorkspace.dataDir)) {
     // Ổ/thư mục dữ liệu của hồ sơ đã đăng ký đang mất kết nối (V3.3 §05, TC-18): KHÔNG tự tạo thư mục trắng thay chỗ dữ liệu thật.

@@ -268,7 +268,33 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
     return { ok: true, results };
   }
 
-  return { list, remember, assertCompatible, setLast, recover, confirmCreate, abortCreate, removeCompany, reattachCompany, renewal, journal, suggestFolder, checkFolder, create, read, registry };
+  /**
+   * Binding kho vật lý (Data Ownership): trước khi mở kho của hồ sơ, `hak-binding.json` trong thư mục dữ liệu phải khớp danh mục
+   * (sản phẩm, databaseId, MST). Sai/hỏng ⇒ không mở (fail closed, giữ nguyên dữ liệu). Chưa có file (hồ sơ legacy/đăng ký ngoài) ⇒
+   * 'unverified', vẫn mở nhưng được ghi nhận; hồ sơ mặc định (legacy) không có binding.
+   */
+  function verifyBinding(item) {
+    if (!item || item.id === DEFAULT_ID) return { ok: true, state: 'legacy' };
+    let text;
+    try { text = fs.readFileSync(path.join(item.dataDir, BINDING_FILE), 'utf8'); }
+    catch (error) {
+      if (error.code === 'ENOENT') return { ok: true, state: 'unverified' };
+      return { ok: false, code: 'BINDING_UNREADABLE', safeMessage: 'Không đọc được file định danh của kho dữ liệu công ty.' };
+    }
+    let binding;
+    try { binding = JSON.parse(text); } catch { return { ok: false, code: 'BINDING_INVALID', safeMessage: 'File định danh của kho dữ liệu công ty bị hỏng.' }; }
+    let boundMst = '', entryMst = '';
+    try { boundMst = normalizeMst(String(binding.mst ?? '')); entryMst = item.mst ? normalizeMst(String(item.mst)) : ''; } catch { return { ok: false, code: 'BINDING_INVALID', safeMessage: 'Mã số thuế trong file định danh không hợp lệ.' }; }
+    const valid = binding && typeof binding === 'object' && binding.format === 'hak-binding-v1' && binding.productId === PRODUCT_ID
+      && Number.isInteger(binding.schemaVersion) && binding.schemaVersion >= 1 && binding.schemaVersion <= 1;
+    if (!valid) return { ok: false, code: 'BINDING_INVALID', safeMessage: 'File định danh của kho dữ liệu công ty không hợp lệ hoặc thuộc phiên bản mới hơn.' };
+    if (binding.databaseId !== item.databaseId || boundMst !== entryMst) {
+      return { ok: false, code: 'BINDING_MISMATCH', safeMessage: 'Kho dữ liệu này không thuộc công ty đã chọn (sai mã định danh hoặc mã số thuế).' };
+    }
+    return { ok: true, state: 'verified' };
+  }
+
+  return { list, remember, assertCompatible, verifyBinding, setLast, recover, confirmCreate, abortCreate, removeCompany, reattachCompany, renewal, journal, suggestFolder, checkFolder, create, read, registry };
 }
 
 module.exports = { createWorkspaces, folderName, DEFAULT_ID, LICENSE_FILE, PRODUCT_ID, BINDING_FILE };
