@@ -10,7 +10,7 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 | Chữ ký | Chưa ký Authenticode (`NotSigned`); Windows Defender trên runner: không phát hiện |
 | Cờ Electron | Đạt (`verify-fuses`) |
 | Nguồn gốc bản dựng | Có chứng thực build provenance cho file Setup |
-| Bộ cài đã dựng để thử | **2.7.0** từ `5bdc3ab`, run `46636375303`, SHA-256 `9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a`; CI xanh cả 4 job trên commit này. Xem `BUILD_INFO.json` |
+| Bộ cài đã dựng để thử (CHƯA có HAKR1) | **2.7.0** từ `5bdc3ab`, run `46636375303`, SHA-256 `9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a`; CI xanh cả 4 job trên commit này. Xem `BUILD_INFO.json` |
 
 ## 2. Kiểm thử đã chạy trên Windows (job `desktop-upgrade-tests`, `desktop-windows-tests`)
 
@@ -24,9 +24,9 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 | 6 | Gỡ cài đặt giữ nguyên dữ liệu và giấy phép | Đạt | như trên |
 | 7 | Cài lại sau khi gỡ cần phê duyệt mới; dữ liệu và giấy phép cũ giữ | Đạt | như trên |
 | 8 | Setup tương tác hiện cửa sổ kích hoạt, hủy thì thoát mã 31 | Đạt | `test-installer-activation-window.ps1` |
-| 9 | Đặt lại mật khẩu bằng giấy phép (hợp lệ, sai chữ ký, sai yêu cầu, hết hạn, dùng lại, quá 15 phút, không đúng mục đích, dùng chéo hai đường khôi phục) qua helper QA thật | Đạt | `test-password-recovery.mjs` |
+| 9 | **Khôi phục mật khẩu HAKR1** qua helper QA thật: vector chéo Node↔C# (mã hóa chuẩn tắc, chữ ký miền `hak-recovery-v1`); từ chối khóa lạ, payload bị sửa, phản hồi trống, mã HAKA4 dán nhầm, dùng chéo mục đích, sai MST, sai cơ sở dữ liệu, sai bản cài, yêu cầu bị thay, hết hạn, mật khẩu quá ngắn; đặt lại hợp lệ `company_admin` và `install_admin`; dùng lại bị từ chối; **mất điện tại 4 điểm** (`after-journal`, `after-committing`, `after-account`, `after-consume`) nhất quán sau khi khởi động lại | Đạt (CI `c5d0365`) | `test-password-recovery.mjs` |
 | 10 | **Hộp thoại đăng nhập thật:** đủ điều khiển, nằm trong cửa sổ, không đè nhau; sai mật khẩu giữ lại, đúng mật khẩu thoát mã 0 với vai trò quản trị | Đạt | `test-dialogs-ui.ps1` (UI Automation) |
-| 11 | **Hai liên kết khôi phục mở đúng cửa sổ**; mã yêu cầu mang `COMPANY_ADMIN_RESET` hoặc `INSTALL_ADMIN_RESET`, có `id`, `scope`, `createdAt` | Đạt | như trên |
+| 11 | **Hai liên kết khôi phục mở đúng cửa sổ**; mã yêu cầu `HAKR1Q` mang `company_admin` hoặc `install_admin`, có `request`, `install`, `createdAt`, `scope` (tài khoản, MST, cơ sở dữ liệu; `sidHash` chỉ ở `install_admin`) | Đạt (CI `c5d0365`) | như trên |
 | 12 | Quản trị cài đặt bị từ chối xác thực Windows: không mở cửa sổ khôi phục, hộp thoại báo cần tài khoản Windows | Đạt | như trên |
 | 13 | **Xác thực quản trị cài đặt với tài khoản Windows thật** (tài khoản cục bộ tạm, chạy dưới chính tài khoản đó): chấp nhận `MAY\tên`, `tên`, `tên` + domain máy, `.\tên`; từ chối sai mật khẩu, mật khẩu trống, tên không tồn tại, đúng mật khẩu nhưng là tài khoản khác | Đạt | `test-install-auth-credentials.ps1` |
 | 14 | Kiểm chứng tài khoản/sổ tài khoản C# (AccountStoreTests, ClockGuardTests) | Đạt | job `desktop-windows-tests` |

@@ -203,3 +203,10 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - `Báo cáo ngày Setup 2.7.0.exe`, SHA-256 `9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a`, run `46636375303` (`publish=false`: không release/tag). Chưa ký, Defender không phát hiện, cờ Electron đạt, có chứng thực nguồn gốc.
 - Bản 2.6.1 dựng trước đó không còn dùng (không có version 2.7.0, tách `CheckLogon`).
 - `HUONG_DAN_CAI_THU.md`, `BUILD_INFO.json`, `WINDOWS_ACCEPTANCE_REPORT.md` đã cập nhật theo bản này.
+
+## HAKR1 tích hợp (CI `c5d0365` xanh cả 4 job)
+- Chủ dự án chọn **theo đề xuất** cho Q1–Q8 (xác nhận trong phiên, chưa có chữ ký); danh mục app giữ 2 app; chưa giao quyền merge/ký/phát hành.
+- Đã tích hợp HAKR1 thay hẳn thiết kế tạm `purpose` trong HAK4 (`Hakr1.cs`, `RecoveryDialog.cs`, `AccountStore`, issuer MoiApp). HAK4/HAKA4/.haksetup trở về nguyên bản.
+- Windows CI đạt: `test-password-recovery.mjs` (mất điện 4 điểm, vector chéo Node↔C#), `test-dialogs-ui.ps1` (HAKR1Q, hai mục đích), `test-install-auth-credentials.ps1`.
+- Chưa làm: giới hạn 5 lần xác minh sai (Q7); `install_admin` nghĩa gắn lại SID; thử tay; ký duyệt chính thức.
+- **Bộ cài 2.7.0 đã dựng trước đó (`5bdc3ab`) CHƯA có HAKR1** — cần dựng lại từ commit này.

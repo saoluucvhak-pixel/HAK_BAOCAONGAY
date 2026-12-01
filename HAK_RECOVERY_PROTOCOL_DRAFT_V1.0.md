@@ -170,8 +170,8 @@ Chỉ thay băm mật khẩu của tài khoản đích (và đặt lại bộ đ
 
 - HAK4/HAKA4/.haksetup v4 **giữ nguyên**; HAKR1 là một cặp định dạng riêng (`HAKR1Q`/`HAKR1`), không đụng đường kích hoạt.
 - Bộ cài cũ không hiểu HAKR1: không ảnh hưởng (chỉ app bản mới có màn khôi phục HAKR1).
-- Giai đoạn chuyển tiếp: giữ thiết kế tạm (mục 1.2) cho tới khi issuer chính thức hỗ trợ HAKR1; sau đó **gỡ** thiết kế tạm (không giữ hai đường song song).
-- Thay đổi cần làm khi được phê duyệt: (a) sinh/lưu `installId`; (b) `RecoveryProtocol` trong C# (canonical, verify, journal `RESET_PASSWORD`); (c) issuer: màn hiển thị mục đích/tài khoản/MST, ký miền `hak-recovery-v1`; (d) test Windows CI; (e) cập nhật `LICENSE_PROTOCOL_COMPATIBILITY.md`.
+- Thiết kế tạm (trường `purpose` trong HAK4) **đã gỡ**: HAK4/HAKA4/.haksetup trở về nguyên bản; không giữ hai đường song song.
+- Đã tích hợp: (a) `installId` (`install-id.hak`, DPAPI); (b) `Hakr1.cs` (canonical, kiểm tra, journal); (c) issuer MoiApp ký miền `hak-recovery-v1`; (d) test Windows CI; (e) cập nhật `LICENSE_PROTOCOL_COMPATIBILITY.md`.
 
 ## 12. Quyết định của chủ dự án (Q1–Q8)
 
@@ -201,7 +201,9 @@ Chủ dự án chọn **theo đề xuất** của bản nháp cho mọi câu h�
 
 Kiểm tra đột biến: bỏ lần lượt kiểm tra mục đích, kiểm tra đã tiêu thụ, kiểm tra MST, sổ phát hành issuer, hoàn tất roll-forward của journal → test đều đỏ.
 
-**Chưa kiểm:** tích hợp C#, journal trên tệp thật, đồng hồ `ClockGuard`, giao diện issuer, DPAPI cho yêu cầu chờ, thử tay.
+Tích hợp C# trên Windows CI (`c5d0365`): `test-password-recovery.mjs` (helper `HAK-License.exe` bản QA thật, journal thật trên tệp, DPAPI thật, mất điện bằng cách thoát tiến trình ở 4 điểm, vector chéo Node↔C#), `test-dialogs-ui.ps1` (hộp thoại thật, mã `HAKR1Q`, hai mục đích, từ chối khi xác thực Windows không qua), `test-install-auth-credentials.ps1` (xác thực tài khoản Windows thật).
+
+**Chưa kiểm:** giới hạn 5 lần xác minh sai (Q7, chưa làm); cửa sổ CredUI mật khẩu Windows hiện ra thật; nạp phản hồi do chính `HAK-CapPhep-MoiApp.html` tạo vào `HAK-License.exe` (test dùng prototype Node làm bên cấp cho bộ kiểm tra C#, và test Chromium kiểm phản hồi của issuer bằng bộ kiểm tra Node); `install_admin` theo nghĩa gắn lại SID; thử tay trên máy thật.
 
 ## 14. Phê duyệt
 
