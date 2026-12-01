@@ -183,7 +183,7 @@ let backupA = '';
     await page.keyboard.type('12345');   // phím thật (sự kiện tin cậy); fill() chỉ phát sự kiện giả lập
     await answer('Đổi công ty', 0); await answer('Có thay đổi chưa lưu', 0);
     const stayed = await page.evaluate(() => window.api.switchCompany());
-    assert.equal(stayed.canceled, true, 'switchCompany trả: ' + JSON.stringify(stayed) + ' hộp thoại: ' + JSON.stringify(await asked()));
+    assert.equal(stayed.canceled, true, 'switchCompany trả: ' + JSON.stringify(stayed));
     assert.equal(stayed.reason, 'UNSAVED_CHANGES');
     assert.deepEqual(await asked(), ['Đổi công ty', 'Có thay đổi chưa lưu']);
     assert.equal(await page.locator('#loan_tongTienVay').inputValue(), '12345', 'Ở lại: dữ liệu đang nhập không mất');
