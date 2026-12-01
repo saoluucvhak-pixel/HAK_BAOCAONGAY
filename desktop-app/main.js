@@ -513,6 +513,77 @@ async function confirmCompanyChange(profile) {
   return { proceed: true, newFolder: answer, oldConfig };
 }
 
+// ---- Kiểm tra giấy phép/đồng hồ định kỳ TRONG phiên (V3.3 §06, §07.1; TC-47) ----
+// Hết hạn hoặc đồng hồ bất thường giữa phiên: ngừng nhận ghi mới (khóa ghi ở trang + hạn chế quyền), chỉ còn gia hạn giấy phép và chọn công ty khác.
+// Không mở lại nghiệp vụ bằng giấy phép không hợp lệ. Lỗi tạm thời (không chạy được trợ giúp, quá hạn chờ) không khóa; kiểm lại ở lần sau.
+const SESSION_CHECK_MS = 5 * 60 * 1000;
+const RENEWAL_PERMISSIONS = ['license.update', 'company.switch'];
+let sessionLocked = false;
+let lockReason = '';
+let sessionTimer = null;
+
+function startSessionWatch() {
+  if (!app.isPackaged || process.argv.includes('--hak-check-license')) return;
+  clearInterval(sessionTimer);
+  sessionTimer = setInterval(() => { checkSessionLicense(); }, SESSION_CHECK_MS);
+  if (sessionTimer && typeof sessionTimer.unref === 'function') sessionTimer.unref(); // không giữ tiến trình sống
+}
+
+async function checkSessionLicense() {
+  if (!authSessionId) return;
+  // Đồng hồ bất thường tự hết khi giờ đúng trở lại; hết hạn giấy phép chỉ hết khi gia hạn (tryUnlockSession gọi sau khi gia hạn).
+  if (sessionLocked) { if (lockReason === 'CLOCK_ANOMALY') await tryUnlockSession(); return; }
+  try { await runLicense('check'); return; } catch (error) {
+    let reason = '';
+    if (error.code === CLOCK_ANOMALY_EXIT) reason = 'CLOCK_ANOMALY';
+    else if (error.code === 1 && error.stderr?.trim()) reason = 'LICENSE_INVALID';
+    if (reason) await lockSession(reason, error.stderr?.trim() || '');
+  }
+}
+
+async function lockSession(reason, detail) {
+  if (sessionLocked) return;
+  sessionLocked = true;
+  lockReason = reason;
+  authz.restrict(RENEWAL_PERMISSIONS);
+  try {
+    audit.append({ action: 'SESSION_LOCKED', result: 'LOCKED', errorCode: reason, companyId: activeWorkspace.id,
+      role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' });
+  } catch { /* khóa vẫn có hiệu lực dù không ghi được nhật ký */ }
+  const clock = reason === 'CLOCK_ANOMALY';
+  const message = clock ? 'Đồng hồ máy đang chạy lùi.' : 'Giấy phép không còn hợp lệ.';
+  try {
+    await mainWindow?.webContents.executeJavaScript('(' + installReadOnlyGuard.toString() + ')(window, ' +
+      JSON.stringify({ ...READ_ONLY_CONFIG, message: message + ' Không thể thay đổi dữ liệu.' }) + ')');
+  } catch { /* trang đang tải lại: lần tải sau preload sẽ hỏi lại vai trò và nhận khóa */ }
+  const buttons = clock ? ['Đóng ứng dụng', 'Ở lại (chỉ xem)'] : ['Gia hạn giấy phép', 'Đóng ứng dụng', 'Ở lại (chỉ xem)'];
+  const answer = await dialog.showMessageBox(mainWindow || undefined, {
+    type: 'warning', title: clock ? 'Đồng hồ máy không đúng' : 'Giấy phép không còn hợp lệ', message,
+    detail: (detail ? detail + '\n\n' : '') + (clock
+      ? 'Hãy chỉnh lại ngày giờ Windows cho đúng rồi mở lại ứng dụng. Dữ liệu đã lưu được giữ nguyên; không thể thêm hoặc sửa dữ liệu lúc này.'
+      : 'Dữ liệu đã lưu được giữ nguyên. Chưa thể thêm hoặc sửa dữ liệu cho tới khi giấy phép được gia hạn.'),
+    buttons, defaultId: clock ? 1 : 2, cancelId: buttons.length - 1, noLink: true,
+  });
+  const chosen = buttons[answer?.response ?? buttons.length - 1];
+  if (chosen === 'Đóng ứng dụng') { app.quit(); return; }
+  if (chosen === 'Gia hạn giấy phép') {
+    const decision = await authorizeNow('license.update');
+    if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; }
+    await importCompanyFile();
+  }
+}
+
+/** Sau khi gia hạn thành công: kiểm lại giấy phép + đồng hồ; hợp lệ thì mở lại phiên (cùng danh tính) và tải lại trang để bỏ khóa ghi. */
+async function tryUnlockSession() {
+  if (!sessionLocked) return;
+  try { await runLicense('check'); } catch { return; } // vẫn chưa hợp lệ: giữ khóa
+  sessionLocked = false;
+  lockReason = '';
+  try { startAuthSession(authIdentity ? 'account' : 'direct', authIdentity); } catch { closeAuthSession('UNLOCK_FAILED'); return; }
+  try { audit.append({ action: 'SESSION_UNLOCKED', result: 'OK', companyId: activeWorkspace.id }); } catch { /* không chặn */ }
+  mainWindow?.webContents.reload();
+}
+
 /** Quản lý người dùng của công ty đang mở: chỉ admin (step-up), danh tính hiện hành được đọc lại sau khi đóng cửa sổ. */
 async function manageUsers() {
   if (!authIdentity) {
@@ -621,6 +692,7 @@ async function importCompanyFile() {
     authorizedProfile = next;
     workspaces.remember(activeWorkspace, next);
     await mainWindow?.loadFile(REPORT_HTML);
+    await tryUnlockSession(); // đang bị khóa vì hết hạn: gia hạn thành công thì mở lại
     return { ok: true };
   } catch (error) {
     const message = error.stderr?.trim() || error.message;
@@ -739,6 +811,7 @@ async function startApp() {
     return;
   }
   await openAuthSession();
+  startSessionWatch();
   buildMenu();
   createWindow();
   if (pendingNotice) { const notice = pendingNotice; pendingNotice = null; showNotice(notice); }

@@ -84,6 +84,40 @@ const run = async () => {
     assert.equal(authz.can(id, 'data.write'), false);
   }
 
+  // ---- Hết hạn/đồng hồ bất thường giữa phiên: chỉ còn gia hạn và chọn công ty khác ----
+  {
+    const audit = newAudit();
+    let ok = true;
+    const authz = createAuthz({ audit, installAuth: async () => ok });
+    const id = authz.openSession({ mode: 'direct', role: 'single' });
+    assert.equal((await authz.authorize(id, 'data.write')).ok, true);
+    assert.equal(authz.restrict(['license.update', 'company.switch']), true);
+    for (const permission of ['data.write', 'backup.run', 'data.restore', 'config.paths', 'report.view', 'report.export', 'account.manage', 'company.add']) {
+      const out = await authz.authorize(id, permission);
+      assert.equal(out.ok, false, permission + ' phải bị từ chối khi giấy phép không còn hợp lệ');
+      assert.equal(out.code, 'LICENSE_EXPIRED');
+    }
+    assert.equal(authz.can(id, 'data.write'), false);
+    assert.equal((await authz.authorize(id, 'company.switch')).ok, true, 'vẫn chọn được công ty khác');
+    assert.equal((await authz.authorize(id, 'license.update')).via, 'INSTALL_AUTH', 'vẫn gia hạn được, nhưng vẫn phải xác thực bản cài');
+    ok = false;
+    assert.equal((await authz.authorize(id, 'license.update')).ok, true, 'trong hạn xác thực ngắn không hỏi lại');
+    assert.equal(audit.read().events.filter((e) => e.errorCode === 'SESSION_RESTRICTED').length, 8);
+    assert.equal(authz.current().state, 'restricted');
+    // Phiên admin: gia hạn vẫn cần step-up, không nới quyền khác.
+    const adm = authz.openSession({ mode: 'account', role: 'admin' });
+    authz.restrict(['license.update']);
+    assert.equal((await authz.authorize(adm, 'license.update')).code, 'AUTH_REQUIRED', 'thiếu step-up');
+    assert.equal((await authz.authorize(adm, 'license.update', { stepUp: async () => true })).ok, true);
+    assert.equal((await authz.authorize(adm, 'data.write')).code, 'LICENSE_EXPIRED');
+    // Phiên mới (sau khi gia hạn và mở lại) thoát trạng thái hạn chế.
+    const fresh = authz.openSession({ mode: 'account', role: 'admin' });
+    assert.equal((await authz.authorize(fresh, 'data.write')).ok, true);
+    assert.equal(authz.restrict([]) && authz.current().state, 'restricted');
+    authz.revoke('TEST');
+    assert.equal(authz.restrict(['license.update']), false, 'không có phiên thì không hạn chế được');
+  }
+
   // ---- INSTALL_AUTH (xác thực Windows): không có cơ chế → từ chối; hủy/lỗi → từ chối; đúng → cho phép, hiệu lực ngắn theo quyền ----
   {
     const strictAudit = newAudit();

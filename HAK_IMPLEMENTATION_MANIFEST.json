@@ -223,6 +223,12 @@
         "job": "desktop-windows-tests",
         "result": "success",
         "note": "AccountStoreTests + Version2Tests PASS, helper build 0 error"
+      },
+      {
+        "sha": "0268784",
+        "job": "desktop-windows-tests",
+        "result": "success",
+        "note": "ClockGuardTests PASS trên Windows, helper build 0 error"
       }
     ],
     "artifacts": []
@@ -234,14 +240,13 @@
       "C# (InstallAuth.cs, Program.cs) chưa biên dịch; cần PR để CI Windows chạy",
       "UserDialog/step-up/manage-users chưa thử tay trên Windows",
       "Khóa chỉ xem (readonly-guard) chưa chạy thật trong Electron; entry chưa bị hạn chế khôi phục/nhập hàng loạt từ file trong trình duyệt",
-      "Không build lại được web app ở môi trường phát triển: mạng chặn cdn.sheetjs.com và 3 phụ thuộc ở repo khác ngoài phạm vi",
-      "Chưa kiểm đồng hồ/giấy phép hết hạn định kỳ trong phiên (TC-47)"
+      "Không build lại được web app ở môi trường phát triển: mạng chặn cdn.sheetjs.com và 3 phụ thuộc ở repo khác ngoài phạm vi"
     ],
     "decisions": [
       "P0 ưu tiên: Registry v2 (chủ dự án)",
       "Install Admin = xác thực Windows (chủ dự án)"
     ],
-    "nextAction": "Xem CI (ClockGuardTests chạy lần đầu); thử tay trên Windows; sau đó journal cho gia hạn/move/restore và kiểm hết hạn trong phiên"
+    "nextAction": "Thử tay trên Windows (hộp thoại, khóa chỉ xem, cổng khôi phục, khóa phiên hết hạn); journal cho gia hạn/move/restore; E2E nhiều công ty"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []

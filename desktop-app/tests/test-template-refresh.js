@@ -59,6 +59,8 @@ let newWorkspaceAnswer = null;
 let lastNewWorkspaceInput = null;
 let installAuthAnswer = true;
 let clockAnomaly = false;
+let checkFailure = null; // lỗi giả lập của lệnh check (kiểm tra định kỳ trong phiên)
+let messageBoxResponse = 0;
 let accountIdentity = { userId: 'a'.repeat(32), username: 'HAK', role: 'admin' };
 let loginOutput = null; // ghi đè stdout của lệnh login (dùng thử danh tính hỏng)
 let stepUpAnswer = true;
@@ -68,6 +70,9 @@ const installAuthAsked = [];
 const relaunched = [];
 const handlers = {};
 const syncHandlers = {};
+const pageScripts = [];
+let reloads = 0;
+const intervals = [];
 const sessionRole = (event) => { const e = { ...event }; syncHandlers['hak-session-role'](e); return e.returnValue; };
 const switches = {};
 const electron = {
@@ -81,6 +86,8 @@ const electron = {
     this.loadFile = (file) => { loaded.push(file); return Promise.resolve(); };
     this.webContents = {
       setWindowOpenHandler(fn) { openWindow = fn; },
+      executeJavaScript: async (code) => { pageScripts.push(code); },
+      reload() { reloads++; },
       on(name, fn) { if (name === 'will-navigate') navigation = fn; },
       session: { on() {} }
     };
@@ -90,7 +97,7 @@ const electron = {
   Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({}) },
   dialog: {
     showErrorBox: (_title, message) => { showError = message; },
-    showMessageBox: async (...args) => { notices.push(args[args.length - 1]); return { response: 0 }; },
+    showMessageBox: async (...args) => { notices.push(args[args.length - 1]); return { response: messageBoxResponse }; },
   },
   shell: { openExternal(url) { external.push(url); return Promise.resolve(); } },
   ipcMain: { handle: (name, fn) => { handlers[name] = fn; }, on: (name, fn) => { syncHandlers[name] = fn; } }
@@ -104,6 +111,10 @@ Module._load = function (name) {
       commands.push({ command, id });
       switch (command) {
         case 'check':
+          if (checkFailure) {
+            callback(Object.assign(new Error('Command failed'), checkFailure));
+            return;
+          }
           if (clockAnomaly) {
             callback(Object.assign(new Error('Command failed'), { code: 32, stderr: 'Đồng hồ máy đang chạy lùi so với lần kiểm tra trước. (CLOCK_ANOMALY)' }));
             return;
@@ -164,6 +175,8 @@ Module._load = function (name) {
 const notices = [];
 
 async function start() {
+  intervals.length = 0;
+  global.setInterval = (fn, ms) => { intervals.push({ fn, ms }); return { unref() {} }; }; // bộ kiểm tra định kỳ trong phiên: test tự gọi
   delete require.cache[require.resolve(main)];
   require(main);
   loaded = [];
@@ -348,6 +361,66 @@ async function run() {
   await start();
   refreshTrusted();
 
+  // Kiểm tra giấy phép/đồng hồ định kỳ TRONG phiên (V3.3 §06/§07.1, TC-47).
+  assert.equal(intervals.length, 1, 'có bộ kiểm tra định kỳ trong phiên');
+  assert.equal(intervals[0].ms, 5 * 60 * 1000);
+  const tick = async () => { intervals[0].fn(); await new Promise((resolve) => setTimeout(resolve, 60)); };
+  const writeDenied = async () => { const r = await handlers['backup-folder-save'](trusted, {}); return r.ok === false && /Giấy phép không còn hợp lệ/.test(r.error || ''); };
+  // a) Lỗi tạm thời (không chạy được trợ giúp, quá hạn chờ, lỗi không kèm thông báo) KHÔNG khóa.
+  for (const transient of [{ code: 'ETIMEDOUT', killed: true }, { code: 1, stderr: '' }, { code: 'ENOENT' }]) {
+    checkFailure = transient;
+    await tick();
+    assert.equal(await writeDenied(), false, 'lỗi tạm thời không được khóa phiên: ' + JSON.stringify(transient));
+    assert.equal(sessionRole(trusted).readOnly, false);
+  }
+  // b) Giấy phép hết hạn giữa phiên: ngừng ghi mới, chỉ còn gia hạn/chọn công ty, dữ liệu không đổi, người dùng được báo.
+  checkFailure = { code: 1, stderr: 'Giấy phép đã hết hạn hoặc chưa có hiệu lực.' };
+  messageBoxResponse = 2; // "Ở lại (chỉ xem)"
+  const noticesBefore = notices.length, scriptsBefore = pageScripts.length;
+  await tick();
+  assert.equal(notices.length, noticesBefore + 1, 'báo người dùng đúng một lần');
+  assert.deepEqual(notices.at(-1).buttons, ['Gia hạn giấy phép', 'Đóng ứng dụng', 'Ở lại (chỉ xem)']);
+  assert.equal(notices.at(-1).defaultId, 2, 'mặc định là Ở lại, không tự đóng/gia hạn');
+  assert.equal(pageScripts.length, scriptsBefore + 1, 'khóa ghi được cài vào trang đang mở');
+  assert.match(pageScripts.at(-1), /installReadOnlyGuard/);
+  assert.match(pageScripts.at(-1), /Giấy phép không còn hợp lệ/);
+  assert.equal(await writeDenied(), true, 'ghi/sao lưu bị từ chối');
+  assert.equal((await handlers['account-mode'](trusted)).ok, false, 'không mở nghiệp vụ bằng giấy phép không hợp lệ');
+  assert.equal(sessionRole(trusted).readOnly, true, 'tải lại trang vẫn nhận khóa');
+  await tick();
+  assert.equal(notices.length, noticesBefore + 1, 'kiểm tra lại không báo lần nữa');
+  // c) Gia hạn thành công: kiểm lại hợp lệ → mở lại phiên và tải lại trang.
+  checkFailure = null;
+  pending = { ...profile };
+  active = profile;
+  const reloadsBefore = reloads;
+  assert.deepEqual(await handlers['open-config'](trusted), { ok: true }, 'vẫn gia hạn được khi bị khóa');
+  assert.equal(reloads, reloadsBefore + 1, 'tải lại trang để bỏ khóa ghi');
+  assert.equal(await writeDenied(), false, 'ghi được lại sau khi gia hạn');
+  assert.equal(sessionRole(trusted).readOnly, false);
+  // d) Đồng hồ lùi giữa phiên: khóa; tự mở khi giờ đúng trở lại (không cần gia hạn).
+  checkFailure = { code: 32, stderr: 'Đồng hồ máy đang chạy lùi. (CLOCK_ANOMALY)' };
+  messageBoxResponse = 1; // "Ở lại (chỉ xem)" (hộp thoại đồng hồ chỉ có 2 nút)
+  await tick();
+  assert.deepEqual(notices.at(-1).buttons, ['Đóng ứng dụng', 'Ở lại (chỉ xem)']);
+  assert.equal(await writeDenied(), true);
+  checkFailure = null;
+  const reloadsClock = reloads;
+  await tick();
+  assert.equal(reloads, reloadsClock + 1, 'giờ đúng trở lại: tự mở lại, tải lại trang');
+  assert.equal(await writeDenied(), false);
+  // e) Chọn "Đóng ứng dụng" khi hết hạn: thoát.
+  checkFailure = { code: 1, stderr: 'Giấy phép đã hết hạn hoặc chưa có hiệu lực.' };
+  messageBoxResponse = 1; // "Đóng ứng dụng"
+  const quitsBeforeClose = quits;
+  await tick();
+  assert.equal(quits, quitsBeforeClose + 1, 'đóng ứng dụng theo lựa chọn của người dùng');
+  checkFailure = null;
+  messageBoxResponse = 0;
+  await start();
+  refreshTrusted();
+  showError = '';
+
   // Đổi công ty ngay trong app: chỉ từ báo cáo tin cậy; xác nhận rồi mở lại ở màn chọn công ty (không kèm mã công ty).
   assert.equal((await handlers['switch-company'](untrusted)).ok, false);
   relaunched.length = 0;
@@ -425,6 +498,9 @@ run().catch((error) => {
   const auditText = fs.readdirSync(auditDir).map((name) => fs.readFileSync(path.join(auditDir, name), 'utf8')).join('');
   const auditEvents = auditText.trim().split('\n').map((line) => JSON.parse(line));
   assert(auditEvents.some((e) => e.action === 'COMPANY_OPENED'));
+  assert(auditEvents.some((e) => e.action === 'SESSION_LOCKED' && e.errorCode === 'LICENSE_INVALID'), 'khóa vì hết hạn được ghi nhận');
+  assert(auditEvents.some((e) => e.action === 'SESSION_LOCKED' && e.errorCode === 'CLOCK_ANOMALY'), 'khóa vì đồng hồ được ghi nhận');
+  assert(auditEvents.some((e) => e.action === 'SESSION_UNLOCKED'), 'mở lại được ghi nhận');
   assert(auditEvents.some((e) => e.action === 'PERMISSION_DENIED' && e.errorCode === 'UNTRUSTED_SENDER'));
   assert(auditEvents.some((e) => e.action === 'PERMISSION_DENIED' && e.errorCode === 'AUTH_REQUIRED' && e.permission === 'license.update'), 'từ chối sau khi phiên bị thu hồi');
   assert(auditEvents.some((e) => e.action === 'SENSITIVE_OPERATION_AUTHORIZED' && e.permission === 'license.update' && e.result === 'INSTALL_AUTH'));

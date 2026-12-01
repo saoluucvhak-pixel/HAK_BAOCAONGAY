@@ -48,11 +48,24 @@ function createAuthz({ audit = null, installAudit = null, now = () => Date.now()
   /** Ngừng nhận việc mới (DRAINING_TASKS): mọi quyền ghi/nhạy cảm bị từ chối, vẫn cho đóng an toàn. */
   function drain() { if (session) session.state = 'draining'; grants.clear(); installGrants.clear(); }
 
+  /**
+   * Giấy phép hết hạn hoặc đồng hồ bất thường giữa phiên (V3.3 §06/§07.1): chỉ còn các quyền trong danh sách (gia hạn giấy phép, chọn công ty khác);
+   * mọi quyền khác bị từ chối cho tới khi phiên mới được mở. Không nới thêm quyền nào.
+   */
+  function restrict(allowedPermissions) {
+    if (!session) return false;
+    session.state = 'restricted';
+    session.allowed = new Set(allowedPermissions);
+    grants.clear();
+    installGrants.clear();
+    return true;
+  }
+
   const current = () => (session ? { sessionId: session.sessionId, role: session.role, mode: session.mode, state: session.state, companyId: session.companyId } : null);
 
   /** Đồng bộ, không step-up: dùng cho kiểm tra nhanh. 'STEP_UP'/'INSTALL_AUTH' trả về chuỗi yêu cầu. */
   function can(sessionId, permission) {
-    if (!session || session.state !== 'active' || session.sessionId !== sessionId) return false;
+    if (!session || (session.state !== 'active' && !(session.state === 'restricted' && session.allowed.has(permission))) || session.sessionId !== sessionId) return false;
     const rule = MATRIX[permission];
     if (!rule) return false;
     const value = rule[session.role];
@@ -71,7 +84,10 @@ function createAuthz({ audit = null, installAudit = null, now = () => Date.now()
       return fail(code, message, operationId);
     };
     if (!session || session.sessionId !== sessionId) return deny('AUTH_REQUIRED', 'Cần đăng nhập để thực hiện thao tác này.');
-    if (session.state !== 'active') return deny('PERMISSION_DENIED', 'Ứng dụng đang đóng tác vụ; không nhận thao tác mới.', 'SESSION_DRAINING');
+    if (session.state === 'restricted' && !session.allowed.has(permission)) {
+      return deny('LICENSE_EXPIRED', 'Giấy phép không còn hợp lệ nên chỉ gia hạn giấy phép hoặc chọn công ty khác được thực hiện.', 'SESSION_RESTRICTED');
+    }
+    if (session.state !== 'active' && session.state !== 'restricted') return deny('PERMISSION_DENIED', 'Ứng dụng đang đóng tác vụ; không nhận thao tác mới.', 'SESSION_DRAINING');
     const rule = MATRIX[permission];
     if (!rule || rule[session.role] === undefined || rule[session.role] === false) return deny('PERMISSION_DENIED', 'Bạn không có quyền thực hiện thao tác này.');
     const need = rule[session.role];
@@ -81,7 +97,7 @@ function createAuthz({ audit = null, installAudit = null, now = () => Date.now()
       if (!(until && until > now())) {
         let ok = false;
         try { ok = typeof stepUp === 'function' ? (await stepUp()) === true : false; } catch { ok = false; }
-        if (!session || session.sessionId !== sessionId || session.state !== 'active') return deny('AUTH_REQUIRED', 'Phiên đã kết thúc.');
+        if (!session || session.sessionId !== sessionId || (session.state !== 'active' && session.state !== 'restricted')) return deny('AUTH_REQUIRED', 'Phiên đã kết thúc.');
         if (!ok) return deny('AUTH_REQUIRED', 'Cần xác thực lại để thực hiện thao tác này.', 'STEP_UP_FAILED');
         grants.set(permission, now() + stepUpTtlMs);
       }
@@ -92,7 +108,7 @@ function createAuthz({ audit = null, installAudit = null, now = () => Date.now()
         if (!(until && until > now())) {
           let ok = false;
           try { ok = (await installAuth({ permission })) === true; } catch { ok = false; }
-          if (!session || session.sessionId !== sessionId || session.state !== 'active') return deny('AUTH_REQUIRED', 'Phiên đã kết thúc.');
+          if (!session || session.sessionId !== sessionId || (session.state !== 'active' && session.state !== 'restricted')) return deny('AUTH_REQUIRED', 'Phiên đã kết thúc.');
           if (!ok) return deny('AUTH_REQUIRED', 'Cần xác thực quản trị bản cài.', 'INSTALL_AUTH_FAILED');
           installGrants.set(permission, now() + stepUpTtlMs);
         }
@@ -128,7 +144,7 @@ function createAuthz({ audit = null, installAudit = null, now = () => Date.now()
     return { ok: true, operationId, via: 'INSTALL_AUTH' };
   }
 
-  return { openSession, revoke, drain, current, can, authorize, authorizeInstall, matrix: MATRIX };
+  return { openSession, revoke, drain, restrict, current, can, authorize, authorizeInstall, matrix: MATRIX };
 }
 
 module.exports = { createAuthz, MATRIX, ROLES };
