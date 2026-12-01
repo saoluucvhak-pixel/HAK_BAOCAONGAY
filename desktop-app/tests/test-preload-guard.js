@@ -8,10 +8,11 @@ function load(sendSync) {
   const executed = [];
   const exposed = {};
   const listeners = [];
+  const sent = [];
   global.document = { addEventListener: (type, fn, capture) => listeners.push({ type, fn, capture }), getElementById: () => null };
   const electron = {
     contextBridge: { exposeInMainWorld: (name, api) => { exposed[name] = api; } },
-    ipcRenderer: { sendSync, invoke: () => Promise.resolve() },
+    ipcRenderer: { sendSync, invoke: () => Promise.resolve(), send: (channel, value) => sent.push([channel, value]) },
     webFrame: { executeJavaScript: (code) => { executed.push(code); return Promise.resolve(); } },
     webUtils: { getPathForFile: () => '' },
   };
@@ -19,7 +20,7 @@ function load(sendSync) {
   Module._load = function (name) { return name === 'electron' ? electron : original.apply(this, arguments); };
   delete require.cache[preload];
   try { require(preload); } finally { Module._load = original; }
-  return { executed, exposed, listeners };
+  return { executed, exposed, listeners, sent };
 }
 
 const asked = [];
@@ -27,7 +28,24 @@ let run = load((channel) => { asked.push(channel); return { readOnly: true, guar
 assert.deepEqual(asked, ['hak-session-role'], 'hỏi đúng kênh, đồng bộ, trước khi trang chạy');
 assert.deepEqual(run.executed, ['GUARD_SOURCE()'], 'view: mã khóa chạy ở trang');
 assert.equal(typeof run.exposed.api.saveBackupFile, 'function', 'API hẹp vẫn được mở');
-assert.deepEqual(run.listeners.map((l) => [l.type, l.capture]), [['change', true]], 'cổng khôi phục bằng chọn file cài ở pha capture của document');
+assert.deepEqual(run.listeners.map((l) => [l.type, l.capture]), [['change', true], ['input', true], ['submit', true], ['reset', true], ['close', true]],
+  'cổng khôi phục (change) và bộ theo dõi form chưa lưu cài ở pha capture của document');
+
+// Form chưa lưu (TC-17): gõ thật trong <form>/<dialog> = chưa lưu; submit/reset/close = đã xong; ô ngoài form và sự kiện giả lập không tính.
+{
+  const fire = (type, target, isTrusted = true) => run.listeners.filter((l) => l.type === type).forEach((l) => l.fn({ type, target, isTrusted }));
+  const form = { closest: () => form }, loose = { closest: () => null };
+  fire('input', loose);
+  fire('input', form, false);
+  assert.deepEqual(run.sent, [], 'ô ngoài form và sự kiện giả lập không làm form bẩn');
+  fire('input', form);
+  fire('input', form);
+  assert.deepEqual(run.sent, [['hak-form-dirty', true]], 'chỉ báo main khi trạng thái đổi');
+  fire('submit', form);
+  assert.deepEqual(run.sent, [['hak-form-dirty', true], ['hak-form-dirty', false]], 'lưu (submit) xong thì sạch');
+  fire('input', form); fire('close', form);
+  assert.deepEqual(run.sent.slice(-2), [['hak-form-dirty', true], ['hak-form-dirty', false]], 'đóng hộp thoại xong thì sạch');
+}
 
 run = load(() => ({ readOnly: false, guard: '' }));
 assert.deepEqual(run.executed, [], 'admin/entry/single: không khóa');
@@ -41,6 +59,6 @@ for (const bad of [undefined, null, 'x', 42, { readOnly: 'true', guard: 'G()' },
 run = load(() => { throw new Error('main không trả lời'); });
 assert.deepEqual(run.executed, [], 'lỗi IPC không làm sập preload');
 assert.equal(typeof run.exposed.api.switchCompany, 'function');
-assert.equal(run.listeners.length, 1, 'cổng khôi phục vẫn được cài khi IPC vai trò lỗi');
+assert.equal(run.listeners.length, 5, 'cổng khôi phục và bộ theo dõi form vẫn được cài khi IPC vai trò lỗi');
 delete global.document;
 console.log('PASS: preload — chạy mã khóa chỉ xem đúng điều kiện, chịu được trả lời sai/lỗi IPC, vẫn mở API hẹp.');

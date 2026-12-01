@@ -35,6 +35,9 @@ function isTrustedAppUrl(value) {
 
 // ---- Không gian dữ liệu theo công ty: phải chọn xong TRƯỚC khi tính mọi đường dẫn trong userData. ----
 const { createWorkspaces } = require('./workspaces');
+const { createTaskRegistry, decideSwitch } = require('./task-registry');
+const tasks = createTaskRegistry();
+let rendererFormDirty = false;
 const checkLicenseOnly = process.argv.includes('--hak-check-license');
 const workspaceRoot = path.join(process.env.LOCALAPPDATA || app.getPath('appData'), 'HAK', 'BaoCaoNgay');
 const workspaces = createWorkspaces({
@@ -246,9 +249,14 @@ function guarded(channel, permission, handler, denied = (reason) => ({ ok: false
     }
     const decision = await authorizeNow(permission);
     if (!decision.ok) return denied(decision.safeMessage);
-    return handler(event, ...args);
+    // Mỗi handler đang chạy là một tác vụ: đổi công ty chờ chúng xong (trừ chính yêu cầu đổi công ty).
+    const end = channel === 'switch-company' ? () => {} : tasks.begin(channel);
+    try { return await handler(event, ...args); } finally { end(); }
   });
 }
+ipcMain.on('hak-form-dirty', (event, dirty) => {
+  if (app.isPackaged && event?.senderFrame && isTrustedAppUrl(event.senderFrame.url)) rendererFormDirty = dirty === true;
+});
 
 // Khóa ghi dữ liệu cho vai trò chỉ xem (view) và cho phiên không xác định: preload hỏi đồng bộ trước khi trang chạy.
 const { installReadOnlyGuard, READ_ONLY_CONFIG } = require('./readonly-guard');
@@ -264,16 +272,40 @@ ipcMain.on('hak-session-role', (event) => {
 
 guarded('open-config', 'license.update', () => importCompanyFile());
 
-guarded('switch-company', 'company.switch', async () => {
-  const choice = await dialog.showMessageBox(mainWindow || undefined, {
+/** Đổi công ty an toàn: chờ tác vụ nền xong, hỏi nếu còn form chưa lưu, rồi mới mở lại ở màn chọn công ty. */
+async function requestCompanySwitch() {
+  const parent = mainWindow || undefined;
+  const confirmSwitch = await dialog.showMessageBox(parent, {
     type: 'question', title: 'Đổi công ty', message: 'Đóng công ty hiện tại và chọn công ty khác?',
     detail: 'Ứng dụng sẽ mở lại ở màn hình chọn công ty. Dữ liệu của công ty hiện tại được giữ nguyên.',
     buttons: ['Chọn công ty khác', 'Ở lại'], defaultId: 1, cancelId: 1, noLink: true,
   });
-  if (choice.response !== 0) return { ok: true, canceled: true };
+  if (confirmSwitch.response !== 0) return { ok: true, canceled: true };
+  const verdict = await decideSwitch({
+    tasks, isDirty: () => rendererFormDirty, timeoutMs: 15000,
+    ask: async ({ kind, active }) => {
+      if (kind === 'tasks') {
+        const answer = await dialog.showMessageBox(parent, {
+          type: 'warning', title: 'Còn tác vụ đang chạy', message: 'Chưa thể đổi công ty vì còn tác vụ đang chạy.',
+          detail: 'Đang chạy: ' + active.join(', ') + '.\nỨng dụng không ép dừng tác vụ. Chờ thêm hoặc hủy đổi công ty.',
+          buttons: ['Chờ thêm', 'Hủy đổi công ty'], defaultId: 0, cancelId: 1, noLink: true,
+        });
+        return answer.response === 0 ? 'wait' : 'cancel';
+      }
+      const answer = await dialog.showMessageBox(parent, {
+        type: 'warning', title: 'Có thay đổi chưa lưu', message: 'Biểu mẫu đang nhập chưa được lưu.',
+        detail: 'Ở lại để lưu hoặc bỏ thay đổi chưa lưu rồi đổi công ty.',
+        buttons: ['Ở lại để lưu', 'Bỏ thay đổi và đổi công ty'], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      return answer.response === 1 ? 'discard' : 'stay';
+    },
+  });
+  if (!verdict.proceed) return { ok: true, canceled: true, reason: verdict.reason };
+  try { audit.append({ action: 'COMPANY_SWITCH_REQUESTED', result: 'OK', discardedUnsaved: !!verdict.discarded, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
   relaunchInto('');
   return { ok: true };
-});
+}
+guarded('switch-company', 'company.switch', () => requestCompanySwitch());
 
 const { createForestryExport } = require('./forestry-export');
 const forestryExport = createForestryExport({
@@ -420,7 +452,7 @@ function buildMenu() {
         ...(!app.isPackaged ? [{ label: 'Công cụ hỗ trợ (DevTools)', accelerator: 'CmdOrCtrl+Shift+I', click: () => mainWindow && mainWindow.webContents.toggleDevTools() }] : []),
         ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: async () => { const decision = await authorizeNow('license.update'); if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; } importCompanyFile(); } }] : []),
         ...(app.isPackaged ? [{ label: 'Quản lý người dùng…', click: manageUsers }] : []),
-        ...(app.isPackaged ? [{ label: 'Chọn công ty khác…', click: () => relaunchInto('') }] : []),
+        ...(app.isPackaged ? [{ label: 'Chọn công ty khác…', click: () => { requestCompanySwitch().catch((error) => dialog.showErrorBox('Không đổi được công ty', error.message)); } }] : []),
         { role: 'quit', label: 'Thoát' }
       ]
     },

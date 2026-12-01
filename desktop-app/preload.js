@@ -49,6 +49,28 @@ installRestoreGate(document, {
   verify: (filePath) => ipcRenderer.invoke('hak-verify-restore-file', filePath),
 });
 
+// Theo dõi "form chưa lưu" (V3.3 §12, TC-17): gõ vào ô nằm trong <form>/<dialog> thì form đó chưa lưu cho đến khi submit/reset/đóng hộp thoại.
+// Ô lọc/tìm kiếm ngoài form/dialog không tính; sự kiện giả lập (isTrusted=false) bị bỏ qua. Preload chạy sandbox nên không require được tệp khác.
+function installFormDirtyTracker(doc, report) {
+  const dirty = new Set();
+  let last = false;
+  const publish = () => { const now = dirty.size > 0; if (now !== last) { last = now; try { report(now); } catch { /* main không trả lời: bỏ qua */ } } };
+  const holder = (node) => (node && node.closest ? node.closest('dialog, form') : null);
+  doc.addEventListener('input', (event) => {
+    if (!event.isTrusted) return;
+    const form = holder(event.target);
+    if (form) { dirty.add(form); publish(); }
+  }, true);
+  const clear = (event) => { const form = holder(event.target) || event.target; if (dirty.delete(form)) publish(); };
+  doc.addEventListener('submit', clear, true);
+  doc.addEventListener('reset', clear, true);
+  doc.addEventListener('close', clear, true);
+  return { isDirty: () => dirty.size > 0 };
+}
+
+// Form chưa lưu: báo cho main (đổi công ty phải hỏi trước khi bỏ). Chỉ gửi khi trạng thái đổi.
+installFormDirtyTracker(document, (dirty) => ipcRenderer.send('hak-form-dirty', dirty === true));
+
 contextBridge.exposeInMainWorld('api', {
   openConfig: () => ipcRenderer.invoke('open-config'),
   switchCompany: () => ipcRenderer.invoke('switch-company'),

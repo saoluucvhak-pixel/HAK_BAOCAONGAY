@@ -60,6 +60,7 @@ jobs:
       - run: node desktop-app/tests/test-authz.js
       - run: node desktop-app/tests/test-readonly-config.js
       - run: node desktop-app/tests/test-preload-guard.js
+      - run: node desktop-app/tests/test-task-registry.js
       - run: node desktop-app/tests/test-fuses.js
 
   desktop-windows-tests:
@@ -86,6 +87,7 @@ jobs:
       - run: node desktop-app/tests/test-authz.js
       - run: node desktop-app/tests/test-readonly-config.js
       - run: node desktop-app/tests/test-preload-guard.js
+      - run: node desktop-app/tests/test-task-registry.js
       - run: node desktop-app/tests/test-fuses.js
       - name: Verify the local Windows account store
         run: |

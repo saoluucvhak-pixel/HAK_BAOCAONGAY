@@ -30,6 +30,7 @@
       "workspaces.js",
       "registry.js",
       "journal.js",
+      "task-registry.js",
       "renewal.js",
       "expiry-warning.js",
       "authz.js",

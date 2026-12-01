@@ -22,7 +22,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'journal.js'), path.join(appDir, 'journal.js'));
-for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renewal.js', 'expiry-warning.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
+for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renewal.js', 'expiry-warning.js', 'task-registry.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);
@@ -506,6 +506,25 @@ async function run() {
   assert.deepEqual(await handlers['switch-company'](trusted), { ok: true });
   assert.equal(relaunched.length, 1);
   assert(!relaunched[0].args.some((arg) => arg.startsWith('--hak-workspace=')), 'mở lại không chỉ định công ty nên hiện màn chọn');
+
+  // Form chưa lưu (TC-17): hỏi trước khi đổi công ty. "Ở lại" (nút 0) → không mở lại; "Bỏ thay đổi" (nút 1) → mở lại. Nguồn lạ không đổi được trạng thái.
+  await start(); refreshTrusted();   // đổi công ty ở trên đã thu hồi phiên
+  syncHandlers['hak-form-dirty']({ senderFrame: { url: 'https://example.org/' } }, true);
+  relaunched.length = 0;
+  messageBoxResponse = 0;   // nút 0 ở cả hai hộp thoại: xác nhận đổi công ty; rồi (nếu có) "Ở lại để lưu"
+  assert.deepEqual(await handlers['switch-company'](trusted), { ok: true }, 'nguồn lạ báo form bẩn không làm đổi hành vi');
+  assert.equal(relaunched.length, 1);
+  await start(); refreshTrusted();   // đổi công ty đã thu hồi phiên: mở lại phiên như sau khởi động
+  syncHandlers['hak-form-dirty']({ senderFrame: { url: trusted.senderFrame.url } }, true);
+  relaunched.length = 0;
+  const stayed = await handlers['switch-company'](trusted);
+  assert.equal(stayed.canceled, true, 'form chưa lưu + "Ở lại để lưu": không đổi công ty');
+  assert.equal(stayed.reason, 'UNSAVED_CHANGES');
+  assert.equal(relaunched.length, 0);
+  messageBoxResponse = 0;
+  syncHandlers['hak-form-dirty']({ senderFrame: { url: trusted.senderFrame.url } }, false);
+  assert.deepEqual(await handlers['switch-company'](trusted), { ok: true }, 'form đã sạch: đổi bình thường');
+  assert.equal(relaunched.length, 1);
 
   // Phiên hết hiệu lực khi đổi công ty (V3.3 §08): thao tác nhạy cảm bị từ chối cho tới khi app khởi động lại và xác thực.
   const afterSwitch = await handlers['open-config'](trusted);
