@@ -40,9 +40,9 @@ const company = {
   DNTT: 'https://docs.google.com/spreadsheets/d/e/hak-windows-qa-DNTT/pub?output=csv'
 };
 let counter = 0;
-function pendingRequest() {
+function pendingRequest(...extra) {
   const file = path.join(work, 'request-' + (++counter) + '.json');
-  ok(['prepare-reset-qa', file], 'tạo yêu cầu khôi phục');
+  ok(['prepare-reset-qa', file, ...extra], 'tạo yêu cầu khôi phục');
   return JSON.parse(readFileSync(file, 'utf8')).device;
 }
 function attempt({ setup, reply, password }, expectOk, label) {
@@ -80,6 +80,14 @@ try {
     fails(['login-qa', 'HAK', 'New-password-2'], label + ': mật khẩu mới không được có hiệu lực');
     assert.doesNotMatch(auditText(), /AUTH_RESET_BY_LICENSE/, label + ': không được có dòng nhật ký');
   }
+  // Phản hồi chỉ dùng đúng mục đích và còn trong 15 phút: yêu cầu kích hoạt thường hoặc yêu cầu khôi phục quá cũ bị từ chối dù chữ ký đúng.
+  for (const [label, extra] of [['yêu cầu không có mục đích khôi phục', ['no-purpose']], ['yêu cầu khôi phục quá 15 phút', ['901']], ['yêu cầu khôi phục tạo từ tương lai', ['-600']]]) {
+    const device = pendingRequest(...extra);
+    attempt({ setup: packSetup(issuer, device, company), reply: response(issuer, device), password: 'New-password-2' }, false, label);
+    ok(['login-qa', 'HAK', 'Old-password-1'], label + ': mật khẩu cũ phải còn dùng được');
+    fails(['login-qa', 'HAK', 'New-password-2'], label + ': mật khẩu mới không được có hiệu lực');
+    assert.doesNotMatch(auditText(), /AUTH_RESET_BY_LICENSE/, label + ': không được có dòng nhật ký');
+  }
   {
     const device = pendingRequest();
     attempt({ setup: packSetup(issuer, device, company), reply: response(issuer, device), password: 'short' }, false, 'mật khẩu mới quá ngắn');
@@ -88,7 +96,11 @@ try {
   }
 
   // Trường hợp hợp lệ.
-  const device = pendingRequest();
+  const device = pendingRequest('840'); // 14 phút trước: còn trong hạn 15 phút
+  const requestBody = JSON.parse(Buffer.from(device.slice(5), 'base64url'));
+  assert.equal(requestBody.purpose, 'COMPANY_ADMIN_RESET', 'Yêu cầu khôi phục phải mang mục đích.');
+  assert.match(requestBody.id, /^[A-Za-z0-9_-]{22}$/);
+  assert(requestBody.scope, 'Yêu cầu khôi phục phải ghi tài khoản cần đặt lại.');
   const good = { setup: packSetup(issuer, device, company), reply: response(issuer, device) };
   attempt({ ...good, password: 'New-password-2' }, true, 'đặt lại bằng giấy phép hợp lệ');
   ok(['login-qa', 'hak', 'New-password-2'], 'đăng nhập bằng mật khẩu mới (tên tài khoản giữ nguyên)');

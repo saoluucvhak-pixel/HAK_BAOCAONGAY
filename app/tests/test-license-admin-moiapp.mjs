@@ -29,6 +29,14 @@ const company = {
   MaHS: '4401220090', PhieuCan: sheet('PHIEUCAN'), DNTT: sheet('DNTT')
 };
 
+function purposedRequest(changes = {}, app = undefined) {
+  const base = newRequest(app);
+  const body = JSON.parse(Buffer.from(base.wire.slice(5), 'base64url'));
+  const merged = { ...body, purpose: 'COMPANY_ADMIN_RESET', id: randomBytes(16).toString('base64url'),
+    createdAt: Math.floor(Date.now() / 1000), scope: 'hak', ...changes };
+  for (const key of Object.keys(merged)) if (merged[key] === undefined) delete merged[key];
+  return { ...base, wire: 'HAK4.' + Buffer.from(JSON.stringify(merged)).toString('base64url') };
+}
 async function fillCompany(page, values) {
   await page.getByRole('button', { name: 'Thêm công ty', exact: true }).click();
   for (const [field, value] of Object.entries(values)) await page.locator('#' + field).fill(value);
@@ -101,10 +109,40 @@ try {
   const shipping = newRequest('com.hakgroup.xuathang');
   assert.equal(openCompany(await issue(page, shipping), publicKey, shipping).TenCty, company.TenCty);
 
+  // Yêu cầu khôi phục có mục đích (đặt lại mật khẩu quản trị): hiển thị rõ, bắt nhập lại mật khẩu khóa, một mã chỉ cấp một lần, hạn 15 phút.
+  const reset = purposedRequest();
+  await page.locator('#requestCode').fill(reset.wire);
+  assert.match(await page.locator('#requestSummary').textContent(), /^ĐẶT LẠI MẬT KHẨU QUẢN TRỊ · tài khoản hak/);
+  await page.getByRole('button', { name: 'Tạo mã và file HAK', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('#issueStatus').classList.contains('error'));
+  assert.match(await page.locator('#issueStatus').textContent(), /Nhập mật khẩu mở khóa/, 'Khôi phục phải bắt nhập lại mật khẩu dù khóa đang mở.');
+  assert.equal(await page.locator('#replyCode').inputValue(), '');
+  await page.locator('#unlockIssuerPassword').fill(password);
+  const resetFile = await issue(page, reset);
+  assert.equal(openCompany(resetFile, publicKey, reset).TenCty, company.TenCty);
+  assert.equal(await page.locator('#unlockIssuerPassword').isVisible(), true, 'Sau khi ký khôi phục phải khóa lại.');
+  await page.locator('#unlockIssuerPassword').fill(password);
+  await refused(page, reset, /đã được cấp một lần/);
+  const now = Math.floor(Date.now() / 1000);
+  await refused(page, purposedRequest({ createdAt: now - 901 }), /quá 15 phút/);
+  await refused(page, purposedRequest({ createdAt: now + 600 }), /quá 15 phút/);
+  await refused(page, purposedRequest({ purpose: 'INSTALL_ADMIN_RESET' }), /Mục đích yêu cầu không được hỗ trợ/);
+  await refused(page, purposedRequest({}, 'com.hakgroup.xuathang'), /Mục đích yêu cầu không được hỗ trợ/);
+  await refused(page, purposedRequest({ id: 'x' }), /thiếu mã yêu cầu/);
+  await refused(page, purposedRequest({ scope: '' }), /thiếu mã yêu cầu/);
+  await refused(page, purposedRequest({ purpose: undefined }), /thiếu mục đích/);
+  await page.locator('summary').filter({ hasText: /^Sao lưu danh sách công ty$/ }).click();
+  const [ledgerFile] = await Promise.all([page.waitForEvent('download'), page.locator('#exportLedger').click()]);
+  assert.equal(ledgerFile.suggestedFilename(), 'HAK-SoPhatHanh.json');
+  const ledger = JSON.parse(await readFile(await ledgerFile.path(), 'utf8')).entries;
+  assert.equal(ledger.filter((entry) => entry.purpose === 'COMPANY_ADMIN_RESET').length, 1, 'Chỉ lần cấp thành công được ghi sổ.');
+  assert(ledger.some((entry) => entry.purpose === 'ACTIVATION'));
+  assert(!JSON.stringify(ledger).includes('secret') && !JSON.stringify(ledger).includes(password), 'Sổ không chứa bí mật.');
+
   // Mã yêu cầu không phải của HAK.
   await refused(page, newRequest('com.example.khac'), /không thuộc HAK/);
 
-  console.log('PASS: issuer chính thức (MoiApp) khôi phục khóa HAK, cấp HAK4→HAKA4 + .haksetup v4 mở được đúng máy, từ chối sai máy/bị sửa/thiếu thông tin/app ngoài HAK hoặc ngoài danh mục.');
+  console.log('PASS: issuer chính thức (MoiApp) khôi phục khóa HAK, cấp HAK4→HAKA4 + .haksetup v4 mở được đúng máy, khôi phục có mục đích (nhập lại mật khẩu, một lần, 15 phút), từ chối sai máy/bị sửa/thiếu thông tin/app ngoài HAK hoặc ngoài danh mục.');
 } finally {
   await browser.close();
   await rm(temp, { recursive: true, force: true });

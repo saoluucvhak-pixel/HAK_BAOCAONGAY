@@ -107,6 +107,7 @@
     <details class="profiles">
       <summary>Sao lưu danh sách công ty</summary>
       <button class="secondary" id="exportCompanies" type="button">Tải danh sách</button>
+      <button class="secondary" id="exportLedger" type="button">Tải sổ phát hành</button>
       <label>Nạp danh sách vào HTML mới
         <input id="importCompanies" type="file" accept=".json,application/json">
       </label>
@@ -127,6 +128,10 @@ const setupFormat = 'haksetup-ed25519-v4';
 const reportingProduct = 'com.hakgroup.baocaongay';
 // Danh mục app được phép cấp phép (HAK Group V3.3 mục 07). Thêm app mới = thêm một dòng ở đây rồi phát hành lại công cụ này.
 const approvedProducts = new Set([reportingProduct, 'com.hakgroup.xuathang']);
+// Yêu cầu khôi phục có mục đích: chỉ cho Báo cáo ngày, chỉ mục đích dưới đây, hiệu lực 15 phút, mỗi mã yêu cầu cấp một lần, ký lại cần nhập mật khẩu khóa.
+const recoveryPurpose = 'COMPANY_ADMIN_RESET';
+const purposeLifetimeMs = 15 * 60 * 1000;
+const ledgerKey = 'hak-issue-ledger-v1';
 const vaultFormat = 'hak-ed25519-issuer-v1';
 const encoder = new TextEncoder();
 let issuerKey;
@@ -149,6 +154,18 @@ function parseRequest(wire) {
     throw new Error('Mã ứng dụng không thuộc HAK.');
   if (!approvedProducts.has(request.product))
     throw new Error('Ứng dụng ' + request.product + ' chưa nằm trong danh mục được cấp phép. Không ký.');
+  if (request.purpose !== undefined) {
+    if (request.purpose !== recoveryPurpose || request.product !== reportingProduct)
+      throw new Error('Mục đích yêu cầu không được hỗ trợ. Không ký.');
+    if (typeof request.id !== 'string' || !/^[A-Za-z0-9_-]{22}$/.test(request.id) || !Number.isSafeInteger(request.createdAt) ||
+        typeof request.scope !== 'string' || !request.scope.trim() || request.scope.length > 64)
+      throw new Error('Yêu cầu khôi phục thiếu mã yêu cầu, thời điểm tạo hoặc tài khoản cần đặt lại.');
+    const age = Date.now() - request.createdAt * 1000;
+    if (age > purposeLifetimeMs || age < -120000)
+      throw new Error('Yêu cầu khôi phục đã quá 15 phút (hoặc đồng hồ lệch). Người dùng cần tạo yêu cầu mới.');
+  } else if (request.id !== undefined || request.scope !== undefined || request.createdAt !== undefined) {
+    throw new Error('Yêu cầu có trường khôi phục nhưng thiếu mục đích. Không ký.');
+  }
   fromBase64Url(request.machine, 16);
   fromBase64Url(request.nonce, 16);
   fromBase64Url(request.key, 32);
@@ -280,7 +297,9 @@ $('requestCode').addEventListener('input', () => {
   let needsProfile = true;
   try {
     const request = parseRequest($('requestCode').value.replace(/\s+/g, ''));
-    summary.textContent = 'Ứng dụng ' + request.product + ' · Máy ' + request.machine;
+    summary.textContent = request.purpose === undefined
+      ? 'Ứng dụng ' + request.product + ' · Máy ' + request.machine
+      : 'ĐẶT LẠI MẬT KHẨU QUẢN TRỊ · tài khoản ' + request.scope + ' · Máy ' + request.machine + ' · mã ' + request.id;
     summary.hidden = false;
     needsProfile = true; // mọi app HAK đều nhận thông tin công ty trong .haksetup
   } catch {
@@ -517,6 +536,18 @@ try {
   report($('issueStatus'), 'Chưa đọc được danh sách công ty đã lưu trong trình duyệt.', true);
 }
 
+function readLedger() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
+    return Array.isArray(entries) ? entries : [];
+  } catch { return []; }
+}
+function recordIssue(entry) {
+  const entries = readLedger();
+  entries.push(entry);
+  localStorage.setItem(ledgerKey, JSON.stringify(entries.slice(-1000)));
+}
+$('exportLedger').addEventListener('click', () => download('HAK-SoPhatHanh.json', { format: ledgerKey, entries: readLedger() }));
 $('issueForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const status = $('issueStatus');
@@ -534,11 +565,20 @@ $('issueForm').addEventListener('submit', async (event) => {
       throw new Error('Ngày hết hạn phải ở trong tương lai.');
     const company = companyFromForm();
     validateCompanyProfile(company, request.product === reportingProduct, true, hsProducts.has(request.product));
+    const purposed = request.purpose !== undefined;
+    if (purposed) {
+      if (readLedger().some((entry) => entry.id === request.id)) throw new Error('Mã yêu cầu khôi phục này đã được cấp một lần. Người dùng cần tạo yêu cầu mới.');
+      issuerKey = undefined; // khôi phục luôn bắt nhập lại mật khẩu khóa
+      showVault();
+    }
     const key = await unlockIssuer();
+    if (purposed) { issuerKey = undefined; showVault(); }
     const kit = await createSetup(wire, request, company, issuedAt, expiresAt, key);
     if (encoder.encode(JSON.stringify(kit)).length > 32768)
       throw new Error('File cài đặt vượt quá 32 KB. Hãy rút gọn thông tin trước khi tạo lại.');
     const response = await crypto.subtle.sign('Ed25519', key, encoder.encode('hak-unlock-v4\n' + wire));
+    recordIssue({ at: new Date().toISOString(), product: request.product, purpose: request.purpose ?? 'ACTIVATION',
+      id: request.id ?? request.nonce, scope: request.scope ?? '', company: company.TenCty, mst: company.MST, expiresAt });
     $('replyCode').value = 'HAKA4.' + toBase64Url(response);
     $('replyPanel').hidden = false;
     download('HAK-CaiDat.haksetup', kit);

@@ -217,9 +217,13 @@ internal static class Program
                 Accounts.Verify(args[1], args[2]);
                 return 0;
             }
-            if (policy.qa && args.Length == 2 && args[0] == "prepare-reset-qa")
+            if (policy.qa && (args.Length == 2 || args.Length == 3) && args[0] == "prepare-reset-qa")
             {
-                var session = LicenseProtocol.NewSession();
+                // QA: tham số 3 = "no-purpose" (yêu cầu kích hoạt thường) hoặc số giây lùi createdAt (yêu cầu cũ), để kiểm tra từ chối.
+                bool noPurpose = args.Length == 3 && args[2] == "no-purpose";
+                long backdate = args.Length == 3 && !noPurpose ? long.Parse(args[2]) : 0;
+                var session = noPurpose ? LicenseProtocol.NewSession()
+                    : LicenseProtocol.NewSession(LicenseProtocol.RecoveryPurpose, Accounts.ResolveRecoveryTarget(null), backdate);
                 Directory.CreateDirectory(Path.GetDirectoryName(LicensePath));
                 File.WriteAllBytes(LicensePath + ".pending-reset-qa", Protect(Json.Serialize(session)));
                 File.WriteAllText(args[1], Json.Serialize(new { device = session.wire }), Utf8);
@@ -230,8 +234,9 @@ internal static class Program
                 string pending = LicensePath + ".pending-reset-qa";
                 var session = Json.Deserialize<LicenseProtocol.Session>(Unprotect(ReadLimited(pending)));
                 File.Delete(pending); // a pending request is good for one attempt
-                VerifyRecovery(policy, session, Utf8.GetString(ReadLimited(args[2])), ReadLimited(args[1]));
-                ApplyReset(args[3], session, Accounts.ResolveRecoveryTarget(null));
+                string recoveryTarget = Accounts.ResolveRecoveryTarget(null);
+                VerifyRecovery(policy, session, Utf8.GetString(ReadLimited(args[2])), ReadLimited(args[1]), recoveryTarget);
+                ApplyReset(args[3], session, recoveryTarget);
                 return 0;
             }
             Console.Error.WriteLine("Usage: HAK-License check | enroll | enroll-install | login | account-mode");
@@ -249,10 +254,10 @@ internal static class Program
     }
 
     /// <summary>Xác minh trả lời của HAK cho yêu cầu khôi phục: chữ ký HAK, đúng yêu cầu đang chờ, đúng máy, còn hạn. Không lưu giấy phép.</summary>
-    private static void VerifyRecovery(Policy policy, LicenseProtocol.Session session, string responseText, byte[] setupFile)
+    private static void VerifyRecovery(Policy policy, LicenseProtocol.Session session, string responseText, byte[] setupFile, string target)
     {
         LicenseProtocol.VerifyResponse(Regex.Replace(responseText ?? "", @"\s+", ""), policy.publicKey, session);
-        Verify(setupFile, policy, session);
+        Verify(setupFile, policy, session, LicenseProtocol.RecoveryPurpose, target);
     }
 
     /// <summary>Ghi nhật ký TRƯỚC rồi mới đổi mật khẩu: không có lần đặt lại nào mà không có dòng AUTH_RESET_BY_LICENSE.</summary>
@@ -276,7 +281,7 @@ internal static class Program
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
         // Chỉ khôi phục được MỘT tài khoản quản trị rõ ràng; không đổi mật khẩu/vai trò/chế độ của tài khoản khác.
         string target = Accounts.ResolveRecoveryTarget(typedName);
-        var session = LicenseProtocol.NewSession();
+        var session = LicenseProtocol.NewSession(LicenseProtocol.RecoveryPurpose, target);
         var info = new ActivationDialog.Info
         {
             Application = "Báo cáo ngày HAK", LicenseCode = Product, MachineCode = MachineIdentity.Fingerprint.Value
@@ -287,9 +292,9 @@ internal static class Program
             Subtitle = "Gửi mã yêu cầu cho HAK. Có mã phản hồi và file thì làm tiếp để đặt mật khẩu mới."
         };
         bool approved = ActivationDialog.Run(info, session.wire,
-            () => { session = LicenseProtocol.NewSession(); return session.wire; },
+            () => { session = LicenseProtocol.NewSession(LicenseProtocol.RecoveryPurpose, target); return session.wire; },
             text => LicenseProtocol.VerifyResponse(Regex.Replace(text, @"\s+", ""), policy.publicKey, session),
-            file => Verify(ReadLimited(file), policy, session), options);
+            file => Verify(ReadLimited(file), policy, session, LicenseProtocol.RecoveryPurpose, target), options);
         if (!approved) return false;
         return AccountDialog.Credentials("Đặt mật khẩu mới", "Đặt mật khẩu", (user, password) => ApplyReset(password, session, target),
             true, null, target);
@@ -391,9 +396,9 @@ internal static class Program
         return license;
     }
 
-    private static License Verify(byte[] blob, Policy policy, LicenseProtocol.Session session)
+    private static License Verify(byte[] blob, Policy policy, LicenseProtocol.Session session, string purpose = null, string scope = null)
     {
-        var license = LicenseProtocol.OpenSetup(blob, policy.publicKey, session, MachineIdentity.Fingerprint.Value);
+        var license = LicenseProtocol.OpenSetup(blob, policy.publicKey, session, MachineIdentity.Fingerprint.Value, purpose, scope);
         if (license.company == null) throw new InvalidDataException("File phản hồi thiếu thông tin công ty.");
         ValidateCompany(license.company);
         return license;
