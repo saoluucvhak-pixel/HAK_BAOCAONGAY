@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `6cbca8c` (CI 4 job xanh; bộ cài thử dựng từ `05d41f4`, cần dựng lại từ `6cbca8c`) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `1665f07` (CI 4 job xanh) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
@@ -44,8 +44,8 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-08 | Update/repair thông thường: Giữ ID/license nếu policy cho phép | PARTIAL | CI nâng cấp cài đè giữ userData, cấu hình, số liệu, license (desktop-upgrade-tests). Chưa chạy repair/sửa chữa. |
 | TC-09 | IPC/native gọi thẳng bằng entry/view: Default deny và audit | PASS | authz.js (ma trận §08) + guard cho mọi kênh IPC; test-authz.js, test-template-refresh.js; audit PERMISSION_DENIED. |
 | TC-10 | Disable/xóa/hạ quyền admin cuối: LAST_ADMIN_PROTECTED | PASS | AccountStore v2: Version2Tests (kể cả hai tiến trình đồng thời), CI Windows. |
-| TC-11 | Restore khác MST: Từ chối; DB không đổi | PARTIAL | backup-folder.js manifest + cổng chọn file (test-backup-binding, test-restore-gate Chromium thật). Chưa có ca khác-MST trong Electron thật; việc ghi dữ liệu do giao diện web. |
-| TC-12 | Restore khác product: Từ chối; DB không đổi | PARTIAL | Như TC-11 (PRODUCT_MISMATCH). |
+| TC-11 | Restore khác MST: Từ chối; DB không đổi | PARTIAL | backup-folder.js manifest + cổng chọn file (test-backup-binding, test-restore-gate Chromium thật). Electron thật (CI `1665f07`, `app/tests/e2e-three-companies.mjs`): bản sao lưu có manifest của công ty A bị chặn khi khôi phục vào B (khác MST/databaseId), dữ liệu B không đổi; khôi phục đúng A được chấp nhận. |
+| TC-12 | Restore khác product: Từ chối; DB không đổi | PARTIAL | Như TC-11 (PRODUCT_MISMATCH ở test-backup-binding); chưa có ca khác product trên Electron thật (cần bản sao lưu của app khác). |
 | TC-13 | Crash từng pha migration: Resume/rollback nhất quán | PARTIAL | Journal cho tạo/gỡ/đăng ký lại hồ sơ (test-journal). Migration registry v1→v2 idempotent nhưng không có journal riêng (giữ nguyên file v1). |
 | TC-14 | Crash từng pha renewal: Không mở trạng thái nửa commit | PASS | test-renewal.js: crash ở từng pha, giấy phép thật quyết định tiến/lùi, có đối chứng; CI Windows. |
 | TC-15 | Migration lặp lại: Không trùng hồ sơ/record | PASS | test-registry.js (migration v1 lặp, MST sai/trùng vào recovery), test-journal (replay). |

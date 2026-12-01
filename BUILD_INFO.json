@@ -9,18 +9,20 @@
   "note": "Bản dựng thử 2.7.0: chưa ký, chưa phát hành, chưa gắn tag. Dùng để cài thử và nghiệm thu; không gửi khách hàng.",
   "latestTestBuild": {
     "version": "2.7.0",
-    "commit": "05d41f4efbc86520169b22c0c9dff39d406a603e",
-    "productCodeEquivalentTo": "05d41f4efbc86520169b22c0c9dff39d406a603e",
+    "commit": "1665f07ab863a0df0b9afddc9141eaef178bbd0a",
+    "productCodeEquivalentTo": "1665f07ab863a0df0b9afddc9141eaef178bbd0a",
     "includes": [
       "HAKR1 company_admin chỉ ở bản QA; production dùng khôi phục 2.6.1; issuer mặc định từ chối HAKR1Q",
       "xác thực quản trị cài đặt đã sửa tách tên tài khoản (CheckLogon)",
-      "version 2.7.0"
+      "version 2.7.0",
+      "sổ tác vụ, drain khi đổi công ty, hỏi form chưa lưu",
+      "NSIS warningsAsErrors"
     ],
     "workflow": "Release installer (publish=false)",
-    "runId": 46683579944,
+    "runId": 46695327505,
     "artifact": "BaoCaoNgay-installer",
     "installer": "Báo cáo ngày Setup 2.7.0.exe",
-    "sha256": "d73327fa78b64c469ac37d150e0a0ac4bc164e10d5486238e3f91c2b60407f8f",
+    "sha256": "827c228f548d2f96cf880657bc6639fb3cb985a0765dc91f73bf80bb82dc785c",
     "authenticode": "NotSigned",
     "defender": "completed_no_detection",
     "electronFuses": "passed",

@@ -232,3 +232,10 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - Đã làm: HAKR1 chặn khỏi production (helper `policy.qa`, issuer mặc định từ chối); production dùng lại khôi phục 2.6.1; test RC1 ↔ verifier C# (khóa giả lập) trong job `desktop-upgrade-tests`; đối chiếu 35 PR (`docs/evidence/PR_RECONCILIATION.json`); inventory 271 tệp (`docs/evidence/SOURCE_INVENTORY.json`); ma trận dùng tên chính thức, Install Admin/RC-47/RC-17/18 N/A có bằng chứng, recovery phụ thuộc giao thức BLOCKED; gate G0–G5 và danh sách thiếu trong `HAK_CONFORMANCE_REPORT.md`.
 - Mã sản phẩm `05d41f4`: CI 4 job xanh; bộ cài thử run `46683579944` SHA-256 `d73327fa…`; chưa ký, chưa phát hành.
 - Chưa SẴN SÀNG KIỂM: G2 (E2E Electron A→B→C→A tự động, task drain, thử tay), G3 (production 2.6.1 → candidate BLOCKED, repair, NSIS -WX), G4 (P1 còn mở), G5 (chưa người kiểm độc lập/phê duyệt).
+
+## Đợt 2 sau bàn giao #36 (mã `1665f07`, CI 4 job xanh)
+- E2E 3 công ty trên Electron thật (`app/tests/e2e-three-companies.mjs`, job `desktop-upgrade-tests`): A→B→C→A với userData/sessionData/giấy phép/Local Storage/IndexedDB riêng; sao lưu có manifest của A bị chặn khi khôi phục vào B, khôi phục đúng A được chấp nhận.
+- Sổ tác vụ + drain có thời hạn + hỏi form chưa lưu khi đổi công ty (`task-registry.js`, `main.js`, `preload.js`; test-task-registry, test-preload-guard, test-template-refresh kèm kiểm đột biến).
+- NSIS `warningsAsErrors` tường minh; test-security-config kiểm.
+- Bộ cài thử 2.7.0: run `46695327505`, SHA-256 `827c228f548d2f96cf880657bc6639fb3cb985a0765dc91f73bf80bb82dc785c` (chưa ký, `publish=false`).
+- Còn BLOCKED/NOT_RUN: nâng cấp từ production 2.6.1 (BC-30, RC-59), thử tay CredUI/E2E, repair riêng, tác vụ nền ngoài IPC, nút Lưu tự động, giao thức khôi phục chưa duyệt, G5.
