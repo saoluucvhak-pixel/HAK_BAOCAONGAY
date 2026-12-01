@@ -206,8 +206,10 @@ let backupA = '';
     answers.push('D06 tác vụ đang chạy → drain hết hạn → hỏi → Hủy: không đổi công ty, không ép thoát');
     void longTask;
   } finally {
-    await electron.close();
+    // Tác vụ đang chạy (cửa sổ helper) chặn thoát đúng như thiết kế: kết thúc helper trước để ứng dụng đóng được.
     spawnSync('taskkill', ['/F', '/IM', 'HAK-License-runtime.exe'], { stdio: 'ignore' });
+    await Promise.race([electron.close(), new Promise((resolve) => setTimeout(resolve, 20_000))]);
+    spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' });
   }
   seen.push(...answers);
 }
