@@ -57,6 +57,8 @@ let external = [];
 let quits = 0;
 let newWorkspaceAnswer = null;
 let lastNewWorkspaceInput = null;
+let installAuthAnswer = true;
+const installAuthAsked = [];
 const relaunched = [];
 const handlers = {};
 const switches = {};
@@ -108,6 +110,10 @@ Module._load = function (name) {
         case 'configure-account':
           accountMode = id === 'enable' ? 'account' : 'direct';
           callback(null, { stdout: accountMode });
+          return;
+        case 'install-auth':
+          installAuthAsked.push(id);
+          if (installAuthAnswer) callback(null, { stdout: '' }); else callback(Object.assign(new Error('Canceled'), { code: 1 }));
           return;
         case 'new-workspace':
           try { lastNewWorkspaceInput = JSON.parse(fs.readFileSync(id, 'utf8')); } catch { lastNewWorkspaceInput = null; }
@@ -267,8 +273,23 @@ async function run() {
   const before = commands.length;
   assert.equal((await handlers['open-config'](untrusted)).ok, false);
   assert.equal(commands.length, before);
+  // Chế độ một người sử dụng: cập nhật giấy phép cần xác thực quản trị bản cài bằng Windows TRƯỚC khi mở bước nhập giấy phép.
+  installAuthAsked.length = 0;
+  installAuthAnswer = false;
+  const refused = await handlers['open-config'](trusted);
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /xác thực/);
+  assert.equal(commands.length, before + 1, 'bị từ chối: chỉ có lệnh install-auth, không mở bước nhập giấy phép');
+  assert.equal(commands[before].command, 'install-auth');
+  assert.deepEqual(installAuthAsked, ['license.update']);
+  assert.equal((await handlers['backup-folder-choose'](trusted)).ok, false, 'đổi thư mục sao lưu cũng cần xác thực');
+  assert.equal((await handlers['backup-folder-read'](trusted, 'x')).ok, false, 'đọc bản sao lưu để khôi phục cũng cần xác thực');
+  assert.deepEqual(installAuthAsked, ['license.update', 'config.paths', 'data.restore']);
+  installAuthAnswer = true;
+  const mark = commands.length;
   assert.deepEqual(await handlers['open-config'](trusted), { ok: true, canceled: true });
-  assert.equal(commands[before].command, 'enroll-change');
+  assert.equal(commands[mark].command, 'install-auth');
+  assert.equal(commands[mark + 1].command, 'enroll-change');
 
   pending = { ...profile, PhieuCan: 'http://localhost/private' };
   assert.equal((await handlers['open-config'](trusted)).ok, false);
@@ -315,7 +336,8 @@ run().catch((error) => {
   assert(auditEvents.some((e) => e.action === 'COMPANY_OPENED'));
   assert(auditEvents.some((e) => e.action === 'PERMISSION_DENIED' && e.errorCode === 'UNTRUSTED_SENDER'));
   assert(auditEvents.some((e) => e.action === 'PERMISSION_DENIED' && e.errorCode === 'AUTH_REQUIRED' && e.permission === 'license.update'), 'từ chối sau khi phiên bị thu hồi');
-  assert(auditEvents.some((e) => e.action === 'SENSITIVE_OPERATION_AUTHORIZED' && e.permission === 'license.update'));
+  assert(auditEvents.some((e) => e.action === 'SENSITIVE_OPERATION_AUTHORIZED' && e.permission === 'license.update' && e.result === 'INSTALL_AUTH'));
+  assert(auditEvents.some((e) => e.action === 'PERMISSION_DENIED' && e.errorCode === 'INSTALL_AUTH_FAILED' && e.permission === 'config.paths'), 'xác thực Windows bị hủy được ghi nhận');
   assert.equal(/matkhau|password|PHIEU|docs\.google/i.test(auditText), false, 'audit không chứa secret/URL');
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.rmSync(tmp + '-Du-lieu-moi', { recursive: true, force: true });

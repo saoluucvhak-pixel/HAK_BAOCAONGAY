@@ -76,6 +76,14 @@ jobs:
           dotnet build desktop-app/tests/account-store/AccountStoreTests.csproj -c Release -o $testDir
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & (Join-Path $testDir 'AccountStoreTests.exe')
+      - name: Compile the license helper and check install-auth rejects unknown purposes
+        shell: pwsh
+        run: |
+          node desktop-app/scripts/build-license.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $helper = 'desktop-app/build/license-bin/HAK-License.exe'
+          & $helper install-auth 'khong.hop.le' 2>$null
+          if ($LASTEXITCODE -eq 0) { throw 'install-auth must reject purposes outside the allowlist' }
       - name: Smoke test installer audit on a signed Windows system executable
         shell: pwsh
         run: |

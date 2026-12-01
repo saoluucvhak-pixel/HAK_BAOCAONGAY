@@ -23,9 +23,10 @@ const MATRIX = {
 
 const fail = (code, safeMessage, operationId, retryable = false) => ({ ok: false, code, safeMessage, operationId, retryable });
 
-function createAuthz({ audit = null, now = () => Date.now(), stepUpTtlMs = 120000, installAuth = null, transitionalInstallAuth = false } = {}) {
+function createAuthz({ audit = null, installAudit = null, now = () => Date.now(), stepUpTtlMs = 120000, installAuth = null, transitionalInstallAuth = false } = {}) {
   let session = null;
-  const grants = new Map(); // permission -> hết hạn
+  const grants = new Map(); // permission -> hết hạn (step-up)
+  const installGrants = new Map(); // permission -> hết hạn (xác thực quản trị bản cài)
 
   const record = (event) => { if (audit) audit.append(event); };
   const tryRecord = (event) => { try { record(event); } catch { /* từ chối vẫn có hiệu lực dù không ghi được audit */ } };
@@ -41,10 +42,11 @@ function createAuthz({ audit = null, now = () => Date.now(), stepUpTtlMs = 12000
     if (session) { session.state = 'revoked'; session.revokedReason = reason; }
     session = null;
     grants.clear();
+    installGrants.clear();
   }
 
   /** Ngừng nhận việc mới (DRAINING_TASKS): mọi quyền ghi/nhạy cảm bị từ chối, vẫn cho đóng an toàn. */
-  function drain() { if (session) session.state = 'draining'; grants.clear(); }
+  function drain() { if (session) session.state = 'draining'; grants.clear(); installGrants.clear(); }
 
   const current = () => (session ? { sessionId: session.sessionId, role: session.role, mode: session.mode, state: session.state, companyId: session.companyId } : null);
 
@@ -85,10 +87,15 @@ function createAuthz({ audit = null, now = () => Date.now(), stepUpTtlMs = 12000
       }
       via = 'STEP_UP';
     } else if (need === 'INSTALL_AUTH') {
-      let ok = false;
       if (typeof installAuth === 'function') {
-        try { ok = (await installAuth()) === true; } catch { ok = false; }
-        if (!ok) return deny('AUTH_REQUIRED', 'Cần xác thực quản trị bản cài.', 'INSTALL_AUTH_FAILED');
+        const until = installGrants.get(permission);
+        if (!(until && until > now())) {
+          let ok = false;
+          try { ok = (await installAuth({ permission })) === true; } catch { ok = false; }
+          if (!session || session.sessionId !== sessionId || session.state !== 'active') return deny('AUTH_REQUIRED', 'Phiên đã kết thúc.');
+          if (!ok) return deny('AUTH_REQUIRED', 'Cần xác thực quản trị bản cài.', 'INSTALL_AUTH_FAILED');
+          installGrants.set(permission, now() + stepUpTtlMs);
+        }
         via = 'INSTALL_AUTH';
       } else if (transitionalInstallAuth) {
         // Chưa có cơ chế Install Admin (BLOCKED, xem HAK_PROGRESS): giữ hành vi hiện hành nhưng KHÔNG im lặng, luôn audit.
@@ -103,7 +110,25 @@ function createAuthz({ audit = null, now = () => Date.now(), stepUpTtlMs = 12000
     return { ok: true, operationId, via };
   }
 
-  return { openSession, revoke, drain, current, can, authorize, matrix: MATRIX };
+  /**
+   * Thao tác cấp bản cài khi CHƯA có phiên hồ sơ (ví dụ thêm công ty từ màn chọn). Chỉ chấp nhận quyền có yêu cầu INSTALL_AUTH,
+   * luôn xác thực lại (không dùng grant), audit ở cấp bản cài.
+   */
+  async function authorizeInstall(permission) {
+    const operationId = crypto.randomUUID();
+    const sink = installAudit || audit;
+    const note = (event) => { try { if (sink) sink.append({ permission, operationId, ...event }); } catch { /* từ chối vẫn có hiệu lực */ } };
+    const rule = MATRIX[permission];
+    if (!rule || !Object.values(rule).includes('INSTALL_AUTH')) { note({ action: 'PERMISSION_DENIED', result: 'DENIED', errorCode: 'PERMISSION_DENIED' }); return fail('PERMISSION_DENIED', 'Thao tác này không thuộc quản trị bản cài.', operationId); }
+    let ok = false;
+    try { ok = typeof installAuth === 'function' ? (await installAuth({ permission })) === true : false; } catch { ok = false; }
+    if (!ok) { note({ action: 'PERMISSION_DENIED', result: 'DENIED', errorCode: typeof installAuth === 'function' ? 'INSTALL_AUTH_FAILED' : 'INSTALL_AUTH_UNAVAILABLE' }); return fail('AUTH_REQUIRED', 'Cần xác thực quản trị bản cài.', operationId); }
+    try { if (sink) sink.append({ permission, operationId, action: 'SENSITIVE_OPERATION_AUTHORIZED', result: 'INSTALL_AUTH' }); }
+    catch { return fail('OPERATION_FAILED', 'Không ghi được nhật ký audit nên thao tác không được thực hiện.', operationId, true); }
+    return { ok: true, operationId, via: 'INSTALL_AUTH' };
+  }
+
+  return { openSession, revoke, drain, current, can, authorize, authorizeInstall, matrix: MATRIX };
 }
 
 module.exports = { createAuthz, MATRIX, ROLES };

@@ -84,30 +84,63 @@ const run = async () => {
     assert.equal(authz.can(id, 'data.write'), false);
   }
 
-  // ---- INSTALL_AUTH: không có cơ chế → từ chối; transitional cho phép nhưng luôn audit; có cơ chế → theo kết quả ----
+  // ---- INSTALL_AUTH (xác thực Windows): không có cơ chế → từ chối; hủy/lỗi → từ chối; đúng → cho phép, hiệu lực ngắn theo quyền ----
   {
     const strictAudit = newAudit();
     const strict = createAuthz({ audit: strictAudit });
     const id = strict.openSession({ mode: 'direct', role: 'single' });
-    assert.equal((await strict.authorize(id, 'company.add')).code, 'AUTH_REQUIRED');
+    assert.equal((await strict.authorize(id, 'company.add')).code, 'AUTH_REQUIRED', 'không cơ chế = từ chối, không im lặng cho phép');
     assert.equal(strictAudit.read().events.at(-1).errorCode, 'INSTALL_AUTH_UNAVAILABLE');
+    assert.equal((await strict.authorize(id, 'backup.run')).ok, true, 'quyền thường không cần');
 
-    const auditT = newAudit();
-    const transitional = createAuthz({ audit: auditT, transitionalInstallAuth: true });
-    const t = transitional.openSession({ mode: 'direct', role: 'single' });
-    const out = await transitional.authorize(t, 'backup.run');
-    assert.equal(out.ok, true);
-    const allowed = await transitional.authorize(t, 'config.paths');
-    assert.equal(allowed.ok, true);
-    assert.equal(allowed.via, 'TRANSITIONAL_NO_INSTALL_AUTH');
-    assert.equal(auditT.read().events.at(-1).result, 'TRANSITIONAL_NO_INSTALL_AUTH', 'không im lặng');
-
-    let ok = false;
-    const real = createAuthz({ audit: newAudit(), installAuth: async () => ok });
+    let clock = 5000000, answer = false;
+    const asked = [];
+    const audit = newAudit();
+    const real = createAuthz({ audit, now: () => clock, stepUpTtlMs: 60000, installAuth: async ({ permission }) => { asked.push(permission); if (answer === 'throw') throw new Error('x'); return answer; } });
     const r = real.openSession({ mode: 'direct', role: 'single' });
-    assert.equal((await real.authorize(r, 'company.remove')).code, 'AUTH_REQUIRED');
+    assert.equal((await real.authorize(r, 'config.paths')).code, 'AUTH_REQUIRED', 'hủy/sai');
+    answer = 'throw';
+    assert.equal((await real.authorize(r, 'config.paths')).code, 'AUTH_REQUIRED', 'lỗi xác thực = từ chối');
+    answer = true;
+    assert.equal((await real.authorize(r, 'config.paths')).via, 'INSTALL_AUTH');
+    assert.equal((await real.authorize(r, 'config.paths')).ok, true);
+    assert.deepEqual(asked, ['config.paths', 'config.paths', 'config.paths'], 'trong hạn không hỏi lại');
+    assert.equal((await real.authorize(r, 'data.restore')).ok, true);
+    assert.equal(asked.at(-1), 'data.restore', 'xác thực giới hạn theo quyền');
+    clock += 61000;
+    assert.equal((await real.authorize(r, 'config.paths')).ok, true);
+    assert.equal(asked.length, 5, 'hết hạn thì hỏi lại');
+    // Phiên mới không thừa hưởng; view/entry không thể dùng dù xác thực đúng.
+    const r2 = real.openSession({ mode: 'direct', role: 'single' });
+    assert.equal((await real.authorize(r2, 'config.paths')).ok, true);
+    assert.equal(asked.length, 6);
+    const v = real.openSession({ mode: 'account', role: 'view' });
+    assert.equal((await real.authorize(v, 'company.add')).code, 'PERMISSION_DENIED');
+    assert.equal(asked.length, 6, 'không hỏi xác thực khi vai trò đã bị từ chối');
+    assert.equal(audit.read().events.some((e) => e.errorCode === 'INSTALL_AUTH_FAILED'), true);
+
+    // Admin hồ sơ vẫn cần xác thực bản cài để thêm/gỡ công ty (quyền của hai phạm vi không thay thế nhau).
+    const adm = real.openSession({ mode: 'account', role: 'admin' });
+    const before = asked.length;
+    assert.equal((await real.authorize(adm, 'company.remove')).via, 'INSTALL_AUTH');
+    assert.equal(asked.length, before + 1);
+  }
+
+  // ---- authorizeInstall: thao tác cấp bản cài khi chưa có phiên hồ sơ ----
+  {
+    const installAudit = newAudit();
+    let ok = true;
+    const authz = createAuthz({ audit: newAudit(), installAudit, installAuth: async () => ok });
+    assert.equal((await authz.authorizeInstall('company.add')).ok, true);
+    ok = false;
+    assert.equal((await authz.authorizeInstall('company.add')).code, 'AUTH_REQUIRED');
     ok = true;
-    assert.equal((await real.authorize(r, 'company.remove')).via, 'INSTALL_AUTH');
+    assert.equal((await authz.authorizeInstall('data.write')).code, 'PERMISSION_DENIED', 'chỉ quyền cấp bản cài');
+    assert.equal((await authz.authorizeInstall('quyen.la')).code, 'PERMISSION_DENIED');
+    const actions = installAudit.read().events.map((e) => e.action + ':' + (e.errorCode || e.result));
+    assert.deepEqual(actions, ['SENSITIVE_OPERATION_AUTHORIZED:INSTALL_AUTH', 'PERMISSION_DENIED:INSTALL_AUTH_FAILED', 'PERMISSION_DENIED:PERMISSION_DENIED', 'PERMISSION_DENIED:PERMISSION_DENIED']);
+    const none = createAuthz({ installAudit: newAudit() });
+    assert.equal((await none.authorizeInstall('company.add')).code, 'AUTH_REQUIRED', 'không cơ chế = từ chối');
   }
 
   // ---- Audit bắt buộc: không ghi được thì tác vụ nhạy cảm không chạy; từ chối vẫn từ chối ----

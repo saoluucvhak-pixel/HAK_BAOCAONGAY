@@ -44,6 +44,9 @@ internal static class Program
                 return AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập", Accounts.Verify,
                     false, null, null, () => RecoverPassword(policy)) ? 0 : 1;
             }
+            // Xác thực quản trị bản cài bằng tài khoản Windows (0 = đã xác thực, 1 = hủy/sai). Chỉ nhận mục đích trong danh sách cho phép.
+            if (args.Length == 2 && args[0] == "install-auth")
+                return InstallAuth.Verify(args[1]) ? 0 : 1;
             if (args.Length == 2 && args[0] == "choose-workspace")
             {
                 var input = Json.Deserialize<WorkspaceDialogs.ChooseInput>(Utf8.GetString(ReadLimited(args[1], MaxFileBytes * 8)));

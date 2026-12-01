@@ -63,7 +63,7 @@
       "activation": "CÓ",
       "renewal": "CHƯA XÁC MINH",
       "recoveryCompany": "CHƯA ĐẠT: reset dùng lại HAKA4 kích hoạt, không có purpose",
-      "recoveryInstall": "KHÔNG CÓ"
+      "recoveryInstall": "KHÔNG CÓ (BLOCKED, cần protocol có purpose)"
     },
     "lockedFields": [
       "TenCty",
@@ -79,7 +79,7 @@
     "goldenFixtures": []
   },
   "auth": {
-    "installAdmin": "CHƯA CÓ (BLOCKED: cần quyết định cơ chế); transitional + audit",
+    "installAdmin": "Xác thực tài khoản Windows hiện tại (licensing/InstallAuth.cs, lệnh install-auth); CHƯA biên dịch trên Windows CI",
     "roles": [
       "admin",
       "entry",
@@ -88,7 +88,7 @@
     ],
     "kdf": "chưa xác minh (AccountStore.cs)",
     "lockout": "KHÔNG CÓ (ngoài phạm vi theo spec 2026-11-29)",
-    "stepUp": "authz.js: step-up 120s theo quyền, dùng lệnh login của helper C#",
+    "stepUp": "authz.js: step-up admin 120s (lệnh login); INSTALL_AUTH 120s theo quyền (lệnh install-auth)",
     "endpointPermissions": [
       {
         "channel": "open-config",
@@ -205,12 +205,15 @@
     "blockers": [
       "BLOCKED: recovery có purpose (Install Admin / Admin công ty) cần capability trong issuer+verifier; HAK-CapPhep-MoiApp_2.html hiện chỉ có HAK4->HAKA4+.haksetup, không có purpose recovery",
       "Chưa có quyền commit/push/PR/merge được giao rõ",
-      "Install Admin và AccountStore đa người dùng/lockout/scrypt cần quyết định cơ chế + build C# trên Windows"
+      "AccountStore đa người dùng/lockout/scrypt cần viết lại C# và chạy trên Windows CI",
+      "C# (InstallAuth.cs, Program.cs) chưa biên dịch; cần PR để CI Windows chạy"
     ],
     "decisions": [
-      "P0 ưu tiên: Registry v2 (chủ dự án)"
+      "P0 ưu tiên: Registry v2 (chủ dự án)",
+      "Install Admin = xác thực Windows (chủ dự án)"
     ],
-    "nextAction": "Chủ dự án chọn cơ chế Install Admin; sau đó viết lại AccountStore (C#) và chạy CI Windows"
+    "nextAction": "Mở PR draft để chạy CI Windows; sau đó AccountStore đa người dùng (entry/view, scrypt, lockout, last admin)"
   },
-  "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted."
+  "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
+  "decisions": []
 }

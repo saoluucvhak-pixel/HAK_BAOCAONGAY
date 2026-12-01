@@ -168,9 +168,13 @@ function createWindow() {
 const { createAuthz } = require('./authz');
 const { createAudit } = require('./audit');
 const audit = createAudit({ dir: path.join(app.getPath('userData'), 'audit'), productId: 'com.hakgroup.baocaongay' });
-// transitionalInstallAuth: CHƯA có cơ chế xác thực quản trị bản cài (Install Admin) → giữ hành vi hiện hành cho chế độ một người
-// sử dụng nhưng luôn ghi audit. Đây là khoảng trống đã biết (HAK_PROGRESS), không phải chấp nhận cuối cùng.
-const authz = createAuthz({ audit, transitionalInstallAuth: true });
+// Quản trị bản cài (Install Admin): xác thực bằng tài khoản Windows đang chạy app (lệnh install-auth của trợ giúp C#, V3.3 §08).
+// Không có cơ chế dự phòng/mật khẩu mặc định: hủy hoặc sai → từ chối.
+const installAudit = createAudit({ dir: path.join(workspaceRoot, 'system', 'audit'), productId: 'com.hakgroup.baocaongay' });
+const installAuthWithWindows = async ({ permission }) => {
+  try { await runLicense('install-auth', [permission]); return true; } catch { return false; }
+};
+const authz = createAuthz({ audit, installAudit, installAuth: installAuthWithWindows });
 let authSessionId = null;
 
 function startAuthSession(mode) {
@@ -377,7 +381,7 @@ function runLicense(command, args = [], workspace = activeWorkspace) {
   const helper = verifiedHelper();
   // Node's windowsHide also starts the child's first window hidden (SW_HIDE), so the
   // interactive WinForms dialogs must not use it or they wait invisibly for input.
-  const interactive = /^(enroll|login$|configure-account$|choose-workspace$|new-workspace$)/.test(command);
+  const interactive = /^(enroll|login$|install-auth$|configure-account$|choose-workspace$|new-workspace$)/.test(command);
   return execLicense(helper, [command, ...args], { windowsHide: !interactive, timeout: interactive ? 0 : 45000, env: workspaceEnv(workspace) });
 }
 
@@ -627,7 +631,12 @@ async function authorizeInstalledApp() {
 
 async function startApp() {
   if (app.isPackaged && !process.argv.includes('--hak-check-license')) runPendingSplit(); // tự bắt mọi lỗi
-  if (startWithNewWorkspace) { await addCompanyFromPicker(); app.quit(); return; }
+  if (startWithNewWorkspace) {
+    // Thêm công ty là thao tác cấp bản cài: xác thực Windows trước khi hiện màn tạo (chưa có phiên hồ sơ).
+    const allowed = await authz.authorizeInstall('company.add');
+    if (!allowed.ok) { relaunchInto(''); return; }
+    await addCompanyFromPicker(); app.quit(); return;
+  }
   const authorized = app.isPackaged ? await authorizeInstalledApp() : true;
   if (!authorized) {
     app.quit();
