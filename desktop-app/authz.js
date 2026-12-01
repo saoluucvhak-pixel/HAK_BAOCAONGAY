@@ -46,7 +46,9 @@ function createAuthz({ audit = null, installAudit = null, now = () => Date.now()
   }
 
   /** Ngừng nhận việc mới (DRAINING_TASKS): mọi quyền ghi/nhạy cảm bị từ chối, vẫn cho đóng an toàn. */
-  function drain() { if (session) session.state = 'draining'; grants.clear(); installGrants.clear(); }
+  function drain() { if (session && session.state === 'active') session.state = 'draining'; grants.clear(); installGrants.clear(); }
+  /** Hủy đổi công ty/đóng ứng dụng: phiên đang drain trở lại hoạt động (không đổi phiên đã bị thu hồi hay hạn chế). */
+  function resume() { if (session && session.state === 'draining') session.state = 'active'; }
 
   /**
    * Giấy phép hết hạn hoặc đồng hồ bất thường giữa phiên (V3.3 §06/§07.1): chỉ còn các quyền trong danh sách (gia hạn giấy phép, chọn công ty khác);
@@ -144,7 +146,7 @@ function createAuthz({ audit = null, installAudit = null, now = () => Date.now()
     return { ok: true, operationId, via: 'INSTALL_AUTH' };
   }
 
-  return { openSession, revoke, drain, restrict, current, can, authorize, authorizeInstall, matrix: MATRIX };
+  return { openSession, revoke, drain, resume, restrict, current, can, authorize, authorizeInstall, matrix: MATRIX };
 }
 
 module.exports = { createAuthz, MATRIX, ROLES };

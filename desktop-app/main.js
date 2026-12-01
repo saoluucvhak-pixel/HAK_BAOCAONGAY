@@ -272,39 +272,68 @@ ipcMain.on('hak-session-role', (event) => {
 
 guarded('open-config', 'license.update', () => importCompanyFile());
 
-/** Đổi công ty an toàn: chờ tác vụ nền xong, hỏi nếu còn form chưa lưu, rồi mới mở lại ở màn chọn công ty. */
-async function requestCompanySwitch() {
-  const parent = mainWindow || undefined;
-  const confirmSwitch = await dialog.showMessageBox(parent, {
-    type: 'question', title: 'Đổi công ty', message: 'Đóng công ty hiện tại và chọn công ty khác?',
-    detail: 'Ứng dụng sẽ mở lại ở màn hình chọn công ty. Dữ liệu của công ty hiện tại được giữ nguyên.',
-    buttons: ['Chọn công ty khác', 'Ở lại'], defaultId: 1, cancelId: 1, noLink: true,
-  });
-  if (confirmSwitch.response !== 0) return { ok: true, canceled: true };
-  const verdict = await decideSwitch({
-    tasks, isDirty: () => rendererFormDirty, timeoutMs: 15000,
-    ask: async ({ kind, active }) => {
-      if (kind === 'tasks') {
-        const answer = await dialog.showMessageBox(parent, {
-          type: 'warning', title: 'Còn tác vụ đang chạy', message: 'Chưa thể đổi công ty vì còn tác vụ đang chạy.',
-          detail: 'Đang chạy: ' + active.join(', ') + '.\nỨng dụng không ép dừng tác vụ. Chờ thêm hoặc hủy đổi công ty.',
-          buttons: ['Chờ thêm', 'Hủy đổi công ty'], defaultId: 0, cancelId: 1, noLink: true,
-        });
-        return answer.response === 0 ? 'wait' : 'cancel';
-      }
+// Thời gian chờ mỗi lần drain; có thể rút ngắn bằng biến môi trường (chỉ để kiểm thử), không kéo dài quá 60 giây.
+const DRAIN_TIMEOUT_MS = Math.min(60000, Math.max(1, Number(process.env.HAK_DRAIN_TIMEOUT_MS) || 15000));
+let switching = false; // chỉ một yêu cầu đổi công ty/đóng ứng dụng tại một thời điểm (D08)
+let allowQuit = false;
+/** Hộp thoại hỏi khi drain hết hạn hoặc còn form chưa lưu. */
+function askSwitchQuestion(parent, subject) {
+  return async ({ kind, active }) => {
+    if (kind === 'tasks') {
       const answer = await dialog.showMessageBox(parent, {
-        type: 'warning', title: 'Có thay đổi chưa lưu', message: 'Biểu mẫu đang nhập chưa được lưu.',
-        detail: 'Ở lại để lưu hoặc bỏ thay đổi chưa lưu rồi đổi công ty.',
-        buttons: ['Ở lại để lưu', 'Bỏ thay đổi và đổi công ty'], defaultId: 0, cancelId: 0, noLink: true,
+        type: 'warning', title: 'Còn tác vụ đang chạy', message: 'Chưa thể ' + subject + ' vì còn tác vụ đang chạy.',
+        detail: 'Đang chạy: ' + active.join(', ') + '.\nỨng dụng không ép dừng tác vụ. Chờ thêm hoặc hủy.',
+        buttons: ['Chờ thêm', 'Hủy'], defaultId: 0, cancelId: 1, noLink: true,
       });
-      return answer.response === 1 ? 'discard' : 'stay';
-    },
-  });
-  if (!verdict.proceed) return { ok: true, canceled: true, reason: verdict.reason };
-  try { audit.append({ action: 'COMPANY_SWITCH_REQUESTED', result: 'OK', discardedUnsaved: !!verdict.discarded, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
-  relaunchInto('');
-  return { ok: true };
+      return answer.response === 0 ? 'wait' : 'cancel';
+    }
+    const answer = await dialog.showMessageBox(parent, {
+      type: 'warning', title: 'Có thay đổi chưa lưu', message: 'Biểu mẫu đang nhập chưa được lưu.',
+      detail: 'Ở lại để lưu hoặc bỏ thay đổi chưa lưu rồi ' + subject + '.',
+      buttons: ['Ở lại để lưu', 'Bỏ thay đổi và ' + subject], defaultId: 0, cancelId: 0, noLink: true,
+    });
+    return answer.response === 1 ? 'discard' : 'stay';
+  };
 }
+/** Chạy `proceed` sau khi drain: phiên chuyển DRAINING (không nhận thao tác mới), hủy thì phiên trở lại hoạt động. */
+async function drainThen(parent, subject, proceed) {
+  authz.drain();
+  let verdict;
+  try { verdict = await decideSwitch({ tasks, isDirty: () => rendererFormDirty, timeoutMs: DRAIN_TIMEOUT_MS, ask: askSwitchQuestion(parent, subject) }); }
+  catch (error) { authz.resume(); throw error; }
+  if (!verdict.proceed) { authz.resume(); return { ok: true, canceled: true, reason: verdict.reason }; }
+  return proceed(verdict);
+}
+/** Đổi công ty an toàn: xác nhận, chặn việc mới, chờ tác vụ xong, hỏi nếu còn form chưa lưu, rồi mở lại ở màn chọn công ty. */
+async function requestCompanySwitch() {
+  if (switching) return { ok: true, canceled: true, reason: 'SWITCH_IN_PROGRESS' };
+  switching = true;
+  try {
+    const parent = mainWindow || undefined;
+    const confirmSwitch = await dialog.showMessageBox(parent, {
+      type: 'question', title: 'Đổi công ty', message: 'Đóng công ty hiện tại và chọn công ty khác?',
+      detail: 'Ứng dụng sẽ mở lại ở màn hình chọn công ty. Dữ liệu của công ty hiện tại được giữ nguyên.',
+      buttons: ['Chọn công ty khác', 'Ở lại'], defaultId: 1, cancelId: 1, noLink: true,
+    });
+    if (confirmSwitch.response !== 0) return { ok: true, canceled: true };
+    return await drainThen(parent, 'đổi công ty', (verdict) => {
+      try { audit.append({ action: 'COMPANY_SWITCH_REQUESTED', result: 'OK', discardedUnsaved: !!verdict.discarded, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
+      relaunchInto('');
+      return { ok: true };
+    });
+  } finally { switching = false; }
+}
+// Thoát ứng dụng (đóng cửa sổ, menu Thoát, cập nhật): cũng chờ tác vụ đang chạy; hết hạn thì hỏi, không ép dừng.
+app.on('before-quit', (event) => {
+  if (allowQuit || !app.isPackaged || (!tasks.count() && !rendererFormDirty)) return;
+  event.preventDefault();
+  if (switching) return;
+  switching = true;
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  drainThen(parent, 'thoát', () => { allowQuit = true; app.quit(); return { ok: true }; })
+    .then((result) => { if (result && result.canceled && BrowserWindow.getAllWindows().length === 0) createWindow(); }) // hủy thoát: không để ứng dụng chạy ngầm không cửa sổ
+    .catch(() => {}).finally(() => { switching = false; });
+});
 guarded('switch-company', 'company.switch', () => requestCompanySwitch());
 
 const { createForestryExport } = require('./forestry-export');
@@ -693,6 +722,7 @@ function relaunchInto(id) {
   closeAuthSession('RELAUNCH'); // phiên hết hiệu lực khi đổi công ty/khởi động lại (V3.3 §08)
   const keep = process.argv.slice(1).filter((arg) => !arg.startsWith(WORKSPACE_ARG) && arg !== NEW_WORKSPACE_ARG);
   app.relaunch({ args: id ? keep.concat(WORKSPACE_ARG + id) : keep });
+  allowQuit = true;
   app.quit();
 }
 

@@ -7,6 +7,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hak-managed-report-'));
+process.env.HAK_DRAIN_TIMEOUT_MS = '50'; // drain hết hạn nhanh để kiểm thử
 process.env.LOCALAPPDATA = tmp; // sổ danh mục công ty và giấy phép thử nằm trong thư mục tạm, không đụng máy thật
 fs.mkdirSync(path.join(tmp, 'HAK', 'BaoCaoNgay'), { recursive: true });
 const appDir = path.join(tmp, 'appdir');
@@ -66,6 +67,8 @@ let enrollDelayMs = 0; // làm chậm lệnh enroll-change để hai lần gia h
 let licenseDaysLeft = 400; // số ngày còn lại mà lệnh expiry giả lập trả về
 let checkFailure = null; // lỗi giả lập của lệnh check (kiểm tra định kỳ trong phiên)
 let messageBoxResponse = 0;
+let messageBoxHook = null;
+const appHandlers = {};
 let accountIdentity = { userId: 'a'.repeat(32), username: 'HAK', role: 'admin' };
 let loginOutput = null; // ghi đè stdout của lệnh login (dùng thử danh tính hỏng)
 let stepUpAnswer = true;
@@ -84,10 +87,11 @@ const electron = {
   app: {
     isPackaged: true, requestSingleInstanceLock: () => true, getPath: () => tmp,
     whenReady: () => ({ then: (callback) => { ready = callback; } }),
-    on() {}, quit() { quits++; }, exit(code) { exits.push(code); }, setPath(name, value) { setPaths[name] = value; }, relaunch(options) { relaunched.push(options); },
+    on(name, fn) { appHandlers[name] = fn; }, quit() { quits++; }, exit(code) { exits.push(code); }, setPath(name, value) { setPaths[name] = value; }, relaunch(options) { relaunched.push(options); },
     commandLine: { appendSwitch: (key, value) => { switches[key] = value; } }
   },
   BrowserWindow: Object.assign(function () {
+    this.isDestroyed = () => false;
     this.loadFile = (file) => { loaded.push(file); return Promise.resolve(); };
     this.webContents = {
       setWindowOpenHandler(fn) { openWindow = fn; },
@@ -102,7 +106,7 @@ const electron = {
   Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({}) },
   dialog: {
     showErrorBox: (_title, message) => { showError = message; },
-    showMessageBox: async (...args) => { notices.push(args[args.length - 1]); return { response: messageBoxResponse }; },
+    showMessageBox: async (...args) => { notices.push(args[args.length - 1]); if (messageBoxHook) return messageBoxHook(args[args.length - 1]); return { response: messageBoxResponse }; },
   },
   shell: { openExternal(url) { external.push(url); return Promise.resolve(); } },
   ipcMain: { handle: (name, fn) => { handlers[name] = fn; }, on: (name, fn) => { syncHandlers[name] = fn; } }
@@ -525,6 +529,75 @@ async function run() {
   syncHandlers['hak-form-dirty']({ senderFrame: { url: trusted.senderFrame.url } }, false);
   assert.deepEqual(await handlers['switch-company'](trusted), { ok: true }, 'form đã sạch: đổi bình thường');
   assert.equal(relaunched.length, 1);
+
+  // ---- Task drain theo HAK_TASK_DRAIN_STANDARD (D03/D05/D06/D08/D11) ----
+  const bothDialogs = [];
+  await start(); refreshTrusted();
+  enrollDelayMs = 400;                                      // open-config = tác vụ đang chạy khoảng 400 ms
+  const running = handlers['open-config'](trusted);
+  await new Promise((resolve) => setImmediate(resolve));
+  // D06 + D08: drain hết hạn → hỏi; trong lúc drain không nhận thao tác mới; yêu cầu đổi công ty thứ hai bị từ chối; chọn Hủy → không đổi.
+  let secondSwitch = null, deniedDuring = null;
+  relaunched.length = 0;
+  messageBoxHook = async (options) => {
+    bothDialogs.push(options.title);
+    if (options.title === 'Đổi công ty') return { response: 0 };
+    secondSwitch = await handlers['switch-company'](trusted);
+    deniedDuring = await handlers['forestry-export-save'](trusted, { payload: 'x' });
+    return { response: 1 };                                 // Hủy
+  };
+  const hung = await handlers['switch-company'](trusted);
+  assert.equal(hung.canceled, true); assert.equal(hung.reason, 'TASKS_RUNNING');
+  assert.equal(relaunched.length, 0, 'tác vụ còn chạy + Hủy: không đổi công ty, không ép thoát');
+  assert.equal(deniedDuring.ok, false);
+  assert.match(String(deniedDuring.error), /đóng tác vụ|SESSION_DRAINING|không nhận thao tác mới/, 'đang drain: không nhận thao tác mới');
+  assert.equal(secondSwitch && secondSwitch.ok, false, 'đổi công ty thứ hai trong lúc drain bị từ chối');
+  assert(bothDialogs.includes('Còn tác vụ đang chạy'));
+  await running;
+  const afterCancel = await handlers['forestry-export-save'](trusted, { payload: 'x' });
+  assert.doesNotMatch(String(afterCancel.error), /đóng tác vụ|không nhận thao tác mới/, 'Hủy: phiên trở lại hoạt động');
+  // D03/D05: chọn "Chờ thêm" → tác vụ xong → mới đổi công ty.
+  enrollDelayMs = 400;
+  const running2 = handlers['open-config'](trusted);
+  await new Promise((resolve) => setImmediate(resolve));
+  let waits = 0;
+  messageBoxHook = async (options) => {
+    if (options.title === 'Đổi công ty') return { response: 0 };
+    waits++; return { response: 0 };                        // Chờ thêm
+  };
+  relaunched.length = 0;
+  assert.deepEqual(await handlers['switch-company'](trusted), { ok: true });
+  assert(waits >= 1, 'đã hỏi chờ thêm ít nhất một lần');
+  assert.equal(relaunched.length, 1, 'tác vụ xong rồi mới đổi công ty');
+  await running2;
+  // D08: hai yêu cầu đổi công ty đồng thời — chỉ một được xử lý.
+  await start(); refreshTrusted();
+  enrollDelayMs = 0;
+  let releaseConfirm; const confirmGate = new Promise((resolve) => { releaseConfirm = resolve; });
+  messageBoxHook = async () => { await confirmGate; return { response: 1 }; };
+  const first = handlers['switch-company'](trusted);
+  await new Promise((resolve) => setImmediate(resolve));
+  const parallelSwitch = await handlers['switch-company'](trusted);
+  assert.equal(parallelSwitch.reason, 'SWITCH_IN_PROGRESS');
+  releaseConfirm(); await first;
+  messageBoxHook = null; messageBoxResponse = 0;
+  // D11: thoát ứng dụng khi còn tác vụ → hoãn và hỏi; không còn tác vụ thì thoát bình thường.
+  await start(); refreshTrusted();
+  enrollDelayMs = 400;
+  const running3 = handlers['open-config'](trusted);
+  await new Promise((resolve) => setImmediate(resolve));
+  let quitPrevented = 0;
+  messageBoxHook = async () => ({ response: 1 });           // Hủy thoát
+  appHandlers['before-quit']({ preventDefault() { quitPrevented++; } });
+  assert.equal(quitPrevented, 1, 'còn tác vụ: before-quit bị hoãn');
+  await running3;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  messageBoxHook = null;
+  appHandlers['before-quit']({ preventDefault() { quitPrevented++; } });
+  assert.equal(quitPrevented, 1, 'hết tác vụ: thoát bình thường');
+  enrollDelayMs = 0;
+  messageBoxResponse = 0;
+  assert.deepEqual(await handlers['switch-company'](trusted), { ok: true }, 'không còn tác vụ: đổi công ty bình thường');
 
   // Phiên hết hiệu lực khi đổi công ty (V3.3 §08): thao tác nhạy cảm bị từ chối cho tới khi app khởi động lại và xác thực.
   const afterSwitch = await handlers['open-config'](trusted);
