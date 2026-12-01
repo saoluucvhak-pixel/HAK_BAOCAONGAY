@@ -350,5 +350,15 @@ try {
   assert.equal(await readFile(companyConfigPath, 'utf8'), configBefore, 'Cấu hình công ty giữ nguyên.');
   assert(existsSync(licensePath), 'Gỡ cài đặt không được xóa giấy phép.');
   console.log('Gỡ cài đặt giữ nguyên dữ liệu người dùng và giấy phép.');
+  // Cài lại sau khi gỡ: mỗi lần cài vẫn cần phê duyệt mới (cổng cài đặt theo yêu cầu ngẫu nhiên), nhưng dữ liệu và giấy phép cũ được dùng lại.
+  install(candidate, 31); // Phê duyệt của lần cài trước không dùng lại được.
+  await stageApproval();
+  await copyFile(path.join(licenses, 'approved.haksetup'), besideKit);
+  install(candidate);
+  verifyRun(await installedExecutable(), 0);
+  assert.equal(await readFile(companyConfigPath, 'utf8'), configBefore, 'Cài lại không được ghi đè cấu hình công ty đã có.');
+  assert(existsSync(licensePath), 'Giấy phép còn sau khi cài lại.');
+  for (const entry of userDataBefore) assert(existsSync(path.join(profile, entry)), 'Dữ liệu người dùng còn sau khi cài lại: ' + entry);
+  console.log('Cài lại sau khi gỡ: cần phê duyệt mới, dữ liệu và giấy phép cũ được giữ.');
 }
 console.log('PASS: NSIS từ chối phản hồi cũ cùng máy, nạp cấu hình đã ký, nâng cấp, khôi phục dữ liệu và gỡ cài đặt giữ dữ liệu.');
