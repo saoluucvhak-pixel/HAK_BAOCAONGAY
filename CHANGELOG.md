@@ -1,0 +1,38 @@
+# CHANGELOG — Báo cáo ngày HAK (bản desktop)
+
+Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
+
+## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3
+
+### Thêm
+- **Danh mục công ty v2** (`companies.json`): mã định danh dữ liệu (`databaseId`), tombstone khi gỡ hồ sơ, bản dự phòng last-known-good, ghi atomic, chuẩn hóa/chống trùng MST, chặn đường dẫn chồng lấn/symlink/UNC (cho dữ liệu).
+- **Journal giao dịch** cho tạo, gỡ, đăng ký lại hồ sơ và **gia hạn giấy phép**; tự khôi phục khi khởi động (tiến/lùi theo trạng thái thật của giấy phép), journal hỏng thì dừng an toàn.
+- **Phân quyền ở lớp tin cậy** (main process): ma trận quyền theo vai trò, mặc định từ chối, step-up, phiên bị thu hồi khi đổi công ty; **nhật ký audit** theo công ty và theo bản cài.
+- **Tài khoản nhiều người dùng** với vai trò Quản trị/Nhập liệu/Chỉ xem, băm mật khẩu scrypt, khóa tạm bền sau 5 lần sai, bảo vệ quản trị viên cuối cùng, quản lý người dùng (menu **Quản lý người dùng…**).
+- **Xác thực quản trị bản cài bằng tài khoản Windows** cho các thao tác cấp bản cài.
+- **Khóa chỉ xem** ở lớp lưu trữ cửa sổ báo cáo cho vai trò Chỉ xem.
+- **Sao lưu có manifest** (định danh công ty, SHA-256) và **khôi phục có kiểm tra** (sản phẩm, MST, databaseId, toàn vẹn, schema) cho cả khôi phục từ nhật ký và chọn file; kiểm tra chồng lấn thư mục sao lưu.
+- **Mốc đồng hồ chung** phát hiện đồng hồ máy chạy lùi; **kiểm tra giấy phép/đồng hồ định kỳ 5 phút** trong phiên (hết hạn → ngừng ghi, chỉ còn gia hạn/chọn công ty).
+- **Cảnh báo giấy phép sắp hết hạn** (30/15/7/3/1 ngày, tối đa một lần mỗi ngày).
+- Tài liệu: HAK_PROGRESS.md, HAK_IMPLEMENTATION_MANIFEST.json, HAK_ACCEPTANCE_MATRIX.md, HAK_CONFORMANCE_REPORT.md, DATABASE_MIGRATION.md, USER_GUIDE.md.
+
+### Thay đổi hành vi
+- **Bỏ nút "Dùng dữ liệu hiện tại"** khi nhập giấy phép của công ty khác: chỉ còn tạo công ty mới hoặc Hủy. Giấy phép khác MST không áp được lên dữ liệu công ty đang mở (`MST_MISMATCH`).
+- Danh mục công ty hỏng: ứng dụng báo lỗi và thoát, không còn tự mở công ty mặc định.
+- Thao tác nhạy cảm ở chế độ một người sử dụng (đổi thư mục sao lưu, khôi phục, cập nhật giấy phép, quản lý tài khoản, thêm/gỡ công ty) yêu cầu xác thực Windows.
+- Thư mục dữ liệu của công ty mới không được nằm trong thư mục dữ liệu của công ty cũ.
+- Tên người dùng không phân biệt hoa/thường và chuẩn hóa Unicode; tắt đăng nhập giữ tài khoản cũ (không hoạt động), bật lại cần đúng mật khẩu quản trị cũ.
+- Bản sao lưu cũ không có manifest: khôi phục từ nhật ký bị từ chối; chọn file cần xác nhận rõ ràng.
+- Ô dữ liệu mất kết nối không còn được tạo thư mục trắng.
+
+### Sửa
+- Gia hạn giấy phép bị gián đoạn không còn để lại cấu hình công ty mới đi với giấy phép cũ hoặc file chờ mồ côi.
+- Khôi phục mật khẩu bằng giấy phép nhắm đúng một quản trị viên đích, chỉ đổi tài khoản đó.
+
+### Bảo mật
+- Phiên đăng nhập/vai trò do main process cấp, renderer không gửi được vai trò; audit không ghi mật khẩu, token hay nội dung giấy phép.
+
+### Đã biết / chưa làm
+- Recovery có purpose cho quản trị bản cài/quản trị công ty: BLOCKED chờ protocol được duyệt (hiện dùng lại luồng HAKA4 kích hoạt).
+- Chưa có drain tác vụ nền khi đổi công ty; chưa có journal di chuyển/restore (chức năng chưa tồn tại).
+- Chưa thử tay các hộp thoại mới trên Windows; chưa E2E ≥3 công ty.

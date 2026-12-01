@@ -1,0 +1,165 @@
+# HAK_ACCEPTANCE_MATRIX — Báo cáo ngày HAK (Chuẩn Group V3.3)
+
+Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
+
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `82224d2` | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+
+## Quy ước trạng thái (đúng mức bằng chứng)
+- **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
+- **PARTIAL**: có mã và test ở mức đơn vị/tích hợp (thường dùng Electron giả hoặc helper giả), nhưng kịch bản đầy đủ (E2E, giao diện, thử tay) chưa chạy hoặc còn giới hạn; lý do ghi ở cột bằng chứng.
+- **BLOCKED**: cần quyết định/protocol chưa được duyệt. **FAIL**: sai lệch đã biết. **NOT_RUN**: chưa chạy/chưa khảo sát. **N/A**: không áp dụng, có lý do.
+- "CI xanh" nghĩa là các job `build-test`, `desktop-security-tests`, `desktop-windows-tests`, `desktop-upgrade-tests` xanh trên SHA của PR. Chưa có kết quả thử tay trên Windows cho bất kỳ hộp thoại nào.
+- Phần LC chia theo phạm vi: dòng thuộc **issuer/CapPhep** (kho khóa, sổ phát hành, danh mục) được ghi NOT_RUN vì issuer chính thức chưa được xác định (câu hỏi mở với chủ dự án), không phải đã đạt.
+
+## Gate
+| Gate | Điều kiện | Trạng thái | Bằng chứng |
+|---|---|---|---|
+| G0 | Manifest, baseline, quyền hạn | PARTIAL | HAK_IMPLEMENTATION_MANIFEST.json, HAK_PROGRESS.md; baseline chạy; quyền merge/release chưa được giao. |
+| G1 | Security/unit/integration/fault injection | PARTIAL | 15 file test desktop (14 chạy trên Ubuntu và Windows, test-password-recovery chỉ trên Windows) + 60 test web + AccountStoreTests/ClockGuardTests trên CI. Còn BLOCKED recovery có purpose và chưa có thử tay các hộp thoại. |
+| G2 | E2E thật và nghiệp vụ | NOT_RUN | Chưa có E2E ≥3 công ty, chưa chạy nghiệp vụ thật. |
+| G3 | Bộ cài, upgrade, QA/production | PARTIAL | CI nâng cấp từ 1.0.0 trên Windows thật; chưa gỡ/cài lại, chưa quét artifact production. |
+| G4 | Full CI đúng SHA và không blocker | PARTIAL | CI xanh trên SHA đã ghi, nhưng còn blocker P0 (recovery có purpose) và các mục chưa nghiệm thu. |
+| G5 | Quyền merge và kiểm tra main | N/A | Không có quyền merge được giao. |
+
+## Tổng kết số liệu
+- TC (72): PASS 15, PARTIAL 41, BLOCKED 3, NOT_RUN 8, N/A 5
+- LC (48): PASS 4, PARTIAL 25, BLOCKED 1, FAIL 1, NOT_RUN 12, N/A 5
+- APP: PARTIAL 1
+
+## TC — ứng dụng
+| ID | Tình huống | Trạng thái | Bằng chứng / lý do |
+|---|---|---|---|
+| TC-01 | 3 công ty, mở tuần tự: DB, auth, backup, audit, cache riêng | PARTIAL | Mỗi công ty một thư mục userData/giấy phép/tài khoản/audit/sao lưu (workspaces.js, test-workspaces, test-company-change). Chưa có E2E ≥3 công ty. |
+| TC-02 | HAKA4 của A nạp vào B: từ chối, license cũ nguyên vẹn | PARTIAL | Phản hồi gắn với yêu cầu đang chờ; CI cài đặt thật từ chối thiếu/sai/bị sửa phản hồi (windows-installer-upgrade.mjs). Chưa có ca "A nạp B" riêng. |
+| TC-03 | MST 13 số và 10-3 trùng; input sai bị từ chối | PASS | test-registry.js (chuẩn hóa 10/10-3/13, DUPLICATE_MST kể cả tombstone, INVALID_MST), CI Windows. |
+| TC-04 | License A hết hạn: A bị khóa, B bình thường | PARTIAL | Giấy phép theo từng công ty; khóa phiên khi hết hạn (test-template-refresh, Electron giả). Chưa E2E. |
+| TC-05 | Lùi clock A rồi mở B; migration clock | PARTIAL | ClockGuard (mốc chung mọi hồ sơ, ClockGuardTests trên CI Windows). Chưa E2E; xóa file mốc không phát hiện được (đã được chủ dự án chấp nhận). |
+| TC-06 | Gia hạn khác MST/product: từ chối trước ghi | PARTIAL | assertCompatible trước applyProfile (MST_MISMATCH, test-registry/test-template-refresh); product do trợ giúp C# kiểm. |
+| TC-07 | Hủy/lỗi gia hạn: giữ license và dữ liệu cũ | PARTIAL | test-renewal.js + test-template-refresh.js (commit-change lỗi → FAILED, giữ giấy phép cũ). Helper C# trong test là giả. |
+| TC-08 | Update/repair thông thường giữ ID/license | PARTIAL | CI nâng cấp cài đè giữ userData, cấu hình, số liệu, license (desktop-upgrade-tests). Chưa chạy repair/sửa chữa. |
+| TC-09 | IPC/native gọi thẳng: default deny và audit | PASS | authz.js (ma trận §08) + guard cho mọi kênh IPC; test-authz.js, test-template-refresh.js; audit PERMISSION_DENIED. |
+| TC-10 | Disable/xóa/hạ quyền admin cuối: LAST_ADMIN_PROTECTED | PASS | AccountStore v2: Version2Tests (kể cả hai tiến trình đồng thời), CI Windows. |
+| TC-11 | Restore khác MST: từ chối, DB không đổi | PARTIAL | backup-folder.js manifest + cổng chọn file (test-backup-binding, test-restore-gate Chromium thật). Chưa có ca khác-MST trong Electron thật; việc ghi dữ liệu do giao diện web. |
+| TC-12 | Restore khác product: từ chối | PARTIAL | Như TC-11 (PRODUCT_MISMATCH). |
+| TC-13 | Crash từng pha migration: resume/rollback nhất quán | PARTIAL | Journal cho tạo/gỡ/đăng ký lại hồ sơ (test-journal). Migration registry v1→v2 idempotent nhưng không có journal riêng (giữ nguyên file v1). |
+| TC-14 | Crash từng pha renewal: không mở trạng thái nửa commit | PASS | test-renewal.js: crash ở từng pha, giấy phép thật quyết định tiến/lùi, có đối chứng; CI Windows. |
+| TC-15 | Migration lặp lại: không trùng hồ sơ/record | PASS | test-registry.js (migration v1 lặp, MST sai/trùng vào recovery), test-journal (replay). |
+| TC-16 | Switch khi backup/OCR/import/sync: drain/hủy an toàn | NOT_RUN | Chưa có task registry/drain; đổi công ty = xác nhận + khởi động lại. |
+| TC-17 | Form chưa lưu: Lưu/Bỏ/Hủy đúng lựa chọn | NOT_RUN | Thuộc giao diện web, chưa làm. |
+| TC-18 | Rút ổ dữ liệu ngoài: khóa ghi, không tạo DB trắng | PARTIAL | Hồ sơ mất kết nối bị đánh dấu missing; main không tự tạo thư mục trắng (test-template-refresh, có đối chứng). Chưa thử rút ổ thật. |
+| TC-19 | Hết dung lượng khi backup/move/restore: giữ nguồn và backup tốt | PARTIAL | Sao lưu không ghi đè, ghi tạm rồi đưa vào (writeNew), dọn file tạm. Chưa có test hết dung lượng. |
+| TC-20 | Path chồng lấn giữa hồ sơ: từ chối; backup mặc định cùng profile hợp lệ | PASS | registry.validateDir/checkBackupFolder (test-registry, test-backup-binding). |
+| TC-21 | Traversal/junction/symlink/UNC/case | PARTIAL | Chặn "..", UNC (dữ liệu), symlink (kể cả treo); UNC cho sao lưu. Chưa thử junction và phân biệt hoa/thường trên Windows thật. |
+| TC-22 | Gỡ hồ sơ nội bộ/ngoài: dữ liệu, auth, backup được giữ | PARTIAL | removeCompany (tombstone, không xóa dữ liệu) có test; chưa có giao diện gỡ hồ sơ. |
+| TC-23 | Đăng ký lại tombstone: đúng identity, không reset auth | PARTIAL | reattachCompany có test (giữ databaseId); chưa có giao diện. |
+| TC-24 | Browser storage/temp/drafts: không đọc nhầm hồ sơ | PARTIAL | Local Storage/IndexedDB nằm trong userData riêng của từng hồ sơ (thiết kế). Chưa có test chéo hồ sơ. |
+| TC-25 | Google Sheets/OAuth: không sync sai spreadsheet/context | PARTIAL | Link Sheets lấy từ giấy phép của từng hồ sơ, kiểm URL ở main; không có OAuth. Chưa E2E nhiều công ty. |
+| TC-26 | Excel template A/B: mapping/default tách biệt nếu áp dụng | NOT_RUN | Chưa khảo sát tính áp dụng. |
+| TC-27 | Build NSIS -WX | NOT_RUN | Dùng electron-builder; chưa kiểm cờ cảnh báo NSIS. |
+| TC-28 | Silent install/argv/log: không lộ credential, không bypass setup | PARTIAL | Mật khẩu không đi qua argv ở bản phát hành (lệnh QA chỉ có trong bản dựng CI); install-auth chỉ nhận mục đích trong danh sách. Chưa quét log bộ cài. |
+| TC-29 | Regression nghiệp vụ: baseline và test mới đạt | PASS | build-test: 60/60 test web (export golden, UI, báo cáo...), CI Windows/Ubuntu xanh trên SHA. |
+| TC-30 | Windows sạch: new/update/uninstall/reinstall | PARTIAL | CI cài mới + nâng cấp. Chưa có gỡ cài đặt/cài lại. |
+| TC-31 | Launcher chưa auth, entry thao tác license: từ chối mutation | PARTIAL | Thao tác license cần quyền + xác thực (authz). Màn chọn công ty (C#) chưa có xác thực riêng. |
+| TC-32 | Single và chuyển account mode: step-up, không bypass | PARTIAL | AccountStore (Enable/Disable cần xác thực) + authz step-up. Hộp thoại chưa thử tay. |
+| TC-33 | Reset mật khẩu A bằng recovery B: từ chối | BLOCKED | Cần recovery có purpose/binding (protocol chưa được duyệt). |
+| TC-34 | Gói backup hỏng/traversal/schema mới: từ chối trước swap | PARTIAL | Manifest, hash, kích thước, schema, tên file (test-backup-binding). Chưa có restore theo giai đoạn staging/snapshot. |
+| TC-35 | DB cùng MST khác databaseId: xác nhận admin trước thay thế | PASS | Hộp thoại xác nhận thay thế, mặc định Hủy (test-backup-binding; hộp thoại được mô phỏng). |
+| TC-36 | DB chưa rõ binding: recovery, không tự gán MST | PARTIAL | Hồ sơ legacy ở bindingState "unverified", MST sai vào recovery_required (test-registry). Chưa có giao diện recovery. |
+| TC-37 | Move qua volume, crash giữa copy | N/A | App chưa có chức năng di chuyển dữ liệu. |
+| TC-38 | Hai tiến trình cùng DB: chặn ghi đồng thời | PARTIAL | Khóa một phiên bản (single instance) + khóa file registry/tài khoản/mốc đồng hồ. Chưa có khóa OS theo dữ liệu từng hồ sơ. |
+| TC-39 | Registry hỏng hoặc lockout file lỗi: recovery/fail closed | PASS | Registry: LKG, RECOVERY_REQUIRED, không ghi đè (test-registry); tài khoản: lỗi có hướng dẫn, không reset âm thầm (AccountStoreTests). |
+| TC-40 | Sửa trường khóa bằng import/UI/IPC: từ chối hoặc sync, audit | PARTIAL | Cấu hình công ty chỉ ghi từ giấy phép ở main, không có IPC ghi cấu hình (test-template-refresh). Chưa có audit LOCKED_FIELD_RESET. |
+| TC-41 | License optional rỗng/required thiếu | PARTIAL | Kiểm bắt buộc/tùy chọn ở main và C# (test-template-refresh). Chưa có ma trận đầy đủ. |
+| TC-42 | Downgrade schema không hỗ trợ: chặn ghi, hướng dẫn recovery | PASS | Registry SCHEMA_INCOMPATIBLE, tài khoản phiên bản lạ, backup schema mới hơn (test-registry, AccountStoreTests, test-backup-binding). |
+| TC-43 | Worker timeout khi switch: không ép thoát/không báo thành công | NOT_RUN | Chưa có drain/task registry. |
+| TC-44 | Quản trị bản cài không có admin hồ sơ: không truy cập nghiệp vụ | PARTIAL | Xác thực bản cài (Windows) chỉ cấp phép thao tác cấp bản cài, không mở dữ liệu; chưa có danh tính Install Admin tách riêng. |
+| TC-45 | Khác MST đối tác trên phiếu cân: nhập hợp lệ | NOT_RUN | Chưa có test nhập phiếu cân khác MST (không thấy mã áp MST chủ lên dữ liệu đối tác). |
+| TC-46 | Backup auth/clock/license từ gói nghiệp vụ: không ghi đè trạng thái bảo mật | PARTIAL | Gói sao lưu chỉ gồm khóa dữ liệu nghiệp vụ + khoản vay (CONFIG.STORAGE_KEYS). Chưa có test khẳng định. |
+| TC-47 | License hết hạn giữa phiên: dừng ghi mới, đóng giao dịch an toàn | PARTIAL | Kiểm định kỳ 5 phút, khóa ghi + hạn chế quyền (test-template-refresh, Electron giả). Chưa hoàn tất/rollback tác vụ nền. |
+| TC-48 | Fault injection registry commit, audit fail: không mất dữ liệu | PASS | test-journal (crash từng pha), test-registry (atomic/LKG), test-authz (audit bắt buộc không ghi được thì không chạy). |
+| TC-49 | Quên mật khẩu admin hồ sơ, recovery CapPhep hợp lệ | BLOCKED | Đang dùng lại luồng HAKA4 kích hoạt (hoạt động nhưng không có purpose riêng); cần protocol được duyệt. |
+| TC-50 | Quên mật khẩu quản trị bản cài | N/A | Install Admin xác thực bằng tài khoản Windows, không có mật khẩu riêng của app để quên. |
+| TC-51 | Recovery sai product/install/request/tài khoản/phạm vi | PARTIAL | test-password-recovery (Windows thật): sai yêu cầu, file sửa, khóa lạ bị từ chối. Chưa có purpose/phạm vi. |
+| TC-52 | Recovery hết hạn, giả mạo hoặc phát lại: từ chối; một lần | PASS | test-password-recovery.mjs chạy trên Windows CI (hết hạn, giả mạo, dùng lại). |
+| TC-53 | Hủy/crash khi đặt mật khẩu mới: nhất quán | PARTIAL | Ghi audit trước khi đổi, ghi atomic. Chưa có test crash riêng. |
+| TC-54 | Reset khi lockout hoặc license hết hạn | PARTIAL | Reset xóa khóa tạm của tài khoản đích (AccountStoreTests); không bỏ qua kiểm tra license. |
+| TC-55 | Reset thành công: thu hồi phiên cũ, không đổi tài khoản khác | PARTIAL | Chỉ đổi hash tài khoản đích (AccountStoreTests). Phiên nằm trong tiến trình, reset xảy ra trước phiên. |
+| TC-56 | E2E app và CapPhep chính thức | BLOCKED | Cần protocol recovery và xác định issuer chính thức. |
+| TC-57 | Đọc DB lỗi/schema lạ/MST sai trước Store/migrator | N/A | App không có DB engine; dữ liệu nằm trong trình duyệt nhúng. Tương đương: registry/tài khoản/sao lưu đọc có xác thực trước khi dùng (TC-39/42). |
+| TC-58 | Crash đăng ký mới từng pha registry/license/settings | PASS | test-journal: crash ở PREPARED..COMMITTED, rollback/roll-forward, tạo lại cùng MST sau rollback. |
+| TC-59 | Migration license legacy, đích tồn tại, lỗi giữa copy và commit | N/A | Không di chuyển license legacy: không gian mặc định giữ nguyên tại chỗ; tạo mới có kiểm hash và rollback (TC-58). |
+| TC-60 | Hai submit đồng thời; đổi màn/hủy giữa xác minh | PARTIAL | importingCompanyFile chặn vào lại; chưa có test đồng thời. |
+| TC-61 | IPC từ màn sai, iframe, session cũ, drain: default deny | PARTIAL | Kiểm nguồn + phiên thu hồi + DRAINING/restricted (test-authz, test-template-refresh); CSP cấm iframe. Chưa có test iframe. |
+| TC-62 | Backup thành công/lỗi, hàng đợi nhiều tác vụ | N/A | App desktop không có hàng đợi sao lưu; sao lưu do giao diện web thực hiện từng lần. |
+| TC-63 | Crash trong migration account và lockout | PARTIAL | Ghi atomic dưới Mutex, nâng v1→v2 giữ .v1.bak (AccountStoreTests). Chưa có test crash. |
+| TC-64 | Installer chạy đồng thời với app / journal chưa commit | NOT_RUN | Chưa kiểm bộ cài khi app đang chạy. |
+| TC-65 | A→B→C→A qua tiến trình mới, vai trò khác nhau | NOT_RUN | Chưa có E2E nhiều công ty. |
+| TC-66 | Nâng cấp bộ cài thực từ bản production liền trước | PARTIAL | CI nâng cấp từ bộ cài đã xuất bản 1.0.0 trên Windows thật (dữ liệu, số liệu, khoản vay, license, khôi phục). Chưa từ bản production gần nhất. |
+| TC-67 | Gia hạn/reattach với admin bản cài nhưng thiếu admin hồ sơ | PARTIAL | Ma trận: gia hạn cần step-up admin (hoặc xác thực bản cài ở chế độ một người). Chưa có danh tính Install Admin tách riêng. |
+| TC-68 | Journal hỏng/quá giới hạn/đường dẫn ngoài allowlist: fail closed | PASS | test-journal, test-renewal: journal hỏng, quá 64 KB, sai id, đường dẫn/session xấu → RECOVERY_REQUIRED, không đụng dữ liệu. |
+| TC-69 | CI bị hủy, test timeout, thiếu artifact hoặc SHA khác: không PASS | PASS | Quy trình: mọi trạng thái trong tài liệu này gắn với SHA cụ thể; CI chạy lại đúng SHA khi lỗi (ví dụ run lỗi ở 33a7668 và d830a40 đã sửa và chạy lại). |
+| TC-70 | Build QA và production: QA không phát hành được, khóa ghim, không bypass | PARTIAL | Chính sách QA chỉ bật trong CI; lệnh QA (kể cả HAK_QA_INSTALL_AUTH) bị bỏ ở bản phát hành; verify-fuses. Chưa quét artifact production. |
+| TC-71 | Khôi phục snapshot cũ hoặc xóa clock: không tự coi lần đầu | PARTIAL | Chủ dự án chọn: thiếu mốc → khởi tạo từ giờ hiện tại + audit (không phát hiện xóa file). Giới hạn offline đã ghi. |
+| TC-72 | Nghiệp vụ đặc thù, import/export trước/sau nâng cấp | PARTIAL | CI nâng cấp kiểm tổng số liệu và khoản vay trước/sau; golden export 36 file. Chưa kiểm mẫu in/template theo từng kỳ. |
+
+## LC — cấp phép/issuer/verifier (theo phạm vi)
+| ID | Tình huống | Trạng thái | Bằng chứng / lý do |
+|---|---|---|---|
+| LC-01 | V4 golden fixture: HAK4/HAKA4/.haksetup tương thích verifier cũ | PARTIAL | Giao thức không đổi; CI dùng luồng V4 thật với khóa QA. Chưa có fixture golden cố định trong repo. |
+| LC-02 | Sai chữ ký, encoding, key, nonce, size: từ chối | PARTIAL | test-password-recovery (chữ ký, file sửa, khóa lạ), giới hạn kích thước file (ReadLimited). Chưa có ma trận đầy đủ. |
+| LC-03 | Sai product/machine/request: không kích hoạt | PARTIAL | CI: máy khác (mã 31), phản hồi cho yêu cầu khác. Chưa có ca product riêng. |
+| LC-04 | Product ngoài danh mục: không ký | NOT_RUN | Thuộc issuer (CapPhep); issuer chính thức chưa xác định. File CapPhep-MoiApp_2 nhận mọi com.hakgroup.* (chưa đạt). |
+| LC-05 | MST 10/13 số, giữ zero đầu, canonical | PARTIAL | Phía app: chuẩn hóa MST trong registry (test-registry). Phía issuer: ngoài phạm vi repo. |
+| LC-06 | Migration v1 trùng MST khác tên: không mất dữ liệu | PARTIAL | Registry v1→v2 giữ mọi hồ sơ, trùng/sai vào recovery (test-registry). Danh mục issuer: ngoài phạm vi. |
+| LC-07 | MST sai/thiếu hoặc xung đột: cách ly, xử lý thủ công | PARTIAL | Như LC-06 (phía app). |
+| LC-08 | Đổi tên cùng MST giữ lịch sử | PARTIAL | Tên hồ sơ cập nhật theo giấy phép, MST và dữ liệu giữ nguyên (upsertKnown). |
+| LC-09 | Import lại không nhân bản; hỏng/oversize không ghi đè | NOT_RUN | Danh mục issuer: ngoài phạm vi. |
+| LC-10 | Báo cáo ngày thiếu trường bắt buộc: từ chối | PARTIAL | validateCompanyConfig/ValidateCompany từ chối thiếu tên, PhieuCan, DNTT (test-template-refresh). Phía issuer chưa đánh giá. |
+| LC-11 | Xuất hàng thiếu MaHS hoặc sai định dạng: từ chối | N/A | Sản phẩm này là Báo cáo ngày; yêu cầu MaHS của app Quản lý xuất hàng. |
+| LC-12 | Google Sheets URL sai origin/path/gid: từ chối | PARTIAL | Kiểm URL ở main và C# (test-template-refresh: URL không phải Google Sheets bị từ chối). |
+| LC-13 | Đúng hạn Việt Nam; ngày sai/quá khứ bị chặn | PARTIAL | Verifier kiểm expiresAt/issuedAt; múi giờ do issuer. |
+| LC-14 | Gia hạn cùng MST giữ dữ liệu; khác MST bị chặn | PARTIAL | Cùng MST: renewal journal; khác MST: MST_MISMATCH hoặc tạo hồ sơ mới. Chưa E2E. |
+| LC-15 | Hủy/lỗi update giữ license cũ | PARTIAL | Như TC-07. |
+| LC-16 | Upgrade thông thường theo policy giữ license | PARTIAL | Như TC-08 (CI nâng cấp). |
+| LC-17 | Cấp lại từng hồ sơ; lỗi một không chặn hồ sơ khác | PARTIAL | Giấy phép theo từng hồ sơ; chưa có luồng cấp lại hàng loạt. |
+| LC-18 | Reset admin công ty thành công, không đổi license | PARTIAL | Hoạt động qua luồng HAKA4 hiện hành, không đổi license (AccountStoreTests/test-password-recovery); không có purpose riêng. |
+| LC-19 | Reset admin bản cài không mở dữ liệu công ty | N/A | Install Admin dùng tài khoản Windows, không có reset riêng. |
+| LC-20 | Reset sai scope/MST/account/product/binding/request: từ chối | BLOCKED | Thiếu scope/purpose trong protocol; chỉ có kiểm theo yêu cầu/máy/chữ ký. |
+| LC-21 | Recovery hết hạn, giả mạo, phát lại: từ chối | PASS | test-password-recovery.mjs trên Windows CI. |
+| LC-22 | Crash/hủy reset: trạng thái nhất quán | PARTIAL | Như TC-53. |
+| LC-23 | Reset khi lockout/hết hạn: không bypass license | PARTIAL | Như TC-54. |
+| LC-24 | Reset thu hồi session đích, giữ tài khoản khác | PARTIAL | Như TC-55. |
+| LC-25 | Tự khóa, khóa tay, reload: cần xác thực lại | NOT_RUN | Thuộc công cụ issuer (kho khóa); ngoài phạm vi repo. |
+| LC-26 | Re-auth cho reset/export vault/đổi password/batch | NOT_RUN | Thuộc issuer. |
+| LC-27 | Đổi mật khẩu vault giữ fingerprint | NOT_RUN | Thuộc issuer. |
+| LC-28 | Restore .hakkey cũ hợp lệ; sai pass/key/file lỗi bị chặn | NOT_RUN | Thuộc issuer. |
+| LC-29 | Không sinh key mới âm thầm khi mất browser storage | NOT_RUN | Thuộc issuer. |
+| LC-30 | Sổ phát hành có journal; lỗi ghi sổ không báo thành công | NOT_RUN | Thuộc issuer; file CapPhep-MoiApp_2 không có sổ phát hành. |
+| LC-31 | Nhiều tab/thao tác ký đồng thời không ghi đè lịch sử | NOT_RUN | Thuộc issuer. |
+| LC-32 | Backup/restore danh mục không đổi key, không mất lịch sử | NOT_RUN | Thuộc issuer. |
+| LC-33 | Log/export không lộ private material hoặc token; CSV an toàn | PARTIAL | Phía app: audit chỉ ghi trường cho phép, không ghi mật khẩu/token/nội dung giấy phép (test-authz). Phía issuer chưa đánh giá. |
+| LC-34 | UI không thực thi nội dung nhập, không tải script mạng | PARTIAL | Phía app: CSP chặn script mạng; test-csp.mjs (build-test). Phía issuer chưa đánh giá. |
+| LC-35 | Hết hạn một công ty không ảnh hưởng công ty khác | PARTIAL | Giấy phép và phiên theo từng hồ sơ. Chưa E2E. |
+| LC-36 | Clock rollback/restore không hạ mốc đã xác minh | PASS | ClockGuardTests (mốc không bao giờ bị hạ, lùi quá dung sai bị chặn), CI Windows. |
+| LC-37 | Thu hồi offline hiển thị đúng giới hạn (nếu hỗ trợ) | N/A | Không hỗ trợ thu hồi tức thời trên máy offline (chuẩn §07.1); giới hạn nêu trong tài liệu. |
+| LC-38 | Revision/key rotation được verifier thực thi (nếu được duyệt) | N/A | Chưa được duyệt; không triển khai. |
+| LC-39 | E2E CapPhep ↔ từng app bằng test key | PARTIAL | CI chạy luồng HAK4/HAKA4/.haksetup thật với khóa QA ký bằng Node; chưa dùng chính HTML CapPhep. |
+| LC-40 | Chrome/Edge hỗ trợ Web Crypto, reload/mất storage/bản cài Windows | NOT_RUN | Thuộc issuer (HTML). |
+| LC-41 | Máy cũ offline sau chuyển thiết bị: không tuyên bố vô hiệu tức thì | PARTIAL | Tài liệu nêu giới hạn; app không tuyên bố vô hiệu tức thì. |
+| LC-42 | Không có chức năng chưa hỗ trợ được báo PASS giả | PASS | Tài liệu này: mọi mục chưa chạy ghi NOT_RUN/N/A/BLOCKED kèm lý do. |
+| LC-43 | HAKA4 kích hoạt thông thường đưa vào recovery: từ chối | FAIL | SAI LỆCH ĐÃ BIẾT: recovery hiện dùng lại HAKA4 kích hoạt, không phân biệt purpose. Chờ duyệt protocol (BLOCKED). |
+| LC-44 | Recovery Install Admin dùng phản hồi admin công ty và ngược lại | N/A | Install Admin xác thực bằng Windows; không có recovery của Install Admin. |
+| LC-45 | Hai yêu cầu cùng lúc, phản hồi cũ, crash sau consume | PARTIAL | Mỗi yêu cầu chỉ dùng một lần, yêu cầu mới thay yêu cầu cũ (test-password-recovery). Chưa có test crash sau consume. |
+| LC-46 | Renewal thất bại ở từng pha ghi license/metadata | PASS | test-renewal.js (như TC-14). |
+| LC-47 | Issuer và verifier khác phiên bản | NOT_RUN | Chưa có issuer phiên bản khác để thử. |
+| LC-48 | Thiếu/khôi phục clock trên máy đã kích hoạt: fail closed theo policy | PARTIAL | Như TC-71 (chính sách đã chọn: khởi tạo + audit). |
+
+## Test nghiệp vụ riêng
+| ID | Tình huống | Trạng thái | Bằng chứng |
+|---|---|---|---|
+| APP-01 | Test nghiệp vụ riêng của Báo cáo ngày (export golden, báo cáo, khoản vay, kiểm lâm...) | PARTIAL | build-test: 60/60 test tự động xanh trên SHA. Nghiệm thu nghiệp vụ bởi chủ dự án (mẫu in, số liệu thật) chưa chạy. |
+
+## Kết luận
+**PARTIAL.** Không gọi release-ready: còn BLOCKED (recovery có purpose cho Install Admin và Admin công ty, cần phê duyệt protocol tương thích), FAIL đã biết (LC-43), chưa thử tay các hộp thoại Windows, chưa có E2E ≥3 công ty, chưa nâng cấp từ bản production liền trước, và các mục chưa khảo sát. Quyền merge/release/tag/sign chưa được giao; không phát hành.
+Rollback: gỡ nhánh này quay về hành vi cũ; file registry v1 (`workspaces.json`) và file tài khoản v1 (`.v1.bak`) được giữ nguyên (xem DATABASE_MIGRATION.md).
+Người/phạm vi cần quyết định: duyệt protocol recovery có purpose; xác định issuer chính thức (HAK-CapPhep.html trong repo hay HAK-CapPhep-MoiApp); quyền merge/release; thử tay trên Windows.

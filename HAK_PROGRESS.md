@@ -143,6 +143,11 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - **TC-20/21:** `registry.checkBackupFolder(id, dir, {persist})`: thư mục sao lưu không trùng/chứa thư mục dữ liệu của chính hồ sơ (trừ `<dataDir>/backups` mặc định), không nằm trong/chứa dữ liệu, sao lưu hoặc giấy phép của hồ sơ khác hay tombstone, không phải thư mục hệ thống, không đi qua symlink/junction; cho phép đường UNC (sao lưu ra NAS). Thư mục được chọn ghi vào hồ sơ (`backupDir`) để hồ sơ khác không chọn trùng. `backup-folder.js` kiểm khi chọn (từ chối thì không ghi nhớ) và **kiểm lại ngay trước mỗi lần ghi/đọc** (giảm TOCTOU); lỗi kèm mã chuẩn và audit `OPERATION_FAILED`. Test: `test-registry.js`, `test-backup-binding.js`.
 - **Giới hạn:** bản đã lưu từ phiên bản cũ có thể nay bị từ chối nếu chồng lấn (người dùng chọn lại thư mục); nhánh UNC chỉ kiểm trên Windows (chưa chạy); thư mục xuất kiểm lâm (`forestry-export`) chưa áp dụng kiểm tra này.
 
+## Cảnh báo hết hạn và bộ tài liệu bắt buộc — đã làm
+- **Cảnh báo trước hạn (§07.1):** `expiry-warning.js`, lệnh `expiry` của helper C# (chỉ in ngày hết hạn), `main.js` (`warnIfExpiring`), `test-expiry-warning.js`. Ngưỡng 30/15/7/3/1 ngày; chỉ báo khi vào ngưỡng mới của đúng giấy phép đó, tối đa một lần/ngày (giờ Việt Nam)/hồ sơ; trạng thái ở `<dataDir>\expiry-warned.json`; không chặn mở ứng dụng. Giới hạn: nếu người dùng không mở app đúng ngày của một ngưỡng thì báo ngưỡng hiện tại ở lần mở sau; chưa kiểm trong Electron thật.
+- **Tài liệu:** HAK_ACCEPTANCE_MATRIX.md (đủ TC-01..72, LC-01..48, APP-01, Gate; trạng thái trung thực theo mức bằng chứng), HAK_CONFORMANCE_REPORT.md, DATABASE_MIGRATION.md, USER_GUIDE.md, CHANGELOG.md. Ma trận sinh từ một bộ dữ liệu duy nhất để số liệu không lệch.
+- **Bài học CI:** commit `bb1ea35` đỏ ở `desktop-windows-tests` do kỳ vọng sai của test tôi viết (đường UNC tới máy chủ không tồn tại) — chỉ lộ trên Windows; đã sửa.
+
 ### Chưa làm (còn P0/P1)
 - Journal cho gia hạn/move/restore (xem mục Journal); `remove`/`reattach` chưa có UI; chưa có `profile.json` per-profile.
 - Binding `hak-binding.json` mới chỉ ghi cho hồ sơ tạo mới; hồ sơ legacy ở `bindingState: unverified`, chưa có recovery xác minh binding.
