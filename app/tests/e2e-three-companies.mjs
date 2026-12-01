@@ -179,7 +179,8 @@ let backupA = '';
     await page.locator('[data-target="nganhang"]').click();
     await page.locator('[data-rtab="khoanvay"]').click();
     await page.locator('#btnLoanAdd').click();
-    await page.locator('#loan_tongTienVay').fill('12345');
+    await page.locator('#loan_tongTienVay').click();
+    await page.keyboard.type('12345');   // phím thật (sự kiện tin cậy); fill() chỉ phát sự kiện giả lập
     await answer('Đổi công ty', 0); await answer('Có thay đổi chưa lưu', 0);
     const stayed = await page.evaluate(() => window.api.switchCompany());
     assert.equal(stayed.canceled, true, 'switchCompany trả: ' + JSON.stringify(stayed) + ' hộp thoại: ' + JSON.stringify(await asked()));
