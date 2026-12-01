@@ -201,7 +201,14 @@ jobs:
         run: node desktop-app/tests/test-password-recovery.mjs
       - name: Verify License Center V2.0 RC1 against the real C# verifier (test key)
         timeout-minutes: 6
-        run: node desktop-app/tests/test-license-center-rc1.mjs
+        shell: pwsh
+        run: |
+          # Runner Windows có sẵn Microsoft Edge (Chromium, có Ed25519 WebCrypto); không tải thêm trình duyệt.
+          $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', 'C:\Program Files\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$edge) { throw 'Không tìm thấy Microsoft Edge trên runner.' }
+          $env:CHROMIUM_PATH = $edge
+          node desktop-app/tests/test-license-center-rc1.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Drive the real login and recovery dialogs (UI Automation)
         timeout-minutes: 4
         shell: pwsh
