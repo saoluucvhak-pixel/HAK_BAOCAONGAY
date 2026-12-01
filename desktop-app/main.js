@@ -276,7 +276,10 @@ guarded('switch-company', 'company.switch', async () => {
 });
 
 const { createForestryExport } = require('./forestry-export');
-const forestryExport = createForestryExport({ dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData') });
+const forestryExport = createForestryExport({
+  dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData'),
+  validateFolder: (dir) => workspaces.registry.checkBackupFolder(activeWorkspace.id, dir, { persist: false }),
+});
 guarded('forestry-export-choose', 'report.export', () => forestryExport.choose());
 guarded('forestry-export-folder', 'report.export', () => forestryExport.folder(), () => '');
 guarded('forestry-export-save', 'report.export', (_event, payload) => forestryExport.save(payload));

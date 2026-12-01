@@ -53,6 +53,7 @@ jobs:
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
+      - run: node desktop-app/tests/test-security-config.js
       - run: node desktop-app/tests/test-authz.js
       - run: node desktop-app/tests/test-readonly-config.js
       - run: node desktop-app/tests/test-preload-guard.js
@@ -76,6 +77,7 @@ jobs:
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
+      - run: node desktop-app/tests/test-security-config.js
       - run: node desktop-app/tests/test-authz.js
       - run: node desktop-app/tests/test-readonly-config.js
       - run: node desktop-app/tests/test-preload-guard.js
@@ -99,6 +101,20 @@ jobs:
             & $helper $command 'khong-hop-le' 2>$null
             if ($LASTEXITCODE -ne 1) { throw "$command must reject an invalid session id with exit code 1 (got $LASTEXITCODE)" }
           }
+          # Bản dựng này KHÔNG dùng chính sách QA (giống bản phát hành): mọi lệnh QA phải không tồn tại (rơi xuống Usage, mã 2)...
+          foreach ($qa in @(@('enable-account-qa', 'u', 'p'), @('login-qa', 'u', 'p'), @('prepare-reset-qa', 'x'), @('accept-reset-qa', 'a', 'b', 'c'),
+                            @('check-other-machine-qa'), @('prepare-install-qa', 'x'), @('accept-install-qa', 'a', 'b'))) {
+            & $helper @qa 2>$null
+            if ($LASTEXITCODE -ne 2) { throw "QA command $($qa[0]) must not exist outside a QA policy build (exit $LASTEXITCODE)" }
+          }
+          # ...và biến HAK_QA_INSTALL_AUTH không được bỏ qua xác thực Windows (mã 0 nghĩa là đã bỏ qua). Hộp thoại thật không thể hiện trên runner:
+          # tiến trình hoặc thoát lỗi hoặc còn chờ (bị dừng sau 20 giây); cả hai đều chứng tỏ KHÔNG có đường bỏ qua.
+          $env:HAK_QA_INSTALL_AUTH = 'allow'
+          $probe = Start-Process -FilePath $helper -ArgumentList 'install-auth', 'company.add' -PassThru -WindowStyle Hidden
+          if ($probe.WaitForExit(20000)) {
+            if ($probe.ExitCode -eq 0) { throw 'HAK_QA_INSTALL_AUTH must not bypass Windows authentication outside a QA policy build' }
+          } else { $probe.Kill() }
+          Remove-Item Env:HAK_QA_INSTALL_AUTH
           exit 0
       - name: Smoke test installer audit on a signed Windows system executable
         shell: pwsh

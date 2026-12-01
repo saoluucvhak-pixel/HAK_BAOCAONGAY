@@ -61,6 +61,7 @@ let newWorkspaceAnswer = null;
 let lastNewWorkspaceInput = null;
 let installAuthAnswer = true;
 let clockAnomaly = false;
+let enrollDelayMs = 0; // làm chậm lệnh enroll-change để hai lần gia hạn thật sự chồng lên nhau
 let licenseDaysLeft = 400; // số ngày còn lại mà lệnh expiry giả lập trả về
 let checkFailure = null; // lỗi giả lập của lệnh check (kiểm tra định kỳ trong phiên)
 let messageBoxResponse = 0;
@@ -157,6 +158,11 @@ Module._load = function (name) {
           else callback(null, { stdout: Buffer.from(newWorkspaceAnswer).toString('base64') });
           return;
         case 'enroll-change':
+          if (enrollDelayMs) {
+            const wait = enrollDelayMs;
+            setTimeout(() => callback(Object.assign(new Error('Canceled'), { code: 1 })), wait);
+            return;
+          }
           if (pending) {
             if (pendingFile) { fs.mkdirSync(workspaceDir, { recursive: true }); fs.writeFileSync(pendingFile, 'GIAY-PHEP-CHO-' + id); } // như trợ giúp thật: file chờ cạnh giấy phép
             callback(null, { stdout: encode(pending) });
@@ -510,6 +516,17 @@ async function run() {
   assert.deepEqual(await handlers['open-config'](trusted), { ok: true, canceled: true });
   assert.equal(commands[mark].command, 'install-auth');
   assert.equal(commands[mark + 1].command, 'enroll-change');
+
+  // TC-60: hai lần gia hạn đồng thời — chỉ một giao dịch được chạy, lần kia bị từ chối rõ ràng, không commit chồng nhau.
+  enrollDelayMs = 150;
+  commands.length = 0;
+  const concurrent = await Promise.all([handlers['open-config'](trusted), handlers['open-config'](trusted)]);
+  enrollDelayMs = 0;
+  assert.equal(commands.filter((step) => step.command === 'enroll-change').length, 1, 'chỉ một lần mở xác minh');
+  assert.deepEqual(concurrent.map((result) => result.ok).sort(), [false, true]);
+  assert.match(concurrent.find((result) => result.ok === false).error, /Đang mở xác minh/);
+  assert.equal(commands.filter((step) => step.command === 'commit-change').length, 0, 'không có commit nào');
+  assert.deepEqual(await handlers['open-config'](trusted), { ok: true, canceled: true }, 'sau đó gia hạn bình thường lại được (cờ chặn đã nhả)');
 
   pending = { ...profile, PhieuCan: 'http://localhost/private' };
   assert.equal((await handlers['open-config'](trusted)).ok, false);

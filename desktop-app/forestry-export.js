@@ -14,7 +14,7 @@ function realDate(text) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-function createForestryExport({ dialog, getWindow, userDataDir }) {
+function createForestryExport({ dialog, getWindow, userDataDir, validateFolder = null }) {
   const stateFile = path.join(userDataDir, 'forestry-export-folder.json');
 
   function folder() {
@@ -31,7 +31,13 @@ function createForestryExport({ dialog, getWindow, userDataDir }) {
       defaultPath: folder() || undefined,
     });
     if (!result || result.canceled || !result.filePaths?.length) return { ok: true, canceled: true };
-    const selected = path.resolve(result.filePaths[0]);
+    let selected = path.resolve(result.filePaths[0]);
+    if (validateFolder) {
+      // Thư mục xuất không được chồng lấn dữ liệu của công ty nào (V3.3 §05: không dùng chung đường dẫn xuất chứa dữ liệu).
+      try { selected = validateFolder(selected); } catch (error) {
+        return { ok: false, code: error.code || 'DATA_DIR_CONFLICT', error: error.safeMessage || 'Không dùng được thư mục này. Hãy chọn thư mục khác.' };
+      }
+    }
     try {
       if (!fs.statSync(selected).isDirectory()) throw new Error('not a directory');
       fs.writeFileSync(stateFile, JSON.stringify({ folder: selected }), 'utf8');
@@ -49,6 +55,12 @@ function createForestryExport({ dialog, getWindow, userDataDir }) {
     if (bytes.length > MAX_BYTES) return { ok: false, error: 'File quá lớn (tối đa 50 MB).' };
     const directory = folder();
     if (!directory) return { ok: false, code: 'no-folder', error: 'Chưa chọn thư mục lưu.' };
+    if (validateFolder) {
+      // Kiểm lại ngay trước khi ghi (giảm TOCTOU): thư mục có thể đã bị thay bằng liên kết hoặc nay trùng dữ liệu công ty khác.
+      try { validateFolder(directory); } catch (error) {
+        return { ok: false, code: error.code || 'DATA_DIR_CONFLICT', error: (error.safeMessage || 'Thư mục lưu không còn hợp lệ.') + ' Hãy chọn lại thư mục lưu.' };
+      }
+    }
     const base = 'BaoCaoKiemLam_' + from + '_' + to;
     const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
     // Không bao giờ ghi đè: cùng khoảng ngày nhưng khác nội dung (vd. mẫu 04/14 và mẫu 29) thì thêm số như trình duyệt.
