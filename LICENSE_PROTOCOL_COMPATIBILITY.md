@@ -30,7 +30,7 @@ Chỉ **yêu cầu khôi phục mật khẩu** có thêm trường (nằm trong 
 - Hạn 15 phút kể từ `createdAt` (cho phép đồng hồ lệch 2 phút); mỗi yêu cầu gắn với một phiên trong ứng dụng và issuer từ chối `id` đã cấp. (Đường kiểm thử QA của CI xóa yêu cầu chờ trước khi kiểm tra để chứng minh dùng một lần.)
 - Issuer `HAK-CapPhep-MoiApp.html`: chỉ nhận hai mục đích trên cho `com.hakgroup.baocaongay`; bắt nhập lại mật khẩu khóa; từ chối `id` đã cấp (sổ phát hành `hak-issue-ledger-v1`); chỉ ký cho app trong danh mục (`baocaongay`, `xuathang`).
 
-**Chú ý:** đây là mở rộng do chủ dự án mô tả (phục hồi mật khẩu quản trị, có phê duyệt HAK) nhưng **chưa có đặc tả HAKR1 chính thức**. Trường `purpose/id/createdAt/scope` là thiết kế của phiên triển khai này, cần chủ dự án phê duyệt chính thức trước khi coi là chuẩn nhóm.
+**Chú ý:** từ nay đặc tả chính thức hóa nằm ở `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` (bản nháp HAKR1, chờ phê duyệt); mục này mô tả **thiết kế tạm** đang chạy. Đây là mở rộng do chủ dự án mô tả (phục hồi mật khẩu quản trị, có phê duyệt HAK) nhưng **chưa có đặc tả HAKR1 chính thức**. Trường `purpose/id/createdAt/scope` là thiết kế của phiên triển khai này, cần chủ dự án phê duyệt chính thức trước khi coi là chuẩn nhóm.
 
 ## 3. Ma trận tương thích
 

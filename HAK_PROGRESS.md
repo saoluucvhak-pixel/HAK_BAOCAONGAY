@@ -192,3 +192,9 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - **BLOCKED thật:** nâng cấp từ production 2.6.1 (`installer-v2.6.1-27.1`) và đối chiếu số liệu trước/sau (BC-30) cần giấy phép ký bằng khóa HAK thật, không có trong CI.
 - **Chưa dựng bản 2.7.0:** bộ cài đã dựng (run `46594706742`) là version 2.6.1; sẽ dựng lại từ commit cuối khi CI xanh.
 - **Chưa làm / cần chủ dự án:** thử tay Windows, danh mục app issuer, giao thức khôi phục chưa có đặc tả HAKR1 chính thức, quyền merge/tag/ký/publish.
+
+## Quyết định về giao thức khôi phục mật khẩu (HAKR1 — bản nháp chờ phê duyệt)
+- **Quyết định của chủ dự án:** `purpose/id/createdAt/scope` hiện chạy chỉ là thiết kế đề xuất của đợt này, **không phải HAKR1 chính thức**. Giao agent khảo sát, viết đặc tả, dựng prototype, trình phê duyệt; chưa tích hợp production; không đổi khóa, Product ID, giao thức V4.
+- **Đã làm:** `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` (khảo sát 9 hạn chế của thiết kế tạm, mã hóa chuẩn tắc, yêu cầu `HAKR1Q`, phản hồi `HAKR1` do issuer ký với miền riêng `hak-recovery-v1`, hai phạm vi `company_admin`/`install_admin`, ràng buộc thiết bị/bản cài/MST/databaseId/tài khoản/SID, hạn 15 phút do issuer ký, một lần, journal chịu crash, tương thích, 8 câu hỏi cần phê duyệt) và prototype `docs/recovery-protocol-draft/hakr1-prototype.mjs` + `desktop-app/tests/test-recovery-protocol-draft.mjs` (khóa thử sinh tại chỗ; chạy trong CI; kiểm tra đột biến đỏ khi bỏ 5 kiểm soát chính).
+- **Hệ quả cho ma trận:** TC-52, LC-21, LC-43, LC-44 hạ từ PASS xuống PARTIAL; mọi tiêu chí recovery ghi "chờ phê duyệt HAKR1". TC: PASS 17/PARTIAL 44/NOT_RUN 7/N/A 4; LC: PASS 4/PARTIAL 32/NOT_RUN 9/N/A 3.
+- **Chưa làm (cần phê duyệt trước):** tích hợp C#, sinh `installId`, journal `RESET_PASSWORD` thật, màn issuer HAKR1, test Windows. Thiết kế tạm vẫn là đường đang chạy cho tới khi được thay.

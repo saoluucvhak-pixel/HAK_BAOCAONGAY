@@ -11,6 +11,8 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 - "CI xanh" nghĩa là các job `build-test`, `desktop-security-tests`, `desktop-windows-tests`, `desktop-upgrade-tests` xanh trên SHA của PR. Chưa có kết quả thử tay trên Windows cho bất kỳ hộp thoại nào.
 - Phần LC chia theo phạm vi: dòng thuộc **issuer/CapPhep** (kho khóa, sổ phát hành, danh mục) được ghi theo bằng chứng của issuer chính thức `HAK-CapPhep-MoiApp.html` (đã được chủ dự án chọn), không phải đã đạt.
 
+> **Giao thức khôi phục mật khẩu:** các tiêu chí recovery (TC-33, 49–56; LC-18–24, 43–45) đang chạy trên *thiết kế tạm* của đợt V3.3. Đặc tả HAKR1 mới ở trạng thái **bản nháp chờ phê duyệt** (`HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md`); prototype kiểm thử bằng khóa thử, chưa tích hợp production. Các tiêu chí này không được tính PASS cho tới khi chủ dự án phê duyệt và tích hợp.
+
 ## Gate
 | Gate | Điều kiện | Trạng thái | Bằng chứng |
 |---|---|---|---|
@@ -22,8 +24,8 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | G5 | Quyền merge và kiểm tra main | N/A | Không có quyền merge được giao. |
 
 ## Tổng kết số liệu
-- TC (72): PASS 18, PARTIAL 43, NOT_RUN 7, N/A 4
-- LC (48): PASS 7, PARTIAL 29, NOT_RUN 9, N/A 3
+- TC (72): PASS 17, PARTIAL 44, NOT_RUN 7, N/A 4
+- LC (48): PASS 4, PARTIAL 32, NOT_RUN 9, N/A 3
 - BC (30): PARTIAL 24, BLOCKED 1, NOT_RUN 5
 - Tổng đối chiếu: 150 tiêu chí (72 TC + 48 LC + 30 BC)
 - APP: PARTIAL 1
@@ -63,7 +65,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-30 | Windows sạch: new/update/uninstall/reinstall | PARTIAL | CI (7f099ae, bộ cài thật) cài mới + nâng cấp + gỡ cài đặt giữ nguyên dữ liệu và giấy phép. Chưa có cài lại sau gỡ (chính sách kích hoạt chờ quyết định). |
 | TC-31 | Launcher chưa auth, entry thao tác license: từ chối mutation | PARTIAL | Thao tác license cần quyền + xác thực (authz). Màn chọn công ty (C#) chưa có xác thực riêng. |
 | TC-32 | Single và chuyển account mode: step-up, không bypass | PARTIAL | AccountStore (Enable/Disable cần xác thực) + authz step-up. Hộp thoại chưa thử tay. |
-| TC-33 | Reset mật khẩu A bằng recovery B: từ chối | PARTIAL | Yêu cầu khôi phục gắn scope = tài khoản đích và verifier C# so khớp scope. Chưa có test C# với hai tài khoản quản trị (CLI QA chỉ tạo yêu cầu cho một tài khoản). |
+| TC-33 | Reset mật khẩu A bằng recovery B: từ chối | PARTIAL | Yêu cầu khôi phục gắn scope = tài khoản đích và verifier C# so khớp scope. Chưa có test C# với hai tài khoản quản trị (CLI QA chỉ tạo yêu cầu cho một tài khoản). [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
 | TC-34 | Gói backup hỏng/traversal/schema mới: từ chối trước swap | PARTIAL | Manifest, hash, kích thước, schema, tên file (test-backup-binding). Chưa có restore theo giai đoạn staging/snapshot. |
 | TC-35 | DB cùng MST khác databaseId: xác nhận admin trước thay thế | PASS | Hộp thoại xác nhận thay thế, mặc định Hủy (test-backup-binding; hộp thoại được mô phỏng). |
 | TC-36 | DB chưa rõ binding: recovery, không tự gán MST | PARTIAL | Hồ sơ legacy ở bindingState "unverified", MST sai vào recovery_required (test-registry). Chưa có giao diện recovery. |
@@ -79,14 +81,14 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-46 | Backup auth/clock/license từ gói nghiệp vụ: không ghi đè trạng thái bảo mật | PASS | test-security-config.js (CI Windows): khóa sao lưu của app không chứa giấy phép/tài khoản/đồng hồ/token; khôi phục chỉ ghi qua storageService.importAll; thư mục sao lưu không đụng tệp bảo mật. |
 | TC-47 | License hết hạn giữa phiên: dừng ghi mới, đóng giao dịch an toàn | PARTIAL | Kiểm định kỳ 5 phút, khóa ghi + hạn chế quyền (test-template-refresh, Electron giả). Chưa hoàn tất/rollback tác vụ nền. |
 | TC-48 | Fault injection registry commit, audit fail: không mất dữ liệu | PASS | test-journal (crash từng pha), test-registry (atomic/LKG), test-authz (audit bắt buộc không ghi được thì không chạy). |
-| TC-49 | Quên mật khẩu admin hồ sơ, recovery CapPhep hợp lệ | PARTIAL | Hộp thoại đăng nhập thật điều khiển bằng UI Automation trên Windows CI (bed7957): liên kết "Quên mật khẩu quản trị?" mở cửa sổ khôi phục, mã yêu cầu mang COMPANY_ADMIN_RESET; đặt lại hợp lệ qua helper QA (test-password-recovery). Chưa thử tay, chưa nạp file do MoiApp tạo vào HAK-License.exe. |
-| TC-50 | Quên mật khẩu quản trị bản cài | PARTIAL | INSTALL_ADMIN_RESET (Windows CI, bed7957): liên kết mở cửa sổ khôi phục với mục đích INSTALL_ADMIN_RESET; bị từ chối khi xác thực Windows không qua; xác thực với tài khoản Windows thật đạt cho 4 dạng tên, từ chối sai mật khẩu/trống/không tồn tại/tài khoản khác. Cửa sổ CredUI thật chưa thử tay. |
-| TC-51 | Recovery sai product/install/request/tài khoản/phạm vi | PARTIAL | CI Windows: sai yêu cầu, file sửa, khóa lạ, yêu cầu không có purpose khôi phục, quá 15 phút, tạo từ tương lai đều bị từ chối. Issuer (Chromium CI) từ chối purpose lạ, sai product, thiếu id/scope. Chưa có test C# riêng cho sai scope/tài khoản. |
-| TC-52 | Recovery hết hạn, giả mạo hoặc phát lại: từ chối; một lần | PASS | test-password-recovery.mjs chạy trên Windows CI (hết hạn, giả mạo, dùng lại). |
-| TC-53 | Hủy/crash khi đặt mật khẩu mới: nhất quán | PARTIAL | Ghi audit trước khi đổi, ghi atomic. Chưa có test crash riêng. |
-| TC-54 | Reset khi lockout hoặc license hết hạn | PARTIAL | Reset xóa khóa tạm của tài khoản đích (AccountStoreTests); không bỏ qua kiểm tra license. |
-| TC-55 | Reset thành công: thu hồi phiên cũ, không đổi tài khoản khác | PARTIAL | Chỉ đổi hash tài khoản đích (AccountStoreTests). Phiên nằm trong tiến trình, reset xảy ra trước phiên. |
-| TC-56 | E2E app và CapPhep chính thức | PARTIAL | Issuer chính thức MoiApp đã vào repo; test Chromium CI chứng minh cấp HAK4→HAKA4 + .haksetup v4 mở được bằng khóa HAK (cùng giao thức C#). Chưa nạp file do chính MoiApp tạo vào HAK-License.exe (cần thử tay hoặc cầu nối CI). |
+| TC-49 | Quên mật khẩu admin hồ sơ, recovery CapPhep hợp lệ | PARTIAL | Hộp thoại đăng nhập thật điều khiển bằng UI Automation trên Windows CI (bed7957): liên kết "Quên mật khẩu quản trị?" mở cửa sổ khôi phục, mã yêu cầu mang COMPANY_ADMIN_RESET; đặt lại hợp lệ qua helper QA (test-password-recovery). Chưa thử tay, chưa nạp file do MoiApp tạo vào HAK-License.exe. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| TC-50 | Quên mật khẩu quản trị bản cài | PARTIAL | INSTALL_ADMIN_RESET (Windows CI, bed7957): liên kết mở cửa sổ khôi phục với mục đích INSTALL_ADMIN_RESET; bị từ chối khi xác thực Windows không qua; xác thực với tài khoản Windows thật đạt cho 4 dạng tên, từ chối sai mật khẩu/trống/không tồn tại/tài khoản khác. Cửa sổ CredUI thật chưa thử tay. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| TC-51 | Recovery sai product/install/request/tài khoản/phạm vi | PARTIAL | CI Windows: sai yêu cầu, file sửa, khóa lạ, yêu cầu không có purpose khôi phục, quá 15 phút, tạo từ tương lai đều bị từ chối. Issuer (Chromium CI) từ chối purpose lạ, sai product, thiếu id/scope. Chưa có test C# riêng cho sai scope/tài khoản. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| TC-52 | Recovery hết hạn, giả mạo hoặc phát lại: từ chối; một lần | PARTIAL | test-password-recovery.mjs chạy trên Windows CI (hết hạn, giả mạo, dùng lại). [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| TC-53 | Hủy/crash khi đặt mật khẩu mới: nhất quán | PARTIAL | Ghi audit trước khi đổi, ghi atomic. Chưa có test crash riêng. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| TC-54 | Reset khi lockout hoặc license hết hạn | PARTIAL | Reset xóa khóa tạm của tài khoản đích (AccountStoreTests); không bỏ qua kiểm tra license. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| TC-55 | Reset thành công: thu hồi phiên cũ, không đổi tài khoản khác | PARTIAL | Chỉ đổi hash tài khoản đích (AccountStoreTests). Phiên nằm trong tiến trình, reset xảy ra trước phiên. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| TC-56 | E2E app và CapPhep chính thức | PARTIAL | Issuer chính thức MoiApp đã vào repo; test Chromium CI chứng minh cấp HAK4→HAKA4 + .haksetup v4 mở được bằng khóa HAK (cùng giao thức C#). Chưa nạp file do chính MoiApp tạo vào HAK-License.exe (cần thử tay hoặc cầu nối CI). [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
 | TC-57 | Đọc DB lỗi/schema lạ/MST sai trước Store/migrator | N/A | App không có DB engine; dữ liệu nằm trong trình duyệt nhúng. Tương đương: registry/tài khoản/sao lưu đọc có xác thực trước khi dùng (TC-39/42). |
 | TC-58 | Crash đăng ký mới từng pha registry/license/settings | PASS | test-journal: crash ở PREPARED..COMMITTED, rollback/roll-forward, tạo lại cùng MST sau rollback. |
 | TC-59 | Migration license legacy, đích tồn tại, lỗi giữa copy và commit | N/A | Không di chuyển license legacy: không gian mặc định giữ nguyên tại chỗ; tạo mới có kiểm hash và rollback (TC-58). |
@@ -124,13 +126,13 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | LC-15 | Hủy/lỗi update giữ license cũ | PARTIAL | Như TC-07. |
 | LC-16 | Upgrade thông thường theo policy giữ license | PARTIAL | Như TC-08 (CI nâng cấp). |
 | LC-17 | Cấp lại từng hồ sơ; lỗi một không chặn hồ sơ khác | PARTIAL | Giấy phép theo từng hồ sơ; chưa có luồng cấp lại hàng loạt. |
-| LC-18 | Reset admin công ty thành công, không đổi license | PARTIAL | Đặt lại qua yêu cầu có purpose, không đổi license (AccountStoreTests, test-password-recovery trên Windows CI 3d76086). Chưa thử tay. |
-| LC-19 | Reset admin bản cài không mở dữ liệu công ty | PARTIAL | Đường quản trị cài đặt chỉ đổi mật khẩu của MỘT tài khoản quản trị, không mở dữ liệu công ty (test-password-recovery, Windows CI). Xác thực Windows thật đạt (test-install-auth-credentials). CredUI chưa thử tay. |
-| LC-20 | Reset sai scope/MST/account/product/binding/request: từ chối | PARTIAL | Protocol có purpose/scope/id; verifier C# kiểm purpose+scope; issuer kiểm trường. CI chứng minh từ chối không purpose, quá hạn, tương lai, purpose lạ, sai product. Chưa có test riêng cho sai scope ở C#. |
-| LC-21 | Recovery hết hạn, giả mạo, phát lại: từ chối | PASS | test-password-recovery.mjs trên Windows CI. |
-| LC-22 | Crash/hủy reset: trạng thái nhất quán | PARTIAL | Như TC-53. |
-| LC-23 | Reset khi lockout/hết hạn: không bypass license | PARTIAL | Như TC-54. |
-| LC-24 | Reset thu hồi session đích, giữ tài khoản khác | PARTIAL | Như TC-55. |
+| LC-18 | Reset admin công ty thành công, không đổi license | PARTIAL | Đặt lại qua yêu cầu có purpose, không đổi license (AccountStoreTests, test-password-recovery trên Windows CI 3d76086). Chưa thử tay. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| LC-19 | Reset admin bản cài không mở dữ liệu công ty | PARTIAL | Đường quản trị cài đặt chỉ đổi mật khẩu của MỘT tài khoản quản trị, không mở dữ liệu công ty (test-password-recovery, Windows CI). Xác thực Windows thật đạt (test-install-auth-credentials). CredUI chưa thử tay. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| LC-20 | Reset sai scope/MST/account/product/binding/request: từ chối | PARTIAL | Protocol có purpose/scope/id; verifier C# kiểm purpose+scope; issuer kiểm trường. CI chứng minh từ chối không purpose, quá hạn, tương lai, purpose lạ, sai product. Chưa có test riêng cho sai scope ở C#. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| LC-21 | Recovery hết hạn, giả mạo, phát lại: từ chối | PARTIAL | test-password-recovery.mjs trên Windows CI. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| LC-22 | Crash/hủy reset: trạng thái nhất quán | PARTIAL | Như TC-53. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| LC-23 | Reset khi lockout/hết hạn: không bypass license | PARTIAL | Như TC-54. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| LC-24 | Reset thu hồi session đích, giữ tài khoản khác | PARTIAL | Như TC-55. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
 | LC-25 | Tự khóa, khóa tay, reload: cần xác thực lại | NOT_RUN | Thuộc công cụ issuer (kho khóa); ngoài phạm vi repo. |
 | LC-26 | Re-auth cho reset/export vault/đổi password/batch | PARTIAL | Issuer bắt nhập lại mật khẩu khóa mỗi lần ký khôi phục (CI). Chưa áp dụng cho xuất vault, đổi mật khẩu, ký hàng loạt. |
 | LC-27 | Đổi mật khẩu vault giữ fingerprint | NOT_RUN | Thuộc issuer. |
@@ -149,9 +151,9 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | LC-40 | Chrome/Edge hỗ trợ Web Crypto, reload/mất storage/bản cài Windows | NOT_RUN | Thuộc issuer (HTML). |
 | LC-41 | Máy cũ offline sau chuyển thiết bị: không tuyên bố vô hiệu tức thì | PARTIAL | Tài liệu nêu giới hạn; app không tuyên bố vô hiệu tức thì. |
 | LC-42 | Không có chức năng chưa hỗ trợ được báo PASS giả | PASS | Tài liệu này: mọi mục chưa chạy ghi NOT_RUN/N/A/BLOCKED kèm lý do. |
-| LC-43 | HAKA4 kích hoạt thông thường đưa vào recovery: từ chối | PASS | CI Windows: yêu cầu kích hoạt (không purpose) đưa vào luồng khôi phục bị từ chối dù chữ ký đúng; mật khẩu cũ giữ nguyên, không có dòng audit. |
-| LC-44 | Recovery Install Admin dùng phản hồi admin công ty và ngược lại | PASS | test-password-recovery.mjs trên Windows CI (6f7a464): phản hồi của khôi phục thường không dùng được cho quản trị cài đặt và ngược lại; yêu cầu kích hoạt cũng bị từ chối; dùng lại bị từ chối. |
-| LC-45 | Hai yêu cầu cùng lúc, phản hồi cũ, crash sau consume | PARTIAL | Mỗi yêu cầu chỉ dùng một lần, yêu cầu mới thay yêu cầu cũ (test-password-recovery). Chưa có test crash sau consume. |
+| LC-43 | HAKA4 kích hoạt thông thường đưa vào recovery: từ chối | PARTIAL | CI Windows: yêu cầu kích hoạt (không purpose) đưa vào luồng khôi phục bị từ chối dù chữ ký đúng; mật khẩu cũ giữ nguyên, không có dòng audit. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| LC-44 | Recovery Install Admin dùng phản hồi admin công ty và ngược lại | PARTIAL | test-password-recovery.mjs trên Windows CI (6f7a464): phản hồi của khôi phục thường không dùng được cho quản trị cài đặt và ngược lại; yêu cầu kích hoạt cũng bị từ chối; dùng lại bị từ chối. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
+| LC-45 | Hai yêu cầu cùng lúc, phản hồi cũ, crash sau consume | PARTIAL | Mỗi yêu cầu chỉ dùng một lần, yêu cầu mới thay yêu cầu cũ (test-password-recovery). Chưa có test crash sau consume. [Đúng với thiết kế tạm; chờ phê duyệt HAKR1: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md] |
 | LC-46 | Renewal thất bại ở từng pha ghi license/metadata | PASS | test-renewal.js (như TC-14). |
 | LC-47 | Issuer và verifier khác phiên bản | NOT_RUN | Chưa có issuer phiên bản khác để thử. |
 | LC-48 | Thiếu/khôi phục clock trên máy đã kích hoạt: fail closed theo policy | PARTIAL | Như TC-71 (chính sách đã chọn: khởi tạo + audit). |
