@@ -51,6 +51,7 @@ jobs:
       - run: node desktop-app/tests/test-workspaces.js
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-journal.js
+      - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-authz.js
       - run: node desktop-app/tests/test-readonly-config.js
       - run: node desktop-app/tests/test-preload-guard.js
@@ -72,6 +73,7 @@ jobs:
       - run: node desktop-app/tests/test-workspaces.js
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-journal.js
+      - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-authz.js
       - run: node desktop-app/tests/test-readonly-config.js
       - run: node desktop-app/tests/test-preload-guard.js

@@ -22,7 +22,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'journal.js'), path.join(appDir, 'journal.js'));
-for (const name of ['authz.js', 'audit.js', 'readonly-guard.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
+for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renewal.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);
@@ -107,7 +107,9 @@ const originalLoad = Module._load;
 Module._load = function (name) {
   if (name === 'electron') return electron;
   if (name === 'node:child_process') return {
-    execFile(_file, [command, id], _options, callback) {
+    execFile(_file, [command, id], options, callback) {
+      const workspaceDir = options && options.env && options.env.HAK_WORKSPACE_DIR; // thư mục giấy phép của hồ sơ đang mở
+      const pendingFile = workspaceDir && /^[0-9a-f]{32}$/.test(String(id)) ? path.join(workspaceDir, 'license.haklic.pending-' + id) : '';
       commands.push({ command, id });
       switch (command) {
         case 'check':
@@ -149,8 +151,10 @@ Module._load = function (name) {
           else callback(null, { stdout: Buffer.from(newWorkspaceAnswer).toString('base64') });
           return;
         case 'enroll-change':
-          if (pending) callback(null, { stdout: encode(pending) });
-          else callback(Object.assign(new Error('Canceled'), { code: 1 }));
+          if (pending) {
+            if (pendingFile) { fs.mkdirSync(workspaceDir, { recursive: true }); fs.writeFileSync(pendingFile, 'GIAY-PHEP-CHO-' + id); } // như trợ giúp thật: file chờ cạnh giấy phép
+            callback(null, { stdout: encode(pending) });
+          } else callback(Object.assign(new Error('Canceled'), { code: 1 }));
           return;
         case 'commit-change':
           if (failCommit) {
@@ -158,9 +162,11 @@ Module._load = function (name) {
             return;
           }
           active = pending;
+          if (pendingFile && fs.existsSync(pendingFile)) fs.renameSync(pendingFile, path.join(workspaceDir, 'license.haklic')); // ReplaceFile của trợ giúp
           break;
         case 'discard-change':
           pending = null;
+          if (pendingFile) fs.rmSync(pendingFile, { force: true });
           break;
         default:
           callback(Object.assign(new Error('Unexpected command: ' + command), { code: 1 }));
@@ -472,6 +478,18 @@ async function run() {
   const commit = commands.findLast((step) => step.command === 'commit-change');
   const enrollment = commands.findLast((step) => step.command === 'enroll-change');
   assert.equal(commit.id, enrollment.id);
+  // Gia hạn theo giao dịch có journal: lỗi commit → FAILED (giữ giấy phép cũ, không còn file chờ); thành công → CLEANED + audit.
+  const journalDir = path.join(tmp, 'HAK', 'BaoCaoNgay', 'system', 'operations');
+  const renewalOps = fs.readdirSync(journalDir).filter((name) => name.endsWith('.json'))
+    .map((name) => JSON.parse(fs.readFileSync(path.join(journalDir, name), 'utf8'))).filter((op) => op.type === 'RENEW_LICENSE')
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  assert(renewalOps.length >= 3, 'mỗi lần gia hạn đã bắt đầu đều có journal');
+  assert.equal(renewalOps.at(-2).phase, 'FAILED', 'commit lỗi: giao dịch kết thúc FAILED');
+  assert.match(renewalOps.at(-2).details.note, /^rolled_back/);
+  assert.equal(renewalOps.at(-1).phase, 'CLEANED', 'gia hạn thành công: CLEANED');
+  assert.deepEqual(renewalOps.filter((op) => !['CLEANED', 'FAILED'].includes(op.phase)), [], 'không còn giao dịch dang dở');
+  assert.deepEqual(fs.readdirSync(path.join(tmp, 'HAK', 'BaoCaoNgay')).filter((name) => name.includes('.pending-')), [], 'không còn file chờ mồ côi');
+  assert.deepEqual(fs.readdirSync(journalDir).filter((name) => name.endsWith('.d')), [], 'bản chụp được dọn');
 
   for (const url of ['javascript:alert(1)', 'file:///etc/passwd', 'customapp://payload']) {
     assert.equal(openWindow({ url }).action, 'deny');
@@ -498,6 +516,7 @@ run().catch((error) => {
   const auditText = fs.readdirSync(auditDir).map((name) => fs.readFileSync(path.join(auditDir, name), 'utf8')).join('');
   const auditEvents = auditText.trim().split('\n').map((line) => JSON.parse(line));
   assert(auditEvents.some((e) => e.action === 'COMPANY_OPENED'));
+  assert(auditEvents.some((e) => e.action === 'COMPANY_UPDATED_BY_LICENSE' && /^[0-9a-f-]{36}$/.test(e.operationId || '')), 'gia hạn được ghi audit kèm mã giao dịch');
   assert(auditEvents.some((e) => e.action === 'SESSION_LOCKED' && e.errorCode === 'LICENSE_INVALID'), 'khóa vì hết hạn được ghi nhận');
   assert(auditEvents.some((e) => e.action === 'SESSION_LOCKED' && e.errorCode === 'CLOCK_ANOMALY'), 'khóa vì đồng hồ được ghi nhận');
   assert(auditEvents.some((e) => e.action === 'SESSION_UNLOCKED'), 'mở lại được ghi nhận');

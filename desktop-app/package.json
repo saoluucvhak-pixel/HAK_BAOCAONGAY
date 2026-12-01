@@ -30,6 +30,7 @@
       "workspaces.js",
       "registry.js",
       "journal.js",
+      "renewal.js",
       "authz.js",
       "readonly-guard.js",
       "audit.js",

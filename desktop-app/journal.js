@@ -9,7 +9,7 @@ const { RegistryError, atomicWrite } = require('./registry');
 
 const PHASES = ['PREPARED', 'STAGED', 'VERIFIED', 'COMMITTING', 'COMMITTED', 'CLEANED'];
 const TERMINAL = new Set(['CLEANED', 'FAILED']);
-const TYPES = new Set(['CREATE_COMPANY', 'REMOVE_COMPANY', 'REATTACH_COMPANY']);
+const TYPES = new Set(['CREATE_COMPANY', 'REMOVE_COMPANY', 'REATTACH_COMPANY', 'RENEW_LICENSE']);
 const MAX_BYTES = 64 * 1024;
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -32,8 +32,17 @@ function createJournal({ rootDir, now = () => new Date() }) {
     return op;
   }
 
+  /** Thư mục bản chụp của một giao dịch (cạnh file journal, không bị `pending()` đọc nhầm). Chỉ nhận operationId đúng dạng UUID. */
+  const filesDir = (op) => {
+    if (!op || !ID_PATTERN.test(String(op.operationId))) throw new RegistryError('DATA_CORRUPTED', 'operationId không hợp lệ.');
+    return path.join(dir, op.operationId + '.d');
+  };
+
   return {
     dir,
+    filesDir,
+    /** Xóa bản chụp của giao dịch đã kết thúc (giữ lại làm bằng chứng khi RECOVERY_REQUIRED). */
+    clearFiles(op) { fs.rmSync(filesDir(op), { recursive: true, force: true }); },
 
     /** Ghi pha PREPARED bền trước mọi tác dụng phụ. */
     begin(type, { identity = {}, target = {}, details = {} } = {}) {

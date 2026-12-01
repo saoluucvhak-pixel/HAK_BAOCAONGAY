@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { createRegistry, RegistryError, normalizeMst, canonicalize } = require('./registry');
 const { createJournal } = require('./journal');
+const { createRenewal } = require('./renewal');
 
 const LICENSE_FILE = 'license.haklic';
 const DEFAULT_ID = 'default';
@@ -28,6 +29,7 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
     reserved: () => [{ id: DEFAULT_ID, dirs: [defaultDataDir, rootDir] }],
   });
   const journal = createJournal({ rootDir });
+  const renewal = createRenewal({ journal, registry, onPhase });
   const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
   const toEntry = (item) => ({
     id: item.id, name: item.ten, mst: item.mst || '', dataDir: item.dataDir, licenseDir: item.licenseDir, backupDir: item.backupDir || '',
@@ -247,6 +249,8 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
           const done = state.removed.some((gone) => gone.id === companyId && gone.operationId === op.operationId);
           if (done) { if (op.phase !== 'COMMITTED') journal.advance(op, 'COMMITTED'); journal.advance(op, 'CLEANED', { note: 'roll_forward' }); outcome = 'rolled_forward'; }
           else { journal.close(op, 'FAILED', 'not_applied'); outcome = 'rolled_back'; }
+        } else if (op.type === 'RENEW_LICENSE') {
+          outcome = renewal.recover(op); // giấy phép thật quyết định tiến hay lùi
         } else if (op.type === 'REATTACH_COMPANY') {
           const done = state.items.some((item) => item.id === companyId && item.reattachedBy === op.operationId);
           if (done) { if (op.phase !== 'COMMITTED') journal.advance(op, 'COMMITTED'); journal.advance(op, 'CLEANED', { note: 'roll_forward' }); outcome = 'rolled_forward'; }
@@ -264,7 +268,7 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
     return { ok: true, results };
   }
 
-  return { list, remember, assertCompatible, setLast, recover, confirmCreate, abortCreate, removeCompany, reattachCompany, journal, suggestFolder, checkFolder, create, read, registry };
+  return { list, remember, assertCompatible, setLast, recover, confirmCreate, abortCreate, removeCompany, reattachCompany, renewal, journal, suggestFolder, checkFolder, create, read, registry };
 }
 
 module.exports = { createWorkspaces, folderName, DEFAULT_ID, LICENSE_FILE, PRODUCT_ID, BINDING_FILE };

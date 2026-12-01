@@ -63,7 +63,7 @@
     "clockPolicy": "licensing/ClockGuard.cs: %LOCALAPPDATA%\\\\HAK\\\\BaoCaoNgay\\\\license\\\\clock.json (DPAPI, chung mọi hồ sơ); lùi >10 phút → CLOCK_ANOMALY (mã thoát 32), tăng tối đa 14 ngày/lần; thiếu/hỏng → khởi tạo + audit",
     "capabilities": {
       "activation": "CÓ",
-      "renewal": "CHƯA XÁC MINH",
+      "renewal": "CÓ: renewal.js (journal RENEW_LICENSE, hash giấy phép quyết định tiến/lùi); chưa kiểm trong Electron thật",
       "recoveryCompany": "CHƯA ĐẠT: reset dùng lại HAKA4 kích hoạt, không có purpose",
       "recoveryInstall": "KHÔNG CÓ (BLOCKED, cần protocol có purpose)"
     },
@@ -140,7 +140,7 @@
   "migration": {
     "supportedSources": [],
     "previousProductionInstaller": null,
-    "journal": "desktop-app/journal.js -> <root>/system/operations/<operationId>.json; CREATE/REMOVE/REATTACH_COMPANY; recover() ở PREFLIGHT",
+    "journal": "desktop-app/journal.js -> <root>/system/operations/<operationId>.json (+ .d/ bản chụp); CREATE/REMOVE/REATTACH_COMPANY, RENEW_LICENSE; recover() ở PREFLIGHT",
     "rollback": "rollbackCreate: chỉ xóa file allowlist có hash/databaseId khớp; fail closed RECOVERY_REQUIRED"
   },
   "build": {
@@ -215,6 +215,12 @@
         "id": "restore-gate",
         "cmd": "node app/tests/test-restore-gate.mjs (preload.js thật, Chromium thật)",
         "result": "PASS cục bộ (có đối chứng); CI chạy trong build-test"
+      },
+      {
+        "id": "renewal",
+        "cmd": "node desktop-app/tests/test-renewal.js",
+        "env": "Linux, Node 22.23.5",
+        "result": "PASS cục bộ (có đối chứng); vào CI"
       }
     ],
     "ciRuns": [
@@ -246,7 +252,7 @@
       "P0 ưu tiên: Registry v2 (chủ dự án)",
       "Install Admin = xác thực Windows (chủ dự án)"
     ],
-    "nextAction": "Thử tay trên Windows (hộp thoại, khóa chỉ xem, cổng khôi phục, khóa phiên hết hạn); journal cho gia hạn/move/restore; E2E nhiều công ty"
+    "nextAction": "Thử tay trên Windows; E2E nhiều công ty; nâng cấp từ bộ cài production liền trước; journal move/restore khi các chức năng đó tồn tại"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []

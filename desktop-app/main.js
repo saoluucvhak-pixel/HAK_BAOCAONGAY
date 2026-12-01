@@ -680,18 +680,35 @@ async function importCompanyFile() {
       relaunchInto(workspaces.read().lastId);
       return { ok: true };
     }
-    workspaces.assertCompatible(activeWorkspace, next); // MST khác hồ sơ đang mở: từ chối TRƯỚC khi áp dụng/commit (V3.3 §07)
-    applyProfile(next);
+    // Gia hạn/cập nhật giấy phép của hồ sơ đang mở: giao dịch có journal (V3.3 §07/§11). Journal ghi hash giấy phép cũ/mới/cấu hình cũ và chụp
+    // cấu hình cũ TRƯỚC khi đổi gì; crash giữa chừng thì lần mở sau để chính file giấy phép quyết định tiến hay lùi (workspaces.recover).
+    const entry = workspaces.read().items.find((item) => item.id === activeWorkspace.id);
+    if (!entry) throw new Error('Hồ sơ chưa có trong danh mục công ty nên chưa thể gia hạn. Hãy mở lại ứng dụng.');
+    const op = workspaces.renewal.begin({ companyId: entry.id, session });
+    let committed = false;
     try {
-      await runLicense('commit-change', [session]);
+      workspaces.assertCompatible(activeWorkspace, next); // MST khác hồ sơ đang mở: từ chối TRƯỚC khi áp dụng/commit (V3.3 §07)
+      workspaces.renewal.advance(op, 'VERIFIED');
+      workspaces.renewal.advance(op, 'COMMITTING');
+      applyProfile(next);
+      try {
+        await runLicense('commit-change', [session]);
+      } catch (error) {
+        try { applyProfile(authorizedProfile); }
+        catch { mainWindow?.close(); }
+        throw error;
+      }
+      committed = true;
+      workspaces.renewal.committed(op); // giấy phép mới đã có hiệu lực
     } catch (error) {
-      try { applyProfile(authorizedProfile); }
-      catch { mainWindow?.close(); }
+      if (!committed) { try { workspaces.renewal.abort(op); } catch { /* journal giữ nguyên để khôi phục ở lần mở sau */ } }
       throw error;
     }
     authorizedProfile = next;
     workspaces.remember(activeWorkspace, next);
     await mainWindow?.loadFile(REPORT_HTML);
+    try { workspaces.renewal.finish(op); } catch { /* COMMITTED còn lại sẽ được dọn khi khởi động */ }
+    try { audit.append({ action: 'COMPANY_UPDATED_BY_LICENSE', result: 'OK', operationId: op.operationId, companyId: activeWorkspace.id, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' }); } catch { /* không đảo ngược gia hạn đã commit */ }
     await tryUnlockSession(); // đang bị khóa vì hết hạn: gia hạn thành công thì mở lại
     return { ok: true };
   } catch (error) {
