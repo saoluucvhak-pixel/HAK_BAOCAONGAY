@@ -553,7 +553,8 @@ async function warnIfExpiring() {
 // Hết hạn hoặc đồng hồ bất thường giữa phiên: ngừng nhận ghi mới (khóa ghi ở trang + hạn chế quyền), chỉ còn gia hạn giấy phép và chọn công ty khác.
 // Không mở lại nghiệp vụ bằng giấy phép không hợp lệ. Lỗi tạm thời (không chạy được trợ giúp, quá hạn chờ) không khóa; kiểm lại ở lần sau.
 const SESSION_CHECK_MS = 5 * 60 * 1000;
-const RENEWAL_PERMISSIONS = ['license.update', 'company.switch'];
+// Khóa ghi nhưng vẫn xem/in/xuất báo cáo được (đúng lời nhắc "chỉ xem" trong hộp thoại) và gia hạn/đổi công ty.
+const RENEWAL_PERMISSIONS = ['license.update', 'company.switch', 'report.view', 'report.export'];
 let sessionLocked = false;
 let lockReason = '';
 let sessionTimer = null;
@@ -568,11 +569,20 @@ function startSessionWatch() {
 async function checkSessionLicense() {
   if (!authSessionId) return;
   // Đồng hồ bất thường tự hết khi giờ đúng trở lại; hết hạn giấy phép chỉ hết khi gia hạn (tryUnlockSession gọi sau khi gia hạn).
-  if (sessionLocked) { if (lockReason === 'CLOCK_ANOMALY') await tryUnlockSession(); return; }
-  try { await runLicense('check'); return; } catch (error) {
+  // Khóa do đồng hồ hoặc do lỗi đọc giấy phép tạm thời tự mở lại khi kiểm tra đạt; hết hạn thật vẫn khóa cho tới khi `check` đạt (sau gia hạn).
+  if (sessionLocked) { await tryUnlockSession(); return; }
+  try { await runLicense('check'); return; } catch (first) {
+    let error = first;
     let reason = '';
     if (error.code === CLOCK_ANOMALY_EXIT) reason = 'CLOCK_ANOMALY';
-    else if (error.code === 1 && error.stderr?.trim()) reason = 'LICENSE_INVALID';
+    else if (error.code === 1 && error.stderr?.trim()) {
+      // Một lần lỗi có thể là tệp giấy phép đang bị khóa (diệt virus/đồng bộ): kiểm lại một lần trước khi khóa phiên.
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      try { await runLicense('check'); return; } catch (again) {
+        if (again.code === CLOCK_ANOMALY_EXIT) reason = 'CLOCK_ANOMALY';
+        else if (again.code === 1 && again.stderr?.trim()) { reason = 'LICENSE_INVALID'; error = again; }
+      }
+    }
     if (reason) await lockSession(reason, error.stderr?.trim() || '');
   }
 }
@@ -711,6 +721,12 @@ async function importCompanyFile() {
     const decision = await confirmCompanyChange(next);
     if (!decision.proceed) return { ok: true, canceled: true };
     if (decision.newFolder) {
+      // Tạo công ty mới là thao tác cấp bản cài (company.add): quản trị hồ sơ chỉ qua step-up mật khẩu hồ sơ thì chưa đủ.
+      const installAllowed = await authz.authorizeInstall('company.add');
+      if (!installAllowed.ok) {
+        dialog.showErrorBox('Không được phép', installAllowed.safeMessage || 'Cần xác thực tài khoản Windows để thêm công ty.');
+        return { ok: true, canceled: true };
+      }
       await createWorkspaceFor(next, decision.newFolder, path.join(activeWorkspace.licenseDir, 'license.haklic.pending-' + session), decision.oldConfig);
       dialog.showMessageBoxSync(mainWindow, { type: 'info', message: 'Đã tạo dữ liệu cho ' + next.TenCty + '.', detail: 'Dữ liệu lưu tại:\n' + decision.newFolder + '\n\nỨng dụng sẽ mở lại vào công ty này. Dữ liệu công ty cũ vẫn còn nguyên và chọn lại được khi mở app.', buttons: ['Mở lại'] });
       relaunchInto(workspaces.read().lastId);
@@ -722,6 +738,7 @@ async function importCompanyFile() {
     if (!entry) throw new Error('Hồ sơ chưa có trong danh mục công ty nên chưa thể gia hạn. Hãy mở lại ứng dụng.');
     const op = workspaces.renewal.begin({ companyId: entry.id, session });
     let committed = false;
+    let settledByAbort = false;
     try {
       workspaces.assertCompatible(activeWorkspace, next); // MST khác hồ sơ đang mở: từ chối TRƯỚC khi áp dụng/commit (V3.3 §07)
       workspaces.renewal.advance(op, 'VERIFIED');
@@ -730,20 +747,27 @@ async function importCompanyFile() {
       try {
         await runLicense('commit-change', [session]);
       } catch (error) {
-        try { applyProfile(authorizedProfile); }
-        catch { mainWindow?.close(); }
-        throw error;
+        // Trợ giúp có thể đã thay giấy phép rồi mới lỗi/quá hạn chờ: để chính file giấy phép quyết định (journal), đừng đoán.
+        let outcome = '';
+        try { outcome = workspaces.renewal.abort(op); } catch { /* journal giữ nguyên để khôi phục ở lần mở sau */ }
+        settledByAbort = true;
+        if (outcome !== 'rolled_forward') {
+          try { applyProfile(authorizedProfile); }
+          catch { mainWindow?.close(); }
+          throw error;
+        }
+        // Giấy phép mới đã có hiệu lực: coi như gia hạn thành công, tiếp tục các bước sau commit.
       }
       committed = true;
-      workspaces.renewal.committed(op); // giấy phép mới đã có hiệu lực
+      if (!settledByAbort) workspaces.renewal.committed(op); // giấy phép mới đã có hiệu lực
     } catch (error) {
-      if (!committed) { try { workspaces.renewal.abort(op); } catch { /* journal giữ nguyên để khôi phục ở lần mở sau */ } }
+      if (!committed && !settledByAbort) { try { workspaces.renewal.abort(op); } catch { /* journal giữ nguyên để khôi phục ở lần mở sau */ } }
       throw error;
     }
     authorizedProfile = next;
     workspaces.remember(activeWorkspace, next);
     await mainWindow?.loadFile(REPORT_HTML);
-    try { workspaces.renewal.finish(op); } catch { /* COMMITTED còn lại sẽ được dọn khi khởi động */ }
+    if (!settledByAbort) { try { workspaces.renewal.finish(op); } catch { /* COMMITTED còn lại sẽ được dọn khi khởi động */ } }
     try { audit.append({ action: 'COMPANY_UPDATED_BY_LICENSE', result: 'OK', operationId: op.operationId, companyId: activeWorkspace.id, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' }); } catch { /* không đảo ngược gia hạn đã commit */ }
     await tryUnlockSession(); // đang bị khóa vì hết hạn: gia hạn thành công thì mở lại
     return { ok: true };
@@ -829,6 +853,8 @@ async function authorizeInstalledApp() {
     if (decision.newFolder) {
       // Giấy phép trên máy đã là của công ty mới (cài lại cho công ty khác): chuyển sang không gian mới,
       // gỡ khỏi chỗ cũ để công ty cũ phải kích hoạt lại bằng giấy phép của chính nó.
+      const installAllowed = await authz.authorizeInstall('company.add');
+      if (!installAllowed.ok) return false;
       const current = path.join(activeWorkspace.licenseDir, 'license.haklic');
       const entry = await createWorkspaceFor(profile, decision.newFolder, current, decision.oldConfig);
       fs.rmSync(current, { force: true });

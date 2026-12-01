@@ -53,17 +53,25 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     });
     if (!result || result.canceled || !result.filePaths?.length) return { ok: true, canceled: true };
     let selected = path.resolve(result.filePaths[0]);
+    const rejected = (error) => ({ ok: false, code: error.code || 'DATA_DIR_CONFLICT', error: error.safeMessage || 'Không dùng được thư mục này. Hãy chọn thư mục khác.' });
     if (validateFolder) {
       // Không chọn thư mục chồng lấn dữ liệu của công ty khác / của chính công ty này (V3.3 §05, TC-20/21).
-      try { selected = validateFolder(selected, true); } catch (error) {
-        return { ok: false, code: error.code || 'DATA_DIR_CONFLICT', error: error.safeMessage || 'Không dùng được thư mục này. Hãy chọn thư mục khác.' };
-      }
+      try { selected = validateFolder(selected, false); } catch (error) { return rejected(error); }
     }
+    let previous = null;
+    try { previous = fs.readFileSync(stateFile, 'utf8'); } catch { /* chưa có lựa chọn trước */ }
     try {
       if (!fs.statSync(selected).isDirectory()) throw new Error('not a directory');
       fs.writeFileSync(stateFile, JSON.stringify({ folder: selected }), 'utf8');
     } catch {
       return { ok: false, error: 'Không dùng được thư mục này. Hãy chọn thư mục khác.' };
+    }
+    if (validateFolder) {
+      // Ghi vào danh mục công ty SAU CÙNG: lỗi ở các bước trên không để lại thư mục sao lưu "ma" trong danh mục.
+      try { validateFolder(selected, true); } catch (error) {
+        try { if (previous === null) fs.rmSync(stateFile, { force: true }); else fs.writeFileSync(stateFile, previous, 'utf8'); } catch { /* giữ nguyên nếu không hoàn tác được */ }
+        return rejected(error);
+      }
     }
     return { ok: true, folder: selected };
   }
@@ -119,6 +127,10 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     return { ok: true, replace: !current.databaseId || manifest.databaseId !== current.databaseId, manifest };
   }
 
+  function existsEntry(target) {
+    try { fs.lstatSync(target); return true; } catch { return false; }
+  }
+
   async function save(payload) {
     const { name, bytes } = payload && typeof payload === 'object' ? payload : {};
     if (typeof name !== 'string' || !NAME.test(name)) return { ok: false, error: 'Tên file sao lưu không hợp lệ.' };
@@ -134,6 +146,8 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     for (let copy = 1; copy <= 999; copy++) {
       const destination = path.join(directory, stem + (copy > 1 ? ' (' + copy + ')' : '') + '.json');
       if (path.dirname(destination) !== directory) return { ok: false, error: 'Tên file không hợp lệ.' };
+      // Manifest mồ côi (đã xóa riêng file .json) sẽ làm ghi manifest mới thất bại: dùng tên kế tiếp thay vì xóa file vừa ghi.
+      if (identity && existsEntry(destination + MANIFEST_SUFFIX)) continue;
       try {
         writeNew(destination, data);
         if (identity) {

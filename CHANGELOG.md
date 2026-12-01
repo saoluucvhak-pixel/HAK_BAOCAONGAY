@@ -4,6 +4,16 @@
 
 ## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3
 
+### Sửa sau rà soát mã
+- **Thêm công ty qua nhập giấy phép** (menu "Đổi cấu hình công ty…", và khởi động với giấy phép của công ty khác) giờ cũng cần xác thực tài khoản Windows (`company.add`), như "Thêm công ty mới".
+- **Xác thực quản trị bản cài**: tách `MAY\\nguoidung` thành tên và domain trước khi gọi `LogonUser` (trước đây có thể từ chối mật khẩu Windows đúng). Chưa thử trên máy Windows tương tác thật.
+- **Sao lưu**: manifest mồ côi cùng tên không còn làm hỏng mọi lần sao lưu trong ngày; dùng tên kế tiếp.
+- **Kiểm tra giấy phép định kỳ**: lỗi đọc tạm thời được kiểm lại trước khi khóa phiên; khóa tự mở khi kiểm tra đạt; khóa "chỉ xem" vẫn xem, in và xuất báo cáo được.
+- **Gia hạn giấy phép**: nếu trợ giúp lỗi sau khi đã thay giấy phép, ứng dụng để file giấy phép quyết định và coi là đã gia hạn.
+- **Khôi phục sao lưu bằng chọn file**: kết quả xác minh của file cũ không còn áp cho file chọn sau.
+- **Thư mục sao lưu**: chỉ ghi vào danh mục công ty sau khi các bước kiểm tra/ghi trạng thái thành công.
+- **Khóa danh mục công ty**: mang mã riêng của tiến trình giữ khóa; chỉ nhả khóa của chính mình; chiếm khóa cũ bằng đổi tên.
+
 ### Thêm
 - **Danh mục công ty v2** (`companies.json`): mã định danh dữ liệu (`databaseId`), tombstone khi gỡ hồ sơ, bản dự phòng last-known-good, ghi atomic, chuẩn hóa/chống trùng MST, chặn đường dẫn chồng lấn/symlink/UNC (cho dữ liệu).
 - **Journal giao dịch** cho tạo, gỡ, đăng ký lại hồ sơ và **gia hạn giấy phép**; tự khôi phục khi khởi động (tiến/lùi theo trạng thái thật của giấy phép), journal hỏng thì dừng an toàn.

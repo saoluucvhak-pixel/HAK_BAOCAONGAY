@@ -15,6 +15,7 @@ try {
  */
 function installRestoreGate(doc, deps) {
   const passed = new WeakSet();
+  let latest = null; // file của lần kiểm tra mới nhất: kết quả của lần cũ không được phát lại cho file khác
   const say = (text) => { const el = doc.getElementById('backupRestoreStatus'); if (el) el.textContent = text; };
   doc.addEventListener('change', (event) => {
     const input = event.target;
@@ -23,10 +24,12 @@ function installRestoreGate(doc, deps) {
     event.stopImmediatePropagation();
     const file = input.files && input.files[0];
     if (!file) return;
+    latest = file;
     say('Đang kiểm tra file sao lưu...');
     let filePath = '';
     try { filePath = deps.getPath(file); } catch { filePath = ''; }
     Promise.resolve().then(() => deps.verify(filePath)).then((verdict) => {
+      if (latest !== file || !input.files || input.files[0] !== file) return; // đã chọn file khác: lần kiểm tra mới nhất tự xử lý
       if (verdict && verdict.ok === true) {
         passed.add(input);
         input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -35,6 +38,7 @@ function installRestoreGate(doc, deps) {
       input.value = '';
       say('Không khôi phục được: ' + ((verdict && verdict.error) || 'không xác minh được file sao lưu.'));
     }, () => {
+      if (latest !== file) return;
       input.value = '';
       say('Không khôi phục được: không xác minh được file sao lưu.');
     });

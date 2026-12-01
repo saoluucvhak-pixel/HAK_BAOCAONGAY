@@ -143,28 +143,47 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
   const file = path.join(rootDir, FILE), lkgFile = path.join(rootDir, LKG_FILE), lockFile = path.join(rootDir, LOCK_FILE), v1File = path.join(rootDir, V1_FILE);
   const stamp = () => now().toISOString();
 
+  let heldToken = null;
   function acquire() {
     fs.mkdirSync(rootDir, { recursive: true });
     const deadline = Date.now() + LOCK_WAIT_MS;
+    const token = process.pid + ':' + crypto.randomBytes(8).toString('hex');
     for (;;) {
       try {
         const fd = fs.openSync(lockFile, 'wx');
-        fs.writeSync(fd, String(process.pid));
+        fs.writeSync(fd, token);
         fs.closeSync(fd);
+        heldToken = token;
         return;
       } catch (error) {
         if (error.code !== 'EEXIST') throw new RegistryError('DATA_LOCKED', 'Không tạo được khóa danh mục công ty.', { retryable: true });
         try {
-          if (Date.now() - fs.statSync(lockFile).mtimeMs > LOCK_STALE_MS) { fs.rmSync(lockFile, { force: true }); continue; }
+          if (Date.now() - fs.statSync(lockFile).mtimeMs > LOCK_STALE_MS) {
+            // Chiếm khóa cũ bằng đổi tên sang tên riêng (chỉ MỘT tiến trình đổi tên thành công), rồi kiểm lại: nếu đã lỡ lấy
+            // phải khóa mới của tiến trình khác thì trả lại, không xóa.
+            const moved = lockFile + '.stale-' + token.replace(':', '-');
+            fs.renameSync(lockFile, moved);
+            if (Date.now() - fs.statSync(moved).mtimeMs > LOCK_STALE_MS) { fs.rmSync(moved, { force: true }); continue; }
+            try { fs.linkSync(moved, lockFile); } catch { /* khóa mới đã được tạo lại: giữ nguyên bản của họ */ }
+            fs.rmSync(moved, { force: true });
+          }
         } catch (statError) {
-          if (statError.code === 'ENOENT') continue; // khóa vừa được nhả: thử lại ngay
+          if (statError.code === 'ENOENT') continue; // khóa vừa được nhả hoặc tiến trình khác vừa chiếm: thử lại ngay
         }
         if (Date.now() > deadline) throw new RegistryError('DATA_LOCKED', 'Danh mục công ty đang được tiến trình khác sử dụng.', { retryable: true });
         sleep(25);
       }
     }
   }
-  const release = () => fs.rmSync(lockFile, { force: true });
+  /** Chỉ nhả khóa do chính mình giữ: giao dịch quá chậm (khóa bị coi là cũ và bị chiếm) không được xóa khóa của tiến trình khác. */
+  function release() {
+    const token = heldToken;
+    heldToken = null;
+    try {
+      if (token && fs.readFileSync(lockFile, 'utf8') !== token) return;
+    } catch { return; }
+    fs.rmSync(lockFile, { force: true });
+  }
 
   const parseFile = (target) => validateState(JSON.parse(fs.readFileSync(target, 'utf8')), productId);
 

@@ -108,8 +108,17 @@ internal static class InstallAuth
             if (!CredUnPackAuthenticationBuffer(0, buffer, size, user, ref userMax, domain, ref domainMax, password, ref passwordMax)) return false;
             if (password.Length == 0) return false; // không chấp nhận mật khẩu trống
             IntPtr token;
+            string userName = user.ToString();
             string domainName = domain.Length == 0 ? null : domain.ToString();
-            if (!LogonUser(user.ToString(), domainName, password.ToString(), LOGON32_LOGON_INTERACTIVE, LOGON32_PROVIDER_DEFAULT, out token)) return false;
+            // CredUnPackAuthenticationBuffer thường trả "MAY\\nguoidung" trong ô tên và để trống ô domain; LogonUser cần tách riêng
+            // (trừ dạng UPN user@domain, khi đó domain phải là null). Tài khoản cục bộ không có domain thì dùng ".".
+            if (domainName == null)
+            {
+                int slash = userName.IndexOf('\\');
+                if (slash > 0) { domainName = userName.Substring(0, slash); userName = userName.Substring(slash + 1); }
+                else if (userName.IndexOf('@') < 0) domainName = ".";
+            }
+            if (!LogonUser(userName, domainName, password.ToString(), LOGON32_LOGON_INTERACTIVE, LOGON32_PROVIDER_DEFAULT, out token)) return false;
             try
             {
                 using (var logged = new WindowsIdentity(token))

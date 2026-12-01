@@ -46,6 +46,18 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
   assert.equal(path.basename(copy.destination), 'BaoCaoNgay_Backup_2026-12-01 (2).json');
   assert.equal(JSON.parse(fs.readFileSync(manifestPath(copy.destination), 'utf8')).files[0].path, path.basename(copy.destination), 'manifest của bản trùng tên khớp tên file thật');
 
+  // ---- Manifest mồ côi (người dùng xóa riêng file .json): vẫn sao lưu được bằng tên kế tiếp, không xóa gì ----
+  {
+    const orphanName = 'BaoCaoNgay_Backup_2026-12-05.json';
+    fs.writeFileSync(path.join(chosen, orphanName + '.manifest.json'), 'manifest cũ mồ côi');
+    const afterOrphan = await api.save({ name: orphanName, bytes: bytes(BODY) });
+    assert.equal(afterOrphan.ok, true, 'Phải sao lưu được dù có manifest mồ côi cùng tên');
+    assert.equal(path.basename(afterOrphan.destination), 'BaoCaoNgay_Backup_2026-12-05 (2).json');
+    assert.equal(fs.readFileSync(path.join(chosen, orphanName + '.manifest.json'), 'utf8'), 'manifest cũ mồ côi', 'Không đụng manifest mồ côi');
+    assert.equal(fs.existsSync(path.join(chosen, orphanName)), false, 'Không tạo file .json trùng tên manifest mồ côi');
+    assert.equal(JSON.parse(fs.readFileSync(afterOrphan.destination + '.manifest.json', 'utf8')).files[0].path, 'BaoCaoNgay_Backup_2026-12-05 (2).json');
+  }
+
   // ---- Đọc đúng công ty: được trả về, đã xác minh, không hỏi thay thế ----
   prompts.length = 0;
   assert.deepEqual(await api.read(NAME), { ok: true, text: BODY, verified: true });
@@ -186,13 +198,15 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
   // Không cấu hình định danh (chỉ cho kiểm thử cũ): không cản.
   assert.deepEqual(await createBackupFolder({ dialog, getWindow: () => null, userDataDir: userData }).verifyPicked(legacy), { ok: true });
 
-  // ---- Ghi manifest lỗi: không để lại file sao lưu mồ côi ----
-  fs.mkdirSync(path.join(chosen, 'BaoCaoNgay_Backup_2026-12-02.json' + '.manifest.json'));
+  // ---- Ghi manifest lỗi: không để lại file sao lưu mồ côi (định danh lỗi → không tạo được manifest) ----
+  const savedWho = who;
+  who = null; // identity() trả null → dựng manifest lỗi sau khi file sao lưu đã được ghi
   const orphan = await api.save({ name: 'BaoCaoNgay_Backup_2026-12-02.json', bytes: bytes('{"o":1}') });
+  who = savedWho;
   assert.equal(orphan.ok, false);
   assert.equal(fs.existsSync(path.join(chosen, 'BaoCaoNgay_Backup_2026-12-02.json')), false, 'không có sao lưu thiếu manifest');
-  assert(fs.statSync(path.join(chosen, 'BaoCaoNgay_Backup_2026-12-02.json.manifest.json')).isDirectory(), 'không xóa thứ không phải của giao dịch');
-  fs.rmSync(path.join(chosen, 'BaoCaoNgay_Backup_2026-12-02.json.manifest.json'), { recursive: true });
+  assert.equal(fs.existsSync(path.join(chosen, 'BaoCaoNgay_Backup_2026-12-02.json.manifest.json')), false, 'không để lại manifest dở');
+  assert.deepEqual(fs.readdirSync(chosen).filter((n) => n.includes('.tmp-')), [], 'không để lại file tạm');
 
   // ---- Audit: có sự kiện, không chứa nội dung sao lưu ----
   const names = events.map((e) => e.action);

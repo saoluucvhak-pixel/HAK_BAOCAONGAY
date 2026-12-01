@@ -293,6 +293,21 @@ async function run() {
   assert.deepEqual(loaded, []);
   assert.equal(quits, quitsBefore + 1);
 
+  // b2) Tạo công ty mới cần xác thực quản trị bản cài (company.add): bị từ chối thì không tạo thư mục, không đổi danh mục.
+  {
+    const denied = tmp + '-Du-lieu-bi-tu-choi';
+    newWorkspaceAnswer = denied;
+    installAuthAnswer = false; installAuthAsked.length = 0;
+    const registryBefore = fs.existsSync(registryFile) ? fs.readFileSync(registryFile, 'utf8') : '';
+    await start();
+    installAuthAnswer = true;
+    assert.deepEqual(installAuthAsked, ['company.add'], 'phải hỏi xác thực Windows cho company.add');
+    assert.equal(fs.existsSync(denied), false, 'bị từ chối: không tạo thư mục dữ liệu');
+    assert.equal(fs.existsSync(registryFile) ? fs.readFileSync(registryFile, 'utf8') : '', registryBefore, 'danh mục không đổi');
+    assert.equal(fs.existsSync(licenseFile), true, 'giấy phép chưa bị chuyển đi');
+    showError = '';
+  }
+
   // c) Tạo dữ liệu mới ở thư mục chọn: giấy phép chuyển sang thư mục mới, công ty cũ vẫn trong danh mục, app mở lại vào công ty mới.
   // Ngang hàng với userData mặc định (tmp), không lồng bên trong: chuẩn V3.3 §05 cấm chồng lấn thư mục giữa các hồ sơ.
   const created = tmp + '-Du-lieu-moi';
@@ -426,7 +441,8 @@ async function run() {
   // Kiểm tra giấy phép/đồng hồ định kỳ TRONG phiên (V3.3 §06/§07.1, TC-47).
   assert.equal(intervals.length, 1, 'có bộ kiểm tra định kỳ trong phiên');
   assert.equal(intervals[0].ms, 5 * 60 * 1000);
-  const tick = async () => { intervals[0].fn(); await new Promise((resolve) => setTimeout(resolve, 60)); };
+  // Lỗi giấy phép có thông báo được kiểm lại một lần sau 2 giây (tệp có thể đang bị khóa tạm) trước khi khóa phiên.
+  const tick = async () => { intervals[0].fn(); await new Promise((resolve) => setTimeout(resolve, checkFailure && checkFailure.code === 1 && checkFailure.stderr ? 2400 : 60)); };
   const writeDenied = async () => { const r = await handlers['backup-folder-save'](trusted, {}); return r.ok === false && /Giấy phép không còn hợp lệ/.test(r.error || ''); };
   // a) Lỗi tạm thời (không chạy được trợ giúp, quá hạn chờ, lỗi không kèm thông báo) KHÔNG khóa.
   for (const transient of [{ code: 'ETIMEDOUT', killed: true }, { code: 1, stderr: '' }, { code: 'ENOENT' }]) {

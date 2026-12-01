@@ -11,9 +11,12 @@ try {
   const page = await context.newPage();
   const verdicts = [];            // hàng đợi câu trả lời của "main" cho mỗi lần xác minh
   const asked = [];
+  const holds = [];               // câu trả lời của lần xác minh tương ứng chỉ được trả sau khi hold được giải phóng
   await page.exposeFunction('__verify', async (filePath) => {
     asked.push(filePath);
     const next = verdicts.shift();
+    const hold = holds.shift();
+    if (hold) await hold;
     if (next === 'throw') throw new Error('main không trả lời');
     return next;
   });
@@ -98,6 +101,20 @@ try {
   await settle();
   assert(asked.length > before, 'sự kiện giả cũng bị đưa đi xác minh');
   assert.equal((await handled()).length, 2, 'sự kiện change giả không vượt được cổng');
+
+  // 6b) Chọn file A rồi file B trước khi A có kết quả: kết quả "hợp lệ" của A không được phát lại cho app (app sẽ đọc file B chưa được xác minh).
+  let releaseFirst;
+  holds.push(new Promise((resolve) => { releaseFirst = resolve; }));
+  verdicts.push({ ok: true });                      // dành cho A (đang bị giữ)
+  verdicts.push({ ok: false, error: 'B bị từ chối' }); // dành cho B
+  const handledBefore = (await handled()).length;
+  await pick('btnRestoreDataInput', 'A.json');
+  await pick('btnRestoreDataInput', 'B.json');
+  await page.waitForFunction(() => document.getElementById('backupRestoreStatus').textContent.includes('B bị từ chối'));
+  releaseFirst();
+  await settle();
+  assert.equal((await handled()).length, handledBefore, 'kết quả cũ của A không được mở cổng cho B');
+  assert.equal(await inputValue(), '', 'ô chọn file vẫn trống sau khi B bị từ chối');
 
   // 7) Ô chọn file khác (nhập khoản vay...) không bị can thiệp: app nhận ngay, không hỏi main.
   const askedBefore = asked.length;
