@@ -14,36 +14,39 @@
 
 Không thay khóa, Product ID hay giao thức. Giấy phép đang dùng hợp lệ vẫn đọc được.
 
-## 2. Mở rộng tương thích ngược: yêu cầu có mục đích
+## 2. Khôi phục mật khẩu: HAKR1 (cặp định dạng riêng, không đụng V4)
 
-Chỉ **yêu cầu khôi phục mật khẩu** có thêm trường (nằm trong chuỗi `HAK4` nên được chữ ký phản hồi bao phủ):
+HAK4/HAKA4/`.haksetup` giữ **nguyên bản** (thiết kế tạm trước đây dùng trường `purpose` trong HAK4 đã được gỡ). Khôi phục mật khẩu dùng cặp định dạng riêng:
 
-| Trường | Ý nghĩa |
-|---|---|
-| `purpose` | `COMPANY_ADMIN_RESET` hoặc `INSTALL_ADMIN_RESET` |
-| `id` | 22 ký tự base64url ngẫu nhiên, mỗi yêu cầu một mã |
-| `createdAt` | thời điểm tạo (giây Unix) |
-| `scope` | tên tài khoản quản trị cần đặt lại |
+| | Yêu cầu `HAKR1Q.<b64url canonical JSON>` | Phản hồi `HAKR1.<payload>.<chữ ký>` |
+|---|---|---|
+| Nội dung | `product`, `purpose` (`company_admin`/`install_admin`), `machine`, `install`, `request`, `nonce`, `createdAt`, `scope` {`account`, `mst`, `database`, và `sidHash` cho `install_admin`} | `kid`, `requestHash`, các trường trên được ký lại, `issuedAt`, `expiresAt` (= +900 giây do issuer ký) |
+| Mã hóa | JSON chuẩn tắc (khóa sắp xếp, không khoảng trắng, chỉ số nguyên, chuỗi NFC) | như bên trái |
+| Chữ ký | — | Ed25519 trên `"hak-recovery-v1\n"` + payload; **cùng khóa HAK hiện hành**, miền khác `hak-unlock-v4` và `hak-setup-v4` |
 
-- Yêu cầu **kích hoạt** giữ nguyên định dạng cũ, **không có** các trường này. Bộ cài/ứng dụng cũ bỏ qua trường lạ khi giải mã (JSON), nên không bị vỡ.
-- Verifier C# (`OpenSetup`) so khớp `purpose` và `scope` với giá trị bên gọi **kỳ vọng** (không đọc từ yêu cầu): phản hồi của khôi phục thường không dùng được cho quản trị cài đặt, và ngược lại; yêu cầu kích hoạt không dùng để khôi phục.
-- Hạn 15 phút kể từ `createdAt` (cho phép đồng hồ lệch 2 phút); mỗi yêu cầu gắn với một phiên trong ứng dụng và issuer từ chối `id` đã cấp. (Đường kiểm thử QA của CI xóa yêu cầu chờ trước khi kiểm tra để chứng minh dùng một lần.)
-- Issuer `HAK-CapPhep-MoiApp.html`: chỉ nhận hai mục đích trên cho `com.hakgroup.baocaongay`; bắt nhập lại mật khẩu khóa; từ chối `id` đã cấp (sổ phát hành `hak-issue-ledger-v1`); chỉ ký cho app trong danh mục (`baocaongay`, `xuathang`).
+Đặc tả đầy đủ, thuật toán kiểm tra, chống phát lại, journal: `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md`. Cài đặt: `desktop-app/licensing/Hakr1.cs` (kiểm tra), `HAK-CapPhep-MoiApp.html` (cấp), prototype và vector kiểm chéo Node↔C# trong `docs/recovery-protocol-draft/`.
 
-**Chú ý:** từ nay đặc tả chính thức hóa nằm ở `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` (bản nháp HAKR1, chờ phê duyệt); mục này mô tả **thiết kế tạm** đang chạy. Đây là mở rộng do chủ dự án mô tả (phục hồi mật khẩu quản trị, có phê duyệt HAK) nhưng **chưa có đặc tả HAKR1 chính thức**. Trường `purpose/id/createdAt/scope` là thiết kế của phiên triển khai này, cần chủ dự án phê duyệt chính thức trước khi coi là chuẩn nhóm.
+- Bộ cài/ứng dụng cũ không hiểu HAKR1 và không bị ảnh hưởng; chỉ bản mới có màn khôi phục HAKR1.
+- Verifier so `purpose` với giá trị **bên gọi kỳ vọng**; so từng trường với yêu cầu đang chờ (DPAPI) và môi trường thật (sản phẩm, thiết bị, bản cài, MST lấy từ giấy phép đã xác minh, `databaseId` do ứng dụng truyền, tài khoản đích, SID Windows).
+- Issuer: chỉ `com.hakgroup.baocaongay`; nhập lại mật khẩu khóa mỗi lần; từ chối mã `request` đã cấp (sổ phát hành `hak-issue-ledger-v1`); từ chối yêu cầu quá 15 phút.
+
+**Trạng thái phê duyệt:** chủ dự án chọn theo đề xuất cho Q1–Q8 (xác nhận trong phiên làm việc). **Chưa có văn bản ký duyệt chính thức; không gọi là HAKR1 ban hành.**
 
 ## 3. Ma trận tương thích
+
+> Các test Windows trong bảng là bộ kiểm thử đã viết cho HAKR1; **kết quả trên CI của commit tích hợp (`05cee48`) chưa được xác nhận tại thời điểm viết**. Chỉ coi là đạt khi `HAK_ACCEPTANCE_MATRIX.md` và `WINDOWS_ACCEPTANCE_REPORT.md` ghi PASS cho đúng SHA.
 
 | Tình huống | Kết quả mong đợi | Kiểm chứng |
 |---|---|---|
 | Giấy phép/bộ cài cũ + issuer MoiApp | Kích hoạt như trước | `test-license-admin-moiapp.mjs` |
-| Yêu cầu kích hoạt dán vào màn khôi phục | Từ chối | `test-password-recovery.mjs` (Windows CI) |
-| Phản hồi khôi phục thường dùng cho quản trị cài đặt (và ngược lại) | Từ chối | `test-password-recovery.mjs` |
-| Yêu cầu khôi phục quá 15 phút / tạo từ tương lai | Từ chối | `test-password-recovery.mjs`, `test-license-admin-moiapp.mjs` |
-| Dùng lại cùng mã yêu cầu | Từ chối | Cả hai test trên |
-| Giấy phép ký bằng khóa khác | Từ chối | `test-license-admin-moiapp.mjs` (khóa lạ), bộ cài QA |
+| Mã HAKA4 kích hoạt dán làm phản hồi khôi phục | Từ chối (khác định dạng và miền chữ ký) | `test-password-recovery.mjs` (Windows CI) |
+| Phản hồi `company_admin` dùng cho `install_admin` và ngược lại | Từ chối | `test-password-recovery.mjs`, `test-license-admin-moiapp.mjs`, prototype |
+| Yêu cầu/phản hồi quá hạn, thay bằng yêu cầu mới, dùng lại | Từ chối | Các test trên |
+| Sai MST, cơ sở dữ liệu, bản cài, tài khoản | Từ chối | `test-password-recovery.mjs`, prototype |
+| Mất điện tại 4 điểm của giao dịch | Nhất quán sau khôi phục | `test-password-recovery.mjs` (helper C# thật) |
+| Mã hóa chuẩn tắc và chữ ký Node ↔ C# | Cùng kết quả | `vectors.json` + `hakr1-vector-qa` |
+| Giấy phép ký bằng khóa khác | Từ chối | `test-license-admin-moiapp.mjs`, bộ cài QA |
 | Issuer cấp cho app ngoài danh mục | Từ chối | `test-license-admin-moiapp.mjs` |
-| Hai bên (issuer cũ `HAK-CapPhep.html` và MoiApp) | Cùng giao thức; issuer chính thức là MoiApp | Chưa thay trong quy trình phát hành (xem `HAK_PROGRESS.md`) |
 
 ## 4. Việc chưa kiểm
 - File `.haksetup` do chính `HAK-CapPhep-MoiApp.html` tạo chưa được nạp vào `HAK-License.exe` ở bước E2E tự động (test hiện dùng bộ giải mã cùng giao thức bằng Node); cần thử tay hoặc cầu nối CI.

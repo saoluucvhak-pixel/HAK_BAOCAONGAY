@@ -64,8 +64,8 @@
     "capabilities": {
       "activation": "CÓ",
       "renewal": "CÓ: renewal.js (journal RENEW_LICENSE, hash giấy phép quyết định tiến/lùi); chưa kiểm trong Electron thật",
-      "recoveryCompany": "CHƯA ĐẠT: reset dùng lại HAKA4 kích hoạt, không có purpose",
-      "recoveryInstall": "KHÔNG CÓ (BLOCKED, cần protocol có purpose)"
+      "recoveryCompany": "ĐÃ TÍCH HỢP HAKR1 company_admin (Hakr1.cs, issuer MoiApp); chờ ký duyệt đặc tả chính thức",
+      "recoveryInstall": "ĐÃ TÍCH HỢP HAKR1 install_admin (xác thực Windows + sidHash); chờ ký duyệt đặc tả chính thức"
     },
     "lockedFields": [
       "TenCty",
@@ -241,7 +241,7 @@
   },
   "progress": {
     "blockers": [
-      "BLOCKED: recovery có purpose (Install Admin / Admin công ty) cần capability trong issuer+verifier; HAK-CapPhep-MoiApp_2.html (issuer chính thức do người dùng chọn) hiện chỉ có HAK4->HAKA4+.haksetup, không có purpose recovery",
+      "Recovery HAKR1 đã tích hợp theo lựa chọn Q1–Q8 của chủ dự án; chưa có chữ ký duyệt chính thức, chưa thử tay trên Windows thật",
       "Chưa có quyền commit/push/PR/merge được giao rõ",
       "C# (InstallAuth.cs, Program.cs) chưa biên dịch; cần PR để CI Windows chạy",
       "UserDialog/step-up/manage-users chưa thử tay trên Windows",

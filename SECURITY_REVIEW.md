@@ -25,7 +25,7 @@ Phạm vi: mã trong `desktop-app/` và công cụ cấp phép `HAK-CapPhep-MoiA
 - **Dữ liệu:** registry v2 (UUID `databaseId`, tombstone, last-known-good, ghi nguyên tử, khóa tệp), journal giao dịch tạo/gỡ/đăng ký lại/gia hạn, fail closed khi hỏng.
 - **Tài khoản:** mật khẩu scrypt, khóa tạm bền sau 5 lần sai, bảo vệ quản trị viên cuối, nâng cấp từ bản v1 có sao lưu `.v1.bak`.
 - **Giấy phép:** chữ ký Ed25519 ghim khóa công khai, DPAPI, kiểm tra trong phiên (5 phút), cảnh báo hết hạn, đồng hồ chống lùi (mã thoát 32).
-- **Khôi phục mật khẩu:** mục đích + phạm vi + id + hạn 15 phút, một lần, nhập lại mật khẩu khóa ở issuer (xem `LICENSE_PROTOCOL_COMPATIBILITY.md`).
+- **Khôi phục mật khẩu (HAKR1):** miền chữ ký riêng, mục đích + phạm vi + bản cài + thiết bị được ký, hạn 15 phút do issuer ký, một lần, journal chịu mất điện, nhập lại mật khẩu khóa ở issuer (xem `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md`, `LICENSE_PROTOCOL_COMPATIBILITY.md`).
 - **Sao lưu:** manifest SHA-256, từ chối khác sản phẩm/MST, bản cũ thiếu manifest cần xác nhận rõ.
 - **Ứng dụng Electron:** cờ bảo mật Electron kiểm tra ở CI; CSP cấm iframe/đối tượng; bản QA và production tách biệt (lệnh QA trả mã 2 ở bản production, kiểm tra trong CI).
 - **Chuỗi cung ứng:** `npm audit --audit-level=high` đạt; `cross-spawn` nâng 7.1.2 (chỉ lockfile).
@@ -34,6 +34,6 @@ Phạm vi: mã trong `desktop-app/` và công cụ cấp phép `HAK-CapPhep-MoiA
 1. Hộp thoại mật khẩu Windows (CredUI) hiện ra thật chưa được thử tay; test CI dùng tài khoản thật cho phần xác thực nhưng không mô phỏng cửa sổ CredUI.
 2. Bước chiếm khóa danh mục cũ chưa có test đua tiến trình.
 3. Bản dựng chưa ký Authenticode; SmartScreen có thể cảnh báo.
-4. Giao thức khôi phục có `purpose` là thiết kế của đợt này, chưa có đặc tả HAKR1 chính thức.
+4. Giao thức khôi phục HAKR1 đã được chọn theo đề xuất và tích hợp, nhưng **chưa có chữ ký duyệt chính thức** của chủ dự án; giới hạn 5 lần xác minh sai (Q7) chưa làm.
 5. Khóa danh mục app của issuer (`approvedProducts`) chỉ có hai app; cần chủ dự án xác nhận.
 6. Gỡ/đăng ký lại hồ sơ công ty chưa có nút trên giao diện (mã đã có test).
