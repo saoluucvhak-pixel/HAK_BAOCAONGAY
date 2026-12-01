@@ -22,6 +22,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'journal.js'), path.join(appDir, 'journal.js'));
+for (const name of ['authz.js', 'audit.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);
@@ -257,6 +258,12 @@ async function run() {
   assert.equal(relaunched.length, 1);
   assert(!relaunched[0].args.some((arg) => arg.startsWith('--hak-workspace=')), 'mở lại không chỉ định công ty nên hiện màn chọn');
 
+  // Phiên hết hiệu lực khi đổi công ty (V3.3 §08): thao tác nhạy cảm bị từ chối cho tới khi app khởi động lại và xác thực.
+  const afterSwitch = await handlers['open-config'](trusted);
+  assert.equal(afterSwitch.ok, false);
+  assert.match(afterSwitch.error, /đăng nhập/);
+  await start();
+
   const before = commands.length;
   assert.equal((await handlers['open-config'](untrusted)).ok, false);
   assert.equal(commands.length, before);
@@ -301,6 +308,15 @@ run().catch((error) => {
   process.exitCode = 1;
 }).finally(() => {
   Module._load = originalLoad;
+  // Audit theo hồ sơ ghi qua đường IPC thật: từ chối (phiên đã thu hồi, nguồn lạ) và thao tác nhạy cảm đã được cho phép.
+  const auditDir = path.join(tmp, 'audit');
+  const auditText = fs.readdirSync(auditDir).map((name) => fs.readFileSync(path.join(auditDir, name), 'utf8')).join('');
+  const auditEvents = auditText.trim().split('\n').map((line) => JSON.parse(line));
+  assert(auditEvents.some((e) => e.action === 'COMPANY_OPENED'));
+  assert(auditEvents.some((e) => e.action === 'PERMISSION_DENIED' && e.errorCode === 'UNTRUSTED_SENDER'));
+  assert(auditEvents.some((e) => e.action === 'PERMISSION_DENIED' && e.errorCode === 'AUTH_REQUIRED' && e.permission === 'license.update'), 'từ chối sau khi phiên bị thu hồi');
+  assert(auditEvents.some((e) => e.action === 'SENSITIVE_OPERATION_AUTHORIZED' && e.permission === 'license.update'));
+  assert.equal(/matkhau|password|PHIEU|docs\.google/i.test(auditText), false, 'audit không chứa secret/URL');
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.rmSync(tmp + '-Du-lieu-moi', { recursive: true, force: true });
 });

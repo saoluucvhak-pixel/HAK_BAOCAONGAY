@@ -45,7 +45,7 @@
     "schemaVersions": [],
     "registry": "desktop-app/registry.js -> companies.json (schemaVersion 2; productId, defaultId, lastUsedId, items[id,mst,ten,dataDir,backupDir,licenseDir,databaseId,createdAt,lastUsedAt,lifecycle,bindingState], removed[] tombstone) + companies.json.lkg; lớp tương thích workspaces.js; migrate từ workspaces.json v1",
     "accountStore": "licensing/AccountStore.cs (DPAPI)",
-    "audit": "licensing/AuditLog.cs (auth-audit.log, chỉ sự kiện tài khoản)",
+    "audit": "desktop-app/audit.js -> <userData>/audit/audit-YYYYMM.jsonl (schema v1); auth-audit.log (C#) cho sự kiện tài khoản",
     "backup": [],
     "cacheTempDrafts": [],
     "browserStorage": [],
@@ -79,14 +79,62 @@
     "goldenFixtures": []
   },
   "auth": {
-    "installAdmin": "KHÔNG CÓ",
+    "installAdmin": "CHƯA CÓ (BLOCKED: cần quyết định cơ chế); transitional + audit",
     "roles": [
-      "single/account mode; chưa có admin/entry/view"
+      "admin",
+      "entry",
+      "view",
+      "single (ma trận trong authz.js); chỉ admin/single có thể xảy ra vì AccountStore.cs chỉ có một tài khoản"
     ],
     "kdf": "chưa xác minh (AccountStore.cs)",
     "lockout": "KHÔNG CÓ (ngoài phạm vi theo spec 2026-11-29)",
-    "stepUp": null,
-    "endpointPermissions": []
+    "stepUp": "authz.js: step-up 120s theo quyền, dùng lệnh login của helper C#",
+    "endpointPermissions": [
+      {
+        "channel": "open-config",
+        "permission": "license.update"
+      },
+      {
+        "channel": "switch-company",
+        "permission": "company.switch"
+      },
+      {
+        "channel": "forestry-export-choose",
+        "permission": "report.export"
+      },
+      {
+        "channel": "forestry-export-folder",
+        "permission": "report.export"
+      },
+      {
+        "channel": "forestry-export-save",
+        "permission": "report.export"
+      },
+      {
+        "channel": "backup-folder-choose",
+        "permission": "config.paths"
+      },
+      {
+        "channel": "backup-folder-get",
+        "permission": "report.view"
+      },
+      {
+        "channel": "backup-folder-save",
+        "permission": "backup.run"
+      },
+      {
+        "channel": "backup-folder-read",
+        "permission": "data.restore"
+      },
+      {
+        "channel": "account-mode",
+        "permission": "report.view"
+      },
+      {
+        "channel": "configure-account",
+        "permission": "account.manage"
+      }
+    ]
   },
   "migration": {
     "supportedSources": [],
@@ -140,6 +188,12 @@
         "env": "Linux, Node 22.23.5",
         "result": "9/9 PASS",
         "note": "chưa đúng SHA CI"
+      },
+      {
+        "cmd": "10 test desktop (thêm test-authz.js)",
+        "env": "Linux, Node 22.23.5",
+        "result": "10/10 PASS",
+        "note": "chưa đúng SHA CI"
       }
     ],
     "requirements": [],
@@ -150,12 +204,13 @@
   "progress": {
     "blockers": [
       "BLOCKED: recovery có purpose (Install Admin / Admin công ty) cần capability trong issuer+verifier; HAK-CapPhep-MoiApp_2.html hiện chỉ có HAK4->HAKA4+.haksetup, không có purpose recovery",
-      "Chưa có quyền commit/push/PR/merge được giao rõ"
+      "Chưa có quyền commit/push/PR/merge được giao rõ",
+      "Install Admin và AccountStore đa người dùng/lockout/scrypt cần quyết định cơ chế + build C# trên Windows"
     ],
     "decisions": [
       "P0 ưu tiên: Registry v2 (chủ dự án)"
     ],
-    "nextAction": "Gap P0 tiếp theo: Install Admin + vai trò/step-up (đang BLOCKED recovery có purpose); chạy CI Windows kiểm tra build C#"
+    "nextAction": "Chủ dự án chọn cơ chế Install Admin; sau đó viết lại AccountStore (C#) và chạy CI Windows"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted."
 }

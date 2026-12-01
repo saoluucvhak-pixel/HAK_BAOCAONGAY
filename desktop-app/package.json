@@ -30,6 +30,8 @@
       "workspaces.js",
       "registry.js",
       "journal.js",
+      "authz.js",
+      "audit.js",
       "preload.js",
       "app/**/*"
     ],

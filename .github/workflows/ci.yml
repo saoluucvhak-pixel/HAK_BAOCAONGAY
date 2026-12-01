@@ -50,6 +50,7 @@ jobs:
       - run: node desktop-app/tests/test-workspaces.js
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-journal.js
+      - run: node desktop-app/tests/test-authz.js
       - run: node desktop-app/tests/test-fuses.js
 
   desktop-windows-tests:
@@ -67,6 +68,7 @@ jobs:
       - run: node desktop-app/tests/test-workspaces.js
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-journal.js
+      - run: node desktop-app/tests/test-authz.js
       - run: node desktop-app/tests/test-fuses.js
       - name: Verify the local Windows account store
         run: |

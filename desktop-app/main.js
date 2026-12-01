@@ -164,17 +164,52 @@ function createWindow() {
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
-ipcMain.handle('open-config', (event) => {
-  if (!app.isPackaged || !event?.senderFrame || !isTrustedAppUrl(event.senderFrame.url)) {
-    return { ok: false, error: 'Nguồn yêu cầu không được phép.' };
-  }
-  return importCompanyFile();
-});
+// ---- Phân quyền ở trusted layer (V3.3 §08–§09): vai trò do main gán khi mở phiên, renderer không gửi role. ----
+const { createAuthz } = require('./authz');
+const { createAudit } = require('./audit');
+const audit = createAudit({ dir: path.join(app.getPath('userData'), 'audit'), productId: 'com.hakgroup.baocaongay' });
+// transitionalInstallAuth: CHƯA có cơ chế xác thực quản trị bản cài (Install Admin) → giữ hành vi hiện hành cho chế độ một người
+// sử dụng nhưng luôn ghi audit. Đây là khoảng trống đã biết (HAK_PROGRESS), không phải chấp nhận cuối cùng.
+const authz = createAuthz({ audit, transitionalInstallAuth: true });
+let authSessionId = null;
 
-ipcMain.handle('switch-company', async (event) => {
-  if (!app.isPackaged || !event?.senderFrame || !isTrustedAppUrl(event.senderFrame.url)) {
-    return { ok: false, error: 'Nguồn yêu cầu không được phép.' };
+function startAuthSession(mode) {
+  authSessionId = authz.openSession({ mode, role: mode === 'account' ? 'admin' : 'single', actorId: mode === 'account' ? 'account' : 'single', companyId: activeWorkspace.id });
+}
+/** Mở phiên sau khi giấy phép + đăng nhập đã xác minh. Không xác định được chế độ → không có phiên → mọi thao tác bị từ chối. */
+async function openAuthSession() {
+  if (!app.isPackaged) return;
+  try {
+    const mode = (await runLicense('account-mode')).stdout.trim();
+    if (mode !== 'account' && mode !== 'direct') throw new Error('Chế độ tài khoản không hợp lệ.');
+    startAuthSession(mode);
+    try { audit.append({ action: 'COMPANY_OPENED', result: 'OK', mode, role: mode === 'account' ? 'admin' : 'single', companyId: activeWorkspace.id }); } catch { /* không chặn mở app */ }
+  } catch (error) {
+    authSessionId = null;
+    dialog.showErrorBox('Không xác định được phiên đăng nhập', error.stderr?.trim() || error.message);
   }
+}
+/** Xác thực lại admin hiện tại (step-up): dùng đúng màn đăng nhập sẵn có của trợ giúp. */
+const stepUpWithLogin = async () => { try { await runLicense('login'); return true; } catch { return false; } };
+const authorizeNow = (permission) => authz.authorize(authSessionId, permission, { stepUp: stepUpWithLogin });
+const closeAuthSession = (reason) => { authz.revoke(reason); authSessionId = null; };
+
+/** Bọc endpoint IPC: nguồn tin cậy → quyền (+step-up) → handler. `denied` giữ đúng kiểu giá trị trả về cũ của từng endpoint. */
+function guarded(channel, permission, handler, denied = (reason) => ({ ok: false, error: reason })) {
+  ipcMain.handle(channel, async (event, ...args) => {
+    if (!app.isPackaged || !event?.senderFrame || !isTrustedAppUrl(event.senderFrame.url)) {
+      try { audit.append({ action: 'PERMISSION_DENIED', result: 'DENIED', errorCode: 'UNTRUSTED_SENDER', permission }); } catch { /* không đổi kết quả */ }
+      return denied('Nguồn yêu cầu không được phép.');
+    }
+    const decision = await authorizeNow(permission);
+    if (!decision.ok) return denied(decision.safeMessage);
+    return handler(event, ...args);
+  });
+}
+
+guarded('open-config', 'license.update', () => importCompanyFile());
+
+guarded('switch-company', 'company.switch', async () => {
   const choice = await dialog.showMessageBox(mainWindow || undefined, {
     type: 'question', title: 'Đổi công ty', message: 'Đóng công ty hiện tại và chọn công ty khác?',
     detail: 'Ứng dụng sẽ mở lại ở màn hình chọn công ty. Dữ liệu của công ty hiện tại được giữ nguyên.',
@@ -187,21 +222,15 @@ ipcMain.handle('switch-company', async (event) => {
 
 const { createForestryExport } = require('./forestry-export');
 const forestryExport = createForestryExport({ dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData') });
-function trustedSender(event) {
-  return app.isPackaged && !!event?.senderFrame && isTrustedAppUrl(event.senderFrame.url);
-}
-ipcMain.handle('forestry-export-choose', (event) => trustedSender(event)
-  ? forestryExport.choose() : { ok: false, error: 'Nguồn yêu cầu không được phép.' });
-ipcMain.handle('forestry-export-folder', (event) => trustedSender(event) ? forestryExport.folder() : '');
-ipcMain.handle('forestry-export-save', (event, payload) => trustedSender(event)
-  ? forestryExport.save(payload) : { ok: false, error: 'Nguồn yêu cầu không được phép.' });
+guarded('forestry-export-choose', 'report.export', () => forestryExport.choose());
+guarded('forestry-export-folder', 'report.export', () => forestryExport.folder(), () => '');
+guarded('forestry-export-save', 'report.export', (_event, payload) => forestryExport.save(payload));
 const { createBackupFolder } = require('./backup-folder');
 const backupFolder = createBackupFolder({ dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData') });
-const denied = { ok: false, error: 'Nguồn yêu cầu không được phép.' };
-ipcMain.handle('backup-folder-choose', (event) => trustedSender(event) ? backupFolder.choose() : denied);
-ipcMain.handle('backup-folder-get', (event) => trustedSender(event) ? backupFolder.folder() : '');
-ipcMain.handle('backup-folder-save', (event, payload) => trustedSender(event) ? backupFolder.save(payload) : denied);
-ipcMain.handle('backup-folder-read', (event, name) => trustedSender(event) ? backupFolder.read(name) : denied);
+guarded('backup-folder-choose', 'config.paths', () => backupFolder.choose());
+guarded('backup-folder-get', 'report.view', () => backupFolder.folder(), () => '');
+guarded('backup-folder-save', 'backup.run', (_event, payload) => backupFolder.save(payload));
+guarded('backup-folder-read', 'data.restore', (_event, name) => backupFolder.read(name));
 
 let configuringAccount = false;
 async function accountAction(event, action) {
@@ -225,10 +254,13 @@ async function accountAction(event, action) {
     configuringAccount = false;
   }
 }
-ipcMain.handle('account-mode', (event) => accountAction(event));
-ipcMain.handle('configure-account', (event, action) => {
+guarded('account-mode', 'report.view', (event) => accountAction(event));
+guarded('configure-account', 'account.manage', async (event, action) => {
   if (action !== 'enable' && action !== 'disable') return { ok: false, error: 'Lựa chọn không hợp lệ.' };
-  return accountAction(event, action);
+  const result = await accountAction(event, action);
+  // Đổi chế độ tài khoản làm đổi vai trò: phiên cũ hết hiệu lực, phiên mới theo chế độ vừa được xác thực/tạo.
+  if (result.ok && !result.canceled && result.mode) { try { startAuthSession(result.mode); } catch { closeAuthSession('MODE_CHANGED'); } }
+  return result;
 });
 
 function validateCompanyConfig(data) {
@@ -311,7 +343,7 @@ function buildMenu() {
         { label: 'Tải lại', accelerator: 'CmdOrCtrl+R', click: () => mainWindow && mainWindow.reload() },
         { type: 'separator' },
         ...(!app.isPackaged ? [{ label: 'Công cụ hỗ trợ (DevTools)', accelerator: 'CmdOrCtrl+Shift+I', click: () => mainWindow && mainWindow.webContents.toggleDevTools() }] : []),
-        ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: importCompanyFile }] : []),
+        ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: async () => { const decision = await authorizeNow('license.update'); if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; } importCompanyFile(); } }] : []),
         ...(app.isPackaged ? [{ label: 'Chọn công ty khác…', click: () => relaunchInto('') }] : []),
         { role: 'quit', label: 'Thoát' }
       ]
@@ -423,6 +455,7 @@ async function confirmCompanyChange(profile) {
 }
 
 function relaunchInto(id) {
+  closeAuthSession('RELAUNCH'); // phiên hết hiệu lực khi đổi công ty/khởi động lại (V3.3 §08)
   const keep = process.argv.slice(1).filter((arg) => !arg.startsWith(WORKSPACE_ARG) && arg !== NEW_WORKSPACE_ARG);
   app.relaunch({ args: id ? keep.concat(WORKSPACE_ARG + id) : keep });
   app.quit();
@@ -600,6 +633,7 @@ async function startApp() {
     app.quit();
     return;
   }
+  await openAuthSession();
   buildMenu();
   createWindow();
   if (pendingNotice) { const notice = pendingNotice; pendingNotice = null; showNotice(notice); }

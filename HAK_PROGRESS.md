@@ -74,6 +74,20 @@ File: `desktop-app/journal.js` (mới), `workspaces.js` (create/removeCompany/re
 Test (Linux): journal PASS + 8 test cũ PASS (9/9). Bằng chứng mức unit/fault-injection: TC-13/14 phần tạo hồ sơ, TC-58, TC-68, TC-15 (replay). Chưa phải nghiệm thu E2E Windows.
 Chưa nối: giao diện gỡ/đăng ký lại hồ sơ (API sẵn); journal cho gia hạn license, move data, restore, migration registry v1→v2 (v1→v2 idempotent, không xóa nguồn nên chưa cần); retention/dọn journal đã CLEANED chưa làm.
 
+## Phân quyền trusted layer + audit (P0 #5/#9/#8, phần làm được ở Node) — đã triển khai
+File: `desktop-app/authz.js`, `audit.js` (mới), `main.js` (guard cho cả 10 endpoint IPC + menu "Đổi cấu hình công ty"), `tests/test-authz.js` (mới) và mở rộng `test-template-refresh.js`. Đã vào CI và đóng gói.
+- Ma trận quyền theo bảng §08 (admin/entry/view/single), **mặc định từ chối** (quyền lạ, phiên sai/hết hạn/đang DRAINING, vai trò lạ). Vai trò do main gán khi mở phiên; renderer không gửi được role.
+- Danh sách endpoint → quyền: open-config→license.update (step-up), switch-company→company.switch, forestry-export-*→report.export, backup-folder-choose→config.paths (step-up), backup-folder-get→report.view, backup-folder-save→backup.run, backup-folder-read→data.restore (step-up), account-mode→report.view, configure-account→account.manage (step-up).
+- Step-up: dùng lại màn đăng nhập sẵn có của trợ giúp C# (`login`), hiệu lực 120 giây, chỉ cho đúng quyền đó; phiên mới/đổi công ty/đổi chế độ tài khoản thu hồi hết. Phiên hết hiệu lực khi relaunch (đổi công ty).
+- Audit theo hồ sơ `<userData>/audit/audit-YYYYMM.jsonl` (schema v1, chỉ trường cho phép, giá trị lạ → `INVALID`, quay file theo tháng/5 MB, không xóa): PERMISSION_DENIED, COMPANY_OPENED, SENSITIVE_OPERATION_AUTHORIZED. Thao tác nhạy cảm **không chạy nếu không ghi được audit**.
+Test (Linux): 10/10 PASS. TC liên quan (mức unit/tích hợp mock): TC-09, TC-61 (phần IPC), TC-31/32 (một phần). Không phải nghiệm thu E2E.
+
+**Giới hạn thật cần biết (không phải DONE):**
+1. **Install Admin vẫn BLOCKED/chưa có.** Chưa có credential/OS-auth quản trị bản cài, nên các quyền `INSTALL_AUTH` (thêm/gỡ công ty, và mọi thao tác nhạy cảm ở chế độ "một người sử dụng") đang chạy ở chế độ **transitional**: cho phép như hiện hành nhưng luôn ghi audit `TRANSITIONAL_NO_INSTALL_AUTH`. Cần quyết định cơ chế (mật khẩu bản cài trong C# AccountStore, hay xác thực OS/Windows Hello) rồi biên dịch trên Windows.
+2. **Chỉ có một tài khoản (C#).** Vai trò `entry`/`view`, nhiều người dùng, KDF scrypt, lockout bền, bảo vệ admin cuối đều **chưa có**: `AccountStore.cs` hiện lưu một tài khoản (PBKDF2 600k, DPAPI). Chế độ tài khoản đang map thành vai trò `admin`, chế độ không đăng nhập thành `single`. Cần viết lại `AccountStore` (Windows CI) — chưa làm.
+3. Step-up đang dùng màn `login` nên tiêu đề cửa sổ là "Đăng nhập Báo cáo ngày"; tắt đăng nhập (`disable`) sẽ hỏi mật khẩu hai lần (step-up + hộp thoại tắt). Chưa xem trên Windows thật.
+4. Audit mới ở cấp hồ sơ; chưa có audit cấp bản cài (registry/bootstrap) và chưa audit COMPANY_SWITCHED, BACKUP_CREATED, RESTORE_COMPLETED… (cần nối vào các luồng đó).
+
 ### Chưa làm (còn P0/P1)
 - Journal cho gia hạn/move/restore (xem mục Journal); `remove`/`reattach` chưa có UI; chưa có `profile.json` per-profile.
 - Binding `hak-binding.json` mới chỉ ghi cho hồ sơ tạo mới; hồ sơ legacy ở `bindingState: unverified`, chưa có recovery xác minh binding.
