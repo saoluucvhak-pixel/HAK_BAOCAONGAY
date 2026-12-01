@@ -2,28 +2,30 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `6f7a464` | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `dcf8cc8` | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
 - **PARTIAL**: có mã và test ở mức đơn vị/tích hợp (thường dùng Electron giả hoặc helper giả), nhưng kịch bản đầy đủ (E2E, giao diện, thử tay) chưa chạy hoặc còn giới hạn; lý do ghi ở cột bằng chứng.
 - **BLOCKED**: cần quyết định/protocol chưa được duyệt. **FAIL**: sai lệch đã biết. **NOT_RUN**: chưa chạy/chưa khảo sát. **N/A**: không áp dụng, có lý do.
 - "CI xanh" nghĩa là các job `build-test`, `desktop-security-tests`, `desktop-windows-tests`, `desktop-upgrade-tests` xanh trên SHA của PR. Chưa có kết quả thử tay trên Windows cho bất kỳ hộp thoại nào.
-- Phần LC chia theo phạm vi: dòng thuộc **issuer/CapPhep** (kho khóa, sổ phát hành, danh mục) được ghi NOT_RUN vì issuer chính thức chưa được xác định (câu hỏi mở với chủ dự án), không phải đã đạt.
+- Phần LC chia theo phạm vi: dòng thuộc **issuer/CapPhep** (kho khóa, sổ phát hành, danh mục) được ghi theo bằng chứng của issuer chính thức `HAK-CapPhep-MoiApp.html` (đã được chủ dự án chọn), không phải đã đạt.
 
 ## Gate
 | Gate | Điều kiện | Trạng thái | Bằng chứng |
 |---|---|---|---|
 | G0 | Manifest, baseline, quyền hạn | PARTIAL | HAK_IMPLEMENTATION_MANIFEST.json, HAK_PROGRESS.md; baseline chạy; quyền merge/release chưa được giao. |
 | G1 | Security/unit/integration/fault injection | PARTIAL | 15 file test desktop (14 chạy trên Ubuntu và Windows, test-password-recovery chỉ trên Windows) + 60 test web + AccountStoreTests/ClockGuardTests trên CI. Chưa có thử tay các hộp thoại và chưa có test C# cho sai scope. |
-| G2 | E2E thật và nghiệp vụ | NOT_RUN | Chưa có E2E ≥3 công ty, chưa chạy nghiệp vụ thật. |
-| G3 | Bộ cài, upgrade, QA/production | PARTIAL | CI nâng cấp từ 1.0.0 trên Windows thật; chưa gỡ/cài lại, chưa quét artifact production. |
-| G4 | Full CI đúng SHA và không blocker | PARTIAL | CI xanh trên SHA đã ghi, nhưng còn blocker P0 (recovery có purpose) và các mục chưa nghiệm thu. |
+| G2 | E2E thật và nghiệp vụ | NOT_RUN | test-multi-company (3 công ty, tầng mã) và UI Automation đạt; chưa có E2E ≥3 công ty trên Electron thật, chưa chạy nghiệp vụ thật. Kịch bản: E2E_3_CONG_TY.md. |
+| G3 | Bộ cài, upgrade, QA/production | PARTIAL | CI Windows thật: nâng cấp từ 1.0.0, gỡ cài đặt giữ dữ liệu, cài lại, hộp thoại đăng nhập/khôi phục (UI Automation), xác thực tài khoản Windows thật. BLOCKED: nâng cấp từ production 2.6.1 (cần giấy phép khóa HAK thật); chưa ký số; chưa thử tay. Xem WINDOWS_ACCEPTANCE_REPORT.md. |
+| G4 | Full CI đúng SHA và không blocker | PARTIAL | CI xanh trên SHA đã ghi; còn BLOCKED BC-30 (nâng cấp từ production), chưa thử tay, nhiều mục PARTIAL/NOT_RUN. |
 | G5 | Quyền merge và kiểm tra main | N/A | Không có quyền merge được giao. |
 
 ## Tổng kết số liệu
 - TC (72): PASS 18, PARTIAL 43, NOT_RUN 7, N/A 4
 - LC (48): PASS 7, PARTIAL 29, NOT_RUN 9, N/A 3
+- BC (30): PARTIAL 24, BLOCKED 1, NOT_RUN 5
+- Tổng đối chiếu: 150 tiêu chí (72 TC + 48 LC + 30 BC)
 - APP: PARTIAL 1
 
 ## TC — ứng dụng
@@ -77,8 +79,8 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-46 | Backup auth/clock/license từ gói nghiệp vụ: không ghi đè trạng thái bảo mật | PASS | test-security-config.js (CI Windows): khóa sao lưu của app không chứa giấy phép/tài khoản/đồng hồ/token; khôi phục chỉ ghi qua storageService.importAll; thư mục sao lưu không đụng tệp bảo mật. |
 | TC-47 | License hết hạn giữa phiên: dừng ghi mới, đóng giao dịch an toàn | PARTIAL | Kiểm định kỳ 5 phút, khóa ghi + hạn chế quyền (test-template-refresh, Electron giả). Chưa hoàn tất/rollback tác vụ nền. |
 | TC-48 | Fault injection registry commit, audit fail: không mất dữ liệu | PASS | test-journal (crash từng pha), test-registry (atomic/LKG), test-authz (audit bắt buộc không ghi được thì không chạy). |
-| TC-49 | Quên mật khẩu admin hồ sơ, recovery CapPhep hợp lệ | PARTIAL | Yêu cầu khôi phục có purpose COMPANY_ADMIN_RESET (id, createdAt, scope=tài khoản, 15 phút, một lần); test-password-recovery trên Windows CI (3d76086) đặt lại thành công qua helper thật. Chưa thử tay hộp thoại thật; chưa chạy với file MoiApp thật vào HAK-License.exe. |
-| TC-50 | Quên mật khẩu quản trị bản cài | PARTIAL | INSTALL_ADMIN_RESET: quản trị cài đặt xác thực Windows rồi đặt lại mật khẩu tài khoản quản trị với phê duyệt HAK. Test Windows CI (6f7a464) qua đường QA đạt; hộp thoại mật khẩu Windows và liên kết trên màn đăng nhập chưa thử tay. |
+| TC-49 | Quên mật khẩu admin hồ sơ, recovery CapPhep hợp lệ | PARTIAL | Hộp thoại đăng nhập thật điều khiển bằng UI Automation trên Windows CI (bed7957): liên kết "Quên mật khẩu quản trị?" mở cửa sổ khôi phục, mã yêu cầu mang COMPANY_ADMIN_RESET; đặt lại hợp lệ qua helper QA (test-password-recovery). Chưa thử tay, chưa nạp file do MoiApp tạo vào HAK-License.exe. |
+| TC-50 | Quên mật khẩu quản trị bản cài | PARTIAL | INSTALL_ADMIN_RESET (Windows CI, bed7957): liên kết mở cửa sổ khôi phục với mục đích INSTALL_ADMIN_RESET; bị từ chối khi xác thực Windows không qua; xác thực với tài khoản Windows thật đạt cho 4 dạng tên, từ chối sai mật khẩu/trống/không tồn tại/tài khoản khác. Cửa sổ CredUI thật chưa thử tay. |
 | TC-51 | Recovery sai product/install/request/tài khoản/phạm vi | PARTIAL | CI Windows: sai yêu cầu, file sửa, khóa lạ, yêu cầu không có purpose khôi phục, quá 15 phút, tạo từ tương lai đều bị từ chối. Issuer (Chromium CI) từ chối purpose lạ, sai product, thiếu id/scope. Chưa có test C# riêng cho sai scope/tài khoản. |
 | TC-52 | Recovery hết hạn, giả mạo hoặc phát lại: từ chối; một lần | PASS | test-password-recovery.mjs chạy trên Windows CI (hết hạn, giả mạo, dùng lại). |
 | TC-53 | Hủy/crash khi đặt mật khẩu mới: nhất quán | PARTIAL | Ghi audit trước khi đổi, ghi atomic. Chưa có test crash riêng. |
@@ -123,7 +125,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | LC-16 | Upgrade thông thường theo policy giữ license | PARTIAL | Như TC-08 (CI nâng cấp). |
 | LC-17 | Cấp lại từng hồ sơ; lỗi một không chặn hồ sơ khác | PARTIAL | Giấy phép theo từng hồ sơ; chưa có luồng cấp lại hàng loạt. |
 | LC-18 | Reset admin công ty thành công, không đổi license | PARTIAL | Đặt lại qua yêu cầu có purpose, không đổi license (AccountStoreTests, test-password-recovery trên Windows CI 3d76086). Chưa thử tay. |
-| LC-19 | Reset admin bản cài không mở dữ liệu công ty | PARTIAL | Đường quản trị cài đặt chỉ đổi mật khẩu của MỘT tài khoản quản trị, không mở dữ liệu công ty (test Windows CI). Chưa thử tay. |
+| LC-19 | Reset admin bản cài không mở dữ liệu công ty | PARTIAL | Đường quản trị cài đặt chỉ đổi mật khẩu của MỘT tài khoản quản trị, không mở dữ liệu công ty (test-password-recovery, Windows CI). Xác thực Windows thật đạt (test-install-auth-credentials). CredUI chưa thử tay. |
 | LC-20 | Reset sai scope/MST/account/product/binding/request: từ chối | PARTIAL | Protocol có purpose/scope/id; verifier C# kiểm purpose+scope; issuer kiểm trường. CI chứng minh từ chối không purpose, quá hạn, tương lai, purpose lạ, sai product. Chưa có test riêng cho sai scope ở C#. |
 | LC-21 | Recovery hết hạn, giả mạo, phát lại: từ chối | PASS | test-password-recovery.mjs trên Windows CI. |
 | LC-22 | Crash/hủy reset: trạng thái nhất quán | PARTIAL | Như TC-53. |
@@ -153,6 +155,40 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | LC-46 | Renewal thất bại ở từng pha ghi license/metadata | PASS | test-renewal.js (như TC-14). |
 | LC-47 | Issuer và verifier khác phiên bản | NOT_RUN | Chưa có issuer phiên bản khác để thử. |
 | LC-48 | Thiếu/khôi phục clock trên máy đã kích hoạt: fail closed theo policy | PARTIAL | Như TC-71 (chính sách đã chọn: khởi tạo + audit). |
+
+## BC — nghiệp vụ Báo cáo ngày
+| ID | Tiêu chí | Trạng thái | Bằng chứng / lý do |
+|---|---|---|---|
+| BC-01 | Cách ly dữ liệu báo cáo giữa các công ty | PARTIAL | Mỗi công ty có thư mục dữ liệu, giấy phép, sao lưu riêng; test-multi-company (tầng mã) đạt. Chưa có test hai hồ sơ trong Electron thật. |
+| BC-02 | IndexedDB không đọc/ghi chéo công ty | NOT_RUN | Dựa vào thư mục userData riêng cho từng hồ sơ của Chromium; chưa có test mở hai hồ sơ Electron và đối chiếu IndexedDB. |
+| BC-03 | LocalStorage và cấu hình độc lập | NOT_RUN | Như BC-02 (cấu hình company-config.json riêng theo hồ sơ đã có test mức mã; LocalStorage chưa có test chéo hồ sơ). |
+| BC-04 | Google Sheets và token độc lập theo hồ sơ | PARTIAL | Liên kết Google Sheets nằm trong giấy phép/cấu hình từng công ty (test-template-refresh, test-source-validator). App dùng liên kết CSV công khai, không có token. |
+| BC-05 | Đồng bộ đúng spreadsheet và context | PARTIAL | test-source-validator, test-sheet-settings-ui, test-config-tabs; chưa có test đồng bộ chéo công ty. |
+| BC-06 | Không nhân đôi phiếu cân khi nhập lại | NOT_RUN | Chưa có test nhập lại phiếu cân (test-tienvay-import chỉ cho sổ phụ ngân hàng). |
+| BC-07 | Bảo toàn số liệu thu mua | PARTIAL | test-report-service, test-export-golden, test-report-upgrade (10.001 phiếu) đạt trên CI. |
+| BC-08 | Quy đổi đơn vị đúng quy tắc hiện hành | NOT_RUN | Chưa có test riêng cho quy đổi đơn vị. |
+| BC-09 | Bảo toàn đơn giá thu mua | PARTIAL | test-dm-recalc (đổi đơn giá, báo cáo tính lại). |
+| BC-10 | Thành tiền và thanh toán khớp nguồn | PARTIAL | test-report-upgrade (thành tiền âm, tổng cộng), test-report-tonghop-bank. |
+| BC-11 | Bảo toàn đề nghị thanh toán | PARTIAL | test-bank-kpi, test-bank-tabs, test-report-tonghop-bank. |
+| BC-12 | Bảo toàn số liệu xuất hàng | PARTIAL | test-report-xuathang-tau (BKLS chi tiết). |
+| BC-13 | Phân bổ khối lượng theo tàu chính xác | PARTIAL | test-tau-assignment (E2E trình duyệt), test-report-xuathang-tau. |
+| BC-14 | Không phân bổ trùng khối lượng | PARTIAL | test-tau-assignment (khóa theo tàu); chưa có test chủ động tạo phân bổ trùng. |
+| BC-15 | Báo cáo tồn kho và cân đối khớp | PARTIAL | test-report-tonghop-bank (phiếu nhập kho), test-forestry-report (tồn mang sang kỳ sau). |
+| BC-16 | Sổ tiền vay không mất hoặc trùng giao dịch | PARTIAL | test-tienvay-import (dòng trống/Tổng cộng), test-khoanvay, test-loan-db-timeout. |
+| BC-17 | Dư nợ đầu kỳ giữ nguyên | PARTIAL | test-tienvay-opening. |
+| BC-18 | Gốc, lãi và dư nợ cuối kỳ khớp | PARTIAL | test-khoanvay-model (hàm thuần). Không đổi phương pháp tính lãi. |
+| BC-19 | Đối chiếu giao dịch ngân hàng chính xác | PARTIAL | test-report-tonghop-bank (computeBankTNDN), test-bank-kpi. |
+| BC-20 | Bảo toàn số liệu hỗ trợ, hoa hồng | PARTIAL | test-report-hotro-hoahong. |
+| BC-21 | Lịch sử hồ sơ lâm sản không mất | PARTIAL | test-forestry-save-ui, test-forestry-folder-ui, test-forestry-report. |
+| BC-22 | Bảng kê lâm sản khớp dữ liệu nguồn | PARTIAL | test-forestry-report, test-forestry-pdf, test-forestry-format. |
+| BC-23 | Không sửa ngầm mẫu và chứng từ lịch sử | PARTIAL | test-template-refresh (desktop): làm mới mẫu, giữ dữ liệu người dùng; chưa có test chứng từ lịch sử đã xuất. |
+| BC-24 | Word, Excel, PDF khớp số liệu | PARTIAL | test-export-golden (Excel + PDF), test-pdf-*; chưa có kiểm tra xuất Word riêng. |
+| BC-25 | Bảo toàn độ chính xác và làm tròn | PARTIAL | test-rounding-escape, test-number-parse-strict, test-format-everywhere, test-forestry-report. Chưa đối chiếu trước/sau nâng cấp (BC-30). |
+| BC-26 | Bộ lọc thời gian không làm sai số liệu | PARTIAL | test-export-filter-period, test-report-service (lọc kỳ), test-date-validity. |
+| BC-27 | Offline cache không trả nhầm dữ liệu công ty | NOT_RUN | test-offline-cache kiểm chế độ offline; chưa có test chéo công ty. |
+| BC-28 | Mất kết nối không ghi đè dữ liệu mới | PARTIAL | test-offline-cache, test-offline-timeout, test-save-failure-ui. |
+| BC-29 | Sao lưu và phục hồi theo năm đầy đủ | PARTIAL | test-yearly-backup, test-backup-noidb, test-storage-restore. |
+| BC-30 | Đối chiếu toàn bộ số liệu trước/sau nâng cấp | BLOCKED | Cần chạy bản production 2.6.1 (installer-v2.6.1-27.1) trên cùng dữ liệu; bản đó đòi giấy phép ký bằng khóa HAK thật, không có trong CI. |
 
 ## Test nghiệp vụ riêng
 | ID | Tình huống | Trạng thái | Bằng chứng |

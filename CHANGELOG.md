@@ -2,7 +2,9 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
-## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3
+## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3 (đích: 2.7.0)
+
+Version package đã nâng lên 2.7.0 (chưa tag, chưa phát hành). Production hiện hành: 2.6.1.
 
 ### Thêm (đợt này)
 - **`INSTALL_ADMIN_RESET`**: quản trị cài đặt (xác thực tài khoản Windows) đặt lại mật khẩu tài khoản quản trị, có phê duyệt của HAK; tách biệt với `COMPANY_ADMIN_RESET`. Phản hồi không dùng chéo. Issuer `HAK-CapPhep-MoiApp.html` hiển thị riêng, nhập lại mật khẩu khóa, một lần, ghi sổ phát hành.

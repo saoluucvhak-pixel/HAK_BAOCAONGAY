@@ -183,3 +183,12 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - **Việc dở duy nhất:** hai test Windows mới (`test-dialogs-ui.ps1`, `test-install-auth-credentials.ps1`) vừa đẩy ở `ad20aa8`, **chưa có kết quả** tại lúc dừng (`desktop-upgrade-tests` và `build-test` đang chạy). `desktop-windows-tests` và `desktop-security-tests` đã xanh (C# mới biên dịch được).
 - **Khi bắt đầu lại:** (1) xem CI `ad20aa8`; nếu `desktop-upgrade-tests` đỏ ở hai bước mới, đọc log (có in cây điều khiển giao diện) và chỉnh tên điều khiển/quyền chạy dưới tài khoản khác; (2) khi 4 job xanh thì dựng lại bộ cài (`Release installer`, `publish=false`) từ commit đó, cập nhật `HUONG_DAN_CAI_THU.md` (run, SHA-256) và ma trận; (3) nhận kết quả thử tay từ người dùng (`E2E_3_CONG_TY.md` mục 10).
 - **Chưa làm, cần người dùng:** thử tay trên Windows thật, xác nhận danh mục app của issuer, quyền merge/phát hành/ký số. Không merge, không phát hành.
+
+## Cập nhật tiếp tục (HEAD mã `dcf8cc8`, version 2.7.0)
+- **Test Windows thật đã đạt trên CI (`bed7957`):** `test-dialogs-ui.ps1` (UI Automation: bố cục đăng nhập, sai/đúng mật khẩu, hai liên kết khôi phục đúng mục đích, từ chối khi xác thực Windows không qua) và `test-install-auth-credentials.ps1` (tài khoản Windows cục bộ thật: 4 dạng tên được chấp nhận; sai/trống/không tồn tại/tài khoản khác bị từ chối). Việc dở ở mục "ĐIỂM TẠM DỪNG" phía trên đã xong.
+- **Ma trận 150 tiêu chí:** thêm 30 tiêu chí BC (nghiệp vụ). TC PASS 18/PARTIAL 43/NOT_RUN 7/N/A 4; LC PASS 7/PARTIAL 29/NOT_RUN 9/N/A 3; BC PARTIAL 24/NOT_RUN 5/BLOCKED 1.
+- **Nghiệp vụ không đổi:** so với `main`, không tệp nào trong `app/src/**` thay đổi (xem `BUSINESS_REGRESSION_REPORT.md`).
+- **Tài liệu bàn giao mới:** `HAK_BAOCAONGAY_IMPLEMENTATION_STANDARD_V1.0.md`, `HAK_BAOCAONGAY_ACCEPTANCE_CHECKLIST.md`, `LICENSE_PROTOCOL_COMPATIBILITY.md`, `SECURITY_REVIEW.md`, `BUSINESS_REGRESSION_REPORT.md`, `WINDOWS_ACCEPTANCE_REPORT.md`, `BUILD_INFO.json`.
+- **BLOCKED thật:** nâng cấp từ production 2.6.1 (`installer-v2.6.1-27.1`) và đối chiếu số liệu trước/sau (BC-30) cần giấy phép ký bằng khóa HAK thật, không có trong CI.
+- **Chưa dựng bản 2.7.0:** bộ cài đã dựng (run `46594706742`) là version 2.6.1; sẽ dựng lại từ commit cuối khi CI xanh.
+- **Chưa làm / cần chủ dự án:** thử tay Windows, danh mục app issuer, giao thức khôi phục chưa có đặc tả HAKR1 chính thức, quyền merge/tag/ký/publish.

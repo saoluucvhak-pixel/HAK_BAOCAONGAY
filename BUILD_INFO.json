@@ -1,0 +1,35 @@
+{
+  "product": "Báo cáo ngày HAK",
+  "productId": "com.hakgroup.baocaongay",
+  "appId": "com.hakgroup.baocaongay",
+  "targetVersion": "2.7.0",
+  "currentProductionVersion": "2.6.1",
+  "currentProductionTag": "installer-v2.6.1-27.1",
+  "status": "NOT_RELEASED",
+  "note": "Bản dựng thử, chưa ký, chưa phát hành. Bản 2.7.0 chưa được dựng; cập nhật tệp này khi dựng từ commit cuối cùng đã xanh CI.",
+  "latestTestBuild": {
+    "version": "2.6.1 (package tại thời điểm dựng)",
+    "commit": "6f7a4643e357aaea1088714c73512785f0260904",
+    "workflow": "Release installer (publish=false)",
+    "runId": 46594706742,
+    "artifact": "BaoCaoNgay-installer",
+    "installer": "Báo cáo ngày Setup 2.6.1.exe",
+    "sha256": "b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f",
+    "authenticode": "NotSigned",
+    "defender": "completed_no_detection",
+    "electronFuses": "passed",
+    "provenance": "GitHub build provenance created",
+    "ciOnCommit": {
+      "build-test": "success",
+      "desktop-security-tests": "success",
+      "desktop-windows-tests": "success",
+      "desktop-upgrade-tests": "success"
+    },
+    "missingFeatures": [
+      "Không có thay đổi chức năng sau commit này: các commit sau chỉ tách hàm InstallAuth.CheckLogon (không đổi hành vi), thêm lệnh QA install-auth-credential-qa, test, tài liệu và nâng version package lên 2.7.0."
+    ]
+  },
+  "publicKeyX": "aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E",
+  "qaBuildPolicy": "Bản QA (HAK_LICENSE_QA=1) chỉ dùng CI, không phát hành.",
+  "signing": "Chưa có chứng chỉ ký; quyền ký/tag/publish chưa được giao."
+}

@@ -1,6 +1,6 @@
 # HAK_CONFORMANCE_REPORT — Báo cáo ngày HAK (Chuẩn Group V3.3)
 
-Đối chiếu từng yêu cầu của HAK Group Master Standard V3.3 với mã nguồn. **Không phải chứng nhận.** Mã: `6f7a464` (nhánh `claude/admiring-newton-5fwfib`, PR #35 draft). Trạng thái yêu cầu: Đạt / Một phần / Chưa đạt / Xung đột / Không áp dụng. Chi tiết từng test: [HAK_ACCEPTANCE_MATRIX.md](HAK_ACCEPTANCE_MATRIX.md); nhật ký và giới hạn: [HAK_PROGRESS.md](HAK_PROGRESS.md).
+Đối chiếu từng yêu cầu của HAK Group Master Standard V3.3 với mã nguồn. **Không phải chứng nhận.** Mã: `dcf8cc8` (nhánh `claude/admiring-newton-5fwfib`, PR #35 draft). Trạng thái yêu cầu: Đạt / Một phần / Chưa đạt / Xung đột / Không áp dụng. Chi tiết từng test: [HAK_ACCEPTANCE_MATRIX.md](HAK_ACCEPTANCE_MATRIX.md); nhật ký và giới hạn: [HAK_PROGRESS.md](HAK_PROGRESS.md).
 
 | Mục | Yêu cầu | Trạng thái | File / bằng chứng | Ghi chú |
 |---|---|---|---|---|

@@ -9,7 +9,7 @@
     "workBranch": "claude/admiring-newton-5fwfib",
     "headSha": null,
     "pullRequest": null,
-    "sourceVersion": "desktop-app 2.6.1",
+    "sourceVersion": "desktop-app 2.7.0 (đích dự kiến; bản production hiện hành 2.6.1)",
     "targetVersion": null
   },
   "permissions": {

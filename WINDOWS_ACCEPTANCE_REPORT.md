@@ -1,0 +1,49 @@
+# WINDOWS_ACCEPTANCE_REPORT — Bộ cài Báo cáo ngày HAK 2.7.0 (đích)
+
+Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runner Windows của GitHub Actions (CI), **không phải thử tay**. Mục chưa chạy ghi rõ.
+
+## 1. Bản dựng
+| Mục | Giá trị |
+|---|---|
+| Phiên bản package | 2.7.0 (đích dự kiến; production hiện hành là 2.6.1, tag `installer-v2.6.1-27.1`) |
+| Quy trình | `Release installer`, `publish = false` (chỉ tạo artifact, không release/tag) |
+| Chữ ký | Chưa ký Authenticode (`NotSigned`); Windows Defender trên runner: không phát hiện |
+| Cờ Electron | Đạt (`verify-fuses`) |
+| Nguồn gốc bản dựng | Có chứng thực build provenance cho file Setup |
+| Bộ cài đã dựng để thử | Từ `6f7a464` (version 2.6.1), run `46594706742`, SHA-256 `b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f`. Bản 2.7.0 chưa dựng; xem `BUILD_INFO.json` |
+
+## 2. Kiểm thử đã chạy trên Windows (job `desktop-upgrade-tests`, `desktop-windows-tests`)
+
+| # | Kiểm tra | Kết quả | Test |
+|---|---|---|---|
+| 1 | Biên dịch helper C# bản production, lệnh QA không tồn tại (mã 2), `HAK_QA_INSTALL_AUTH` không bỏ qua xác thực | Đạt | bước "Compile the license helper…" trong CI |
+| 2 | Cài bộ cài 1.0.0 bản gốc, tạo dữ liệu qua giao diện | Đạt | `windows-installer-upgrade.mjs` |
+| 3 | Từ chối cài khi thiếu/sai phản hồi cấp phép | Đạt | như trên |
+| 4 | Cài đè cùng thư mục, mở báo cáo offline | Đạt | như trên |
+| 5 | Khôi phục bản sao 1.0.0 vào kho khoản vay trống; bị chặn khi xác thực quản trị bản cài không qua | Đạt | như trên |
+| 6 | Gỡ cài đặt giữ nguyên dữ liệu và giấy phép | Đạt | như trên |
+| 7 | Cài lại sau khi gỡ cần phê duyệt mới; dữ liệu và giấy phép cũ giữ | Đạt | như trên |
+| 8 | Setup tương tác hiện cửa sổ kích hoạt, hủy thì thoát mã 31 | Đạt | `test-installer-activation-window.ps1` |
+| 9 | Đặt lại mật khẩu bằng giấy phép (hợp lệ, sai chữ ký, sai yêu cầu, hết hạn, dùng lại, quá 15 phút, không đúng mục đích, dùng chéo hai đường khôi phục) qua helper QA thật | Đạt | `test-password-recovery.mjs` |
+| 10 | **Hộp thoại đăng nhập thật:** đủ điều khiển, nằm trong cửa sổ, không đè nhau; sai mật khẩu giữ lại, đúng mật khẩu thoát mã 0 với vai trò quản trị | Đạt | `test-dialogs-ui.ps1` (UI Automation) |
+| 11 | **Hai liên kết khôi phục mở đúng cửa sổ**; mã yêu cầu mang `COMPANY_ADMIN_RESET` hoặc `INSTALL_ADMIN_RESET`, có `id`, `scope`, `createdAt` | Đạt | như trên |
+| 12 | Quản trị cài đặt bị từ chối xác thực Windows: không mở cửa sổ khôi phục, hộp thoại báo cần tài khoản Windows | Đạt | như trên |
+| 13 | **Xác thực quản trị cài đặt với tài khoản Windows thật** (tài khoản cục bộ tạm, chạy dưới chính tài khoản đó): chấp nhận `MAY\tên`, `tên`, `tên` + domain máy, `.\tên`; từ chối sai mật khẩu, mật khẩu trống, tên không tồn tại, đúng mật khẩu nhưng là tài khoản khác | Đạt | `test-install-auth-credentials.ps1` |
+| 14 | Kiểm chứng tài khoản/sổ tài khoản C# (AccountStoreTests, ClockGuardTests) | Đạt | job `desktop-windows-tests` |
+
+## 3. Chưa chạy hoặc chưa đạt được
+
+| Mục | Tình trạng | Lý do |
+|---|---|---|
+| Hộp thoại CredUI mật khẩu Windows hiện ra thật và nhập tay | NOT_RUN | Runner không có người nhập; test #13 kiểm đường xác thực sau CredUI nhưng không mô phỏng cửa sổ CredUI |
+| Nâng cấp từ bản production liền trước 2.6.1 (`installer-v2.6.1-27.1`) | **BLOCKED** | Bản đó đòi giấy phép ký bằng khóa HAK thật; không có trong CI. Chỉ có nâng cấp từ 1.0.0 (không có cổng giấy phép) |
+| Kiểm chứng số liệu nghiệp vụ trước/sau nâng cấp trên cùng dữ liệu (BC-30) | BLOCKED | Như trên |
+| Nhiều công ty trong Electron thật (BC-02, 03, 27) | NOT_RUN | Chưa có test mở hai hồ sơ |
+| Sửa chữa (repair) bộ cài | NOT_RUN | Chưa khảo sát chế độ sửa của bộ cài NSIS hiện tại |
+| Từ chối nâng cấp khi ứng dụng đang ghi dữ liệu | NOT_RUN | Chưa có test |
+| Bộ cài ký số, SmartScreen | NOT_RUN | Chưa có chứng chỉ ký; quyền ký chưa được giao |
+| Thử tay trên Windows sạch theo `E2E_3_CONG_TY.md` | NOT_RUN | Cần chủ dự án |
+| Quét artifact production riêng cho khóa thử | PARTIAL | Bản dựng phát hành dùng khóa công khai trong repo; test #1 chứng minh lệnh QA không tồn tại ở bản production. Chưa có quét nhị phân tìm khóa thử |
+
+## 4. Kết luận
+Bộ cài **chưa đủ điều kiện nghiệm thu G3** (bộ cài, nâng cấp, QA/production): còn BLOCKED nâng cấp từ production 2.6.1 và chưa thử tay. Phần có thể tự động hóa trên Windows đã đạt như bảng trên.
