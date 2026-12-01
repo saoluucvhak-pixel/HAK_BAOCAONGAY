@@ -63,10 +63,11 @@ function accept(grant, password, purpose, extraEnv) {
 }
 const rejects = (grant, purpose, label, extraEnv) => {
   const before = auditText();
-  const result = accept(grant, 'New-password-2', purpose, extraEnv);
+  const attempted = 'Thu-bi-tu-choi-9';   // luôn khác mật khẩu hiện hành
+  const result = accept(grant, attempted, purpose, extraEnv);
   assert.notEqual(result.status, 0, label + ': phải bị từ chối');
   ok(['login-qa', 'HAK', current], label + ': mật khẩu hiện tại giữ nguyên');
-  fails(['login-qa', 'HAK', 'New-password-2'], label + ': mật khẩu mới không có hiệu lực');
+  fails(['login-qa', 'HAK', attempted], label + ': mật khẩu thử không có hiệu lực');
   assert.equal(auditText(), before, label + ': không được ghi nhật ký đặt lại');
 };
 const resetLines = (event) => auditText().trim().split(/\r?\n/).filter((line) => new RegExp(' ' + event + ' ').test(line));
