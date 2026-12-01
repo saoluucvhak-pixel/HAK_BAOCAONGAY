@@ -32,3 +32,27 @@ V1.0 chưa phát hành nên có thể thay bằng V1.1 mà không cần giữ t�
 
 ## 5. Phê duyệt
 Cần chủ dự án duyệt: D01, D05, D06, D08, skew 60 s, định danh ổn định, vòng đời/journal, tên audit/lỗi, quy trình xác minh ở issuer, Q7. Trước khi có phê duyệt: **không đổi mã wire/trust**; tiêu chí RC liên quan ở trạng thái PARTIAL/BLOCKED.
+
+## 6. Phụ lục M0 — Inventory recovery legacy và HAKR1 thử nghiệm (HAK_RECOVERY_MIGRATION_STANDARD)
+Kiểm kê trên commit `25d2e37` (nhánh `claude/admiring-newton-5fwfib`); hành vi được test ở CI cùng SHA.
+
+| Thành phần | Vị trí | Hành vi hiện tại | Production? | Test |
+|---|---|---|---|---|
+| Legacy: khôi phục bằng kích hoạt (activation-as-reset) | `desktop-app/licensing/Program.cs`:346 `RecoverPasswordLegacy` | Yêu cầu HAK4 mới trong bộ nhớ (không lưu đĩa), phản hồi HAKA4 + `.haksetup` hợp lệ cho đúng máy ⇒ đặt mật khẩu mới cho quản trị viên duy nhất | **Có** (giữ nguyên 2.6.1) | Biên dịch production; chưa có test giao diện cho đường này (NOT_RUN) |
+| Legacy: ghi nhật ký + đổi mật khẩu | `desktop-app/licensing/Program.cs`:370 `ApplyResetLegacy`, `AccountStore.ResetPassword(newPassword)` | Ghi `AUTH_RESET_BY_LICENSE` trước, rồi đổi mật khẩu; `typedName` không dùng (một quản trị) | Có | AccountStoreTests |
+| Pending/grant/consume legacy | — | **Không có trạng thái lưu**: phiên HAK4 chỉ ở bộ nhớ, không có pending, grant hay journal trên đĩa ⇒ không có gì để hủy/chuyển khi cutover | — | — |
+| HAKR1 thử nghiệm (helper) | `desktop-app/licensing/Program.cs`:308 `RecoverPassword` (nhánh `policy.qa`), `desktop-app/licensing/Hakr1.cs`, `RecoveryDialog.cs` | Yêu cầu `HAKR1Q`, phản hồi `HAKR1`, journal, tiêu thụ một lần | **Không** (`policy.qa=false` ⇒ dùng legacy) | `test-password-recovery.mjs`, `test-dialogs-ui.ps1` trên bản QA |
+| HAKR1 thử nghiệm (issuer) | `desktop-app/licensing/HAK-CapPhep-MoiApp.html` `parseRecoveryRequest` | Từ chối trừ khi mở với `?recoveryDraft=test` | Không (mặc định từ chối) | `test-license-admin-moiapp.mjs` |
+| RC1 issuer | `desktop-app/tests/fixtures/license-center-rc1/` | Chặn HAKR1 (BLOCKED); HAKA4 chỉ cho kích hoạt/gia hạn | Không thay issuer | `test-license-center-rc1.mjs` |
+| Install Admin | `InstallAuth.cs` | Windows Authentication (CredUI + LogonUser + SID); **không** reset mật khẩu OS | Có | `test-install-auth-credentials.ps1` |
+
+Phân biệt: legacy **là** activation-as-reset (Recovery Master cấm làm quyền reset mới); HAKR1 là recovery chuyên biệt nhưng chưa duyệt. Không có đường thay thế được duyệt ⇒ **không xóa legacy** (người bị khóa quản trị sẽ không còn cách vào) và **không phát hành candidate có HAKR1 production**.
+
+## 7. Cutover đề xuất M1–M4 (trình duyệt O04, không tự thực hiện)
+| Pha | Việc | Điều kiện đóng | Người chịu trách nhiệm |
+|---|---|---|---|
+| M1 | Giữ production 2.6.1 (legacy) không đổi; candidate production tiếp tục dùng legacy; HAKR1 chỉ prototype QA (khóa thử) | Quyết định chủ sở hữu chọn: (a) cutover khi HAKR1/V1.1 được duyệt, hoặc (b) giữ legacy lâu dài | Chủ sở hữu |
+| M2 | Duyệt riêng D01–D15 (wire, domain, mã hóa, khóa tin cậy, phạm vi, TTL/đồng hồ, replay/tiêu thụ, journal, quy trình xác minh người xin, hỗ trợ khóa tài khoản, rollback) dựa trên `HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md`, `HAK_RECOVERY_THREAT_MODEL.md`, `HAK_RECOVERY_COMPATIBILITY_MATRIX.md`, `docs/recovery-protocol-draft/vectors.json` | Phiếu O04 có chữ ký duyệt từng D | Chủ sở hữu + KCS |
+| M3 | Sau duyệt: cài V1.1 vào helper production và issuer chính thức; legacy bị vô hiệu bằng capability có cờ phiên bản; giữ credential/role/license/dữ liệu; downgrade fail-closed | R1 golden crypto, R2 binding/replay, R3 journal/crash, R4 issuer↔app đạt trên CI | Agent (code/test), KCS (kiểm) |
+| M4 | R5 nâng cấp production và rollback; R6 full CI đúng SHA; artifact production không chứa đường chưa duyệt, khóa thử hay biến môi trường bỏ qua | G0–G5 áp dụng có bằng chứng | Agent + KCS + chủ sở hữu |
+Hỗ trợ người bị khóa quản trị trong thời gian chờ: giữ legacy (HAK cấp phản hồi HAKA4 cho đúng máy sau khi xác minh người yêu cầu qua kênh độc lập). Chưa duyệt = BLOCKED, không N/A/PASS.

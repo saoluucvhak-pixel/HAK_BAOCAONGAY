@@ -150,3 +150,22 @@ Với mỗi dòng ghi **ĐẠT / KHÔNG ĐẠT / CHƯA LÀM** và ghi chú ngắ
 - Gỡ hoặc đăng ký lại hồ sơ công ty: mã đã có test tự động (journal, registry) nhưng **chưa có nút trên giao diện**.
 - Khôi phục có mục đích `INSTALL_ADMIN_RESET`: chưa làm.
 - Ranh giới bảo mật của chế độ "Chỉ xem": đây là chặn ở lớp giao diện/lưu trữ của cửa sổ báo cáo, không chống người có toàn quyền trên máy (xem `USER_GUIDE.md`).
+
+
+## 11. Bảng W01–W12 (kiểm tay tối thiểu) và phần CI đã chứng minh
+Chỉ người kiểm Windows điền cột "Người kiểm". Bản dựng/hash: xem `BUILD_INFO.json` và `HUONG_DAN_CAI_THU.md`. Không ghi mật khẩu, mã yêu cầu hay dữ liệu thật.
+
+| ID | Việc | CI đã tự động chứng minh (SHA xem ma trận) | Còn lại cho người kiểm | Người kiểm |
+|---|---|---|---|---|
+| W01 | Hash bộ cài khớp BUILD_INFO | SHA-256 in trong log workflow Release installer | So `Get-FileHash` với `BUILD_INFO.json` | |
+| W02 | Cài mới, offline, kích hoạt | Cài mới, từ chối thiếu/sai phản hồi, cài đè (`windows-installer-upgrade.mjs`) | Kích hoạt bằng giấy phép được cấp thật | |
+| W03 | Nâng cấp production | Nguồn production xác minh hash + không có lệnh QA | Mục 9 `HUONG_DAN_CAI_THU.md` (cần giấy phép thử, O01) | |
+| W04 | A→B→C→A | `e2e-three-companies.mjs` (Electron thật, helper C# thật) | Xem bằng mắt tên/MST trên từng công ty | |
+| W05 | Lưu/Bỏ/Hủy, tác vụ đang chạy | E2E D02/D06 (form nhập dở, tác vụ đang chạy), `test-template-refresh.js` | Thử Lưu/Bỏ/Hủy với dữ liệu thật của ứng dụng | |
+| W06 | Vai trò, quyền cấm, đăng xuất | `test-authz.js`, UI Automation hộp thoại đăng nhập | Thử từng vai trò trên giao diện | |
+| W07 | Install Admin/step-up | `test-install-auth-credentials.ps1` (tài khoản Windows tạm thật) | — | |
+| W08 | Hộp thoại CredUI | Đường xác thực sau CredUI (tài khoản thật) | Nhập mật khẩu trong CredUI thật: đúng, sai, trống, hủy, tài khoản khác | |
+| W09 | Sao lưu/khôi phục đúng hồ sơ | E2E: sao lưu A chặn ở B, khôi phục A được | Rút ổ/đầy đĩa | |
+| W10 | Xuất báo cáo, đường dẫn Unicode | Golden export (`build-test`) | Mở file xuất, so mẫu in | |
+| W11 | Gỡ/cài lại/sửa | Gỡ giữ dữ liệu và giấy phép, cài lại cần phê duyệt mới | Cài đè cùng phiên bản (sửa) trên máy thật | |
+| W12 | Hết hạn/gia hạn, lỗi giờ | `test-renewal.js`, `ClockGuardTests`, test hết hạn | Gia hạn bằng giấy phép thật trên máy thử | |

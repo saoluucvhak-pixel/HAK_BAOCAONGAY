@@ -74,3 +74,21 @@ Làm theo `E2E_3_CONG_TY.md` (3 công ty, tài khoản và vai trò, sao lưu/kh
 - `HAK-CapPhep-MoiApp.html` chưa thay `HAK-CapPhep.html` trong quy trình phát hành.
 - Chưa có thử tay các hộp thoại Windows, E2E 3 công ty, nâng cấp từ bản production liền trước.
 - Gỡ/đăng ký lại hồ sơ công ty chưa có nút trên giao diện.
+
+## 9. Kiểm nâng cấp từ bộ cài production 2.6.1 (phiếu O01, W03)
+
+**Mục đích:** chứng minh nâng cấp từ bản đang phát hành lên bộ cài thử giữ nguyên dữ liệu, tài khoản, giấy phép. Dùng máy/VM Windows cô lập và dữ liệu thử, không dùng dữ liệu công ty thật. Agent không cần và không nhận khóa riêng, `.hakkey` hay mật khẩu cấp phép.
+
+**Nguồn production đã xác minh tự động trong CI** (bước "Verify the production 2.6.1 installer source", `desktop-app/tests/verify-production-source.ps1`): release ứng dụng `installer-v2.6.1-27.1` (không phải tag `quan-tri-*` của issuer); SHA-256 của file bộ cài đối chiếu với `SHA256SUMS.txt` của chính release; bản production không chấp nhận lệnh QA. SHA-256 và trạng thái chữ ký hiện trong log của job `desktop-upgrade-tests`.
+
+| Bước | Người làm | Việc | Bằng chứng |
+|---|---|---|---|
+| 1 | Người kiểm | Tải `Bao.cao.ngay.Setup.2.6.1.exe` từ release `installer-v2.6.1-27.1`, so SHA-256 với `SHA256SUMS.txt` | Ảnh/ghi chép hash |
+| 2 | Người kiểm | Cài trên máy thử; Setup hiện **mã yêu cầu** `HAK4.…`: giữ cửa sổ mở, gửi mã này **riêng** cho chủ sở hữu (không đưa lên GitHub) | Mã yêu cầu (không lưu vào repo) |
+| 3 | Chủ sở hữu | Dùng issuer/vault hiện hành cấp giấy phép **thử** đúng sản phẩm `com.hakgroup.baocaongay`, MST thử, hạn ngắn; gửi lại `HAKA4.…` và `.haksetup` | Phiếu O01 |
+| 4 | Người kiểm | Nạp phản hồi, mở ứng dụng, tạo dữ liệu thử (phiếu cân, thanh toán, khoản vay…); bấm **Sao lưu dữ liệu**, lưu file `truoc.json` | `truoc.json` (dữ liệu thử) |
+| 5 | Người kiểm | Chạy bộ cài thử (hash ở mục 1) **cài đè**, mở ứng dụng; không phải kích hoạt lại | Ảnh màn hình báo cáo |
+| 6 | Người kiểm | Bấm **Sao lưu dữ liệu** lần nữa, lưu `sau.json`; chạy `node desktop-app/tests/compare-backups.mjs truoc.json sau.json` | Kết quả "GIỐNG NHAU" hoặc danh sách khác biệt |
+| 7 | Người kiểm | Gỡ cài đặt (giữ dữ liệu), cài lại bộ cài thử; dữ liệu và giấy phép còn | Ảnh |
+
+Khác biệt không giải trình = **FAIL**. Thiếu giấy phép thử hoặc máy cô lập = **BLOCKED** chỉ cho luồng này (QA bằng khóa thử vẫn chạy ở CI). Không đưa `truoc.json`, `sau.json`, mã yêu cầu hay giấy phép lên GitHub.
