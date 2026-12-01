@@ -210,6 +210,11 @@
         "cmd": "node desktop-app/tests/test-backup-binding.js",
         "env": "Linux, Node 22.23.5",
         "result": "PASS cục bộ; vào CI"
+      },
+      {
+        "id": "restore-gate",
+        "cmd": "node app/tests/test-restore-gate.mjs (preload.js thật, Chromium thật)",
+        "result": "PASS cục bộ (có đối chứng); CI chạy trong build-test"
       }
     ],
     "ciRuns": [
@@ -229,14 +234,13 @@
       "C# (InstallAuth.cs, Program.cs) chưa biên dịch; cần PR để CI Windows chạy",
       "UserDialog/step-up/manage-users chưa thử tay trên Windows",
       "Khóa chỉ xem (readonly-guard) chưa chạy thật trong Electron; entry chưa bị hạn chế khôi phục/nhập hàng loạt từ file trong trình duyệt",
-      "Không build lại được web app ở môi trường phát triển: mạng chặn cdn.sheetjs.com và 3 phụ thuộc ở repo khác ngoài phạm vi",
-      "Khôi phục bằng chọn file trực tiếp trong trình duyệt chưa được kiểm tra định danh (cần sửa giao diện web hoặc chặn ở lớp khác)"
+      "Không build lại được web app ở môi trường phát triển: mạng chặn cdn.sheetjs.com và 3 phụ thuộc ở repo khác ngoài phạm vi"
     ],
     "decisions": [
       "P0 ưu tiên: Registry v2 (chủ dự án)",
       "Install Admin = xác thực Windows (chủ dự án)"
     ],
-    "nextAction": "Thử tay trên Windows (hộp thoại, khóa chỉ xem, khôi phục từ nhật ký); xử lý đường khôi phục bằng chọn file; sau đó clock chung và journal cho gia hạn/move/restore"
+    "nextAction": "Thử tay trên Windows (hộp thoại, khóa chỉ xem, cổng khôi phục chọn file trong Electron thật); sau đó clock chung và journal cho gia hạn/move/restore"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []

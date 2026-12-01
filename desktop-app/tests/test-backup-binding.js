@@ -18,7 +18,7 @@ const dialog = {
   showOpenDialog: async () => ({ canceled: false, filePaths: [chosen] }),
   showMessageBox: async (_window, options) => { prompts.push(options); return { response: answers.shift() ?? 0 }; },
 };
-let who = { productId: 'com.hakgroup.baocaongay', companyId: 'co-1', mst: '0100000001', databaseId: 'db-A', appVersion: '2.6.1' };
+let who = { productId: 'com.hakgroup.baocaongay', companyId: 'co-1', name: 'Cong ty A', mst: '0100000001', databaseId: 'db-A', appVersion: '2.6.1' };
 const make = () => createBackupFolder({ dialog, getWindow: () => null, userDataDir: userData, identity: () => who, audit: (event) => events.push(event) });
 const bytes = (text) => new TextEncoder().encode(text);
 const NAME = 'BaoCaoNgay_Backup_2026-12-01.json';
@@ -127,6 +127,65 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
   assert.equal((await api.read(NAME)).code, 'OPERATION_CANCELLED');
   who = { ...who, databaseId: 'db-A' };
 
+  // ---- Đường khôi phục bằng CHỌN FILE (verifyPicked): xác minh theo đường dẫn thật ----
+  who = { ...who, databaseId: 'db-A' };
+  const usb = path.join(tmp, 'USB'); fs.mkdirSync(usb);
+  fs.copyFileSync(saved.destination, path.join(usb, NAME));
+  fs.copyFileSync(manifestPath(saved.destination), manifestPath(path.join(usb, NAME)));
+  const picked = path.join(usb, NAME);
+  prompts.length = 0;
+  assert.deepEqual(await api.verifyPicked(picked), { ok: true, verified: true }, 'file + manifest chép sang nơi khác vẫn xác minh được');
+  assert.equal(prompts.length, 0);
+  // Đường dẫn không xác định (file tạo bằng mã/không nằm trên đĩa), tương đối, rỗng, thư mục, không phải JSON, quá lớn.
+  for (const bad of ['', null, undefined, 42, 'BaoCaoNgay_Backup.json', 'C:relative.json', picked + '\0x']) {
+    const result = await api.verifyPicked(bad);
+    assert.equal(result.ok, false, 'từ chối đường dẫn: ' + JSON.stringify(bad));
+    assert.equal(result.code, 'BACKUP_INVALID');
+  }
+  assert.equal((await api.verifyPicked(usb)).code, 'BACKUP_INVALID', 'thư mục');
+  assert.equal((await api.verifyPicked(path.join(usb, 'khong-co.json'))).code, 'BACKUP_INVALID', 'không tồn tại');
+  fs.writeFileSync(path.join(usb, 'hong.json'), '{"data":');
+  assert.equal((await api.verifyPicked(path.join(usb, 'hong.json'))).code, 'BACKUP_INVALID', 'JSON hỏng không hỏi gì thêm');
+  assert.equal(prompts.length, 0, 'file hỏng không làm hiện hộp thoại xác nhận');
+  // Khác MST / sản phẩm / bị sửa.
+  who = { ...who, mst: '0200000002' };
+  assert.equal((await api.verifyPicked(picked)).code, 'MST_MISMATCH');
+  who = { ...who, mst: '0100000001' };
+  fs.writeFileSync(picked, BODY.replace('Dai ly A', 'Dai ly B'));
+  assert.equal((await api.verifyPicked(picked)).code, 'BACKUP_INVALID', 'sửa nội dung file chọn');
+  fs.writeFileSync(picked, BODY);
+  // Đổi tên file sao lưu: manifest gắn với tên cũ nên không khớp.
+  fs.copyFileSync(picked, path.join(usb, 'doi-ten.json'));
+  fs.copyFileSync(manifestPath(picked), manifestPath(path.join(usb, 'doi-ten.json')));
+  assert.equal((await api.verifyPicked(path.join(usb, 'doi-ten.json'))).code, 'BACKUP_INVALID', 'đổi tên file thì manifest không khớp');
+  // Cùng MST khác databaseId: hỏi thay thế như đường nhật ký.
+  who = { ...who, databaseId: 'db-Z' };
+  answers = [0]; prompts.length = 0;
+  assert.equal((await api.verifyPicked(picked)).code, 'OPERATION_CANCELLED');
+  assert.equal(prompts.length, 1);
+  who = { ...who, databaseId: 'db-A' };
+  // Bản cũ không có manifest: KHÔNG tự nhận; chỉ khi người dùng xác nhận rõ ràng (mặc định Hủy), có ghi audit.
+  const legacy = path.join(usb, 'BaoCaoNgay_Backup_2024-01-01.json');
+  fs.writeFileSync(legacy, '{"data":{}}');
+  answers = [0]; prompts.length = 0;
+  const cancelled = await api.verifyPicked(legacy);
+  assert.equal(cancelled.code, 'OPERATION_CANCELLED');
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].defaultId, 0, 'mặc định là Hủy');
+  assert.deepEqual(prompts[0].buttons, ['Hủy', 'Tôi chắc chắn, tiếp tục']);
+  assert.match(prompts[0].detail, /Cong ty A/); assert.match(prompts[0].detail, /MST 0100000001/);
+  assert.equal(events.some((e) => e.action === 'LEGACY_BACKUP_ACCEPTED'), false, 'chưa xác nhận thì chưa ghi nhận');
+  answers = [1];
+  assert.deepEqual(await api.verifyPicked(legacy), { ok: true, verified: false });
+  assert(events.some((e) => e.action === 'LEGACY_BACKUP_ACCEPTED'), 'xác nhận bản cũ được ghi audit');
+  // Đường khôi phục từ nhật ký vẫn nghiêm: bản cũ không có manifest bị từ chối, không hỏi.
+  fs.copyFileSync(legacy, path.join(chosen, 'BaoCaoNgay_Backup_2024-01-01.json'));
+  prompts.length = 0;
+  assert.equal((await api.read('BaoCaoNgay_Backup_2024-01-01.json')).code, 'BACKUP_UNVERIFIED');
+  assert.equal(prompts.length, 0);
+  // Không cấu hình định danh (chỉ cho kiểm thử cũ): không cản.
+  assert.deepEqual(await createBackupFolder({ dialog, getWindow: () => null, userDataDir: userData }).verifyPicked(legacy), { ok: true });
+
   // ---- Ghi manifest lỗi: không để lại file sao lưu mồ côi ----
   fs.mkdirSync(path.join(chosen, 'BaoCaoNgay_Backup_2026-12-02.json' + '.manifest.json'));
   const orphan = await api.save({ name: 'BaoCaoNgay_Backup_2026-12-02.json', bytes: bytes('{"o":1}') });
@@ -137,7 +196,7 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 
   // ---- Audit: có sự kiện, không chứa nội dung sao lưu ----
   const names = events.map((e) => e.action);
-  for (const expected of ['BACKUP_CREATED', 'RESTORE_VERIFIED', 'RESTORE_REJECTED', 'RESTORE_REPLACE_CONFIRMED', 'OPERATION_FAILED']) assert(names.includes(expected), 'audit có ' + expected);
+  for (const expected of ['BACKUP_CREATED', 'RESTORE_VERIFIED', 'RESTORE_REJECTED', 'RESTORE_REPLACE_CONFIRMED', 'LEGACY_BACKUP_ACCEPTED', 'OPERATION_FAILED']) assert(names.includes(expected), 'audit có ' + expected);
   assert.equal(JSON.stringify(events).includes('KHONG-LOT-VAO-AUDIT'), false, 'audit không chứa dữ liệu sao lưu');
   assert(events.some((e) => e.errorCode === 'MST_MISMATCH'));
 
@@ -148,5 +207,8 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
   // ---- main.js nối đúng định danh và audit ----
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   assert(main.includes('identity: currentBackupIdentity') && main.includes('audit: (event) => audit.append'), 'main truyền identity và audit cho thư mục sao lưu');
+  assert(main.includes("guarded('hak-verify-restore-file', 'data.restore'"), 'cổng khôi phục chọn file cần quyền khôi phục');
+  const preloadSource = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
+  assert(preloadSource.includes("'hak-verify-restore-file'") && preloadSource.includes('webUtils.getPathForFile') && preloadSource.includes('}, true);'), 'preload nối cổng ở pha capture');
   console.log('PASS: sao lưu có manifest, khôi phục kiểm tra sản phẩm/MST/databaseId/toàn vẹn/schema, từ chối bản cũ, không để file mồ côi.');
 })().catch((error) => { console.error(error); process.exit(1); }).finally(() => fs.rmSync(tmp, { recursive: true, force: true }));

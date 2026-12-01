@@ -275,7 +275,7 @@ function currentBackupIdentity() {
   try { item = workspaces.read().items.find((entry) => entry.id === activeWorkspace.id) || null; } catch { /* danh mục không đọc được: không có định danh */ }
   let mst = '';
   try { mst = normalizeMst(String(authorizedProfile?.MST ?? item?.mst ?? '')); } catch { mst = ''; }
-  return { productId: 'com.hakgroup.baocaongay', companyId: item?.id || activeWorkspace.id, mst, databaseId: item?.databaseId || '', appVersion: typeof app.getVersion === 'function' ? app.getVersion() : '' };
+  return { productId: 'com.hakgroup.baocaongay', companyId: item?.id || activeWorkspace.id, name: String(authorizedProfile?.TenCty ?? item?.name ?? ''), mst, databaseId: item?.databaseId || '', appVersion: typeof app.getVersion === 'function' ? app.getVersion() : '' };
 }
 const backupFolder = createBackupFolder({
   dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData'), identity: currentBackupIdentity,
@@ -285,6 +285,8 @@ guarded('backup-folder-choose', 'config.paths', () => backupFolder.choose());
 guarded('backup-folder-get', 'report.view', () => backupFolder.folder(), () => '');
 guarded('backup-folder-save', 'backup.run', (_event, payload) => backupFolder.save(payload));
 guarded('backup-folder-read', 'data.restore', (_event, name) => backupFolder.read(name));
+// Ô "Khôi phục dữ liệu" chọn file trực tiếp trong trình duyệt: preload chặn sự kiện change rồi hỏi main đường dẫn thật của file có hợp lệ không.
+guarded('hak-verify-restore-file', 'data.restore', (_event, filePath) => backupFolder.verifyPicked(filePath));
 
 let configuringAccount = false;
 async function accountAction(event, action) {

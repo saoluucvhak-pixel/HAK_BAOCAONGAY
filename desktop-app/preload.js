@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer, webFrame } = require('electron');
+const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
 
 // Vai trò chỉ xem (hoặc phiên không xác định): main process gửi mã khóa ghi dữ liệu, chạy ở trang TRƯỚC mọi script của app.
 // Hỏi đồng bộ để khóa có hiệu lực trước khi app mở IndexedDB/localStorage. Không trả lời được → không có mã khóa (xem HAK_PROGRESS).
@@ -6,6 +6,44 @@ try {
   const session = ipcRenderer.sendSync('hak-session-role');
   if (session && session.readOnly === true && typeof session.guard === 'string' && session.guard) webFrame.executeJavaScript(session.guard);
 } catch { /* main không trả lời: không có phiên hợp lệ để áp dụng */ }
+
+/**
+ * Cổng khôi phục bằng chọn file (V3.3 §10): app web đọc file người dùng chọn ngay trong trình duyệt nên main không đứng giữa được.
+ * Bộ nghe ở pha CAPTURE của document chạy TRƯỚC bộ nghe của app: giữ sự kiện `change`, lấy đường dẫn thật của file, nhờ main xác minh
+ * (sản phẩm/MST/databaseId/toàn vẹn/manifest + quyền khôi phục); hợp lệ mới phát lại đúng sự kiện đó cho app. Lỗi/không trả lời → không khôi phục.
+ * Hàm nhận phụ thuộc qua tham số để kiểm thử bằng Chromium thật với Electron giả.
+ */
+function installRestoreGate(doc, deps) {
+  const passed = new WeakSet();
+  const say = (text) => { const el = doc.getElementById('backupRestoreStatus'); if (el) el.textContent = text; };
+  doc.addEventListener('change', (event) => {
+    const input = event.target;
+    if (!input || input.tagName !== 'INPUT' || input.type !== 'file' || input.id !== 'btnRestoreDataInput') return;
+    if (passed.has(input)) { passed.delete(input); return; } // lần phát lại sau khi main đã xác minh
+    event.stopImmediatePropagation();
+    const file = input.files && input.files[0];
+    if (!file) return;
+    say('Đang kiểm tra file sao lưu...');
+    let filePath = '';
+    try { filePath = deps.getPath(file); } catch { filePath = ''; }
+    Promise.resolve().then(() => deps.verify(filePath)).then((verdict) => {
+      if (verdict && verdict.ok === true) {
+        passed.add(input);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        return;
+      }
+      input.value = '';
+      say('Không khôi phục được: ' + ((verdict && verdict.error) || 'không xác minh được file sao lưu.'));
+    }, () => {
+      input.value = '';
+      say('Không khôi phục được: không xác minh được file sao lưu.');
+    });
+  }, true);
+}
+installRestoreGate(document, {
+  getPath: (file) => webUtils.getPathForFile(file),
+  verify: (filePath) => ipcRenderer.invoke('hak-verify-restore-file', filePath),
+});
 
 contextBridge.exposeInMainWorld('api', {
   openConfig: () => ipcRenderer.invoke('open-config'),

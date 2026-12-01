@@ -147,6 +147,74 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     return { ok: false, error: 'Có quá nhiều file trùng tên trong thư mục này.' };
   }
 
+  /**
+   * Cửa chung cho mọi đường khôi phục: xác minh manifest + định danh, rồi các bước xác nhận của người dùng. Ghi audit mọi kết quả.
+   * `legacyConfirm`: cho phép người dùng (đã được xác thực quyền khôi phục) xác nhận RÕ RÀNG một bản sao lưu cũ không có manifest
+   * thuộc công ty đang mở — chỉ dùng cho đường chủ động chọn file; không bao giờ tự nhận.
+   */
+  async function release(target, name, raw, legacyConfirm) {
+    const checked = verify(target, name, raw);
+    if (!checked.ok && !(legacyConfirm && checked.code === 'BACKUP_UNVERIFIED')) {
+      note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: checked.code });
+      return checked;
+    }
+    const current = identity();
+    if (!checked.ok) {
+      const answer = await dialog.showMessageBox(getWindow(), {
+        type: 'warning', title: 'Bản sao lưu cũ chưa xác minh được công ty',
+        message: 'File này không có thông tin định danh công ty (tạo bởi bản cũ).',
+        detail: 'Ứng dụng KHÔNG thể kiểm tra file thuộc công ty nào. Khôi phục sẽ ghi đè dữ liệu của công ty đang mở:\n' +
+          (current.name ? current.name : '(chưa có tên)') + (current.mst ? ' — MST ' + current.mst : '') + '\n\nChỉ tiếp tục nếu bạn chắc chắn file này là của đúng công ty này.',
+        buttons: ['Hủy', 'Tôi chắc chắn, tiếp tục'], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      if (!answer || answer.response !== 1) {
+        note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'OPERATION_CANCELLED' });
+        return fail('OPERATION_CANCELLED', 'Đã hủy khôi phục.');
+      }
+      note({ action: 'LEGACY_BACKUP_ACCEPTED', result: 'OK' });
+      return { ok: true, verified: false };
+    }
+    if (checked.replace) {
+      // Cùng MST nhưng khác dòng dữ liệu (databaseId): phải được xác nhận rõ là sẽ THAY THẾ dữ liệu hiện tại.
+      const answer = await dialog.showMessageBox(getWindow(), {
+        type: 'warning', title: 'Xác nhận thay thế dữ liệu', message: 'Bản sao lưu này thuộc cùng công ty nhưng là một bộ dữ liệu khác.',
+        detail: 'Khôi phục sẽ THAY THẾ dữ liệu đang có của công ty này bằng nội dung trong bản sao lưu. Dữ liệu hiện tại có thể mất nếu chưa được sao lưu.\n\nChỉ tiếp tục nếu bạn chắc chắn.',
+        buttons: ['Hủy', 'Thay thế dữ liệu'], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      if (!answer || answer.response !== 1) {
+        note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'OPERATION_CANCELLED' });
+        return fail('OPERATION_CANCELLED', 'Đã hủy khôi phục.');
+      }
+      note({ action: 'RESTORE_REPLACE_CONFIRMED', result: 'OK' });
+    }
+    note({ action: 'RESTORE_VERIFIED', result: 'OK' });
+    return { ok: true, verified: true };
+  }
+
+  /**
+   * File do người dùng CHỌN trực tiếp (ô "Khôi phục dữ liệu" trong trình duyệt): xác minh theo đường dẫn thật của file.
+   * Đường dẫn không xác định (file tạo bằng mã, không nằm trên đĩa) → từ chối. Manifest phải nằm cạnh file với đúng tên.
+   */
+  async function verifyPicked(filePath) {
+    if (!identity) return { ok: true };
+    if (typeof filePath !== 'string' || !filePath || !path.isAbsolute(filePath) || filePath.includes('\0')) {
+      note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'BACKUP_INVALID' });
+      return fail('BACKUP_INVALID', 'Không xác định được vị trí của file trên máy nên không thể xác minh. Hãy chọn file sao lưu lưu trên đĩa.');
+    }
+    let raw;
+    try {
+      const info = fs.statSync(filePath);
+      if (!info.isFile()) return fail('BACKUP_INVALID', 'Đây không phải file sao lưu.');
+      if (info.size > MAX_BYTES) return fail('BACKUP_INVALID', 'File quá lớn (tối đa 100 MB).');
+      raw = fs.readFileSync(filePath);
+      JSON.parse(raw.toString('utf8'));
+    } catch (error) {
+      if (error instanceof SyntaxError) return fail('BACKUP_INVALID', 'File sao lưu bị hỏng hoặc bị cắt cụt, không dùng để khôi phục.');
+      return fail('BACKUP_INVALID', 'Không đọc được file: ' + error.message);
+    }
+    return release(filePath, path.basename(filePath), raw, true);
+  }
+
   async function read(name) {
     // Tên có thể kèm số " (2)" do save() thêm vào.
     const plain = typeof name === 'string' ? name.replace(/ \(\d{1,3}\)\.json$/, '.json') : '';
@@ -163,33 +231,15 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
       const text = raw.toString('utf8');
       try { JSON.parse(text); } catch { return { ok: false, error: 'File sao lưu bị hỏng hoặc bị cắt cụt, không dùng để khôi phục.' }; }
       if (!identity) return { ok: true, text };
-      const checked = verify(target, name, raw);
-      if (!checked.ok) {
-        note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: checked.code });
-        return checked;
-      }
-      if (checked.replace) {
-        // Cùng MST nhưng khác dòng dữ liệu (databaseId): phải được xác nhận rõ là sẽ THAY THẾ dữ liệu hiện tại.
-        const answer = await dialog.showMessageBox(getWindow(), {
-          type: 'warning', title: 'Xác nhận thay thế dữ liệu', message: 'Bản sao lưu này thuộc cùng công ty nhưng là một bộ dữ liệu khác.',
-          detail: 'Khôi phục sẽ THAY THẾ dữ liệu đang có của công ty này bằng nội dung trong bản sao lưu. Dữ liệu hiện tại có thể mất nếu chưa được sao lưu.\n\nChỉ tiếp tục nếu bạn chắc chắn.',
-          buttons: ['Hủy', 'Thay thế dữ liệu'], defaultId: 0, cancelId: 0, noLink: true,
-        });
-        if (!answer || answer.response !== 1) {
-          note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'OPERATION_CANCELLED' });
-          return fail('OPERATION_CANCELLED', 'Đã hủy khôi phục.');
-        }
-        note({ action: 'RESTORE_REPLACE_CONFIRMED', result: 'OK' });
-      }
-      note({ action: 'RESTORE_VERIFIED', result: 'OK' });
-      return { ok: true, text, verified: true };
+      const released = await release(target, name, raw, false);
+      return released.ok ? { ok: true, text, verified: true } : released;
     } catch (error) {
       if (error.code === 'ENOENT') return { ok: false, code: 'missing', error: 'Không thấy file trong thư mục sao lưu hiện tại.' };
       return { ok: false, error: 'Không đọc được file: ' + error.message };
     }
   }
 
-  return { choose, folder, save, read };
+  return { choose, folder, save, read, verifyPicked };
 }
 
 module.exports = { createBackupFolder };

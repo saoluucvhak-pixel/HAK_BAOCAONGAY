@@ -279,6 +279,7 @@ async function run() {
   assert.equal((await handlers['account-mode'](trusted)).mode, 'account', 'view được xem');
   assert.equal(denies(await handlers['backup-folder-save'](trusted, {})), true, 'view không sao lưu');
   assert.equal(denies(await handlers['backup-folder-choose'](trusted)), true, 'view không đổi thư mục sao lưu');
+  assert.equal(denies(await handlers['hak-verify-restore-file'](trusted, '/tmp/x.json')), true, 'view không khôi phục bằng chọn file');
   assert.equal(denies(await handlers['open-config'](trusted)), true, 'view không cập nhật giấy phép');
   assert.equal(denies(await handlers['configure-account'](trusted, 'disable')), true, 'view không quản lý tài khoản');
   assert.deepEqual(await handlers['account-mode'](trusted), { ok: true, mode: 'account' }, 'identity không lộ cho renderer');
@@ -296,6 +297,8 @@ async function run() {
   refreshTrusted();
   assert.equal(denies(await handlers['backup-folder-save'](trusted, {})), false, 'entry được sao lưu');
   assert.equal(denies(await handlers['backup-folder-read'](trusted, 'x')), true, 'entry không khôi phục');
+  assert.equal(denies(await handlers['hak-verify-restore-file'](trusted, '/tmp/x.json')), true, 'entry không khôi phục bằng chọn file');
+  assert.equal((await handlers['hak-verify-restore-file'](untrusted, '/tmp/x.json')).ok, false, 'nguồn không tin cậy bị từ chối');
   assert.equal(denies(await handlers['open-config'](trusted)), true, 'entry không cập nhật giấy phép');
   assert.deepEqual(sessionRole(trusted), { role: 'entry', readOnly: false, guard: '' }, 'entry được ghi dữ liệu nghiệp vụ');
 
