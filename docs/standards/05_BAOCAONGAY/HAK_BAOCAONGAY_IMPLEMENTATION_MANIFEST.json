@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "3.3",
+  "status": "IN_PROGRESS_SURVEY",
+  "repository": {
+    "url": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY",
+    "baseBranch": "main",
+    "baseSha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
+    "workBranch": "claude/admiring-newton-5fwfib",
+    "headSha": "95b184d4de891358becc1a999f556da423f29b3b (mã sản phẩm = c5d0365)",
+    "pullRequest": null,
+    "sourceVersion": "2.6.1",
+    "targetVersion": "2.7.0 (đề xuất, chưa được chủ dự án duyệt; package.json đã nâng để dựng bộ cài thử, có thể hoàn nguyên)"
+  },
+  "permissions": {
+    "commit": true,
+    "push": true,
+    "pullRequest": true,
+    "merge": false,
+    "release": false,
+    "tag": false,
+    "sign": false,
+    "production": false,
+    "note": "commit/push trên nhánh claude/admiring-newton-5fwfib và PR nháp #35 theo yêu cầu của người dùng trong phiên; chưa giao merge, release, tag, ký số, production"
+  },
+  "identity": {
+    "appName": "Báo cáo ngày HAK",
+    "productId": "com.hakgroup.baocaongay",
+    "appId": "com.hakgroup.baocaongay (electron-builder appId)",
+    "userData": "mặc định Electron userData (workspace \"default\"); workspace khác: thư mục do người dùng chọn; registry workspaces.json ở %LOCALAPPDATA%\\HAK\\BaoCaoNgay",
+    "databaseIdStrategy": "UUID (registry + hak-binding.json cho hồ sơ mới)"
+  },
+  "runtime": {
+    "stack": "Electron 45.5.0 + Vite web app (app/) + helper C# .NET Framework (HAK-License.exe, WinForms)",
+    "versions": {},
+    "platforms": [
+      "win32-x64"
+    ],
+    "nativeHelpers": [
+      "desktop-app/licensing -> HAK-License.exe + BouncyCastle"
+    ]
+  },
+  "storage": {
+    "dataRoots": [],
+    "dbEngine": "Không có DB server: Chromium Local Storage + IndexedDB trong userData; company-config.json; license.haklic; account.hakaccount (DPAPI); auth-audit.log",
+    "schemaVersions": [],
+    "registry": "desktop-app/registry.js -> companies.json (schemaVersion 2; productId, defaultId, lastUsedId, items[id,mst,ten,dataDir,backupDir,licenseDir,databaseId,createdAt,lastUsedAt,lifecycle,bindingState], removed[] tombstone) + companies.json.lkg; lớp tương thích workspaces.js; migrate từ workspaces.json v1",
+    "accountStore": "licensing/AccountStore.cs v2 (DPAPI, Mutex, atomic, .v1.bak khi nâng cấp)",
+    "audit": "desktop-app/audit.js -> <userData>/audit/audit-YYYYMM.jsonl (schema v1); auth-audit.log (C#) cho sự kiện tài khoản",
+    "backup": [
+      "desktop-app/backup-folder.js: <tên>.json + <tên>.json.manifest.json (backupFormatVersion 1)"
+    ],
+    "cacheTempDrafts": [],
+    "browserStorage": [],
+    "integrationTokenStores": [],
+    "canonicalPathPolicy": "registry.canonicalize: tuyệt đối, realpath, cấm .., UNC, symlink/junction; chồng lấn giữa hồ sơ/tombstone/hệ thống; revalidate trước ghi",
+    "lockPolicy": "Chỉ khóa file ghi registry (companies.json.lock, O_EXCL, stale 30s); CHƯA có khóa OS theo dữ liệu hồ sơ",
+    "databaseIdStrategy": "UUID cấp khi tạo/migrate, lưu trong registry và hak-binding.json (hồ sơ mới)"
+  },
+  "license": {
+    "protocol": "HAK4/HAKA4/.haksetup haksetup-ed25519-v4 (LicenseProtocol.cs)",
+    "issuerPublicFingerprint": "desktop-app/licensing/HAK-PublicKey.jwk (cần tính fingerprint)",
+    "bindingPolicy": null,
+    "clockPolicy": "licensing/ClockGuard.cs: %LOCALAPPDATA%\\\\HAK\\\\BaoCaoNgay\\\\license\\\\clock.json (DPAPI, chung mọi hồ sơ); lùi >10 phút → CLOCK_ANOMALY (mã thoát 32), tăng tối đa 14 ngày/lần; thiếu/hỏng → khởi tạo + audit",
+    "capabilities": {
+      "activation": "CÓ",
+      "renewal": "CÓ: renewal.js (journal RENEW_LICENSE, hash giấy phép quyết định tiến/lùi); chưa kiểm trong Electron thật",
+      "recoveryCompany": "ĐÃ TÍCH HỢP HAKR1 company_admin (Hakr1.cs, issuer MoiApp); chờ ký duyệt đặc tả chính thức",
+      "recoveryInstall": "ĐÃ TÍCH HỢP HAKR1 install_admin (xác thực Windows + sidHash); chờ ký duyệt đặc tả chính thức"
+    },
+    "lockedFields": [
+      "TenCty",
+      "DiaChi",
+      "MST",
+      "SDT",
+      "DiaChiThuMua",
+      "MaHS",
+      "PhieuCan",
+      "DNTT"
+    ],
+    "expiryPolicy": null,
+    "goldenFixtures": []
+  },
+  "auth": {
+    "installAdmin": "Xác thực tài khoản Windows hiện tại (licensing/InstallAuth.cs, lệnh install-auth); CHƯA biên dịch trên Windows CI",
+    "roles": [
+      "admin",
+      "entry",
+      "view (kho tài khoản v2); single (chế độ không đăng nhập)"
+    ],
+    "kdf": "scrypt N=32768 r=8 p=1 (BouncyCastle); đọc được PBKDF2 600k của v1 rồi băm lại",
+    "lockout": "5 lần sai → khóa 15 phút, bền trong file DPAPI, theo tài khoản + giới hạn tên không tồn tại theo hồ sơ",
+    "stepUp": "authz.js: step-up admin 120s (lệnh login); INSTALL_AUTH 120s theo quyền (lệnh install-auth)",
+    "endpointPermissions": [
+      {
+        "channel": "open-config",
+        "permission": "license.update"
+      },
+      {
+        "channel": "switch-company",
+        "permission": "company.switch"
+      },
+      {
+        "channel": "forestry-export-choose",
+        "permission": "report.export"
+      },
+      {
+        "channel": "forestry-export-folder",
+        "permission": "report.export"
+      },
+      {
+        "channel": "forestry-export-save",
+        "permission": "report.export"
+      },
+      {
+        "channel": "backup-folder-choose",
+        "permission": "config.paths"
+      },
+      {
+        "channel": "backup-folder-get",
+        "permission": "report.view"
+      },
+      {
+        "channel": "backup-folder-save",
+        "permission": "backup.run"
+      },
+      {
+        "channel": "backup-folder-read",
+        "permission": "data.restore"
+      },
+      {
+        "channel": "account-mode",
+        "permission": "report.view"
+      },
+      {
+        "channel": "configure-account",
+        "permission": "account.manage"
+      }
+    ]
+  },
+  "migration": {
+    "supportedSources": [],
+    "previousProductionInstaller": null,
+    "journal": "desktop-app/journal.js -> <root>/system/operations/<operationId>.json (+ .d/ bản chụp); CREATE/REMOVE/REATTACH_COMPANY, RENEW_LICENSE; recover() ở PREFLIGHT",
+    "rollback": "rollbackCreate: chỉ xóa file allowlist có hash/databaseId khớp; fail closed RECOVERY_REQUIRED"
+  },
+  "build": {
+    "commands": {
+      "desktopTests": "node desktop-app/tests/test-*.js",
+      "appTests": "cd app && npm test / test:ui",
+      "dist": "cd desktop-app && npm run dist"
+    },
+    "installer": "NSIS qua electron-builder (build/installer.nsh)",
+    "ciWorkflows": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/release-installer.yml"
+    ],
+    "qaProductionSeparation": null
+  },
+  "business": {
+    "invariants": [],
+    "reports": [],
+    "integrations": [],
+    "appSpecificTests": []
+  },
+  "evidence": {
+    "baseline": [
+      {
+        "cmd": "node desktop-app/tests/test-{template-refresh,source-validator,forestry-export-folder,company-change,backup-folder,workspaces,fuses}.js",
+        "env": "Linux, Node 22.23.5",
+        "sha": "4e994de",
+        "result": "7/7 PASS"
+      },
+      {
+        "cmd": "node desktop-app/tests/test-password-recovery.mjs",
+        "result": "không chạy được trên Linux (yêu cầu runner Windows) -> NOT_RUN"
+      },
+      {
+        "cmd": "app: npm ci/test/test:ui",
+        "result": "NOT_RUN"
+      },
+      {
+        "cmd": "node desktop-app/tests/test-{template-refresh,source-validator,forestry-export-folder,company-change,backup-folder,workspaces,registry,fuses}.js",
+        "env": "Linux, Node 22.23.5",
+        "note": "sau Registry v2, chưa đúng SHA CI",
+        "result": "8/8 PASS"
+      },
+      {
+        "cmd": "9 test desktop (thêm test-journal.js)",
+        "env": "Linux, Node 22.23.5",
+        "result": "9/9 PASS",
+        "note": "chưa đúng SHA CI"
+      },
+      {
+        "cmd": "10 test desktop (thêm test-authz.js)",
+        "env": "Linux, Node 22.23.5",
+        "result": "10/10 PASS",
+        "note": "chưa đúng SHA CI"
+      }
+    ],
+    "requirements": [],
+    "tests": [
+      {
+        "id": "readonly-guard",
+        "cmd": "node app/tests/test-readonly-guard.mjs (Chromium thật)",
+        "env": "Linux, Chromium",
+        "result": "PASS cục bộ; CI chạy trong build-test (npm test)"
+      },
+      {
+        "id": "backup-binding",
+        "cmd": "node desktop-app/tests/test-backup-binding.js",
+        "env": "Linux, Node 22.23.5",
+        "result": "PASS cục bộ; vào CI"
+      },
+      {
+        "id": "restore-gate",
+        "cmd": "node app/tests/test-restore-gate.mjs (preload.js thật, Chromium thật)",
+        "result": "PASS cục bộ (có đối chứng); CI chạy trong build-test"
+      },
+      {
+        "id": "renewal",
+        "cmd": "node desktop-app/tests/test-renewal.js",
+        "env": "Linux, Node 22.23.5",
+        "result": "PASS cục bộ (có đối chứng); vào CI"
+      }
+    ],
+    "ciRuns": [
+      {
+        "sha": "0750b4b",
+        "job": "desktop-windows-tests",
+        "result": "success",
+        "note": "AccountStoreTests + Version2Tests PASS, helper build 0 error"
+      },
+      {
+        "sha": "0268784",
+        "job": "desktop-windows-tests",
+        "result": "success",
+        "note": "ClockGuardTests PASS trên Windows, helper build 0 error"
+      }
+    ],
+    "artifacts": []
+  },
+  "progress": {
+    "blockers": [
+      "Giao thức khôi phục HAKR1 chưa có phê duyệt riêng theo Recovery Master (wire, domain, trust, binding, TTL, migration, rollout)",
+      "install_admin xung đột Recovery Master §05/D13 (Windows Auth = N/A): chờ chủ dự án quyết định",
+      "Nâng cấp từ production 2.6.1 và BC-30 cần giấy phép ký bằng khóa HAK thật (CI không có)",
+      "Chưa thử tay hộp thoại Windows (CredUI) và E2E 3 công ty",
+      "Issuer MoiApp chưa có bước xác minh quyền người yêu cầu (RC-52)"
+    ],
+    "decisions": [
+      "Issuer chính thức: HAK-CapPhep-MoiApp.html (chủ dự án chọn)",
+      "Q1–Q8 của bản nháp HAKR1 chọn theo đề xuất (xác nhận trong phiên, chưa văn bản)",
+      "Danh mục app của issuer: baocaongay, xuathang",
+      "Chưa giao quyền merge/release/tag/ký số"
+    ],
+    "nextAction": "Chủ dự án quyết định install_admin và các điểm lệch ở HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md mục 15; thử tay Windows theo E2E_3_CONG_TY.md"
+  },
+  "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
+  "decisions": []
+}
