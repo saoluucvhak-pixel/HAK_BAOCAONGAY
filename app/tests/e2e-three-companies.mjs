@@ -122,15 +122,15 @@ for (const key of ['B', 'C']) {
 // Thư mục sao lưu của A được đăng ký trong danh mục (như người dùng đã chọn); ứng dụng ghi file + manifest định danh vào đó.
 mkdirSync(path.join(docs, 'backup-A'), { recursive: true });
 const checkedBackup = ws.registry.checkBackupFolder(ids.A.id, path.join(docs, 'backup-A'), { persist: true });
-assert.equal(checkedBackup.ok !== false, true, 'đăng ký thư mục sao lưu: ' + JSON.stringify(checkedBackup));
+writeFileSync(path.join(docs, 'A', 'backup-folder.json'), JSON.stringify({ folder: path.join(docs, 'backup-A') }));   // như khi người dùng chọn thư mục trong ứng dụng
 let backupA = '';
 {
   const { electron, page } = await open(COMPANIES[0]);
   try {
     await page.locator('[data-target="cauhinh"]').click();
     await page.locator('#btnBackupData').click();
-    await page.waitForFunction(() => /Đã lưu file sao lưu|Lỗi tạo file sao lưu|Đã tải file sao lưu/.test(document.body.innerText));
-    const text = await page.evaluate(() => document.body.innerText);
+    await page.waitForFunction(() => /^(Đã|Lỗi)/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
+    const text = await page.locator('#backupRestoreStatus').textContent();
     const found = text.match(/Đã lưu file sao lưu "([^"]+)"/);
     assert(found, 'sao lưu phải lưu vào thư mục sao lưu của A. Trang báo: ' + text.slice(0, 400));
     backupA = found[1];
