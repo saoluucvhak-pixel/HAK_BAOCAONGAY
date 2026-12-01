@@ -26,3 +26,7 @@ Giữ V4, khóa ghim, dữ liệu lịch sử, công thức, số liệu, sổ t
 Trạng thái tại khảo sát PARTIAL. Chưa nghiệm thu độc lập.
 
 Bàn giao HAK_PROGRESS, manifest, conformance, acceptance matrix, migration/rollback, license compatibility, security review, business regression, Windows acceptance, user guide, changelog, BUILD_INFO theo phạm vi.
+
+
+## Cập nhật thực thi 02/12/2026
+Đọc [Execution Master](../11_ACCEPTANCE_EXECUTION/HAK_EXECUTION_MASTER_V3.3_CONSOLIDATED.md), [O04](../11_ACCEPTANCE_EXECUTION/HAK_O04_RECOVERY_IMPLEMENTATION_DIRECTIVE.md), [Data Ownership](../11_ACCEPTANCE_EXECUTION/HAK_DATA_OWNERSHIP_STANDARD.md). O04 development/QA thực hiện ngay; wire/trust/cutover production review riêng, production OFF trước gate. Chủ động sửa code/schema/migration tương thích, scoped review, focused test, full CI checkpoint; chỉ chặn dependency thật. Giữ ID/expected checklist gốc. Giữ com.hakgroup.baocaongay, Electron và native C# theo HEAD, Windows Auth/CredUI cho Install Admin, không reset Windows password/SID. RC-47 N/A chỉ có bằng chứng; thí điểm Recovery QA, HAKR1 production OFF trước gate. Giữ nghiệp vụ báo cáo ngày, cấu trúc dữ liệu, mẫu in và phân quyền hiện hữu.

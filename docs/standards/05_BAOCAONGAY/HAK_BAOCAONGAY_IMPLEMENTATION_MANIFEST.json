@@ -257,5 +257,20 @@
     "nextAction": "Chủ dự án quyết định install_admin và các điểm lệch ở HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md mục 15; thử tay Windows theo E2E_3_CONG_TY.md"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
-  "decisions": []
+  "decisions": [],
+  "executionAddendum": {
+    "revision": "2026-12-02",
+    "entrypoint": "../11_ACCEPTANCE_EXECUTION/HAK_EXECUTION_MASTER_V3.3_CONSOLIDATED.md",
+    "o04": {
+      "developmentQA": "DIRECTED_NOT_TESTED",
+      "wireTrust": "REVIEW_PENDING",
+      "production": "OFF_PENDING_GATES_AND_APPROVAL"
+    },
+    "ownership": "REQUIRED_UNVERIFIED",
+    "baseline": "Historical; refresh exact HEAD",
+    "appSpecificTests": 30,
+    "baseCriteria": 210,
+    "additionalOwnershipTracking": "map to existing criteria and OWN cases",
+    "note": "No change to actual permissions, test results or release authorization."
+  }
 }

@@ -1,3 +1,10 @@
+# HAK_BAOCAONGAY — Bộ bàn giao hợp nhất V3.3 (02/12/2026)
+
+Đọc đầu tiên [Prompt hợp nhất](HAK_AGENT_MASTER_PROMPT_CONSOLIDATED.md), [Execution Master](11_ACCEPTANCE_EXECUTION/HAK_EXECUTION_MASTER_V3.3_CONSOLIDATED.md), [O04](11_ACCEPTANCE_EXECUTION/HAK_O04_RECOVERY_IMPLEMENTATION_DIRECTIVE.md). Issue [#36](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/issues/36). Master gốc, Recovery DRAFT, RC1 giữ để truy vết. Phụ lục 05_BAOCAONGAY, checkpoint lịch sử phải refresh. Không checkout nhánh tài liệu thay code. Giữ com.hakgroup.baocaongay, Electron và native C# theo HEAD, Windows Auth/CredUI cho Install Admin, không reset Windows password/SID. RC-47 N/A chỉ có bằng chứng; thí điểm Recovery QA, HAKR1 production OFF trước gate. Giữ nghiệp vụ báo cáo ngày, cấu trúc dữ liệu, mẫu in và phân quyền hiện hữu.
+
+---
+## README lịch sử
+
 # Bàn giao nghiệm thu HAK_BAOCAONGAY — 01/12/2026
 
 Đọc 01_MASTER, 04_RECOVERY_DRAFT, 05_BAOCAONGAY, 10_LICENSE_CENTER. 11 file chung khớp Git blob SHA với FSC commit 203ea17ff50e43312d45e9d649f4e8a1c0915dd8. Ba phụ lục BC đã kiểm đọc lại. Manifest riêng BC là bản sao nguyên văn HAK_IMPLEMENTATION_MANIFEST.json từ PR #35 HEAD ae11e2aece9432490bc9ecfa2ec050dd161d05de, không phải manifest gốc trong gói tiêu chuẩn, chứa checkpoint lịch sử và quyết định cần đối chiếu lại. Không ghi đè hồ sơ đang làm. Inventory evidence/SOURCE_TREE_SNAPSHOTS.json liệt kê 213 file main và 268 file PR #35, không phải audit nội dung hoặc test.
