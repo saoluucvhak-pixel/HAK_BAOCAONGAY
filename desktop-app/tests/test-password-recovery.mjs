@@ -95,8 +95,12 @@ try {
   fails(['login-qa', 'HAK', 'Old-password-1'], 'mật khẩu cũ không còn dùng được');
   const log = auditText();
   const fingerprint = createHash('sha256').update(device).digest('hex').slice(0, 12);
-  const lines = log.trim().split(/\r?\n/);
-  assert.equal(lines.length, 1, 'đúng một dòng nhật ký: ' + log);
+  // Nhật ký tài khoản còn có sự kiện đổi chế độ khi bật đăng nhập (AUTH_MODE_CHANGED): mọi dòng phải là sự kiện đã biết,
+  // và đúng MỘT dòng đặt lại bằng giấy phép cho mỗi lần đặt lại thành công.
+  const allLines = log.trim().split(/\r?\n/);
+  for (const line of allLines) assert.match(line, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ (AUTH_RESET_BY_LICENSE|AUTH_MODE_CHANGED) /, 'sự kiện nhật ký lạ: ' + line);
+  const lines = allLines.filter((line) => / AUTH_RESET_BY_LICENSE /.test(line));
+  assert.equal(lines.length, 1, 'đúng một dòng đặt lại trong nhật ký: ' + log);
   assert.match(lines[0], /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ AUTH_RESET_BY_LICENSE user=HAK request=[0-9a-f]{12}$/);
   assert(lines[0].endsWith('request=' + fingerprint), 'nhật ký ghi dấu vân tay của yêu cầu');
   for (const secret of ['Old-password-1', 'New-password-2', good.reply]) assert(!log.includes(secret), 'nhật ký không chứa bí mật');
@@ -105,7 +109,7 @@ try {
   attempt({ ...good, password: 'Third-password-3' }, false, 'dùng lại bộ trả lời cũ');
   ok(['login-qa', 'HAK', 'New-password-2'], 'sau khi bị từ chối, mật khẩu mới vẫn đúng');
   fails(['login-qa', 'HAK', 'Third-password-3'], 'mật khẩu của lần dùng lại không có hiệu lực');
-  assert.equal(auditText().trim().split(/\r?\n/).length, 1, 'lần dùng lại không thêm dòng nhật ký');
+  assert.equal(auditText().trim().split(/\r?\n/).filter((line) => / AUTH_RESET_BY_LICENSE /.test(line)).length, 1, 'lần dùng lại không thêm dòng đặt lại');
   console.log('PASS: quên mật khẩu — đặt lại bằng giấy phép hợp lệ; sai chữ ký, sai yêu cầu, hết hạn, thiếu mã, dùng lại và mật khẩu ngắn đều bị từ chối.');
 } finally {
   for (const file of [accountFile, auditFile]) rmSync(file, { force: true });
