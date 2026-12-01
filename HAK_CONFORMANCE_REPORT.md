@@ -113,13 +113,13 @@ Cài đặt: `desktop-app/task-registry.js`, `main.js` (`guarded` ghi tác vụ,
 | D01 | Idle: đổi công ty bình thường | PASS | test-template-refresh; E2E A→B→C→A |
 | D02 | Form nhập dở: Lưu/Bỏ/Hủy | PARTIAL | Electron thật: gõ dở khoản vay → hỏi → "Ở lại" giữ nguyên dữ liệu (E2E); "Bỏ thay đổi" ở test-template-refresh. Không có nút "Lưu" tự động (app web không có lệnh lưu chung) |
 | D03 | Import đang ghi | PARTIAL | open-config (tác vụ thật qua helper C#) chặn đổi; "Chờ thêm" rồi mới đổi (test-template-refresh); chưa chạy import dữ liệu Sheets dài thật |
-| D04 | Backup/restore đang commit | NOT_RUN | Chưa có test commit đang chạy; journal settle chưa kiểm khi switch |
+| D04 | Backup/restore đang commit | PARTIAL | Mọi handler sao lưu/khôi phục là tác vụ trong sổ (cùng cơ chế `guarded`), drain chờ chúng; chưa có test với commit dài thật |
 | D05 | Hủy ở điểm an toàn (cooperative cancel) | PARTIAL | Hủy đổi công ty giữ phiên (resume); tác vụ không bị dừng giữa chừng. Chưa có tác vụ hỗ trợ cancel hợp tác |
 | D06 | Timeout | PASS | Electron thật: drain hết hạn → hỏi → Hủy: không đổi, không ép thoát; tác vụ giữ nguyên |
 | D07 | Callback cũ sau switch | PARTIAL | Phiên bị thu hồi khi relaunch (authz), ứng dụng mở lại tiến trình mới; chưa có test callback trễ |
 | D08 | Hai switch đồng thời | PASS | `SWITCH_IN_PROGRESS`; trong drain mọi thao tác mới bị `SESSION_DRAINING` (test-template-refresh, kiểm đột biến) |
-| D09 | Crash trước/sau commit | PARTIAL | Journal registry/renewal đã có test crash từng pha (test-journal, test-renewal); chưa gắn với switch |
-| D10 | Close lỗi | NOT_RUN | Relaunch/quit của Electron không báo lỗi đóng; chưa có fault injection |
+| D09 | Crash trước/sau commit | N/A (một phần) | Đổi công ty không ghi dữ liệu nên không có commit riêng; các giao dịch ghi (tạo/gỡ/đăng ký lại hồ sơ, gia hạn) có journal và test crash từng pha (test-journal, test-renewal, test-workspaces) |
+| D10 | Close lỗi | PASS (mức main) | `relaunchInto` bắt lỗi: không mở công ty khác, ghi audit bản cài, báo `RELAUNCH_FAILED`, phiên đã đóng (fail closed) — test-template-refresh. Không thể gây lỗi đóng thật trên Electron |
 | D11 | Logout/expiry/update/quit | PARTIAL | Thoát có gate (before-quit, test-template-refresh); hết hạn khóa phiên (test-template-refresh); update không áp dụng |
 | D12 | A→B→C→A | PASS | `app/tests/e2e-three-companies.mjs` (Electron thật) |
 

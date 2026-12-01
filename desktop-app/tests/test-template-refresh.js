@@ -68,6 +68,7 @@ let licenseDaysLeft = 400; // số ngày còn lại mà lệnh expiry giả lậ
 let checkFailure = null; // lỗi giả lập của lệnh check (kiểm tra định kỳ trong phiên)
 let messageBoxResponse = 0;
 let messageBoxHook = null;
+let relaunchFails = false;
 const appHandlers = {};
 let accountIdentity = { userId: 'a'.repeat(32), username: 'HAK', role: 'admin' };
 let loginOutput = null; // ghi đè stdout của lệnh login (dùng thử danh tính hỏng)
@@ -87,7 +88,7 @@ const electron = {
   app: {
     isPackaged: true, requestSingleInstanceLock: () => true, getPath: () => tmp,
     whenReady: () => ({ then: (callback) => { ready = callback; } }),
-    on(name, fn) { appHandlers[name] = fn; }, quit() { quits++; }, exit(code) { exits.push(code); }, setPath(name, value) { setPaths[name] = value; }, relaunch(options) { relaunched.push(options); },
+    on(name, fn) { appHandlers[name] = fn; }, quit() { quits++; }, exit(code) { exits.push(code); }, setPath(name, value) { setPaths[name] = value; }, relaunch(options) { if (relaunchFails) throw new Error('relaunch hỏng'); relaunched.push(options); },
     commandLine: { appendSwitch: (key, value) => { switches[key] = value; } }
   },
   BrowserWindow: Object.assign(function () {
@@ -598,6 +599,18 @@ async function run() {
   enrollDelayMs = 0;
   messageBoxResponse = 0;
   assert.deepEqual(await handlers['switch-company'](trusted), { ok: true }, 'không còn tác vụ: đổi công ty bình thường');
+
+  // D10: mở lại lỗi ⇒ fail closed: không chuyển sang công ty khác, có thông báo, phiên đã đóng.
+  await start(); refreshTrusted();
+  relaunchFails = true; relaunched.length = 0; showError = '';
+  messageBoxResponse = 0;
+  await handlers['switch-company'](trusted);
+  relaunchFails = false;
+  assert.equal(relaunched.length, 0, 'mở lại lỗi: không mở công ty khác');
+  assert.match(showError, /RELAUNCH_FAILED/, 'có hướng dẫn đóng và mở lại');
+  assert.equal((await handlers['forestry-export-save'](trusted, { payload: 'x' })).ok, false, 'phiên đã đóng (fail closed)');
+  await start(); refreshTrusted();
+  assert.deepEqual(await handlers['switch-company'](trusted), { ok: true });
 
   // Phiên hết hiệu lực khi đổi công ty (V3.3 §08): thao tác nhạy cảm bị từ chối cho tới khi app khởi động lại và xác thực.
   const afterSwitch = await handlers['open-config'](trusted);

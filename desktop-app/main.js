@@ -731,9 +731,16 @@ async function manageUsers() {
 function relaunchInto(id) {
   closeAuthSession('RELAUNCH'); // phiên hết hiệu lực khi đổi công ty/khởi động lại (V3.3 §08)
   const keep = process.argv.slice(1).filter((arg) => !arg.startsWith(WORKSPACE_ARG) && arg !== NEW_WORKSPACE_ARG);
-  app.relaunch({ args: id ? keep.concat(WORKSPACE_ARG + id) : keep });
-  allowQuit = true;
-  app.quit();
+  try {
+    app.relaunch({ args: id ? keep.concat(WORKSPACE_ARG + id) : keep });
+    allowQuit = true;
+    app.quit();
+  } catch (error) {
+    // D10: đóng/mở lại lỗi ⇒ fail closed: phiên đã thu hồi, KHÔNG mở công ty khác, hướng dẫn đóng và mở lại ứng dụng.
+    allowQuit = false;
+    try { installAudit.append({ action: 'COMPANY_SWITCH_FAILED', result: 'FAILED', errorCode: 'RELAUNCH_FAILED', companyId: activeWorkspace && activeWorkspace.id }); } catch { /* không đổi kết quả */ }
+    dialog.showErrorBox('Không đóng được công ty hiện tại', 'Ứng dụng không tự mở lại được.\n\nPhiên làm việc đã đóng và dữ liệu không bị thay đổi. Hãy đóng hẳn ứng dụng rồi mở lại. (RELAUNCH_FAILED)');
+  }
 }
 
 /** Tạo không gian dữ liệu cho công ty mới từ giấy phép đã xác minh, kiểm lại ở đó rồi mở lại app vào đó. */
