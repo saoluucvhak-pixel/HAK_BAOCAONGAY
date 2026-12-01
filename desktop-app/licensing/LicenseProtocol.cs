@@ -90,7 +90,7 @@ internal static class LicenseProtocol
             var plaintext = new byte[cipher.GetOutputSize(encrypted.Length)];
             int count = cipher.ProcessBytes(encrypted, 0, encrypted.Length, plaintext, 0);
             count += cipher.DoFinal(plaintext, count);
-            return new Program.License { company = Json.Deserialize<Program.Company>(Utf8.GetString(plaintext, 0, count)) };
+            return new Program.License { company = Json.Deserialize<Program.Company>(Utf8.GetString(plaintext, 0, count)), expiresAt = setup.expiresAt };
         }
         finally
         {

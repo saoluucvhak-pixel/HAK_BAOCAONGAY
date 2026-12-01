@@ -527,6 +527,25 @@ async function confirmCompanyChange(profile) {
   return { proceed: true, newFolder: answer, oldConfig };
 }
 
+// ---- Cảnh báo giấy phép sắp hết hạn (V3.3 §07.1): trước 30/15/7/3/1 ngày, tối đa một lần/ngày/hồ sơ ----
+const { createExpiryWarner } = require('./expiry-warning');
+async function warnIfExpiring() {
+  if (!app.isPackaged || process.argv.includes('--hak-check-license')) return;
+  try {
+    const expiresAt = Number(String((await runLicense('expiry')).stdout).trim());
+    const warner = createExpiryWarner({ file: path.join(app.getPath('userData'), 'expiry-warned.json') });
+    const decision = warner.check(expiresAt);
+    if (!decision.warn) return;
+    const until = new Date(expiresAt * 1000).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+    showNotice({
+      type: 'warning', title: 'Giấy phép sắp hết hạn', message: 'Giấy phép còn khoảng ' + decision.days + ' ngày (hết hạn ngày ' + until + ').',
+      detail: 'Liên hệ HAK để được cấp giấy phép mới. Sau khi nhận file, chọn menu "Đổi cấu hình công ty…" để gia hạn. Khi hết hạn, ứng dụng không cho thêm hoặc sửa dữ liệu.',
+      buttons: ['Đã hiểu'], noLink: true,
+    });
+    warner.record(decision.next);
+  } catch { /* cảnh báo là phụ: không chặn mở ứng dụng */ }
+}
+
 // ---- Kiểm tra giấy phép/đồng hồ định kỳ TRONG phiên (V3.3 §06, §07.1; TC-47) ----
 // Hết hạn hoặc đồng hồ bất thường giữa phiên: ngừng nhận ghi mới (khóa ghi ở trang + hạn chế quyền), chỉ còn gia hạn giấy phép và chọn công ty khác.
 // Không mở lại nghiệp vụ bằng giấy phép không hợp lệ. Lỗi tạm thời (không chạy được trợ giúp, quá hạn chờ) không khóa; kiểm lại ở lần sau.
@@ -846,6 +865,7 @@ async function startApp() {
   buildMenu();
   createWindow();
   if (pendingNotice) { const notice = pendingNotice; pendingNotice = null; showNotice(notice); }
+  await warnIfExpiring();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

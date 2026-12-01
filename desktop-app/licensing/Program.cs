@@ -164,6 +164,13 @@ internal static class Program
                 return 0;
             }
 
+            // Ngày hết hạn của giấy phép đã cài (giây UTC) để cảnh báo trước hạn. Giấy phép phải hợp lệ; không in dữ liệu công ty.
+            if (args.Length == 1 && args[0] == "expiry")
+            {
+                Console.WriteLine(ReadLicense(policy, LicensePath).expiresAt);
+                return 0;
+            }
+
             if (policy.qa && args.Length == 1 && args[0] == "check-other-machine-qa")
             {
                 var installed = ReadInstalledAuthorization();
@@ -490,5 +497,6 @@ internal static class Program
     public sealed class License
     {
         public Company company { get; set; }
+        public long expiresAt { get; set; } // giây UTC; chỉ dùng để cảnh báo trước hạn, không được in cùng dữ liệu công ty
     }
 }

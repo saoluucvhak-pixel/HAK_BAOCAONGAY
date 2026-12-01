@@ -217,8 +217,11 @@ throwsCode(() => normalizeMst(401447476), 'INVALID_MST'); // kiểu số mất s
     fs.symlinkSync(outside, link);
     throwsCode(() => reg.checkBackupFolder(a.id, link), 'PATH_INVALID');                                    // symlink/junction
   } else {
-    assert.equal(typeof canonicalize('\\\\server\\share\\sao-luu', { allowUnc: true }), 'string', 'UNC được phép cho thư mục sao lưu');
-    throwsCode(() => canonicalize('\\\\server\\share\\x'), 'PATH_INVALID');                             // nhưng không cho dữ liệu
+    // UNC: dữ liệu công ty không được ở thư mục mạng; thư mục sao lưu được phép nhưng phải đọc được thật (máy chủ không tồn tại → từ chối, không đoán).
+    const unc = '\\\\server-khong-ton-tai\\share\\sao-luu';
+    assert.throws(() => canonicalize(unc), (error) => error.code === 'PATH_INVALID' && /UNC/.test(error.message), 'không cho UNC làm thư mục dữ liệu');
+    assert.throws(() => canonicalize(unc, { allowUnc: true }), (error) => error.code === 'PATH_INVALID' && /Không đọc được/.test(error.message), 'UNC sao lưu không xác minh được thì fail closed');
+    throwsCode(() => reg.checkBackupFolder(b.id, unc), 'PATH_INVALID');
   }
   // Gỡ A: tombstone giữ đường dẫn sao lưu, B không được chọn trùng.
   reg.remove(a.id, { confirmMst: '0100000060' });

@@ -22,7 +22,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'journal.js'), path.join(appDir, 'journal.js'));
-for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renewal.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
+for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renewal.js', 'expiry-warning.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);
@@ -61,6 +61,7 @@ let newWorkspaceAnswer = null;
 let lastNewWorkspaceInput = null;
 let installAuthAnswer = true;
 let clockAnomaly = false;
+let licenseDaysLeft = 400; // số ngày còn lại mà lệnh expiry giả lập trả về
 let checkFailure = null; // lỗi giả lập của lệnh check (kiểm tra định kỳ trong phiên)
 let messageBoxResponse = 0;
 let accountIdentity = { userId: 'a'.repeat(32), username: 'HAK', role: 'admin' };
@@ -142,6 +143,9 @@ Module._load = function (name) {
         case 'configure-account':
           accountMode = id === 'enable' ? 'account' : 'direct';
           callback(null, { stdout: accountMode + (accountMode === 'account' ? '\n' + identityLine(accountIdentity) : '') });
+          return;
+        case 'expiry':
+          callback(null, { stdout: String(Math.floor(Date.now() / 1000) + licenseDaysLeft * 86400 - 3600) + '\n' });
           return;
         case 'install-auth':
           installAuthAsked.push(id);
@@ -389,6 +393,29 @@ async function run() {
   accountIdentity = { userId: 'a'.repeat(32), username: 'HAK', role: 'admin' };
   await start();
   refreshTrusted();
+
+  // Cảnh báo giấy phép sắp hết hạn (V3.3 §07.1): báo khi vào ngưỡng mới, một lần/ngày, không nhắc lặp, không chặn mở ứng dụng.
+  {
+    const warned = path.join(tmp, 'expiry-warned.json');
+    const expiryNotices = () => notices.filter((notice) => notice.title === 'Giấy phép sắp hết hạn');
+    fs.rmSync(warned, { force: true });
+    licenseDaysLeft = 400;
+    await start();
+    assert.equal(expiryNotices().length, 0, 'còn xa hạn: không báo');
+    licenseDaysLeft = 6; // vào ngưỡng 7 ngày
+    notices.length = 0; loaded = [];
+    await start();
+    assert.equal(expiryNotices().length, 1, 'vào ngưỡng 7 ngày: báo đúng một lần');
+    assert.match(expiryNotices()[0].message, /còn khoảng [67] ngày/);
+    assert.deepEqual(loaded, [report], 'cảnh báo không chặn mở báo cáo');
+    assert.equal(JSON.parse(fs.readFileSync(warned, 'utf8')).bucket, 7);
+    notices.length = 0;
+    await start();
+    assert.equal(expiryNotices().length, 0, 'cùng ngày/cùng ngưỡng: không báo lại');
+    licenseDaysLeft = 400;
+    fs.rmSync(warned, { force: true });
+    notices.length = 0;
+  }
 
   // Kiểm tra giấy phép/đồng hồ định kỳ TRONG phiên (V3.3 §06/§07.1, TC-47).
   assert.equal(intervals.length, 1, 'có bộ kiểm tra định kỳ trong phiên');
