@@ -60,6 +60,7 @@ const setPaths = {};
 let newWorkspaceAnswer = null;
 let lastNewWorkspaceInput = null;
 let installAuthAnswer = true;
+const installAuthDenied = new Set(); // mục đích bị từ chối riêng (các mục đích khác vẫn qua)
 let clockAnomaly = false;
 let enrollDelayMs = 0; // làm chậm lệnh enroll-change để hai lần gia hạn thật sự chồng lên nhau
 let licenseDaysLeft = 400; // số ngày còn lại mà lệnh expiry giả lập trả về
@@ -150,7 +151,7 @@ Module._load = function (name) {
           return;
         case 'install-auth':
           installAuthAsked.push(id);
-          if (installAuthAnswer) callback(null, { stdout: '' }); else callback(Object.assign(new Error('Canceled'), { code: 1 }));
+          if (installAuthAnswer && !installAuthDenied.has(id)) callback(null, { stdout: '' }); else callback(Object.assign(new Error('Canceled'), { code: 1 }));
           return;
         case 'new-workspace':
           try { lastNewWorkspaceInput = JSON.parse(fs.readFileSync(id, 'utf8')); } catch { lastNewWorkspaceInput = null; }
@@ -532,6 +533,25 @@ async function run() {
   assert.deepEqual(await handlers['open-config'](trusted), { ok: true, canceled: true });
   assert.equal(commands[mark].command, 'install-auth');
   assert.equal(commands[mark + 1].command, 'enroll-change');
+
+  // Giấy phép của công ty KHÁC nhập qua menu "Đổi cấu hình công ty…": tạo công ty mới là company.add, cần xác thực Windows riêng;
+  // quản trị hồ sơ chỉ qua step-up mật khẩu hồ sơ thì chưa đủ để tạo công ty mới.
+  {
+    const savedConfig = fs.readFileSync(config, 'utf8');
+    fs.writeFileSync(config, JSON.stringify({ TenCty: 'Công ty Cũ', MST: '0400000001' }));
+    pending = { ...profile, MST: '0400000099', TenCty: 'Công ty Khác' };
+    const denied = tmp + '-Du-lieu-menu-bi-tu-choi';
+    newWorkspaceAnswer = denied;
+    installAuthDenied.add('company.add'); installAuthAsked.length = 0;
+    const result = await handlers['open-config'](trusted);
+    installAuthDenied.delete('company.add');
+    assert.deepEqual(result, { ok: true, canceled: true });
+    assert.deepEqual(installAuthAsked, ['company.add'], 'quản trị hồ sơ chỉ qua step-up mật khẩu hồ sơ vẫn phải xác thực Windows cho company.add');
+    assert.equal(fs.existsSync(denied), false, 'bị từ chối company.add: không tạo thư mục dữ liệu');
+    assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).MST, '0400000001', 'cấu hình công ty cũ không đổi');
+    newWorkspaceAnswer = null; pending = null;
+    fs.writeFileSync(config, savedConfig);
+  }
 
   // TC-60: hai lần gia hạn đồng thời — chỉ một giao dịch được chạy, lần kia bị từ chối rõ ràng, không commit chồng nhau.
   enrollDelayMs = 150;

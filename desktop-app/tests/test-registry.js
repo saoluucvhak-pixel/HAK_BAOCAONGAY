@@ -254,6 +254,21 @@ throwsCode(() => normalizeMst(401447476), 'INVALID_MST'); // kiểu số mất s
   assert.equal(reg.snapshot().items.length, 2, 'temp mồ côi không ảnh hưởng');
 }
 
+// ---- Chỉ nhả khóa do chính mình giữ: giao dịch chậm bị chiếm khóa thì khóa của tiến trình khác phải còn nguyên ----
+{
+  let lockPath = '';
+  const { reg, root } = fresh({ reserved: () => {
+    // Giữa giao dịch, tiến trình khác coi khóa là cũ và chiếm khóa (tệp khóa nay mang mã của họ).
+    fs.writeFileSync(lockPath, '4242:tien-trinh-khac');
+    return [];
+  } });
+  lockPath = path.join(root, 'companies.json.lock');
+  reg.add({ mst: '0100000060', ten: 'P', dataDir: dir('p') });
+  assert.equal(fs.existsSync(lockPath), true, 'không xóa khóa của tiến trình khác');
+  assert.equal(fs.readFileSync(lockPath, 'utf8'), '4242:tien-trinh-khac');
+  fs.rmSync(lockPath);
+}
+
 // ---- Khóa giải phóng cả khi thao tác lỗi ----
 {
   const { reg, root } = fresh();
