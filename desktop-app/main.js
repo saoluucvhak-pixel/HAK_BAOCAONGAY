@@ -237,6 +237,18 @@ function guarded(channel, permission, handler, denied = (reason) => ({ ok: false
   });
 }
 
+// Khóa ghi dữ liệu cho vai trò chỉ xem (view) và cho phiên không xác định: preload hỏi đồng bộ trước khi trang chạy.
+const { installReadOnlyGuard, READ_ONLY_CONFIG } = require('./readonly-guard');
+const READ_ONLY_GUARD_SOURCE = '(' + installReadOnlyGuard.toString() + ')(window, ' + JSON.stringify(READ_ONLY_CONFIG) + ')';
+ipcMain.on('hak-session-role', (event) => {
+  const trusted = app.isPackaged && !!event?.senderFrame && isTrustedAppUrl(event.senderFrame.url);
+  const session = trusted ? authz.current() : null;
+  const role = session && session.state === 'active' ? session.role : 'none';
+  // Bản chạy thử (không đóng gói) không có phiên đăng nhập: không khóa. Bản đóng gói: chỉ admin/entry/single được ghi.
+  const readOnly = app.isPackaged ? !(role === 'admin' || role === 'entry' || role === 'single') : false;
+  event.returnValue = { role, readOnly, guard: readOnly ? READ_ONLY_GUARD_SOURCE : '' };
+});
+
 guarded('open-config', 'license.update', () => importCompanyFile());
 
 guarded('switch-company', 'company.switch', async () => {
@@ -504,7 +516,10 @@ async function manageUsers() {
       relaunchInto('');
       return;
     }
-    if (next.role !== authIdentity.role) startAuthSession('account', next); // vai trò đổi: phiên mới với vai trò mới
+    if (next.role !== authIdentity.role) {
+      startAuthSession('account', next); // vai trò đổi: phiên mới với vai trò mới
+      mainWindow?.webContents.reload();  // preload hỏi lại vai trò để cài hoặc bỏ khóa chỉ xem (form chưa lưu sẽ mất)
+    }
   } catch (error) {
     if (error.code === 1 && !error.stderr?.trim()) return;
     dialog.showErrorBox('Không mở được quản lý người dùng', error.stderr?.trim() || error.message);

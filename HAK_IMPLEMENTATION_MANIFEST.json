@@ -196,7 +196,14 @@
       }
     ],
     "requirements": [],
-    "tests": [],
+    "tests": [
+      {
+        "id": "readonly-guard",
+        "cmd": "node app/tests/test-readonly-guard.mjs (Chromium thật)",
+        "env": "Linux, Chromium",
+        "result": "PASS cục bộ; CI chạy trong build-test (npm test)"
+      }
+    ],
     "ciRuns": [
       {
         "sha": "0750b4b",
@@ -212,14 +219,15 @@
       "BLOCKED: recovery có purpose (Install Admin / Admin công ty) cần capability trong issuer+verifier; HAK-CapPhep-MoiApp_2.html hiện chỉ có HAK4->HAKA4+.haksetup, không có purpose recovery",
       "Chưa có quyền commit/push/PR/merge được giao rõ",
       "C# (InstallAuth.cs, Program.cs) chưa biên dịch; cần PR để CI Windows chạy",
-      "Renderer chưa đọc vai trò: entry/view chưa khóa được sửa dữ liệu trên màn hình báo cáo (cần thay đổi app/ web)",
-      "UserDialog/step-up/manage-users chưa thử tay trên Windows"
+      "UserDialog/step-up/manage-users chưa thử tay trên Windows",
+      "Khóa chỉ xem (readonly-guard) chưa chạy thật trong Electron; entry chưa bị hạn chế khôi phục/nhập hàng loạt từ file trong trình duyệt",
+      "Không build lại được web app ở môi trường phát triển: mạng chặn cdn.sheetjs.com và 3 phụ thuộc ở repo khác ngoài phạm vi"
     ],
     "decisions": [
       "P0 ưu tiên: Registry v2 (chủ dự án)",
       "Install Admin = xác thực Windows (chủ dự án)"
     ],
-    "nextAction": "Thử tay hộp thoại trên Windows; phần web đọc vai trò (preload) để khóa sửa dữ liệu với view/entry; backup manifest + restore binding"
+    "nextAction": "Thử tay trên Windows: hộp thoại xác thực/quản lý người dùng và khóa chỉ xem trong Electron thật; sau đó backup có manifest + restore có binding"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []

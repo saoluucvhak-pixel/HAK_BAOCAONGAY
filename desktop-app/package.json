@@ -31,6 +31,7 @@
       "registry.js",
       "journal.js",
       "authz.js",
+      "readonly-guard.js",
       "audit.js",
       "preload.js",
       "app/**/*"

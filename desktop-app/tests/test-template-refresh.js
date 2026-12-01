@@ -22,7 +22,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'journal.js'), path.join(appDir, 'journal.js'));
-for (const name of ['authz.js', 'audit.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
+for (const name of ['authz.js', 'audit.js', 'readonly-guard.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);
@@ -66,6 +66,8 @@ const identityLine = (value) => JSON.stringify(value) + '\n';
 const installAuthAsked = [];
 const relaunched = [];
 const handlers = {};
+const syncHandlers = {};
+const sessionRole = (event) => { const e = { ...event }; syncHandlers['hak-session-role'](e); return e.returnValue; };
 const switches = {};
 const electron = {
   app: {
@@ -90,7 +92,7 @@ const electron = {
     showMessageBox: async (...args) => { notices.push(args[args.length - 1]); return { response: 0 }; },
   },
   shell: { openExternal(url) { external.push(url); return Promise.resolve(); } },
-  ipcMain: { handle: (name, fn) => { handlers[name] = fn; } }
+  ipcMain: { handle: (name, fn) => { handlers[name] = fn; }, on: (name, fn) => { syncHandlers[name] = fn; } }
 };
 const encode = (company) => Buffer.from(JSON.stringify(company)).toString('base64');
 const originalLoad = Module._load;
@@ -280,6 +282,14 @@ async function run() {
   assert.equal(denies(await handlers['open-config'](trusted)), true, 'view không cập nhật giấy phép');
   assert.equal(denies(await handlers['configure-account'](trusted, 'disable')), true, 'view không quản lý tài khoản');
   assert.deepEqual(await handlers['account-mode'](trusted), { ok: true, mode: 'account' }, 'identity không lộ cho renderer');
+  // Khóa ghi dữ liệu trên giao diện: chỉ vai trò view nhận mã khóa; nguồn không tin cậy cũng bị coi là chỉ xem.
+  const viewSession = sessionRole(trusted);
+  assert.equal(viewSession.role, 'view');
+  assert.equal(viewSession.readOnly, true);
+  assert.match(viewSession.guard, /^\(function installReadOnlyGuard\(win, cfg\)/);
+  assert.match(viewSession.guard, /"allowDatabases":\["baocaongay-offline"\]/);
+  assert.equal(sessionRole(untrusted).readOnly, true, 'nguồn không tin cậy: chỉ xem');
+  assert.equal(sessionRole(untrusted).role, 'none');
 
   accountIdentity = { userId: 'c'.repeat(32), username: 'NhapLieu', role: 'entry' };
   await start();
@@ -287,6 +297,7 @@ async function run() {
   assert.equal(denies(await handlers['backup-folder-save'](trusted, {})), false, 'entry được sao lưu');
   assert.equal(denies(await handlers['backup-folder-read'](trusted, 'x')), true, 'entry không khôi phục');
   assert.equal(denies(await handlers['open-config'](trusted)), true, 'entry không cập nhật giấy phép');
+  assert.deepEqual(sessionRole(trusted), { role: 'entry', readOnly: false, guard: '' }, 'entry được ghi dữ liệu nghiệp vụ');
 
   accountIdentity = { userId: 'd'.repeat(32), username: 'QuanTri', role: 'admin' };
   await start();
@@ -298,6 +309,7 @@ async function run() {
   assert.match(noStepUp.error, /xác thực lại/);
   assert.deepEqual(stepUpAsked, ['d'.repeat(32)], 'step-up đúng tài khoản của phiên');
   stepUpAnswer = true;
+  assert.equal(sessionRole(trusted).readOnly, false, 'admin được ghi');
   assert.deepEqual(await handlers['open-config'](trusted), { ok: true, canceled: true });
   assert.equal(stepUpAsked.length, 2);
   assert.deepEqual(await handlers['open-config'](trusted), { ok: true, canceled: true });
@@ -310,6 +322,7 @@ async function run() {
   refreshTrusted();
   assert.match(showError, /tài khoản đăng nhập/);
   assert.equal((await handlers['account-mode'](trusted)).ok, false);
+  assert.equal(sessionRole(trusted).readOnly, true, 'không có phiên hợp lệ: coi như chỉ xem, không mở khóa');
   loginOutput = null;
   accountMode = 'direct';
   accountIdentity = { userId: 'a'.repeat(32), username: 'HAK', role: 'admin' };
