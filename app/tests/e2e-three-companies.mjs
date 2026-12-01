@@ -173,7 +173,7 @@ let backupA = '';
         return { response: answer === undefined ? 1 : answer };
       };
     });
-    const answer = (title, response) => electron.evaluate((args) => { globalThis.__hakAnswer[args.title] = args.response; }, { title, response });
+    const answer = (title, response) => electron.evaluate((_electron, args) => { globalThis.__hakAnswer[args.title] = args.response; }, { title, response });
     const asked = () => electron.evaluate(() => globalThis.__hakAsked.splice(0));
     // D02: gõ dở vào biểu mẫu khoản vay → hỏi; "Ở lại để lưu" (0) không đổi; dữ liệu đang nhập còn nguyên.
     await page.locator('[data-target="nganhang"]').click();
