@@ -121,7 +121,7 @@ for (const key of ['B', 'C']) {
 // 3) Sao lưu/khôi phục chéo công ty trên Electron thật (TC-11/12/34): bản sao lưu của A bị chặn khi khôi phục vào B; vào đúng A thì được.
 // Thư mục sao lưu của A được đăng ký trong danh mục (như người dùng đã chọn); ứng dụng ghi file + manifest định danh vào đó.
 mkdirSync(path.join(docs, 'backup-A'), { recursive: true });
-const checkedBackup = ws.registry.checkBackupFolder(ids.A.id, path.join(docs, 'backup-A'), { persist: true });
+ws.registry.checkBackupFolder(ids.A.id, path.join(docs, 'backup-A'), { persist: true });
 writeFileSync(path.join(docs, 'A', 'backup-folder.json'), JSON.stringify({ folder: path.join(docs, 'backup-A') }));   // như khi người dùng chọn thư mục trong ứng dụng
 let backupA = '';
 {
