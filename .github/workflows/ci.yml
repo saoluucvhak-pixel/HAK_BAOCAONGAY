@@ -50,6 +50,7 @@ jobs:
       - run: node desktop-app/tests/test-backup-folder.js
       - run: node desktop-app/tests/test-backup-binding.js
       - run: node desktop-app/tests/test-workspaces.js
+      - run: node desktop-app/tests/test-multi-company.js
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-renewal.js
@@ -74,6 +75,7 @@ jobs:
       - run: node desktop-app/tests/test-backup-folder.js
       - run: node desktop-app/tests/test-backup-binding.js
       - run: node desktop-app/tests/test-workspaces.js
+      - run: node desktop-app/tests/test-multi-company.js
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-renewal.js
