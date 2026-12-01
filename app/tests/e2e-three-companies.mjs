@@ -1,0 +1,121 @@
+// E2E ba công ty trên Electron THẬT (bản đóng gói QA) và helper C# thật, trên runner Windows của CI.
+// Kịch bản A → B → C → A: mỗi công ty một thư mục userData riêng, giấy phép riêng (khóa giả lập của CI, MST khác nhau),
+// dữ liệu Local Storage và IndexedDB ghi ở công ty này không thấy được ở công ty khác, quay lại A vẫn còn nguyên.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createPrivateKey } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { _electron } from 'playwright';
+import { packSetup, response } from '../../desktop-app/tests/ed25519-fixtures.mjs';
+
+const require = createRequire(import.meta.url);
+const root = fileURLToPath(new URL('../../desktop-app/', import.meta.url));
+const qaDir = process.env.HAK_QA_LICENSE_DIR;
+if (process.env.GITHUB_ACTIONS !== 'true' || process.platform !== 'win32' || !qaDir) throw new Error('Chỉ chạy trên runner Windows của CI.');
+const { createWorkspaces } = require(path.join(root, 'workspaces.js'));
+const helper = path.join(root, 'build', 'license-bin', 'HAK-License.exe');
+const unpacked = path.join(root, 'release', 'win-unpacked');
+const exe = path.join(unpacked, readdirSync(unpacked).find((name) => /\.exe$/i.test(name) && !/^(uninstall|hak-license)/i.test(name)));
+const issuer = createPrivateKey(readFileSync(path.join(qaDir, 'issuer-qa.pem')));
+
+const tmp = mkdtempSync(path.join(tmpdir(), 'hak-e2e3-'));
+const local = path.join(tmp, 'local'), roaming = path.join(tmp, 'roaming'), docs = path.join(tmp, 'docs');
+const rootDir = path.join(local, 'HAK', 'BaoCaoNgay');
+for (const dir of [local, roaming, docs, rootDir]) mkdirSync(dir, { recursive: true });
+const baseEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow' };
+const sheet = (key, name) => 'https://docs.google.com/spreadsheets/d/e/e2e3-' + key + '-' + name + '/pub?output=csv';
+const COMPANIES = ['A', 'B', 'C'].map((key, index) => ({
+  key, TenCty: 'Công ty E2E ' + key, DiaChi: 'Đắk Lắk', MST: '040100000' + (index + 1), SDT: '0255 3 888 88' + index,
+  DiaChiThuMua: 'Krông Pắc', MaHS: '440122009' + index, PhieuCan: sheet(key, 'pc'), DNTT: sheet(key, 'dntt')
+}));
+const run = (args, env) => {
+  const result = spawnSync(helper, args, { encoding: 'utf8', timeout: 60_000, env });
+  assert.equal(result.status, 0, args[0] + ': ' + result.stderr + result.stdout);
+};
+
+// 1) Ba giấy phép thật (helper C# QA xác minh) rồi đăng ký ba hồ sơ bằng đúng mô-đun workspaces của ứng dụng.
+const ws = createWorkspaces({ rootDir, defaultDataDir: roaming, documentsDir: docs });
+const ids = {};
+for (const company of COMPANIES) {
+  const staging = path.join(tmp, 'staging-' + company.key);
+  mkdirSync(staging);
+  const env = { ...baseEnv, HAK_WORKSPACE_DIR: staging };
+  run(['prepare-install-qa', path.join(staging, 'device.json')], env);
+  const { device } = JSON.parse(readFileSync(path.join(staging, 'device.json'), 'utf8'));
+  const now = Math.floor(Date.now() / 1000);
+  const { MST, TenCty, DiaChi, SDT, DiaChiThuMua, MaHS, PhieuCan, DNTT } = company;
+  writeFileSync(path.join(staging, 'a.haksetup'), JSON.stringify(packSetup(issuer, device, { TenCty, DiaChi, MST, SDT, DiaChiThuMua, MaHS, PhieuCan, DNTT }, { issuedAt: now - 60, expiresAt: now + 365 * 86400 })));
+  writeFileSync(path.join(staging, 'a.txt'), response(issuer, device));
+  run(['accept-install-qa', path.join(staging, 'a.haksetup'), path.join(staging, 'a.txt')], env);
+  assert(existsSync(path.join(staging, 'license.haklic')), company.key + ': helper phải ghi giấy phép');
+  const made = ws.create({ folder: path.join(docs, company.key), licenseFile: path.join(staging, 'license.haklic'), company });
+  assert.equal(made.ok, true, company.key + ': ' + made.error);
+  ws.confirmCreate(made.operationId);
+  for (const extra of readdirSync(staging).filter((name) => /^account/i.test(name))) cpSync(path.join(staging, extra), path.join(docs, company.key, extra));
+  ids[company.key] = made.entry;
+}
+assert.equal(new Set(Object.values(ids).map((entry) => entry.dataDir)).size, 3);
+
+// 2) A → B → C → A trên Electron thật.
+async function open(company) {
+  const electron = await _electron.launch({ executablePath: exe, args: ['--hak-workspace=' + ids[company.key].id], env: baseEnv, timeout: 90_000 });
+  const page = await electron.firstWindow();
+  page.setDefaultTimeout(30_000);
+  await page.waitForLoadState('domcontentloaded');
+  const info = await electron.evaluate(({ app }) => ({ userData: app.getPath('userData'), sessionData: app.getPath('sessionData') }));
+  return { electron, page, info };
+}
+const idb = (page, action, value) => page.evaluate(async ({ action, value }) => {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('hak-e2e', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('kv');
+    request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+  });
+  const result = await new Promise((resolve, reject) => {
+    const store = db.transaction('kv', action === 'put' ? 'readwrite' : 'readonly').objectStore('kv');
+    const request = action === 'put' ? store.put(value, 'owner') : store.get('owner');
+    request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return result ?? null;
+}, { action, value });
+
+const seen = [];
+for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
+  const company = COMPANIES.find((item) => item.key === key);
+  const { electron, page, info } = await open(company);
+  try {
+    const folder = path.join(docs, key);
+    assert.equal(path.resolve(info.userData).toLowerCase(), folder.toLowerCase(), key + ': userData phải là thư mục riêng của công ty');
+    assert.equal(path.resolve(info.sessionData).toLowerCase(), folder.toLowerCase(), key + ': sessionData phải là thư mục riêng của công ty');
+    const config = JSON.parse(readFileSync(path.join(folder, 'company-config.json'), 'utf8'));
+    assert.equal(config.TenCty, company.TenCty, key + ': cấu hình công ty đúng giấy phép');
+    assert.equal(String(config.MST || '').replace(/\D/g, ''), company.MST.replace(/\D/g, ''));
+    const local = await page.evaluate(() => localStorage.getItem('hak-e2e-owner'));
+    const stored = await idb(page, 'get');
+    if (step < 3) {
+      assert.equal(local, null, key + ': Local Storage phải trống (không thấy dữ liệu công ty khác)');
+      assert.equal(stored, null, key + ': IndexedDB phải trống (không thấy dữ liệu công ty khác)');
+      await page.evaluate((owner) => localStorage.setItem('hak-e2e-owner', owner), key);
+      await idb(page, 'put', key);
+    } else {
+      assert.equal(local, 'A', 'Quay lại A: Local Storage còn nguyên');
+      assert.equal(stored, 'A', 'Quay lại A: IndexedDB còn nguyên');
+    }
+    seen.push(key + ' → userData ' + path.basename(info.userData));
+  } finally { await electron.close(); }
+}
+// Dữ liệu từng công ty vẫn ở đúng thư mục sau cả chuỗi chuyển đổi: B và C không bị ghi đè bởi A.
+for (const key of ['B', 'C']) {
+  const { electron, page } = await open(COMPANIES.find((item) => item.key === key));
+  try {
+    assert.equal(await page.evaluate(() => localStorage.getItem('hak-e2e-owner')), key, key + ': dữ liệu giữ nguyên sau chuỗi A→B→C→A');
+    assert.equal(await idb(page, 'get'), key);
+  } finally { await electron.close(); }
+}
+rmSync(tmp, { recursive: true, force: true });
+console.log('PASS: E2E 3 công ty trên Electron thật (A→B→C→A, relaunch), userData/sessionData/giấy phép/Local Storage/IndexedDB riêng:\n- ' + seen.join('\n- '));

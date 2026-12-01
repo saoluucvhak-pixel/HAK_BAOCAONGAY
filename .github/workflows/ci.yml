@@ -196,6 +196,9 @@ jobs:
           Write-Host "Published installer signature: $((Get-AuthenticodeSignature $env:HAK_QA_OLD).Status)"
           if ((Get-AuthenticodeSignature $env:HAK_QA_NEW).Status -ne 'Valid') { throw 'QA installer signature invalid.' }
           node app/tests/windows-installer-upgrade.mjs $env:HAK_QA_OLD $env:HAK_QA_NEW
+      - name: E2E three companies on the real Electron app (A to B to C to A)
+        timeout-minutes: 8
+        run: node app/tests/e2e-three-companies.mjs
       - name: Verify password recovery by license
         timeout-minutes: 4
         run: node desktop-app/tests/test-password-recovery.mjs
