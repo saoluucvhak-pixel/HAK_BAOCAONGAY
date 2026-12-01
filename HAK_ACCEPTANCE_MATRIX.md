@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `05d41f4` (CI 4 job xanh; bộ cài run `46683579944`) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `6cbca8c` (CI 4 job xanh; bộ cài thử dựng từ `05d41f4`, cần dựng lại từ `6cbca8c`) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
@@ -18,15 +18,15 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 |---|---|---|---|
 | G0 | Manifest, baseline, quyền hạn | PARTIAL | HAK_IMPLEMENTATION_MANIFEST.json, HAK_PROGRESS.md, docs/evidence/SOURCE_INVENTORY.json (271 tệp), docs/evidence/PR_RECONCILIATION.json (35 PR); baseline chạy; quyền merge/release chưa được giao. |
 | G1 | Security/unit/integration/fault injection | PARTIAL | 15 file test desktop (14 chạy trên Ubuntu và Windows, test-password-recovery chỉ trên Windows) + 60 test web + AccountStoreTests/ClockGuardTests trên CI. Chưa có thử tay các hộp thoại và chưa có test C# cho sai scope. |
-| G2 | E2E thật và nghiệp vụ | NOT_RUN | test-multi-company (3 công ty, tầng mã) và UI Automation đạt; chưa có E2E ≥3 công ty trên Electron thật, chưa chạy nghiệp vụ thật. Kịch bản: E2E_3_CONG_TY.md. |
+| G2 | E2E thật và nghiệp vụ | PARTIAL | test-multi-company (3 công ty, tầng mã) và UI Automation đạt; E2E 3 công ty A→B→C→A trên Electron thật đạt (CI); chưa chạy nghiệp vụ thật qua Electron, chưa thử tay. Kịch bản: E2E_3_CONG_TY.md. |
 | G3 | Bộ cài, upgrade, QA/production | PARTIAL | CI Windows thật: nâng cấp từ 1.0.0, gỡ cài đặt giữ dữ liệu, cài lại, hộp thoại đăng nhập/khôi phục (UI Automation), xác thực tài khoản Windows thật. BLOCKED: nâng cấp từ production 2.6.1 (cần giấy phép khóa HAK thật); chưa ký số; chưa thử tay. Xem WINDOWS_ACCEPTANCE_REPORT.md. |
 | G4 | Full CI đúng SHA và không blocker | PARTIAL | CI xanh trên SHA đã ghi; còn BLOCKED BC-30 (nâng cấp từ production), chưa thử tay, nhiều mục PARTIAL/NOT_RUN. |
 | G5 | Quyền merge và kiểm tra main | NOT_RUN | Cần người kiểm độc lập và chủ repo phê duyệt đúng SHA; merge/tag/ký/phát hành là quyền riêng chưa được cấp. |
 
 ## Tổng kết số liệu
-- TC (72): PASS 17, PARTIAL 35, BLOCKED 8, NOT_RUN 7, N/A 5
+- TC (72): PASS 18, PARTIAL 37, BLOCKED 8, NOT_RUN 4, N/A 5
 - LC (48): PASS 4, PARTIAL 22, BLOCKED 8, NOT_RUN 9, N/A 5
-- BC (30): PARTIAL 24, BLOCKED 1, NOT_RUN 5
+- BC (30): PARTIAL 26, BLOCKED 1, NOT_RUN 3
 - RC (60, Recovery — dùng chung bằng chứng, không đếm trùng): PARTIAL 37, BLOCKED 1, FAIL 1, NOT_RUN 18, N/A 3
 - Tổng đối chiếu: 150 tiêu chí (72 TC + 48 LC + 30 BC) + 60 RC (chuẩn Recovery, bản nháp)
 - APP: PARTIAL 1
@@ -34,7 +34,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 ## TC — ứng dụng
 | ID | Tình huống | Trạng thái | Bằng chứng / lý do |
 |---|---|---|---|
-| TC-01 | 3 công ty, mở tuần tự: DB, auth, backup, audit, cache riêng | PARTIAL | Mỗi công ty một thư mục userData/giấy phép/tài khoản/audit/sao lưu (workspaces.js, test-workspaces, test-company-change). Chưa có E2E ≥3 công ty. |
+| TC-01 | 3 công ty, mở tuần tự: DB, auth, backup, audit, cache riêng | PASS | E2E Electron thật + helper C# thật + 3 giấy phép (khóa giả lập) trên Windows CI `6cbca8c` (`app/tests/e2e-three-companies.mjs`): A→B→C→A, mỗi công ty userData/sessionData/giấy phép/Local Storage/IndexedDB riêng, cấu hình đúng giấy phép; backup/audit/auth riêng được kiểm ở test-workspaces/test-company-change. Chưa thử tay. |
 | TC-02 | HAKA4 A nạp B: Từ chối, license cũ nguyên vẹn | PARTIAL | Phản hồi gắn với yêu cầu đang chờ; CI cài đặt thật từ chối thiếu/sai/bị sửa phản hồi (windows-installer-upgrade.mjs). Chưa có ca "A nạp B" riêng. |
 | TC-03 | MST 13 số và 10-3 trùng: DUPLICATE_MST; input sai bị từ chối | PASS | test-registry.js (chuẩn hóa 10/10-3/13, DUPLICATE_MST kể cả tombstone, INVALID_MST), CI Windows. |
 | TC-04 | License A hết hạn: A bị khóa nghiệp vụ, B/C bình thường | PARTIAL | Giấy phép theo từng công ty; khóa phiên khi hết hạn (test-template-refresh, Electron giả). Chưa E2E. |
@@ -49,15 +49,15 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-13 | Crash từng pha migration: Resume/rollback nhất quán | PARTIAL | Journal cho tạo/gỡ/đăng ký lại hồ sơ (test-journal). Migration registry v1→v2 idempotent nhưng không có journal riêng (giữ nguyên file v1). |
 | TC-14 | Crash từng pha renewal: Không mở trạng thái nửa commit | PASS | test-renewal.js: crash ở từng pha, giấy phép thật quyết định tiến/lùi, có đối chứng; CI Windows. |
 | TC-15 | Migration lặp lại: Không trùng hồ sơ/record | PASS | test-registry.js (migration v1 lặp, MST sai/trùng vào recovery), test-journal (replay). |
-| TC-16 | Switch khi backup/OCR/import/sync: Drain/hủy an toàn, không lẫn context | NOT_RUN | Chưa có task registry/drain; đổi công ty = xác nhận + khởi động lại. |
-| TC-17 | Form chưa lưu: Lưu/Bỏ/Hủy đúng lựa chọn | NOT_RUN | Thuộc giao diện web, chưa làm. |
+| TC-16 | Switch khi backup/OCR/import/sync: Drain/hủy an toàn, không lẫn context | PARTIAL | `task-registry.js`: mỗi IPC handler đang chạy là một tác vụ; đổi công ty chờ drain (15 giây), hết hạn thì hỏi chờ tiếp/hủy, không ép dừng (test-task-registry, test-template-refresh qua main.js, CI `6cbca8c`). Chưa kiểm với backup/OCR/import/sync chạy thật dài; chưa có tác vụ nền ngoài IPC. |
+| TC-17 | Form chưa lưu: Lưu/Bỏ/Hủy đúng lựa chọn | PARTIAL | Preload theo dõi form/dialog chưa lưu (gõ thật, trừ ô lọc ngoài form); đổi công ty hỏi 'Ở lại để lưu' / 'Bỏ thay đổi' (test-preload-guard, test-template-refresh, kiểm đột biến). Không có nút 'Lưu' tự động vì ứng dụng web không có giao diện lưu chung; chưa thử tay. |
 | TC-18 | Rút ổ dữ liệu ngoài: Khóa ghi; không tạo DB trắng | PARTIAL | Hồ sơ mất kết nối bị đánh dấu missing; main không tự tạo thư mục trắng (test-template-refresh, có đối chứng). Chưa thử rút ổ thật. |
 | TC-19 | Hết dung lượng khi backup/move/restore: Giữ nguồn và backup tốt | PARTIAL | Sao lưu không ghi đè, ghi tạm rồi đưa vào (writeNew), dọn file tạm. Chưa có test hết dung lượng. |
 | TC-20 | Path chồng lấn giữa hồ sơ: Từ chối; default backup cùng profile hợp lệ | PASS | registry.validateDir/checkBackupFolder dùng cho thư mục dữ liệu, sao lưu và xuất kiểm lâm; kiểm khi chọn và kiểm lại trước khi ghi (test-registry, test-backup-binding, test-forestry-export-folder), CI Windows. |
 | TC-21 | Traversal/junction/symlink/UNC/case: Chặn vượt phạm vi | PARTIAL | Chặn "..", UNC (dữ liệu), symlink (kể cả treo); UNC cho sao lưu. Chưa thử junction và phân biệt hoa/thường trên Windows thật. |
 | TC-22 | Gỡ hồ sơ nội bộ/ngoài: Dữ liệu, auth, backup được giữ | PARTIAL | removeCompany (tombstone, không xóa dữ liệu) có test; chưa có giao diện gỡ hồ sơ. |
 | TC-23 | Đăng ký lại tombstone: Đúng identity, không reset auth | PARTIAL | reattachCompany có test (giữ databaseId); chưa có giao diện. |
-| TC-24 | Browser storage/temp/drafts: Không đọc nhầm hồ sơ | PARTIAL | Local Storage/IndexedDB nằm trong userData riêng của từng hồ sơ (thiết kế). Chưa có test chéo hồ sơ. |
+| TC-24 | Browser storage/temp/drafts: Không đọc nhầm hồ sơ | PARTIAL | E2E `6cbca8c` chứng minh Local Storage và IndexedDB của công ty này không thấy ở công ty khác và còn nguyên khi quay lại. Chưa kiểm temp/drafts và OAuth. |
 | TC-25 | Google Sheets/OAuth: Không sync sai spreadsheet/context | PARTIAL | Link Sheets lấy từ giấy phép của từng hồ sơ, kiểm URL ở main; không có OAuth. Chưa E2E nhiều công ty. |
 | TC-26 | Excel template A/B: Mapping/default tách biệt nếu áp dụng | NOT_RUN | Chưa khảo sát tính áp dụng. |
 | TC-27 | Build NSIS -WX: Không lỗi/cảnh báo nếu dùng NSIS | NOT_RUN | Dùng electron-builder; chưa kiểm cờ cảnh báo NSIS. |
@@ -76,7 +76,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-40 | Sửa trường khóa bằng import/UI/IPC: Từ chối hoặc sync theo mode, audit | PARTIAL | Cấu hình công ty chỉ ghi từ giấy phép ở main, không có IPC ghi cấu hình (test-template-refresh). Chưa có audit LOCKED_FIELD_RESET. |
 | TC-41 | License optional rỗng/required thiếu: Optional mở khóa đúng; required kiểm tra policy | PARTIAL | Kiểm bắt buộc/tùy chọn ở main và C# (test-template-refresh). Chưa có ma trận đầy đủ. |
 | TC-42 | Downgrade schema không hỗ trợ: Chặn ghi, hướng dẫn recovery | PASS | Registry SCHEMA_INCOMPATIBLE, tài khoản phiên bản lạ, backup schema mới hơn (test-registry, AccountStoreTests, test-backup-binding). |
-| TC-43 | Worker timeout khi switch: Không ép thoát/không báo thành công | NOT_RUN | Chưa có drain/task registry. |
+| TC-43 | Worker timeout khi switch: Không ép thoát/không báo thành công | PARTIAL | Hết thời gian drain: không báo xong, trả danh sách tác vụ còn chạy, tác vụ không bị ép dừng; người dùng chọn chờ tiếp hoặc hủy đổi (test-task-registry, `6cbca8c`). Chưa thử worker thật bị treo. |
 | TC-44 | Quản trị bản cài không có admin hồ sơ: Không truy cập nghiệp vụ công ty | PARTIAL | Xác thực bản cài (Windows) chỉ cấp phép thao tác cấp bản cài, không mở dữ liệu; chưa có danh tính Install Admin tách riêng. |
 | TC-45 | Khác MST đối tác trên phiếu cân: Nhập hợp lệ trong context; không nhầm owner binding | PARTIAL | Có test tĩnh (CI 7f099ae) chứng minh MST chủ không dùng để đối chiếu phiếu cân. Chưa có test nhập phiếu cân khác MST end-to-end. |
 | TC-46 | Backup auth/clock/license từ gói nghiệp vụ: Không ghi đè trạng thái bảo mật | PASS | test-security-config.js (CI Windows): khóa sao lưu của app không chứa giấy phép/tài khoản/đồng hồ/token; khôi phục chỉ ghi qua storageService.importAll; thư mục sao lưu không đụng tệp bảo mật. |
@@ -162,9 +162,9 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 ## BC — nghiệp vụ Báo cáo ngày
 | ID | Tiêu chí | Trạng thái | Bằng chứng / lý do |
 |---|---|---|---|
-| BC-01 | Cách ly dữ liệu báo cáo ngày: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | Mỗi công ty có thư mục dữ liệu, giấy phép, sao lưu riêng; test-multi-company (tầng mã) đạt. Chưa có test hai hồ sơ trong Electron thật. |
-| BC-02 | Cách ly toàn bộ IndexedDB: Đối chiếu fixture và baseline, đúng context; không hồi quy | NOT_RUN | Dựa vào thư mục userData riêng cho từng hồ sơ của Chromium; chưa có test mở hai hồ sơ Electron và đối chiếu IndexedDB. |
-| BC-03 | Cách ly LocalStorage và cấu hình: Đối chiếu fixture và baseline, đúng context; không hồi quy | NOT_RUN | Như BC-02 (cấu hình company-config.json riêng theo hồ sơ đã có test mức mã; LocalStorage chưa có test chéo hồ sơ). |
+| BC-01 | Cách ly dữ liệu báo cáo ngày: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | E2E Electron `6cbca8c`: dữ liệu (Local Storage/IndexedDB) tách theo công ty và còn nguyên qua A→B→C→A. Chưa đối chiếu số liệu báo cáo nghiệp vụ trước/sau trên cùng fixture qua Electron. |
+| BC-02 | Cách ly toàn bộ IndexedDB: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | E2E Electron `6cbca8c`: IndexedDB mỗi công ty riêng, không thấy dữ liệu công ty khác, còn nguyên sau relaunch. Chưa đối chiếu toàn bộ cơ sở dữ liệu khoản vay. |
+| BC-03 | Cách ly LocalStorage và cấu hình: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | E2E Electron `6cbca8c`: Local Storage riêng từng công ty; cấu hình `company-config.json` đúng giấy phép từng công ty. |
 | BC-04 | Cách ly Google Sheets: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | Liên kết Google Sheets nằm trong giấy phép/cấu hình từng công ty (test-template-refresh, test-source-validator). App dùng liên kết CSV công khai, không có token. |
 | BC-05 | Đồng bộ đúng công ty: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-source-validator, test-sheet-settings-ui, test-config-tabs; chưa có test đồng bộ chéo công ty. |
 | BC-06 | Không nhân đôi phiếu cân: Đối chiếu fixture và baseline, đúng context; không hồi quy | NOT_RUN | Chưa có test nhập lại phiếu cân (test-tienvay-import chỉ cho sổ phụ ngân hàng). |

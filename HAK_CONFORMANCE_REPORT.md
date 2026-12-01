@@ -14,7 +14,7 @@
 | §09 | Bảo mật IPC, native helper, audit | Một phần | `main.js` (`guarded`), `authz.js`, `audit.js`, test-security-config, CI Windows (bản không-QA) | Mọi kênh IPC qua guard mặc định từ chối; audit theo hồ sơ và cấp bản cài; audit bắt buộc không ghi được thì không chạy. Chưa audit COMPANY_SWITCHED, BACKUP_CREATED đầy đủ ở mọi nơi. |
 | §10 | Dữ liệu, sao lưu, di chuyển, khôi phục | Một phần | `backup-folder.js`, `forestry-export.js`, `preload.js` (cổng chọn file), `readonly-guard.js` | Manifest + SHA-256, kiểm sản phẩm/MST/databaseId/schema, cổng cả hai đường khôi phục. Chưa restore theo giai đoạn staging/snapshot; chưa di chuyển dữ liệu; không ký manifest. |
 | §11 | Migration, nâng cấp, phục hồi giao dịch | Một phần | `journal.js`, `renewal.js`, test-journal, test-renewal | Journal cho tạo/gỡ/đăng ký lại/gia hạn. Chưa có cho di chuyển/restore (chức năng chưa tồn tại). |
-| §12 | Tác vụ nền, chuyển công ty an toàn | Chưa đạt | — | Chưa có task registry/drain; đổi công ty = xác nhận + khởi động lại. |
+| §12 | Tác vụ nền, chuyển công ty an toàn | Một phần | `task-registry.js`, `main.js` (`requestCompanySwitch`, `guarded`), `preload.js` (form chưa lưu), test-task-registry, test-template-refresh | Mỗi IPC đang chạy là một tác vụ; đổi công ty chờ drain có thời hạn, không ép dừng, hỏi chờ/hủy; form chưa lưu hỏi ở lại/bỏ. Chưa có tác vụ nền ngoài IPC; không có nút Lưu tự động. |
 | §13 | Giao diện HAK | Một phần | `UiKit.cs`, các hộp thoại mới | Giữ bộ dựng giao diện hiện có; chưa đánh giá tương phản/phím tắt cho hộp thoại mới. |
 | §14 | Bộ cài, nâng cấp, phát hành | Một phần | `windows-installer-upgrade.mjs`, CI | Nâng cấp từ 1.0.0 trên Windows thật xanh; chưa kiểm NSIS `-WX`, gỡ/cài lại, bộ cài khi app đang chạy. Không ký/phát hành (chưa được phép). |
 | §15 | Ánh xạ từng ứng dụng | Không áp dụng | — | Repo này chỉ là Báo cáo ngày. |
@@ -29,7 +29,7 @@
 
 ## Không tuân thủ / xung đột đã biết
 1. §08.1 / LC-43: production còn dùng HAKA4 kích hoạt cho khôi phục (hiện trạng 2.6.1). BLOCKED chờ giao thức khôi phục được duyệt; HAKR1 chỉ ở bản QA.
-2. §12: chưa có drain tác vụ nền.
+2. §12: drain có cho tác vụ IPC; chưa có tác vụ nền ngoài IPC và nút Lưu tự động khi đổi công ty.
 3. Khôi phục bản sao lưu cũ (không manifest) qua đường chọn file được phép sau xác nhận rõ ràng của quản trị đã xác thực (thỏa hiệp có chủ đích, có audit `LEGACY_BACKUP_ACCEPTED`); đường khôi phục từ nhật ký thì từ chối.
 
 
@@ -93,8 +93,8 @@ Trạng thái nêu theo bằng chứng thực; xem chi tiết từng dòng ở `
 ## Danh sách thiếu (file / chức năng / test)
 | # | Thiếu | Ưu tiên | Ghi chú |
 |---|---|---|---|
-| 1 | Task registry/drain, hộp thoại Lưu/Bỏ/Hủy khi đổi công ty (§12, TC-16/17/43) | P1 | Chưa có; đổi công ty = xác nhận + khởi động lại |
-| 2 | E2E Electron tự động A→B→C→A với userData/sessionData riêng | P1 | Cần fixture giấy phép 3 công ty qua khóa QA; hiện có `test-multi-company.js` (Electron giả) và kịch bản tay |
+| 1 | Tác vụ nền ngoài IPC và nút Lưu tự động khi đổi công ty (§12, TC-16/17/43) | P1 | Đã có drain cho IPC và hỏi form chưa lưu (PARTIAL) |
+| 2 | E2E Electron A→B→C→A đã có (`app/tests/e2e-three-companies.mjs`); còn thiếu kịch bản backup/restore chéo công ty và nghiệp vụ qua Electron | P1 | PARTIAL |
 | 3 | Nâng cấp từ bộ cài production 2.6.1 (BC-30, RC-59) | P0 cho G3 | BLOCKED: cần giấy phép ký bằng khóa HAK thật |
 | 4 | Repair, NSIS `-WX`, cài khi app đang ghi dữ liệu | P1 | NOT_RUN |
 | 5 | Restore theo giai đoạn staging/snapshot và test hết dung lượng | P1 | PARTIAL |
