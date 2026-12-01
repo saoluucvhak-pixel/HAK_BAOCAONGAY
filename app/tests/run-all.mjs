@@ -14,7 +14,7 @@ for (const f of files) {
   const r = spawnSync(process.execPath, [path.join(dir, f)], { encoding: 'utf8', timeout: 300000, maxBuffer: 64 * 1024 * 1024 });
   const ok = r.status === 0;
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${f.padEnd(34)} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-  if (!ok) { failed.push(f); console.log((r.stdout || '').split('\n').slice(-12).join('\n') + (r.stderr || '').split('\n').slice(-6).join('\n')); }
+  if (!ok) { failed.push(f); console.log((r.stdout || '').split('\n').slice(-12).join('\n') + (r.stderr || '').split('\n').slice(-30).join('\n')); }
 }
 console.log(`\n${files.length - failed.length}/${files.length} test đạt` + (failed.length ? `; hỏng: ${failed.join(', ')}` : ''));
 process.exit(failed.length ? 1 : 0);
