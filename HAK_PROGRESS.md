@@ -246,3 +246,7 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - Recovery: inventory M0 (path/line), cutover M1–M4 trong `HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md`; HAKR1 vẫn chặn khỏi production.
 - Sổ blocker B01–B08 (loại, người chịu trách nhiệm, bằng chứng, hành động, điều kiện đóng) trong `HAK_CONFORMANCE_REPORT.md`.
 - Bộ cài thử 2.7.0: run `46710122786`, SHA-256 `31d754644f16e5c560a68d799492f43e34cfe1c9b8c0a2d6aaa04043f0af9551` (chưa ký, `publish=false`).
+
+## Đợt 4 (mã `5ae4c82`, CI 4 job xanh): Data Ownership
+- `workspaces.verifyBinding` + kiểm ở `main.js` trước khi mở kho: `hak-binding.json` phải khớp registry (sản phẩm, databaseId, MST), sai/hỏng ⇒ không mở (kiểm đột biến). Ma trận/manifest: `HAK_DATA_OWNERSHIP_MATRIX.md`, `HAK_DATA_OWNERSHIP_MANIFEST.json` (OWN-09 hồ sơ legacy `unverified` ghi DEFERRED chờ duyệt).
+- Bộ cài thử 2.7.0: run `46712435086`, SHA-256 `efbc926224661980d4deab14e19c04fef059f07d8e5bd1c396094bd367ed4ed6` (chưa ký, `publish=false`).
