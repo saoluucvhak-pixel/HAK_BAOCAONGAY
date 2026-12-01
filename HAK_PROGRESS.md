@@ -176,3 +176,10 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - `INSTALL_ADMIN_RESET`: quản trị cài đặt (xác thực Windows) đặt lại mật khẩu tài khoản quản trị, cần phê duyệt HAK; không dùng chéo với `COMPANY_ADMIN_RESET`; nhật ký riêng `AUTH_RESET_BY_INSTALL_ADMIN`. Hiểu theo mô tả của người dùng; hộp thoại thật chưa thử tay.
 - Bộ cài dựng từ `6f7a464`, run `46594706742`, SHA-256 `b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f`; chưa ký, chưa phát hành.
 - Ma trận: TC PASS 18 / PARTIAL 43 / NOT_RUN 7 / N/A 4; LC PASS 7 / PARTIAL 29 / NOT_RUN 9 / N/A 3.
+
+## ĐIỂM TẠM DỪNG (theo yêu cầu của người dùng) — mã liền mạch, không có việc dở trong cây làm việc
+- **Commit cuối:** `ad20aa8`. Mã sản phẩm và test đã commit/đẩy; không còn thay đổi chưa commit.
+- **Bộ cài đã dựng (dùng được để cài thử):** từ `6f7a464`, run `46594706742`, SHA-256 `b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f`. Từ đó đến `ad20aa8`, mã sản phẩm chỉ đổi ở `InstallAuth.cs`/`Program.cs` (tách `CheckLogon`, thêm lệnh QA `install-auth-credential-qa`) — hành vi thật không đổi; bộ cài này vẫn khớp về chức năng nhưng KHÔNG chứa phần tách đó nếu dựng lại.
+- **Việc dở duy nhất:** hai test Windows mới (`test-dialogs-ui.ps1`, `test-install-auth-credentials.ps1`) vừa đẩy ở `ad20aa8`, **chưa có kết quả** tại lúc dừng (`desktop-upgrade-tests` và `build-test` đang chạy). `desktop-windows-tests` và `desktop-security-tests` đã xanh (C# mới biên dịch được).
+- **Khi bắt đầu lại:** (1) xem CI `ad20aa8`; nếu `desktop-upgrade-tests` đỏ ở hai bước mới, đọc log (có in cây điều khiển giao diện) và chỉnh tên điều khiển/quyền chạy dưới tài khoản khác; (2) khi 4 job xanh thì dựng lại bộ cài (`Release installer`, `publish=false`) từ commit đó, cập nhật `HUONG_DAN_CAI_THU.md` (run, SHA-256) và ma trận; (3) nhận kết quả thử tay từ người dùng (`E2E_3_CONG_TY.md` mục 10).
+- **Chưa làm, cần người dùng:** thử tay trên Windows thật, xác nhận danh mục app của issuer, quyền merge/phát hành/ký số. Không merge, không phát hành.
