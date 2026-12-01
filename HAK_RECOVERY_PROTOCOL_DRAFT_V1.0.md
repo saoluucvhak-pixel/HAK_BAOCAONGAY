@@ -1,3 +1,5 @@
+> **ĐÃ THAY THẾ** bởi `HAK_RECOVERY_PROTOCOL_SPEC_V1.0.md` (HAKR1/HAKRA1, RESET_ADMIN_PASSWORD, chỉ đạo Recovery V1.0). Nội dung dưới đây giữ làm lịch sử quyết định; riêng mục inventory M0 và cutover M1–M4 của V1.1 vẫn còn hiệu lực.
+
 # HAK_RECOVERY_PROTOCOL_DRAFT V1.0 — Đặc tả nháp giao thức khôi phục mật khẩu (HAKR1)
 
 **Trạng thái: ĐÃ ĐƯỢC CHỦ DỰ ÁN CHỌN THEO ĐỀ XUẤT (Q1–Q8); RECOVERY MASTER V1.0 YÊU CẦU PHÊ DUYỆT RIÊNG TỪNG HẠNG MỤC — XEM MỤC 15 (CÒN NHIỀU ĐIỂM LỆCH, TRONG ĐÓ `install_admin`)**. Ghi nhận:  (Q1–Q8) VÀ ĐÃ TÍCH HỢP VÀO NHÁNH `claude/admiring-newton-5fwfib`; CHƯA PHÁT HÀNH, CHƯA CÓ VĂN BẢN KÝ DUYỆT CHÍNH THỨC.** Phê duyệt được ghi nhận bằng xác nhận trong phiên làm việc ("làm theo đề xuất") — chưa phải chữ ký của chủ dự án. Vì vậy tài liệu này vẫn là *đặc tả nháp*: **không gọi là HAKR1 chính thức/ban hành**, không thay đổi giao thức cấp phép V4, khóa công khai Ed25519, Product ID hay bất kỳ bản production nào đã phát hành. Các tiêu chí recovery vẫn ở PARTIAL cho tới khi chủ dự án ký duyệt và kiểm thử trên máy thật (mục 14).

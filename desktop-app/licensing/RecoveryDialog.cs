@@ -4,8 +4,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-// Cửa sổ khôi phục mật khẩu quản trị theo HAKR1: thẻ thông tin (mục đích, tài khoản đích, MST, mã máy), mã yêu cầu HAKR1Q để gửi HAK,
-// ô dán mã phản hồi HAKR1 (hoặc chọn tệp .hakr1). Tiêu đề kết thúc bằng "Báo cáo ngày HAK" như các cửa sổ khác của helper.
+// Cửa sổ khôi phục mật khẩu quản trị theo HAKR1: thẻ thông tin (mục đích, tài khoản đích, MST, mã máy), mã yêu cầu HAKR1 để gửi HAK,
+// ô dán mã phản hồi HAKRA1 (hoặc chọn tệp .hakra1). Tiêu đề kết thúc bằng "Báo cáo ngày HAK" như các cửa sổ khác của helper.
 internal static class RecoveryDialog
 {
     internal sealed class Info
@@ -23,7 +23,7 @@ internal static class RecoveryDialog
         var copy = UiKit.MakeButton("Sao chép mã yêu cầu", true, 180);
         var fresh = UiKit.MakeButton("Tạo mã yêu cầu mới", false, 180);
         var confirm = UiKit.MakeButton("Xác minh phản hồi", true, 180);
-        var importFile = UiKit.MakeButton("Chọn tệp .hakr1…", false, 180);
+        var importFile = UiKit.MakeButton("Chọn tệp .hakra1…", false, 180);
         var cancel = UiKit.MakeButton("Thoát", false, 110);
         cancel.DialogResult = DialogResult.Cancel;
 
@@ -60,7 +60,7 @@ internal static class RecoveryDialog
             shell.Stack.Controls.Add(stepOne);
 
             var stepTwo = UiKit.Card();
-            stepTwo.Controls.Add(UiKit.CardTitle("Bước 2 · Nhập mã phản hồi HAKR1"));
+            stepTwo.Controls.Add(UiKit.CardTitle("Bước 2 · Nhập mã phản hồi HAKRA1"));
             var response = new TextBox
             {
                 MaxLength = 4096, Multiline = true, ScrollBars = ScrollBars.Vertical, Font = UiKit.Mono, AccessibleName = "Mã phản hồi"
@@ -100,7 +100,7 @@ internal static class RecoveryDialog
             };
             importFile.Click += (sender, args) =>
             {
-                using (var picker = new OpenFileDialog { Filter = "Phản hồi khôi phục HAK (*.hakr1)|*.hakr1|Mọi tệp (*.*)|*.*" })
+                using (var picker = new OpenFileDialog { Filter = "Phản hồi khôi phục HAK (*.hakra1)|*.hakra1|Mọi tệp (*.*)|*.*" })
                 {
                     if (picker.ShowDialog(dialog) != DialogResult.OK) return;
                     try
@@ -124,7 +124,7 @@ internal static class RecoveryDialog
             };
             dialog.Shown += (sender, args) =>
             {
-                try { SendMessage(response.Handle, EM_SETCUEBANNER, (IntPtr)1, "HAKR1.…"); }
+                try { SendMessage(response.Handle, EM_SETCUEBANNER, (IntPtr)1, "HAKRA1.…"); }
                 catch (Exception error) when (error is DllNotFoundException || error is EntryPointNotFoundException) { /* chữ gợi ý chỉ là phần trang trí */ }
             };
             dialog.CancelButton = cancel;

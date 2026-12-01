@@ -1,6 +1,6 @@
 # Điều khiển hộp thoại THẬT của HAK-License.exe (bản QA trên runner Windows có màn hình tương tác) bằng UI Automation:
 # đăng nhập sai/đúng, hai liên kết khôi phục (bố cục không đè nhau, nằm trong cửa sổ), cửa sổ khôi phục hiện đúng mục đích
-# (company_admin, HAKR1; Install Admin dùng Windows Authentication nên không có đường HAKR1), quản trị cài đặt bị từ chối khi xác thực Windows không qua.
+# (COMPANY_ADMIN, HAKR1/HAKRA1; Install Admin dùng Windows Authentication nên không có đường HAKR1), quản trị cài đặt bị từ chối khi xác thực Windows không qua.
 # Chỉ chạy trong CI (cần bản QA: HAK_LICENSE_QA=1) vì dùng lệnh enable-account-qa và biến HAK_QA_INSTALL_AUTH.
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
@@ -138,6 +138,7 @@ function Start-Helper([string[]]$arguments, [string]$installAuth) {
     # Hộp thoại khôi phục cần MST (lấy từ giấy phép ở bản thật) và mã cơ sở dữ liệu (do ứng dụng truyền): bản QA nhận qua biến môi trường.
     $info.EnvironmentVariables['HAK_QA_COMPANY_MST'] = '0401000001'
     $info.EnvironmentVariables['HAK_DATABASE_ID'] = '11111111-2222-4333-8444-555555555555'
+    $info.EnvironmentVariables['HAK_COMPANY_ID'] = 'co-11111111-2222-4333-8444-666666666666'
     $process = [System.Diagnostics.Process]::Start($info)
     $script:procs += $process
     $process
@@ -169,17 +170,17 @@ function Assert-Layout($window, $named, $process) {
     }
 }
 function Decode-Request([string]$wire) {
-    if (!$wire.StartsWith('HAKR1Q.')) { throw "Mã yêu cầu không đúng định dạng HAKR1Q: $wire" }
-    $b64 = $wire.Substring(7).Replace('-', '+').Replace('_', '/')
+    if (!$wire.StartsWith('HAKR1.')) { throw "Mã yêu cầu không đúng định dạng HAKR1: $wire" }
+    $b64 = $wire.Substring(6).Replace('-', '+').Replace('_', '/')
     $b64 = $b64.PadRight([int]([Math]::Ceiling($b64.Length / 4.0) * 4), '=')
     [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64)) | ConvertFrom-Json
 }
 function Read-RequestCode($window, $process) {
     foreach ($edit in (Get-Edits $window)) {
         $value = Get-ElementValue $edit
-        if ($value -and $value.StartsWith('HAKR1Q.')) { return $value }
+        if ($value -and $value.StartsWith('HAKR1.')) { return $value }
     }
-    Fail 'Không đọc được mã yêu cầu HAKR1Q trong cửa sổ khôi phục.' $process
+    Fail 'Không đọc được mã yêu cầu HAKR1 trong cửa sổ khôi phục.' $process
 }
 
 try {
@@ -213,7 +214,7 @@ try {
 
     # 2) Liên kết "Quên mật khẩu quản trị?": cửa sổ khôi phục thường, mục đích company_admin.
     foreach ($case in @(
-        @{ link = $forgot; purpose = 'company_admin'; auth = 'allow'; title = 'Khôi phục mật khẩu quản trị*' })) {
+        @{ link = $forgot; purpose = 'RESET_ADMIN_PASSWORD'; auth = 'allow'; title = 'Khôi phục mật khẩu quản trị*' })) {
         $process = Start-Helper @('login') $case.auth
         $window = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
         Type-Into (Get-Edits $window)[0] 'HAK'
@@ -229,8 +230,8 @@ try {
         $wire = Read-RequestCode $recovery $process
         $request = Decode-Request $wire
         if ($request.purpose -ne $case.purpose) { Fail "Mục đích yêu cầu là '$($request.purpose)', cần '$($case.purpose)'." $process }
-        if (!$request.request -or !$request.install -or !$request.createdAt) { Fail 'Yêu cầu thiếu request/install/createdAt.' $process }
-        if ($request.scope.account -notlike 'hak*' -or $request.scope.mst -ne '0401000001' -or $request.scope.database -ne '11111111-2222-4333-8444-555555555555') {
+        if (!$request.requestId -or !$request.installationId -or !$request.createdAt -or $request.expiresAt -ne ($request.createdAt + 86400)) { Fail 'Yêu cầu thiếu requestId/installationId/createdAt hoặc hạn không đúng 24 giờ.' $process }
+        if ($request.scope.kind -ne 'COMPANY_ADMIN' -or !$request.scope.accountId -or !$request.scope.companyId -or $request.scope.mst -ne '0401000001' -or $request.scope.databaseId -ne '11111111-2222-4333-8444-555555555555') {
             Fail "Phạm vi yêu cầu sai: $($request.scope | ConvertTo-Json -Compress)" $process
         }
         if ($request.scope.PSObject.Properties.Name -contains 'sidHash') { Fail 'Yêu cầu không được mang sidHash (không có đường Install Admin).' $process }

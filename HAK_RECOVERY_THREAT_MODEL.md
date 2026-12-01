@@ -1,6 +1,6 @@
 # HAK_RECOVERY_THREAT_MODEL — Khôi phục mật khẩu quản trị, Báo cáo ngày HAK
 
-Trạng thái: **DỰ THẢO chờ phê duyệt** (`protocolApproved = false`). Phạm vi: scope `company_admin` của Báo cáo ngày (2.7.0). Scope Install Admin dùng Windows Authentication nên **ngoài phạm vi HAKR1** (Recovery Master §05/D13; RC-47 = N/A).
+Trạng thái: **DỰ THẢO chờ phê duyệt** (`protocolApproved = false`). Phạm vi: scope COMPANY_ADMIN của Báo cáo ngày; wire theo `HAK_RECOVERY_PROTOCOL_SPEC_V1.0.md` (HAKR1/HAKRA1, RESET_ADMIN_PASSWORD). Scope Install Admin dùng Windows Authentication nên **ngoài phạm vi HAKR1** (Recovery Master §05/D13; RC-47 = N/A).
 
 ## 1. Tài sản
 | # | Tài sản | Ghi chú |
@@ -22,18 +22,18 @@ Người dùng chưa đăng nhập → kênh ngoài (nhắn tin/email) → issue
 | T4 | Dùng chéo mục đích/scope | `purpose` + `scope` được ký, so với yêu cầu đang chờ | chéo mục đích |
 | T5 | Dùng cho máy/bản cài/công ty/tài khoản khác | `machine`,`install`,`scope.*` ký và so với môi trường thật | sai MST/DB/bản cài |
 | T6 | Phát lại phản hồi đã dùng | Yêu cầu tiêu thụ một lần trong journal; issuer có sổ | dùng lại |
-| T7 | Lưu phản hồi rồi dùng muộn | `expiresAt` do issuer ký (≤15 phút) | hết hạn |
+| T7 | Lưu phản hồi rồi dùng muộn | `expiresAt` do issuer ký (≤15 phút); quyền đặt lại tối đa 5 phút sau xác minh | hết hạn, grant 5 phút |
 | T8 | Lùi/tiến đồng hồ để kéo dài hiệu lực | ClockGuard (mốc đồng hồ), skew giới hạn | backdate |
-| T9 | Mất điện giữa chừng | Journal PREPARED→COMMITTING, `recover()` khi khởi động | 4 điểm mất điện |
-| T10 | Hai tiến trình dùng song song cùng yêu cầu | Chốt/lock + tiêu thụ nguyên tử | **chưa có test race riêng** |
-| T11 | Người xin giả danh quản trị | Issuer phải xác minh qua kênh độc lập | **chưa cài đặt (RC-52 FAIL)** |
+| T9 | Mất điện giữa chừng | Journal 6 pha PREPARED→…→CLEANED, `recover()` khi khởi động | 6 điểm mất điện (helper C# thật) |
+| T10 | Hai tiến trình/yêu cầu đồng thời | Yêu cầu mới vô hiệu hóa cũ (SUPERSEDED); journal một giao dịch (JOURNAL_BUSY); tiêu thụ nguyên tử | test-recovery-protocol-draft, test-password-recovery |
+| T11 | Người xin giả danh quản trị | Issuer: bắt buộc chọn kênh xác minh độc lập, nhập lý do, xác nhận; nhập lại mật khẩu khóa; sổ bền | `test-license-admin-moiapp.mjs` (thiếu xác nhận ⇒ không ký; sổ ghi lý do/kênh) |
 | T12 | Lộ mật khẩu mới/phản hồi qua nhật ký | Audit chỉ ghi dấu vân tay `request` | nhật ký không chứa bí mật |
-| T13 | Brute-force phản hồi tại màn khôi phục | Chữ ký 64 byte, khóa công khai; giới hạn lần thử (Q7) | **chưa cài đặt** |
+| T13 | Brute-force phản hồi tại màn khôi phục | Chữ ký Ed25519 64 byte kiểm bằng khóa ghim; yêu cầu hết hạn/một lần | Giới hạn số lần thử (Q7) **chưa cài đặt** |
 | T14 | Hạ cấp/đổi giao thức | Tiền tố phiên bản `HAKR1`, `v` trong payload | — |
 | T15 | Kẻ có quyền quản trị Windows sửa tệp tài khoản | **Ngoài phạm vi** (ghi rõ) | — |
 | T16 | Sao chép khóa bí mật issuer | **Ngoài phạm vi** (bảo vệ khóa là việc của HAK) | — |
 
 ## 4. Rủi ro tồn dư (cần chủ dự án quyết định)
-1. T11: không có bước xác minh người yêu cầu ở issuer thì chữ ký chỉ chứng minh "HAK đã bấm", không chứng minh "đúng người xin".
-2. T10, T13: chưa kiểm thử/cài đặt.
-3. Tên tham số (TTL, skew 60/120 s, grant 5 phút) chưa được phê duyệt từng mục.
+1. Chính sách khóa Recovery: dùng khóa ghim cấp phép hiện hành (theo chỉ đạo); cần xác minh tập trung bằng threat model này trước khi đóng gói production.
+2. T13: giới hạn số lần thử tại màn nhập mã chưa cài đặt.
+3. Sổ phát hành của issuer lưu ở localStorage của trình duyệt: cần quy trình sao lưu/xuất sổ (có nút xuất) và chính sách lưu giữ.

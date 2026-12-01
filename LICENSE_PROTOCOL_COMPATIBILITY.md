@@ -14,28 +14,22 @@
 
 Không thay khóa, Product ID hay giao thức. Giấy phép đang dùng hợp lệ vẫn đọc được.
 
-## 2. Khôi phục mật khẩu: HAKR1 — chỉ bản QA, chưa được phê duyệt
+## 2. Khôi phục quản trị: Recovery V1.0 (HAKR1 / HAKRA1) — chỉ bản QA, chưa kích hoạt production
 
-**Production không chạy HAKR1.** Helper production (`policy.qa=false`) dùng đường khôi phục hiện hành của 2.6.1 (HAK4/HAKA4 + `.haksetup`, nhật ký `AUTH_RESET_BY_LICENSE`); issuer `HAK-CapPhep-MoiApp.html` mặc định từ chối `HAKR1Q` (chỉ mở bằng `?recoveryDraft=test` để kiểm thử với khóa giả lập). Chỉ bản dựng QA của CI có HAKR1, để giữ prototype và test độc lập. Install Admin dùng Windows Authentication nên **không** có đường HAKR1 (`install_admin`/`sidHash` đã bỏ).
+**Production không chạy Recovery mới.** Helper production (`policy.qa=false`) dùng đường khôi phục hiện hành của 2.6.1 (HAK4/HAKA4 + `.haksetup`, nhật ký `AUTH_RESET_BY_LICENSE`); issuer `HAK-CapPhep-MoiApp.html` mặc định từ chối HAKR1 (chỉ mở bằng `?recoveryDraft=test` để kiểm thử với khóa giả lập). Install Admin dùng Windows Authentication nên **không** có đường khôi phục (INSTALL_ADMIN → `RECOVERY_UNSUPPORTED`).
 
-HAK4/HAKA4/`.haksetup` giữ nguyên bản. Bản thử nghiệm HAKR1 (cặp định dạng riêng, không đụng V4):
+Đặc tả wire duy nhất: `HAK_RECOVERY_PROTOCOL_SPEC_V1.0.md`. Tóm tắt: yêu cầu `HAKR1.<canonical JSON>` (không ký, hiệu lực 24 giờ), phản hồi `HAKRA1.<payload>.<chữ ký Ed25519>` trong miền `hak-recovery-response-v1\n` (hiệu lực 15 phút), purpose `RESET_ADMIN_PASSWORD`, scope `COMPANY_ADMIN` {accountId, companyId, databaseId, mst}, quyền đặt lại tối đa 5 phút, lệch đồng hồ 60 giây, journal PREPARED→…→CLEANED, một yêu cầu hiệu lực cho mỗi tài khoản + phạm vi. HAK4/HAKA4/`.haksetup` giữ nguyên bản; miền chữ ký tách biệt (test chéo ở `test-password-recovery.mjs` và vector).
 
-| | Yêu cầu `HAKR1Q.<b64url canonical JSON>` | Phản hồi `HAKR1.<payload>.<chữ ký>` |
-|---|---|---|
-| Nội dung | `product`, `purpose` (`company_admin`), `machine`, `install`, `request`, `nonce`, `createdAt`, `scope` {`account`, `mst`, `database`} | `kid`, `requestHash`, cùng các trường ràng buộc, `issuedAt`, `expiresAt` (≤ +900 s) |
-| Mã hóa | JSON chuẩn tắc | như bên trái |
-| Chữ ký | — | Ed25519 trên `"hak-recovery-v1\n"` + payload; cùng khóa HAK, miền khác `hak-unlock-v4`/`hak-setup-v4` |
-
-Đặc tả: `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` (đã cài đặt thử), `HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md` (đề xuất căn theo Recovery Master), `HAK_RECOVERY_THREAT_MODEL.md`, `HAK_RECOVERY_COMPATIBILITY_MATRIX.md`. **Trạng thái:** `protocolApproved = false`; không đổi wire/domain/key/TTL/trust khi chưa có phê duyệt.
+**Trạng thái phê duyệt:** `protocolApproved = false`; kích hoạt production cần xác minh chính sách khóa (threat model), R0–R6, G0–G5 và quyền phát hành.
 
 ## 3. Ma trận tương thích (CI xanh, xem `BUILD_INFO.json` cho SHA)
 
 | Tình huống | Kết quả mong đợi | Kiểm chứng |
 |---|---|---|
 | Giấy phép/bộ cài cũ + issuer MoiApp | Kích hoạt như trước | `test-license-admin-moiapp.mjs` |
-| HAKA4 kích hoạt dán làm phản hồi HAKR1 (QA) | Từ chối | `test-password-recovery.mjs` (Windows CI) |
-| `install_admin` | Không hỗ trợ: helper QA không tạo yêu cầu, issuer từ chối | `test-password-recovery.mjs`, `test-license-admin-moiapp.mjs` |
-| Issuer mặc định + `HAKR1Q` | Từ chối, không ký | `test-license-admin-moiapp.mjs` |
+| HAKA4 kích hoạt dán làm phản hồi HAKRA1 (QA) | Từ chối (khác tiền tố và miền chữ ký) | `test-password-recovery.mjs` (Windows CI) |
+| INSTALL_ADMIN | Không hỗ trợ: helper QA không tạo yêu cầu, issuer chặn theo capability | `test-password-recovery.mjs`, `test-license-admin-moiapp.mjs` |
+| Issuer mặc định + HAKR1 | Từ chối, không ký | `test-license-admin-moiapp.mjs` |
 | Sai MST/cơ sở dữ liệu/bản cài/hết hạn/dùng lại (QA) | Từ chối | `test-password-recovery.mjs` |
 | Mất điện 4 điểm (QA) | Nhất quán | `test-password-recovery.mjs` |
 | Mã hóa chuẩn tắc Node ↔ C# | Cùng kết quả | `vectors.json` + `hakr1-vector-qa` |
@@ -53,7 +47,7 @@ Nguồn: `docs/standards/10_LICENSE_CENTER/HAK_LICENSE_CENTER_V2.0_RC1.html` tr�
 | `.haksetup` bị sửa 1 ký tự | Verifier C# từ chối | PASS |
 | Ngày hết hạn quá khứ | RC1 từ chối cấp ("Ngày hết hạn phải ở trong tương lai") | PASS |
 | Sản phẩm ngoài danh mục | RC1 từ chối | PASS |
-| `HAKR1Q` | RC1 từ chối (BLOCKED, không ký) | PASS |
+| `HAKR1 (yêu cầu)` | RC1 từ chối (BLOCKED, không ký) | PASS |
 
 Khác biệt RC1 so với `HAK-CapPhep-MoiApp.html` (đã đọc mã): danh mục RC1 có 7 sản phẩm (MoiApp: 2 sản phẩm `baocaongay`, `xuathang`); RC1 có loại phát hành (kích hoạt/gia hạn/cấp lại), lý do bắt buộc, ô xác nhận "đã xác minh người yêu cầu", sổ phát hành và xuất sổ; RC1 chặn HAKR1, MoiApp chỉ ký HAKR1 khi mở bằng cờ kiểm thử. Hằng số V4 giống nhau (`hak-unlock-v4`, `hak-setup-v4`, `hak-company-v4`). Chưa kiểm: gia hạn/cấp lại RC1 ↔ verifier C#, vault `.hakkey` cũ của MoiApp nạp vào RC1 (định dạng `hak-ed25519-issuer-v1` giống nhau, khóa nạp qua `localStorage` đã chạy), thử tay trên máy HAK. Không thay thế issuer production: quyết định của chủ dự án.
 

@@ -1,6 +1,8 @@
+> **ĐÃ THAY THẾ** bởi `HAK_RECOVERY_PROTOCOL_SPEC_V1.0.md` (HAKR1/HAKRA1, RESET_ADMIN_PASSWORD, chỉ đạo Recovery V1.0). Nội dung dưới đây giữ làm lịch sử quyết định; riêng mục inventory M0 và cutover M1–M4 của V1.1 vẫn còn hiệu lực.
+
 # HAK_RECOVERY_PROTOCOL_DRAFT V1.1 — Báo cáo ngày HAK
 
-Trạng thái: **DỰ THẢO TRÌNH PHÊ DUYỆT. Chưa cài đặt, chưa đổi wire.** Wire hiện hành (V1.0, `HAKR1Q.`/`HAKR1.`, miền `hak-recovery-v1`) giữ nguyên trong mã cho đến khi chủ dự án duyệt. V1.1 là bản căn theo HAK Recovery Master Standard V1.0 (D01–D15). Phần không nêu ở đây giữ như `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md`.
+Trạng thái: **DỰ THẢO TRÌNH PHÊ DUYỆT. Chưa cài đặt, chưa đổi wire.** Wire hiện hành (V1.0, `HAKR1 (yêu cầu).`/`HAKR1.`, miền `hak-recovery-v1`) giữ nguyên trong mã cho đến khi chủ dự án duyệt. V1.1 là bản căn theo HAK Recovery Master Standard V1.0 (D01–D15). Phần không nêu ở đây giữ như `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md`.
 
 ## 1. Phạm vi
 - Chỉ `company_admin` (mật khẩu tài khoản quản trị của một công ty). 
@@ -9,7 +11,7 @@ Trạng thái: **DỰ THẢO TRÌNH PHÊ DUYỆT. Chưa cài đặt, chưa đổ
 ## 2. Đề xuất thay đổi so với V1.0 (cần phê duyệt từng mục)
 | Mã | Nội dung | V1.0 | V1.1 đề xuất |
 |---|---|---|---|
-| D01 | Tiền tố | `HAKR1Q.` / `HAKR1.` | `HAKR1.` (yêu cầu) / `HAKRA1.` (phản hồi) |
+| D01 | Tiền tố | `HAKR1 (yêu cầu).` / `HAKR1.` | `HAKR1.` (yêu cầu) / `HAKRA1.` (phản hồi) |
 | D05 | Miền chữ ký | `hak-recovery-v1\n` | `hak-recovery-response-v1\n` (phản hồi); yêu cầu không ký |
 | D06 | Pending | ~34 phút | 24 giờ |
 | D07 | Phản hồi | 15 phút | 15 phút (giữ) |
@@ -41,7 +43,7 @@ Kiểm kê trên commit `25d2e37` (nhánh `claude/admiring-newton-5fwfib`); hàn
 | Legacy: khôi phục bằng kích hoạt (activation-as-reset) | `desktop-app/licensing/Program.cs`:346 `RecoverPasswordLegacy` | Yêu cầu HAK4 mới trong bộ nhớ (không lưu đĩa), phản hồi HAKA4 + `.haksetup` hợp lệ cho đúng máy ⇒ đặt mật khẩu mới cho quản trị viên duy nhất | **Có** (giữ nguyên 2.6.1) | Biên dịch production; chưa có test giao diện cho đường này (NOT_RUN) |
 | Legacy: ghi nhật ký + đổi mật khẩu | `desktop-app/licensing/Program.cs`:370 `ApplyResetLegacy`, `AccountStore.ResetPassword(newPassword)` | Ghi `AUTH_RESET_BY_LICENSE` trước, rồi đổi mật khẩu; `typedName` không dùng (một quản trị) | Có | AccountStoreTests |
 | Pending/grant/consume legacy | — | **Không có trạng thái lưu**: phiên HAK4 chỉ ở bộ nhớ, không có pending, grant hay journal trên đĩa ⇒ không có gì để hủy/chuyển khi cutover | — | — |
-| HAKR1 thử nghiệm (helper) | `desktop-app/licensing/Program.cs`:308 `RecoverPassword` (nhánh `policy.qa`), `desktop-app/licensing/Hakr1.cs`, `RecoveryDialog.cs` | Yêu cầu `HAKR1Q`, phản hồi `HAKR1`, journal, tiêu thụ một lần | **Không** (`policy.qa=false` ⇒ dùng legacy) | `test-password-recovery.mjs`, `test-dialogs-ui.ps1` trên bản QA |
+| HAKR1 thử nghiệm (helper) | `desktop-app/licensing/Program.cs`:308 `RecoverPassword` (nhánh `policy.qa`), `desktop-app/licensing/Hakr1.cs`, `RecoveryDialog.cs` | Yêu cầu `HAKR1 (yêu cầu)`, phản hồi `HAKR1`, journal, tiêu thụ một lần | **Không** (`policy.qa=false` ⇒ dùng legacy) | `test-password-recovery.mjs`, `test-dialogs-ui.ps1` trên bản QA |
 | HAKR1 thử nghiệm (issuer) | `desktop-app/licensing/HAK-CapPhep-MoiApp.html` `parseRecoveryRequest` | Từ chối trừ khi mở với `?recoveryDraft=test` | Không (mặc định từ chối) | `test-license-admin-moiapp.mjs` |
 | RC1 issuer | `desktop-app/tests/fixtures/license-center-rc1/` | Chặn HAKR1 (BLOCKED); HAKA4 chỉ cho kích hoạt/gia hạn | Không thay issuer | `test-license-center-rc1.mjs` |
 | Install Admin | `InstallAuth.cs` | Windows Authentication (CredUI + LogonUser + SID); **không** reset mật khẩu OS | Có | `test-install-auth-credentials.ps1` |

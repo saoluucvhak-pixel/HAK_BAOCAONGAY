@@ -129,9 +129,9 @@ try {
   results.push('sản phẩm ngoài danh mục: PASS');
 
   // 7) HAKR1Q: RC1 chặn (BLOCKED), không ký phản hồi khôi phục.
-  made = await issue(page, 'HAKR1Q.' + 'A'.repeat(40));
+  made = await issue(page, 'HAKR1.' + 'A'.repeat(40));
   assert(made.error, 'RC1 không được ký HAKR1');
-  results.push('HAKR1Q bị chặn: PASS');
+  results.push('HAKR1 bị chặn: PASS');
   console.log('PASS: License Center V2.0 RC1 ↔ verifier C# (khóa giả lập)\n- ' + results.join('\n- '));
 } finally {
   await browser.close();

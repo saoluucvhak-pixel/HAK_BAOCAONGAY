@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Reflection;
@@ -221,25 +222,30 @@ internal static class Program
                 Accounts.Verify(args[1], args[2]);
                 return 0;
             }
-            // QA (chỉ bản dựng CI): khôi phục mật khẩu HAKR1 không qua hộp thoại. Chỉ purpose = company_admin; install_admin phải bị từ chối.
+            // QA (chỉ bản dựng CI): khôi phục mật khẩu HAKR1/HAKRA1 không qua hộp thoại. Chỉ phạm vi COMPANY_ADMIN; INSTALL_ADMIN phải bị từ chối.
             if (policy.qa && (args.Length == 3 || args.Length == 4) && args[0] == "prepare-reset-qa")
             {
+                if (args[2] != Hakr1.KindCompany) throw new RecoveryException("UNSUPPORTED", "Phạm vi khôi phục không được hỗ trợ (Install Admin dùng Windows Authentication).");
                 long backdate = args.Length == 4 ? long.Parse(args[3]) : 0;
                 var env = BuildRecoveryEnv(policy);
                 string account = Accounts.ResolveRecoveryTarget(null);
-                string wire = Hakr1.CreateRequest(Recovery, args[2], env.Product, env.Machine, env.Install, account, env.Mst, env.Database,
+                string wire = Hakr1.CreateRequest(Recovery, env.Product, env.Machine, env.Install, env.Company, Accounts.UserIdOf(account), env.Mst, env.Database,
                     NowChecked(), backdate);
+                AuditRecovery("RECOVERY_REQUEST_CREATED", account, "kind=" + Hakr1.KindCompany);
                 File.WriteAllText(args[1], wire, Utf8);
                 return 0;
             }
             if (policy.qa && args.Length == 4 && args[0] == "accept-reset-qa")
             {
-                // args: <tệp phản hồi> <mật khẩu mới> <mục đích kỳ vọng>. Mục đích do bên gọi quyết định, không đọc từ phản hồi.
+                // args: <tệp phản hồi> <mật khẩu mới> <phạm vi kỳ vọng>. Phạm vi do bên gọi (capability của ứng dụng) quyết định, không đọc từ phản hồi.
+                if (args[3] != Hakr1.KindCompany) throw new RecoveryException("UNSUPPORTED", "Phạm vi khôi phục không được hỗ trợ.");
                 var env = BuildRecoveryEnv(policy);
                 string grantText = File.ReadAllText(args[1], Utf8);
-                var grant = Hakr1.VerifyGrant(grantText, policy.publicKey, args[3], env, Recovery, NowChecked());
+                long verifyNow = NowChecked();
+                var verified = VerifyAndAudit(policy, grantText, env, verifyNow);
                 string crashAt = Environment.GetEnvironmentVariable("HAK_QA_CRASH_AT");
-                Hakr1.Apply(Recovery, Accounts, AuditPath, grant, args[2],
+                long delay = long.Parse(Environment.GetEnvironmentVariable("HAK_QA_APPLY_DELAY_S") ?? "0");   // mô phỏng người dùng chậm nhập mật khẩu mới
+                Hakr1.Apply(Recovery, Accounts, AuditPath, verified, args[2], verifyNow + delay,
                     point => { if (!string.IsNullOrEmpty(crashAt) && crashAt == point) Environment.Exit(99); });
                 return 0;
             }
@@ -289,10 +295,12 @@ internal static class Program
         string mst = NormalizeMst(!string.IsNullOrEmpty(qaMst) ? qaMst : ReadLicense(policy, LicensePath).company.MST);
         string database = Environment.GetEnvironmentVariable("HAK_DATABASE_ID");
         if (string.IsNullOrEmpty(database)) throw new InvalidOperationException("Hồ sơ công ty chưa có mã cơ sở dữ liệu nên chưa khôi phục được mật khẩu.");
+        string company = Environment.GetEnvironmentVariable("HAK_COMPANY_ID");
+        if (string.IsNullOrEmpty(company)) throw new InvalidOperationException("Hồ sơ công ty chưa có mã công ty nên chưa khôi phục được mật khẩu.");
         return new RecoveryEnv
         {
             Product = Product, Machine = MachineIdentity.Fingerprint.Value, Install = RecoveryStore.InstallId(ClockRoot),
-            Mst = mst, Database = database, AccountExists = Accounts.IsActiveAdmin
+            Company = company, Mst = mst, Database = database, AccountActive = id => Accounts.UsernameOf(id) != null
         };
     }
 
@@ -303,22 +311,43 @@ internal static class Program
         catch (Exception) { /* không chặn đăng nhập; lần khôi phục kế tiếp sẽ báo JOURNAL_BUSY nếu còn dở */ }
     }
 
-    /// <summary>Quên mật khẩu quản trị công ty (company_admin): yêu cầu HAKR1, chờ phản hồi HAKR1 của HAK, rồi đặt mật khẩu mới.
-    /// Install Admin dùng Windows Authentication nên không có đường khôi phục bằng HAKR1.</summary>
+    private static void AuditRecovery(string action, string target, string detail)
+    {
+        try { AuditLog.Append(AuditPath, action, target, detail); } catch (Exception) { /* nhật ký bổ sung: không đổi kết quả */ }
+    }
+
+    /// <summary>Xác minh phản hồi HAKRA1 (chưa cấp phiên quản trị); ghi audit kết quả. Từ chối ghi RECOVERY_REJECTED kèm mã lỗi, không ghi mã phản hồi.</summary>
+    private static VerifiedGrant VerifyAndAudit(Policy policy, string grantText, RecoveryEnv env, long now)
+    {
+        try
+        {
+            var verified = Hakr1.VerifyGrant(grantText, policy.publicKey, env, Recovery, now);
+            AuditRecovery("RECOVERY_RESPONSE_VERIFIED", Accounts.UsernameOf((string)((IDictionary<string, object>)verified.Grant["scope"])["accountId"]) ?? "", "kind=" + Hakr1.KindCompany);
+            return verified;
+        }
+        catch (RecoveryException error) { AuditRecovery("RECOVERY_REJECTED", "", "code=" + error.Code); throw; }
+    }
+
+    /// <summary>Quên mật khẩu quản trị công ty (COMPANY_ADMIN): yêu cầu HAKR1 → phản hồi HAKRA1 của HAK → xác minh → mật khẩu mới → đăng nhập lại.
+    /// Install Admin dùng Windows Authentication nên không có đường khôi phục bằng HAKR1. Không cấp phiên quản trị khi mới xác minh mã.</summary>
     private static bool RecoverPassword(Policy policy, string typedName)
     {
-        // HAKR1 chưa được chủ dự án phê duyệt (protocolApproved=false): production giữ đường khôi phục hiện hành của 2.6.1
-        // (xác nhận HAK4/HAKA4 như bản đang phát hành) cho đến khi có phê duyệt; chỉ bản dựng QA của CI mới chạy HAKR1.
+        // HAKR1/HAKRA1 chưa được duyệt (protocolApproved=false): production giữ đường khôi phục hiện hành của 2.6.1
+        // (xác nhận HAK4/HAKA4 như bản đang phát hành) cho đến khi có phê duyệt và quyền phát hành; chỉ bản dựng QA của CI mới chạy HAKR1.
         if (!policy.qa) return RecoverPasswordLegacy(policy, typedName);
-        const string purpose = Hakr1.PurposeCompany;
         var state = Accounts.Read();
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
         // Chỉ khôi phục được MỘT tài khoản quản trị rõ ràng; không đổi mật khẩu/vai trò/chế độ của tài khoản khác.
         string target = Accounts.ResolveRecoveryTarget(typedName);
+        string accountId = Accounts.UserIdOf(target);
         if (Recovery.ReadJournal() != null) { RecoverInterruptedReset(); if (Recovery.ReadJournal() != null) throw new InvalidOperationException("Còn giao dịch khôi phục dở dang. Khởi động lại ứng dụng."); }
         var env = BuildRecoveryEnv(policy);
-        Func<string> newRequest = () => Hakr1.CreateRequest(Recovery, purpose, env.Product, env.Machine, env.Install, target, env.Mst, env.Database,
-            NowChecked());
+        Func<string> newRequest = () =>
+        {
+            string wire = Hakr1.CreateRequest(Recovery, env.Product, env.Machine, env.Install, env.Company, accountId, env.Mst, env.Database, NowChecked());
+            AuditRecovery("RECOVERY_REQUEST_CREATED", target, "kind=" + Hakr1.KindCompany);
+            return wire;
+        };
         var info = new RecoveryDialog.Info
         {
             Application = "Báo cáo ngày HAK", Account = target, Mst = env.Mst, Machine = env.Machine,
@@ -327,19 +356,22 @@ internal static class Program
             Subtitle = "Gửi mã yêu cầu cho HAK. Có mã phản hồi thì dán vào để đặt mật khẩu mới."
         };
         string grantText = null;
+        VerifiedGrant verified = null;
         bool approved = RecoveryDialog.Run(info, newRequest(), newRequest,
             text =>
             {
-                Hakr1.VerifyGrant(text, policy.publicKey, purpose, env, Recovery, NowChecked());
+                verified = VerifyAndAudit(policy, text, env, NowChecked());
                 grantText = text;
             });
         if (!approved) return false;
         return AccountDialog.Credentials("Đặt mật khẩu mới", "Đặt mật khẩu", (user, password) =>
         {
-            // Kiểm tra lại ngay trước khi đổi (phản hồi có thể đã hết hạn trong lúc người dùng nhập mật khẩu mới).
-            var grant = Hakr1.VerifyGrant(grantText, policy.publicKey, purpose, env, Recovery, NowChecked());
-            Hakr1.Apply(Recovery, Accounts, AuditPath, grant, password);
-        }, true, null, target);
+            // Kiểm tra lại trạng thái ngay trước khi đổi, NHƯNG giữ hạn quyền đặt lại ban đầu (tối đa 5 phút kể từ lúc xác minh).
+            long now = NowChecked();
+            var again = Hakr1.VerifyGrant(grantText, policy.publicKey, env, Recovery, now);
+            again.GrantExpiresAt = verified.GrantExpiresAt;
+            Hakr1.Apply(Recovery, Accounts, AuditPath, again, password, now);
+        }, true, null, target);   // xong: quay lại màn đăng nhập, người dùng phải đăng nhập lại bằng mật khẩu mới
     }
 
     /// <summary>Đường khôi phục của 2.6.1 (giữ nguyên hành vi trong production): tạo yêu cầu HAK4, chờ mã HAKA4 + .haksetup, rồi đặt mật khẩu mới.</summary>

@@ -4,20 +4,20 @@
   "productId": "com.hakgroup.baocaongay",
   "appId": "com.hakgroup.baocaongay",
   "repo": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY",
-  "sha": "95b184d4de891358becc1a999f556da423f29b3b",
+  "sha": "xem BUILD_INFO.json",
   "issuerFingerprint": "Ed25519 x=aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E (khóa công khai HAK hiện hành; kid HAKR1 = 11 ký tự đầu của base64url(SHA-256(SPKI)))",
-  "bindingPolicy": "product, machine, installId (DPAPI), MST từ giấy phép đã xác minh, databaseId, tên tài khoản đích; sidHash SHA-256(SID Windows) cho install_admin. Chưa có companyId/accountId ổn định.",
+  "bindingPolicy": "product, machine, installationId (DPAPI), companyId, MST từ giấy phép đã xác minh, databaseId, accountId ổn định (UserId), nonce, requestId, hạn. Không có sidHash/INSTALL_ADMIN.",
   "capabilities": {
-    "companyAdmin": "Cài đặt trên nhánh (Hakr1.cs, issuer MoiApp), test Windows CI đạt; chưa phê duyệt đặc tả",
-    "installAdmin": "Cài đặt là đặt lại mật khẩu admin công ty từ ngữ cảnh Windows; XUNG ĐỘT Recovery Master §05/D13 (Windows Auth = N/A): chờ quyết định, đề xuất gỡ",
+    "companyAdmin": "COMPANY_ADMIN cài trên nhánh ở bản QA (Hakr1.cs, issuer MoiApp ?recoveryDraft=test); chưa kích hoạt production",
+    "installAdmin": "N/A: Install Admin dùng Windows Authentication; INSTALL_ADMIN → RECOVERY_UNSUPPORTED",
     "osAuth": "Windows (CredUI + LogonUser + so khớp SID). Không reset thông tin Windows."
   },
-  "wireSpec": "HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md (mục 15 liệt kê chỗ lệch với Recovery Master); prefix HAKR1Q./HAKR1.; miền hak-recovery-v1",
-  "clockPolicy": "ClockGuard dùng chung (dung sai 600 giây khi kiểm giấy phép); khôi phục: skew 120 giây, hạn 900 giây do issuer ký. Chưa test lùi đồng hồ cho khôi phục (RC-26/27).",
+  "wireSpec": "HAK_RECOVERY_PROTOCOL_SPEC_V1.0.md; prefix HAKR1. (yêu cầu) / HAKRA1. (phản hồi); purpose RESET_ADMIN_PASSWORD; miền chữ ký hak-recovery-response-v1",
+  "clockPolicy": "Yêu cầu 24 giờ, phản hồi 15 phút, quyền đặt lại 5 phút, lệch đồng hồ 60 giây; ClockGuard dùng chung; đồng hồ/journal hỏng ⇒ fail closed.",
   "kdf": "scrypt (AccountStore), mật khẩu tối thiểu 8 ký tự, giữ băm cũ pbkdf2 chỉ để đọc",
-  "journal": "RecoveryStore: recovery-journal.hak (DPAPI) PREPARED→COMMITTING, recover() khi khởi động; chịu mất điện tại 4 điểm (test Windows CI). Chưa có các pha VERIFIED/STAGED/COMMITTED/CLEANED.",
+  "journal": "RecoveryStore (DPAPI, khóa riêng): PREPARED→VERIFIED→STAGED→COMMITTING→COMMITTED→CLEANED; recover() khi khởi động; test mất điện 6 pha (test-password-recovery.mjs).",
   "goldenVectors": [
-    "docs/recovery-protocol-draft/vectors.json (khóa thử cố định; Node và C# phải khớp)"
+    "HAK_RECOVERY_TEST_VECTORS.json (= docs/recovery-protocol-draft/vectors.json; khóa thử cố định; Node và C# phải khớp)"
   ],
   "evidence": [
     {
@@ -36,5 +36,6 @@
       "installer": "run 46653877617, SHA-256 d88e29ae083fb3b342c319687073da0b258b888ce86a434230f96d7073c59499, chưa ký, chưa phát hành"
     }
   ],
-  "notes": "Không chứa bí mật hay giấy phép sản xuất. null/đề xuất = chưa kiểm hoặc chưa phê duyệt. RC-01–60: xem HAK_ACCEPTANCE_MATRIX.md."
+  "notes": "Không chứa bí mật hay giấy phép sản xuất. null/đề xuất = chưa kiểm hoặc chưa phê duyệt. RC-01–60: xem HAK_ACCEPTANCE_MATRIX.md.",
+  "productionState": "DISABLED: helper production (policy.qa=false) dùng khôi phục 2.6.1; issuer mặc định từ chối HAKR1"
 }

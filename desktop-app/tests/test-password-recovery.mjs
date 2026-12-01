@@ -1,6 +1,6 @@
-// Khôi phục mật khẩu quản trị bằng HAKR1 (đặc tả: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md) trên runner Windows của CI.
+// Khôi phục mật khẩu quản trị Recovery V1.0 (yêu cầu HAKR1, phản hồi HAKRA1, RESET_ADMIN_PASSWORD) trên runner Windows của CI — chỉ bản QA.
 // Bên KIỂM TRA là helper C# thật (HAK-License.exe bản QA): chữ ký HAK, yêu cầu đang chờ (DPAPI), đúng thiết bị/bản cài/MST/cơ sở dữ liệu/tài khoản/SID,
-// mục đích, hạn 15 phút, dùng một lần, journal chịu mất điện. Bên CẤP là prototype Node (cùng giao thức) ký bằng khóa thử của CI.
+// phạm vi COMPANY_ADMIN, hạn yêu cầu 24 giờ/phản hồi 15 phút/quyền đặt lại 5 phút, dùng một lần, journal 6 pha chịu mất điện. Bên CẤP là prototype Node (cùng giao thức) ký bằng khóa thử của CI.
 // Chạy trong CI sau bước đóng bộ cài: node desktop-app/tests/test-password-recovery.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -33,8 +33,9 @@ for (const name of stateFiles) rmSync(path.join(dataDir, name), { force: true })
 const PRODUCT = 'com.hakgroup.baocaongay';
 const MST = '0401000001';
 const DATABASE = '11111111-2222-4333-8444-555555555555';
-const baseEnv = { ...process.env, HAK_DATABASE_ID: DATABASE, HAK_QA_COMPANY_MST: MST };
-delete baseEnv.HAK_QA_CRASH_AT;
+const COMPANY = 'co-11111111-2222-4333-8444-666666666666';
+const baseEnv = { ...process.env, HAK_DATABASE_ID: DATABASE, HAK_COMPANY_ID: COMPANY, HAK_QA_COMPANY_MST: MST };
+delete baseEnv.HAK_QA_CRASH_AT; delete baseEnv.HAK_QA_APPLY_DELAY_S;
 const run = (args, extraEnv = {}) => spawnSync(helper, args, { encoding: 'utf8', timeout: 60_000, env: { ...baseEnv, ...extraEnv } });
 const ok = (args, label, extraEnv) => {
   const result = run(args, extraEnv);
@@ -47,134 +48,149 @@ const auditText = () => (existsSync(auditPath) ? readFileSync(auditPath, 'utf8')
 const now = () => Math.floor(Date.now() / 1000);
 let counter = 0;
 let current = 'Old-password-1';   // mật khẩu hiện hành của tài khoản quản trị thử
+const KIND = 'COMPANY_ADMIN';
+const ledger = new Map();
+const VERIFIED = { verified: true, reason: 'CI: đã xác minh người yêu cầu (kiểm thử)', channel: 'ci' };
 
-function prepare(purpose, backdate) {
+function prepare(backdate) {
   const file = path.join(work, 'request-' + (++counter) + '.txt');
-  ok(['prepare-reset-qa', file, purpose, ...(backdate ? [String(backdate)] : [])], 'tạo yêu cầu ' + purpose);
+  ok(['prepare-reset-qa', file, KIND, ...(backdate ? [String(backdate)] : [])], 'tạo yêu cầu');
   return readFileSync(file, 'utf8');
 }
-const canonicalOf = (wire) => Buffer.from(wire.slice(7), 'base64url').toString('utf8');
+const canonicalOf = (wire) => Buffer.from(wire.slice(6), 'base64url').toString('utf8');
 const fingerprintOf = (wire) => createHash('sha256').update(canonicalOf(wire)).digest('hex').slice(0, 12);
-const grantFor = (wire, options = {}) => issueGrant({ privateKey: options.key ?? issuer, now: options.now ?? now(), ledger: new Set(), approvedProducts: [PRODUCT] }, wire);
-function accept(grant, password, purpose, extraEnv) {
+const grantFor = (wire, options = {}) => issueGrant({ privateKey: options.key ?? issuer, now: options.now ?? now(), ledger: new Map(), approvedProducts: [PRODUCT], requester: VERIFIED }, wire);
+function accept(grant, password, kind = KIND, extraEnv) {
   const file = path.join(work, 'grant-' + (++counter) + '.txt');
   writeFileSync(file, grant);
-  return run(['accept-reset-qa', file, password, purpose], extraEnv);
+  return run(['accept-reset-qa', file, password, kind], extraEnv);
 }
-const rejects = (grant, purpose, label, extraEnv) => {
-  const before = auditText();
+const LIVE = /(RECOVERY_RESET_AUTHORIZED|RECOVERY_RESET_COMMITTED) /;
+const rejects = (grant, label, extraEnv, kind = KIND) => {
+  const before = auditText().split(/\r?\n/).filter((line) => LIVE.test(line)).length;
   const attempted = 'Thu-bi-tu-choi-9';   // luôn khác mật khẩu hiện hành
-  const result = accept(grant, attempted, purpose, extraEnv);
+  const result = accept(grant, attempted, kind, extraEnv);
   assert.notEqual(result.status, 0, label + ': phải bị từ chối');
   ok(['login-qa', 'HAK', current], label + ': mật khẩu hiện tại giữ nguyên');
   fails(['login-qa', 'HAK', attempted], label + ': mật khẩu thử không có hiệu lực');
-  assert.equal(auditText(), before, label + ': không được ghi nhật ký đặt lại');
+  assert.equal(auditText().split(/\r?\n/).filter((line) => LIVE.test(line)).length, before, label + ': không được ghi nhận đặt lại');
 };
-const resetLines = (event) => auditText().trim().split(/\r?\n/).filter((line) => new RegExp(' ' + event + ' ').test(line));
+const lines = (event) => auditText().trim().split(/\r?\n/).filter((line) => new RegExp(' ' + event + ' ').test(line));
 
 try {
-  // Vector kiểm chéo với prototype Node: mã hóa chuẩn tắc, chữ ký trong miền hak-recovery-v1, mã khóa.
+  // Vector kiểm chéo với prototype Node: mã hóa chuẩn tắc, chữ ký trong miền hak-recovery-response-v1, mã khóa.
   ok(['hakr1-vector-qa', fileURLToPath(new URL('../../docs/recovery-protocol-draft/vectors.json', import.meta.url))], 'vector chéo Node↔C#');
 
   ok(['enable-account-qa', 'HAK', current], 'tạo tài khoản');
   ok(['login-qa', 'hak', current], 'đăng nhập bằng mật khẩu cũ');
 
-  // ---- Từ chối: mật khẩu cũ giữ nguyên, mật khẩu mới không dùng được, không có dòng nhật ký ----
-  for (const purpose of ['company_admin']) {
-    const wire = prepare(purpose);
+  // ---- INSTALL_ADMIN không được hỗ trợ (Install Admin dùng Windows Authentication, Recovery Master §05/D13) ----
+  fails(['prepare-reset-qa', path.join(work, 'r-install.txt'), 'INSTALL_ADMIN'], 'không tạo được yêu cầu INSTALL_ADMIN');
+  assert.equal(lines('RECOVERY_RESET_AUTHORIZED').length, 0);
+
+  // ---- Từ chối: mật khẩu cũ giữ nguyên, mật khẩu mới không dùng được, không có dòng đặt lại ----
+  {
+    const wire = prepare();
     const good = grantFor(wire);
     const [head, body, signature] = good.split('.');
     const swapped = (body[0] === 'A' ? 'B' : 'A') + body.slice(1);
-    rejects(grantFor(wire, { key: wrongIssuer }), purpose, purpose + ': khóa lạ ký');
-    rejects([head, swapped, signature].join('.'), purpose, purpose + ': payload bị sửa');
-    rejects('', purpose, purpose + ': phản hồi bỏ trống');
-    rejects('HAKA4.' + signature, purpose, purpose + ': mã HAKA4 kích hoạt dùng làm phản hồi khôi phục');
-    rejects(good, 'install_admin', purpose + ': dùng chéo mục đích');
-    rejects(good, purpose, purpose + ': sai MST', { HAK_QA_COMPANY_MST: '0401000002' });
-    rejects(good, purpose, purpose + ': sai cơ sở dữ liệu', { HAK_DATABASE_ID: '99999999-2222-4333-8444-555555555555' });
+    rejects(grantFor(wire, { key: wrongIssuer }), 'khóa lạ ký');
+    rejects([head, swapped, signature].join('.'), 'payload bị sửa');
+    rejects('', 'phản hồi bỏ trống');
+    rejects('HAKA4.' + signature, 'mã HAKA4 kích hoạt dùng làm phản hồi khôi phục');
+    rejects(good.replace('HAKRA1.', 'HAKR1.'), 'tiền tố yêu cầu dùng làm phản hồi');
+    rejects(good, 'phạm vi INSTALL_ADMIN kỳ vọng', undefined, 'INSTALL_ADMIN');
+    rejects(good, 'sai MST', { HAK_QA_COMPANY_MST: '0401000002' });
+    rejects(good, 'sai cơ sở dữ liệu', { HAK_DATABASE_ID: '99999999-2222-4333-8444-555555555555' });
+    rejects(good, 'sai công ty', { HAK_COMPANY_ID: 'co-khac' });
     rmSync(path.join(dataDir, 'install-id.hak'), { force: true });   // bản cài khác: mã bản cài mới
-    rejects(good, purpose, purpose + ': sai bản cài');
+    rejects(good, 'sai bản cài');
   }
   {
-    // Yêu cầu bị thay bằng yêu cầu mới (cùng tài khoản và mục đích): phản hồi của mã cũ không dùng được.
-    const first = prepare('company_admin');
+    // Yêu cầu mới vô hiệu hóa yêu cầu cũ của cùng tài khoản + phạm vi.
+    const first = prepare();
     const staleGrant = grantFor(first);
-    prepare('company_admin');
-    rejects(staleGrant, 'company_admin', 'yêu cầu đã bị thay bằng yêu cầu mới');
+    prepare();
+    rejects(staleGrant, 'yêu cầu đã bị thay bằng yêu cầu mới');
   }
   {
-    // Hết hạn: yêu cầu tạo cách đây 2000 giây, issuer ký ngay sau đó → phản hồi đã hết hạn từ lâu.
-    const wire = prepare('company_admin', 2000);
-    rejects(grantFor(wire, { now: now() - 2000 + 10 }), 'company_admin', 'phản hồi hết hạn');
+    // Phản hồi hết hạn: yêu cầu tạo cách đây 2000 giây, issuer ký ngay sau đó (còn trong 24 giờ) → phản hồi 15 phút đã hết từ lâu.
+    const wire = prepare(2000);
+    rejects(grantFor(wire, { now: now() - 2000 + 10 }), 'phản hồi hết hạn');
+    // Yêu cầu quá 24 giờ: issuer thật từ chối, và ứng dụng cũng từ chối phản hồi cho yêu cầu quá hạn.
+    const old = prepare(86400 + 600);
+    assert.throws(() => grantFor(old, { now: now() }), /REQUEST_EXPIRED|đã quá 24 giờ/);
   }
   {
-    const wire = prepare('company_admin');
-    const result = accept(grantFor(wire), 'short', 'company_admin');
+    const wire = prepare();
+    const grant = grantFor(wire);
+    const result = accept(grant, 'short');
     assert.notEqual(result.status, 0, 'mật khẩu mới quá ngắn');
     ok(['login-qa', 'HAK', current], 'mật khẩu quá ngắn: mật khẩu cũ giữ nguyên');
-    assert.equal(resetLines('AUTH_RESET_BY_LICENSE').length, 0, 'mật khẩu quá ngắn: không ghi nhật ký');
+    assert.equal(lines('RECOVERY_RESET_AUTHORIZED').length, 0, 'mật khẩu quá ngắn: không ghi nhận đặt lại');
+    // Quyền đặt lại chỉ 5 phút: người dùng chậm hơn 5 phút + 60 giây thì bị từ chối, credential cũ giữ nguyên, yêu cầu CHƯA bị tiêu thụ.
+    assert.notEqual(accept(grant, 'Cham-password-3', KIND, { HAK_QA_APPLY_DELAY_S: '361' }).status, 0, 'quá 5 phút phải hết quyền đặt lại');
+    ok(['login-qa', 'HAK', current], 'hết quyền đặt lại: mật khẩu cũ giữ nguyên');
+    assert.equal(lines('RECOVERY_RESET_AUTHORIZED').length, 0);
+    // Trong hạn quyền (dưới 5 phút + dung sai) thì đặt lại được, dùng đúng phản hồi vừa bị từ chối.
+    ok(['accept-reset-qa', (() => { const f = path.join(work, 'g-late.txt'); writeFileSync(f, grant); return f; })(), 'Muon-password-3', KIND], 'quyền còn hạn: đặt lại được', { HAK_QA_APPLY_DELAY_S: '359' });
+    ok(['login-qa', 'HAK', 'Muon-password-3'], 'mật khẩu mới có hiệu lực');
+    fails(['login-qa', 'HAK', current], 'mật khẩu cũ hết hiệu lực');
+    current = 'Muon-password-3';
   }
 
-  // ---- Đường hợp lệ: company_admin ----
-  const companyWire = prepare('company_admin');
+  // ---- Đường hợp lệ ----
+  const companyWire = prepare();
   const companyGrant = grantFor(companyWire);
-  ok(['accept-reset-qa', (() => { const f = path.join(work, 'g-company.txt'); writeFileSync(f, companyGrant); return f; })(), 'New-password-2', 'company_admin'], 'đặt lại company_admin');
+  ok(['accept-reset-qa', (() => { const f = path.join(work, 'g-company.txt'); writeFileSync(f, companyGrant); return f; })(), 'New-password-2', KIND], 'đặt lại COMPANY_ADMIN');
   ok(['login-qa', 'hak', 'New-password-2'], 'đăng nhập bằng mật khẩu mới (tên tài khoản giữ nguyên)');
   fails(['login-qa', 'HAK', current], 'mật khẩu cũ không còn dùng được');
   current = 'New-password-2';
   {
-    const allLines = auditText().trim().split(/\r?\n/);
-    for (const line of allLines) assert.match(line, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ (AUTH_RESET_BY_LICENSE|AUTH_RESET_BY_INSTALL_ADMIN|AUTH_RESET_ABORTED|AUTH_MODE_CHANGED) /, 'sự kiện nhật ký lạ: ' + line);
-    const lines = resetLines('AUTH_RESET_BY_LICENSE');
-    assert.equal(lines.length, 1, 'đúng một dòng đặt lại: ' + auditText());
-    assert.match(lines[0], /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ AUTH_RESET_BY_LICENSE user=HAK request=[0-9a-f]{12}$/);
-    assert(lines[0].endsWith('request=' + fingerprintOf(companyWire)), 'nhật ký ghi dấu vân tay của yêu cầu');
+    const all = auditText().trim().split(/\r?\n/);
+    for (const line of all) assert.match(line, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ (RECOVERY_[A-Z_]+|AUTH_RESET_BY_LICENSE|AUTH_MODE_CHANGED) /, 'sự kiện nhật ký lạ: ' + line);
+    const authorized = lines('RECOVERY_RESET_AUTHORIZED').filter((line) => line.endsWith('request=' + fingerprintOf(companyWire)));
+    assert.equal(authorized.length, 1, 'đúng một dòng cho phép đặt lại của yêu cầu này: ' + auditText());
+    assert.equal(lines('RECOVERY_RESET_COMMITTED').filter((line) => line.endsWith('request=' + fingerprintOf(companyWire))).length, 1);
+    assert(lines('RECOVERY_REQUEST_CREATED').length >= 1 && lines('RECOVERY_RESPONSE_VERIFIED').length >= 1 && lines('RECOVERY_REJECTED').length >= 1, 'đủ sự kiện yêu cầu/xác minh/từ chối');
     for (const secret of ['Old-password-1', 'New-password-2', companyGrant]) assert(!auditText().includes(secret), 'nhật ký không chứa bí mật');
   }
-  // Dùng lại đúng phản hồi cũ: yêu cầu đã tiêu thụ nên bị từ chối.
-  rejects(companyGrant, 'company_admin', 'dùng lại phản hồi đã tiêu thụ');
-  assert.equal(resetLines('AUTH_RESET_BY_LICENSE').length, 1, 'lần dùng lại không thêm dòng đặt lại');
+  const countsBefore = lines('RECOVERY_RESET_AUTHORIZED').length;
+  rejects(companyGrant, 'dùng lại phản hồi đã tiêu thụ');
+  assert.equal(lines('RECOVERY_RESET_AUTHORIZED').length, countsBefore, 'lần dùng lại không thêm dòng đặt lại');
 
-  // ---- install_admin không được hỗ trợ (Install Admin dùng Windows Authentication, Recovery Master §05/D13) ----
-  fails(['prepare-reset-qa', path.join(work, 'r-install.txt'), 'install_admin'], 'không tạo được yêu cầu install_admin');
-  assert.equal(resetLines('AUTH_RESET_BY_INSTALL_ADMIN').length, 0, 'không có dòng nhật ký install_admin');
-
-  // ---- Mất điện ở từng điểm của giao dịch: nhất quán sau khi khởi động lại ----
-  for (const [point, outcome] of [['after-journal', 'rolled_back'], ['after-committing', 'rolled_forward'], ['after-account', 'rolled_forward'], ['after-consume', 'rolled_forward']]) {
+  // ---- Mất điện ở từng pha của giao dịch: nhất quán sau khi khởi động lại ----
+  for (const [point, outcome] of [['after-prepared', 'rolled_back'], ['after-verified', 'rolled_back'], ['after-staged', 'rolled_back'],
+    ['after-committing', 'rolled_forward'], ['after-account', 'rolled_forward'], ['after-committed', 'rolled_forward']]) {
     const fresh = 'Crash-' + point + '-pw5';   // mỗi điểm mất điện một mật khẩu riêng, khác mật khẩu hiện hành
-    const wire = prepare('company_admin');
+    const wire = prepare();
     const grant = grantFor(wire);
     const file = path.join(work, 'g-crash-' + point + '.txt');
     writeFileSync(file, grant);
-    const crashed = run(['accept-reset-qa', file, fresh, 'company_admin'], { HAK_QA_CRASH_AT: point });
+    const crashed = run(['accept-reset-qa', file, fresh, KIND], { HAK_QA_CRASH_AT: point });
     assert.equal(crashed.status, 99, point + ': tiến trình phải dừng đột ngột (mã 99): ' + crashed.stderr);
-    fails(['accept-reset-qa', file, 'Khac-password-6', 'company_admin'], point + ': không bắt đầu giao dịch mới khi còn journal dở');
+    fails(['accept-reset-qa', file, 'Khac-password-6', KIND], point + ': không bắt đầu giao dịch mới khi còn journal dở');
     const recovered = ok(['recover-reset-qa'], point + ': khôi phục journal');
     assert.equal(recovered.stdout.trim(), outcome, point);
     assert.equal(run(['recover-reset-qa']).stdout.trim(), 'none', point + ': recover lặp lại không đổi gì');
     if (outcome === 'rolled_back') {
       ok(['login-qa', 'HAK', current], point + ': chưa đổi gì, mật khẩu cũ còn dùng được');
-      assert.equal(resetLines('AUTH_RESET_ABORTED').length, 1, point + ': ghi nhận hủy giao dịch');
+      assert(lines('RECOVERY_ROLLBACK').length >= 1, point + ': ghi nhận hủy giao dịch');
       // Yêu cầu vẫn chờ: dùng lại chính phản hồi đó (còn trong hạn) thì thành công.
-      ok(['accept-reset-qa', file, fresh, 'company_admin'], point + ': dùng lại phản hồi sau khi hủy');
+      ok(['accept-reset-qa', file, fresh, KIND], point + ': dùng lại phản hồi sau khi hủy');
       ok(['login-qa', 'HAK', fresh], point + ': mật khẩu mới có hiệu lực');
     } else {
       ok(['login-qa', 'HAK', fresh], point + ': mật khẩu mới có hiệu lực sau khi hoàn tất');
       fails(['login-qa', 'HAK', current], point + ': mật khẩu cũ hết hiệu lực');
-      rejects2(file, point, fresh);
+      const again = run(['accept-reset-qa', file, 'Lai-password-7', KIND]);   // phản hồi đã tiêu thụ: không dùng lại được
+      assert.notEqual(again.status, 0, point + ': phản hồi đã tiêu thụ không dùng lại được');
+      ok(['login-qa', 'HAK', fresh], point + ': mật khẩu không đổi sau khi thử dùng lại');
     }
     current = fresh;
-    const fingerprint = fingerprintOf(wire);
-    const lines = auditText().trim().split(/\r?\n/).filter((line) => line.includes('request=' + fingerprint) && /AUTH_RESET_BY_LICENSE/.test(line));
-    assert.equal(lines.length, 1, point + ': đúng một dòng đặt lại cho yêu cầu này');
+    const committed = lines('RECOVERY_RESET_COMMITTED').filter((line) => line.endsWith('request=' + fingerprintOf(wire)));
+    assert.equal(committed.length, 1, point + ': đúng một dòng hoàn tất cho yêu cầu này');
   }
-  function rejects2(file, point, expected) {
-    // Phản hồi đã tiêu thụ sau khôi phục: không dùng lại được, mật khẩu hiện tại giữ nguyên.
-    const result = run(['accept-reset-qa', file, 'Lai-password-7', 'company_admin']);
-    assert.notEqual(result.status, 0, point + ': phản hồi đã tiêu thụ không dùng lại được');
-    ok(['login-qa', 'HAK', expected], point + ': mật khẩu không đổi sau khi thử dùng lại');
-  }
-  console.log('PASS: khôi phục mật khẩu HAKR1 — hai phạm vi, chữ ký/miền/mục đích/MST/cơ sở dữ liệu/bản cài, hết hạn, thay yêu cầu, dùng một lần, mất điện ở 4 điểm, vector chéo Node↔C#.');
+  console.log('PASS: khôi phục Recovery V1.0 (HAKR1/HAKRA1, QA) — COMPANY_ADMIN, INSTALL_ADMIN bị từ chối, chữ ký/miền/phạm vi/MST/cơ sở dữ liệu/công ty/bản cài, hết hạn 24h/15p/5p, thay yêu cầu, dùng một lần, mất điện ở 6 pha, vector chéo Node↔C#.');
 } finally {
   for (const name of stateFiles) rmSync(path.join(dataDir, name), { force: true });
   for (const name of saved) copyFileSync(path.join(keep, name), path.join(dataDir, name));

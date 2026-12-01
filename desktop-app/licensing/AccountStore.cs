@@ -503,6 +503,23 @@ internal sealed class AccountStore
         });
     }
 
+    /// <summary>Mã tài khoản ổn định (UserId) của một tên đăng nhập; null nếu không có/không ở chế độ tài khoản. Khôi phục ràng buộc theo mã này, không theo tên.</summary>
+    internal string UserIdOf(string username)
+    {
+        var state = Read();
+        if (state == null || state.Mode != "account") return null;
+        try { return Require(state, username).UserId; } catch (Exception) { return null; }
+    }
+
+    /// <summary>Tên đăng nhập của quản trị viên ĐANG HOẠT ĐỘNG có mã này; null nếu không còn (bị xóa/vô hiệu/đổi vai trò).</summary>
+    internal string UsernameOf(string userId)
+    {
+        var state = Read();
+        if (state == null || state.Mode != "account" || string.IsNullOrEmpty(userId)) return null;
+        var user = state.Users.FirstOrDefault(u => u.UserId == userId && u.Role == RoleAdmin && !u.Disabled);
+        return user == null ? null : user.Username;
+    }
+
     /// <summary>true nếu tên là một quản trị viên đang hoạt động (đích hợp lệ của khôi phục mật khẩu).</summary>
     internal bool IsActiveAdmin(string username)
     {

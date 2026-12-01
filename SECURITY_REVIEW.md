@@ -20,7 +20,7 @@ Phạm vi: mã trong `desktop-app/` và công cụ cấp phép `HAK-CapPhep-MoiA
 | 7 | Nhỏ | Cổng khôi phục chọn file: kết quả xác minh của file cũ áp cho file mới chọn | Gắn kết quả với đúng file | `test-restore-gate.mjs` (đỏ khi bỏ sửa) |
 | 8 | Nhỏ | Chọn thư mục sao lưu ghi vào danh mục trước khi kiểm tra xong | Ghi danh mục sau cùng, hoàn tác khi lỗi | `test-backup-folder.js` |
 | 9 | Nhỏ | Khóa danh mục công ty: nhả khóa của tiến trình khác; chiếm khóa cũ có thể đua | Khóa mang mã riêng, chỉ nhả khóa của mình, chiếm khóa bằng đổi tên | `test-registry.js` (đỏ khi bỏ sửa); chưa có test đua tiến trình |
-| 10 | **Quan trọng** | HAKR1 (giao thức chưa được phê duyệt) chạy được trong bản production: helper production dùng HAKR1 và issuer MoiApp ký `HAKR1Q` | Production dùng lại đường khôi phục 2.6.1 (`RecoverPasswordLegacy`); HAKR1 chỉ khi `policy.qa`; issuer mặc định từ chối `HAKR1Q` (chỉ mở bằng `?recoveryDraft=test` cho kiểm thử); `install_admin`/`sidHash` đã bỏ | `test-license-admin-moiapp.mjs` (issuer mặc định từ chối), CI biên dịch helper production, lệnh QA mã 2 |
+| 10 | **Quan trọng** | HAKR1 (giao thức chưa được phê duyệt) chạy được trong bản production: helper production dùng HAKR1 và issuer MoiApp ký `HAKR1 (yêu cầu)` | Production dùng lại đường khôi phục 2.6.1 (`RecoverPasswordLegacy`); HAKR1 chỉ khi `policy.qa`; issuer mặc định từ chối `HAKR1 (yêu cầu)` (chỉ mở bằng `?recoveryDraft=test` cho kiểm thử); `install_admin`/`sidHash` đã bỏ | `test-license-admin-moiapp.mjs` (issuer mặc định từ chối), CI biên dịch helper production, lệnh QA mã 2 |
 
 ## 3. Kiểm soát đã có (tóm tắt)
 - **Dữ liệu:** registry v2 (UUID `databaseId`, tombstone, last-known-good, ghi nguyên tử, khóa tệp), journal giao dịch tạo/gỡ/đăng ký lại/gia hạn, fail closed khi hỏng.

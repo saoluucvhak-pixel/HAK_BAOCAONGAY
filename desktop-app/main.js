@@ -61,7 +61,7 @@ function verifiedHelper() {
   }
   return helper;
 }
-const workspaceEnv = (workspace) => ({ ...process.env, HAK_WORKSPACE_DIR: workspace.licenseDir, ...(workspace.databaseId ? { HAK_DATABASE_ID: workspace.databaseId } : {}) });
+const workspaceEnv = (workspace) => ({ ...process.env, HAK_WORKSPACE_DIR: workspace.licenseDir, HAK_COMPANY_ID: workspace.id, ...(workspace.databaseId ? { HAK_DATABASE_ID: workspace.databaseId } : {}) });
 const b64Text = (stdout) => Buffer.from(String(stdout).trim(), 'base64').toString('utf8');
 
 function hostWorkspace(items, lastId) {

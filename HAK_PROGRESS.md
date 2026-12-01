@@ -195,7 +195,7 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 
 ## Quyết định về giao thức khôi phục mật khẩu (HAKR1 — bản nháp chờ phê duyệt)
 - **Quyết định của chủ dự án:** `purpose/id/createdAt/scope` hiện chạy chỉ là thiết kế đề xuất của đợt này, **không phải HAKR1 chính thức**. Giao agent khảo sát, viết đặc tả, dựng prototype, trình phê duyệt; chưa tích hợp production; không đổi khóa, Product ID, giao thức V4.
-- **Đã làm:** `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` (khảo sát 9 hạn chế của thiết kế tạm, mã hóa chuẩn tắc, yêu cầu `HAKR1Q`, phản hồi `HAKR1` do issuer ký với miền riêng `hak-recovery-v1`, hai phạm vi `company_admin`/`install_admin`, ràng buộc thiết bị/bản cài/MST/databaseId/tài khoản/SID, hạn 15 phút do issuer ký, một lần, journal chịu crash, tương thích, 8 câu hỏi cần phê duyệt) và prototype `docs/recovery-protocol-draft/hakr1-prototype.mjs` + `desktop-app/tests/test-recovery-protocol-draft.mjs` (khóa thử sinh tại chỗ; chạy trong CI; kiểm tra đột biến đỏ khi bỏ 5 kiểm soát chính).
+- **Đã làm:** `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` (khảo sát 9 hạn chế của thiết kế tạm, mã hóa chuẩn tắc, yêu cầu `HAKR1 (yêu cầu)`, phản hồi `HAKR1` do issuer ký với miền riêng `hak-recovery-v1`, hai phạm vi `company_admin`/`install_admin`, ràng buộc thiết bị/bản cài/MST/databaseId/tài khoản/SID, hạn 15 phút do issuer ký, một lần, journal chịu crash, tương thích, 8 câu hỏi cần phê duyệt) và prototype `docs/recovery-protocol-draft/hakr1-prototype.mjs` + `desktop-app/tests/test-recovery-protocol-draft.mjs` (khóa thử sinh tại chỗ; chạy trong CI; kiểm tra đột biến đỏ khi bỏ 5 kiểm soát chính).
 - **Hệ quả cho ma trận:** TC-52, LC-21, LC-43, LC-44 hạ từ PASS xuống PARTIAL; mọi tiêu chí recovery ghi "chờ phê duyệt HAKR1". TC: PASS 17/PARTIAL 44/NOT_RUN 7/N/A 4; LC: PASS 4/PARTIAL 32/NOT_RUN 9/N/A 3.
 - **Chưa làm (cần phê duyệt trước):** tích hợp C#, sinh `installId`, journal `RESET_PASSWORD` thật, màn issuer HAKR1, test Windows. Thiết kế tạm vẫn là đường đang chạy cho tới khi được thay.
 
@@ -207,7 +207,7 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 ## HAKR1 tích hợp (CI `c5d0365` xanh cả 4 job)
 - Chủ dự án chọn **theo đề xuất** cho Q1–Q8 (xác nhận trong phiên, chưa có chữ ký); danh mục app giữ 2 app; chưa giao quyền merge/ký/phát hành.
 - Đã tích hợp HAKR1 thay hẳn thiết kế tạm `purpose` trong HAK4 (`Hakr1.cs`, `RecoveryDialog.cs`, `AccountStore`, issuer MoiApp). HAK4/HAKA4/.haksetup trở về nguyên bản.
-- Windows CI đạt: `test-password-recovery.mjs` (mất điện 4 điểm, vector chéo Node↔C#), `test-dialogs-ui.ps1` (HAKR1Q, hai mục đích), `test-install-auth-credentials.ps1`.
+- Windows CI đạt: `test-password-recovery.mjs` (mất điện 4 điểm, vector chéo Node↔C#), `test-dialogs-ui.ps1` (HAKR1 (yêu cầu), hai mục đích), `test-install-auth-credentials.ps1`.
 - Chưa làm: giới hạn 5 lần xác minh sai (Q7); `install_admin` nghĩa gắn lại SID; thử tay; ký duyệt chính thức.
 - **Bộ cài 2.7.0 đã dựng trước đó (`5bdc3ab`) CHƯA có HAKR1** — cần dựng lại từ commit này.
 

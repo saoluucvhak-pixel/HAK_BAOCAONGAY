@@ -11,7 +11,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 - "CI xanh" nghĩa là các job `build-test`, `desktop-security-tests`, `desktop-windows-tests`, `desktop-upgrade-tests` xanh trên SHA của PR. Chưa có kết quả thử tay trên Windows cho bất kỳ hộp thoại nào.
 - Phần LC chia theo phạm vi: dòng thuộc **issuer/CapPhep** (kho khóa, sổ phát hành, danh mục) được ghi theo bằng chứng của issuer chính thức `HAK-CapPhep-MoiApp.html` (đã được chủ dự án chọn), không phải đã đạt.
 
-> **Giao thức khôi phục mật khẩu:** HAKR1 (`HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md`) **chưa được phê duyệt** (`protocolApproved=false`): chỉ chạy ở bản QA của CI, bị chặn khỏi production (helper production giữ đường khôi phục 2.6.1; issuer mặc định từ chối `HAKR1Q`). Các tiêu chí recovery phụ thuộc giao thức ghi BLOCKED; bằng chứng QA/prototype vẫn nêu trong cột bằng chứng. Install Admin dùng Windows Authentication: TC-50, LC-19, LC-44, RC-17/18/47 là N/A có bằng chứng. Tên tình huống theo đúng Checklist chính thức (bàn giao `fa52166`).
+> **Giao thức khôi phục mật khẩu:** HAKR1 (`HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md`) **chưa được phê duyệt** (`protocolApproved=false`): chỉ chạy ở bản QA của CI, bị chặn khỏi production (helper production giữ đường khôi phục 2.6.1; issuer mặc định từ chối `HAKR1 (yêu cầu)`). Các tiêu chí recovery phụ thuộc giao thức ghi BLOCKED; bằng chứng QA/prototype vẫn nêu trong cột bằng chứng. Install Admin dùng Windows Authentication: TC-50, LC-19, LC-44, RC-17/18/47 là N/A có bằng chứng. Tên tình huống theo đúng Checklist chính thức (bàn giao `fa52166`).
 
 ## Gate
 | Gate | Điều kiện | Trạng thái | Bằng chứng |
@@ -196,7 +196,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 ## RC — Recovery (HAK Recovery Acceptance Checklist, bản nháp)
 | ID | Tình huống | Trạng thái | Bằng chứng / lý do |
 |---|---|---|---|
-| RC-01 | Request hợp lệ | Parse thành công | PARTIAL | Yêu cầu HAKR1Q do helper C# tạo được issuer (Node) phân tích; issuer MoiApp phân tích yêu cầu từ prototype (test-password-recovery, test-license-admin-moiapp). |
+| RC-01 | Request hợp lệ | Parse thành công | PARTIAL | Yêu cầu HAKR1 (yêu cầu) do helper C# tạo được issuer (Node) phân tích; issuer MoiApp phân tích yêu cầu từ prototype (test-password-recovery, test-license-admin-moiapp). |
 | RC-02 | Response hợp lệ | Xác minh thành công | PARTIAL | Phản hồi hợp lệ được helper C# xác minh và áp dụng (Windows CI); phản hồi do issuer MoiApp cấp qua được bộ kiểm tra Node. Chưa nạp phản hồi do MoiApp tạo vào C#. |
 | RC-03 | Sai chữ ký | Từ chối | PARTIAL | Khóa lạ ký bị từ chối (test-password-recovery); vector C# từ chối chữ ký sai (hakr1-vector-qa). |
 | RC-04 | Sai khóa ghim | Từ chối | PARTIAL | Khóa công khai ghim theo policy của helper; khóa lạ và kid sai bị từ chối (test-password-recovery, prototype). |

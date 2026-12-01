@@ -11,34 +11,44 @@ using System.Web.Script.Serialization;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
 
-// Giao thức khôi phục mật khẩu HAKR1 (đặc tả: HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md; chủ dự án đã chọn các đề xuất Q1–Q8).
-// Không đổi HAK4/HAKA4/.haksetup v4 hay khóa công khai: HAKR1 là cặp định dạng riêng, ký trong miền "hak-recovery-v1\n".
-// Phạm vi duy nhất của Báo cáo ngày: company_admin (quên mật khẩu quản trị công ty). Install Admin dùng Windows Authentication nên KHÔNG khôi phục bằng
-// HAKR1 (HAK Recovery Master §05/D13: ghi N/A có bằng chứng); mọi yêu cầu/phản hồi install_admin bị từ chối (RECOVERY_UNSUPPORTED).
+// Recovery V1.0: yêu cầu HAKR1, phản hồi HAKRA1, purpose RESET_ADMIN_PASSWORD (HAK_RECOVERY_PROTOCOL_SPEC_V1.0.md). Chữ ký Ed25519 trong miền riêng
+// "hak-recovery-response-v1\n", tách khỏi HAK4/HAKA4/.haksetup v4 (không đổi). CHỈ chạy ở bản QA cho đến khi giao thức và chính sách khóa được duyệt (policy.qa).
+// Phạm vi của Báo cáo ngày: COMPANY_ADMIN. Install Admin dùng Windows Authentication nên KHÔNG khôi phục bằng HAKR1 (INSTALL_ADMIN → RECOVERY_UNSUPPORTED).
 
 internal sealed class RecoveryException : Exception
 {
     public string Code { get; private set; }
-    public RecoveryException(string code, string message) : base(message) { Code = code; }
+    public RecoveryException(string code, string message) : base(message) { Code = code.StartsWith("RECOVERY_") ? code : "RECOVERY_" + code; }
 }
 
 internal sealed class RecoveryEnv
 {
-    public string Product, Machine, Install, Mst, Database;
-    public Func<string, bool> AccountExists;
+    public string Product, Machine, Install, Company, Mst, Database;
+    public Func<string, bool> AccountActive;   // accountId ổn định (UserId) → còn là quản trị viên hoạt động
+}
+
+/// <summary>Kết quả xác minh phản hồi: nội dung đã kiểm + hạn quyền đặt lại (tối đa 5 phút, không vượt hạn phản hồi).</summary>
+internal sealed class VerifiedGrant
+{
+    public IDictionary<string, object> Grant;
+    public long GrantExpiresAt;
 }
 
 internal static class Hakr1
 {
-    internal const string Domain = "hak-recovery-v1\n";
-    internal const string PurposeCompany = "company_admin";
-    internal const long MaxLifetime = 900;   // 15 phút
-    internal const long Skew = 120;          // dung sai đồng hồ 2 phút
-    private const string RequestPrefix = "HAKR1Q.";
-    private const string GrantPrefix = "HAKR1.";
+    internal const string Domain = "hak-recovery-response-v1\n";
+    internal const string PurposeReset = "RESET_ADMIN_PASSWORD";
+    internal const string KindCompany = "COMPANY_ADMIN";
+    internal const long RequestTtl = 86400;   // yêu cầu hiệu lực 24 giờ
+    internal const long ResponseTtl = 900;    // phản hồi hiệu lực 15 phút
+    internal const long GrantTtl = 300;       // quyền đặt lại tối đa 5 phút sau khi xác minh
+    internal const long Skew = 60;            // lệch đồng hồ tối đa 60 giây
+    private const string RequestPrefix = "HAKR1.";
+    private const string GrantPrefix = "HAKRA1.";
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 65536 };
     private static readonly Regex Product = new Regex(@"\Acom\.hakgroup\.[a-z0-9][a-z0-9.-]{0,63}\z", RegexOptions.CultureInvariant);
     private static readonly Regex Mst = new Regex(@"\A\d{10}(-\d{3})?\z", RegexOptions.CultureInvariant);
+    private static readonly Regex Ident = new Regex(@"\A[A-Za-z0-9-]{1,64}\z", RegexOptions.CultureInvariant);
     private static readonly Regex Uuid = new Regex(@"\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z", RegexOptions.CultureInvariant);
     private static readonly Regex Base64Url = new Regex(@"\A[A-Za-z0-9_-]+\z", RegexOptions.CultureInvariant);
     private static readonly byte[] SpkiPrefix = { 0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00 };
@@ -165,62 +175,70 @@ internal static class Hakr1
         return scope;
     }
 
-    private static void RequireScope(string purpose, IDictionary<string, object> scope)
+    private static void RequireScope(IDictionary<string, object> scope)
     {
-        ExactKeys(scope, "account", "database", "mst");
-        string mst = Str(scope, "mst"), database = Str(scope, "database"), account = Str(scope, "account");
+        string kind = Str(scope, "kind");
+        if (kind != KindCompany) throw Fail("UNSUPPORTED", "Phạm vi khôi phục không được hỗ trợ (Install Admin dùng Windows Authentication).");
+        ExactKeys(scope, "accountId", "companyId", "databaseId", "kind", "mst");
+        string mst = Str(scope, "mst"), database = Str(scope, "databaseId"), account = Str(scope, "accountId"), company = Str(scope, "companyId");
         if (mst == null || !Mst.IsMatch(mst)) throw Fail("SCOPE_MST", "MST không đúng định dạng.");
         if (database == null || !Uuid.IsMatch(database)) throw Fail("SCOPE_DB", "databaseId không đúng định dạng.");
-        if (string.IsNullOrEmpty(account) || account.Length > 64) throw Fail("SCOPE_ACCOUNT", "Tài khoản đích không hợp lệ.");
+        if (account == null || !Ident.IsMatch(account)) throw Fail("SCOPE_ACCOUNT", "Mã tài khoản đích không hợp lệ.");
+        if (company == null || !Ident.IsMatch(company)) throw Fail("SCOPE_COMPANY", "companyId không hợp lệ.");
     }
 
     private static void RequireRequest(IDictionary<string, object> request)
     {
-        ExactKeys(request, "createdAt", "install", "machine", "nonce", "product", "purpose", "request", "scope", "type", "v");
+        ExactKeys(request, "createdAt", "expiresAt", "installationId", "machine", "nonce", "product", "purpose", "requestId", "scope", "type", "v");
         if (Num(request, "v") != 1 || Str(request, "type") != "recovery-request") throw Fail("REQUEST_TYPE", "Sai loại hoặc phiên bản yêu cầu.");
-        string purpose = Str(request, "purpose");
-        if (purpose != PurposeCompany) throw Fail("RECOVERY_UNSUPPORTED", "Mục đích khôi phục không được hỗ trợ (Install Admin dùng Windows Authentication).");
+        if (Str(request, "purpose") != PurposeReset) throw Fail("PURPOSE", "Mục đích khôi phục không được hỗ trợ.");
         string product = Str(request, "product");
         if (product == null || !Product.IsMatch(product)) throw Fail("PRODUCT", "Mã ứng dụng không hợp lệ.");
-        foreach (var field in new[] { "machine", "install", "request", "nonce" }) Unb64(Str(request, field), 16);
-        if (Num(request, "createdAt") <= 0) throw Fail("CREATED_AT", "createdAt không hợp lệ.");
-        RequireScope(purpose, ScopeOf(request));
+        foreach (var field in new[] { "machine", "installationId", "requestId", "nonce" }) Unb64(Str(request, field), 16);
+        long created = Num(request, "createdAt");
+        if (created <= 0) throw Fail("CREATED_AT", "createdAt không hợp lệ.");
+        if (Num(request, "expiresAt") != created + RequestTtl) throw Fail("EXPIRES_AT", "Hạn yêu cầu phải đúng 24 giờ.");
+        RequireScope(ScopeOf(request));
     }
 
     // ---------- Bên yêu cầu ----------
 
-    /// <summary>Tạo yêu cầu, ghi yêu cầu chờ (DPAPI) TRƯỚC khi trả mã để hiển thị. backdate chỉ dùng cho kiểm thử QA.</summary>
-    internal static string CreateRequest(RecoveryStore store, string purpose, string product, string machine, string install,
-        string account, string mst, string database, long now, long backdate = 0)
+    /// <summary>Tạo yêu cầu, ghi yêu cầu chờ (DPAPI) TRƯỚC khi trả mã để hiển thị. Yêu cầu mới vô hiệu hóa yêu cầu cũ của cùng tài khoản + phạm vi. backdate chỉ cho kiểm thử QA.</summary>
+    internal static string CreateRequest(RecoveryStore store, string product, string machine, string installationId, string companyId,
+        string accountId, string mst, string databaseId, long now, long backdate = 0)
     {
-        var scope = new Dictionary<string, object> { { "account", account }, { "database", database }, { "mst", mst } };
+        var scope = new Dictionary<string, object>
+        {
+            { "accountId", accountId }, { "companyId", companyId }, { "databaseId", databaseId }, { "kind", KindCompany }, { "mst", mst }
+        };
         var random = new byte[32];
         using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(random);
+        long created = now - backdate;
         var request = new Dictionary<string, object>
         {
-            { "v", 1 }, { "type", "recovery-request" }, { "product", product }, { "purpose", purpose },
-            { "machine", machine }, { "install", install },
-            { "request", LicenseProtocol.Encode(random.Take(16).ToArray()) }, { "nonce", LicenseProtocol.Encode(random.Skip(16).ToArray()) },
-            { "createdAt", now - backdate }, { "scope", scope }
+            { "v", 1 }, { "type", "recovery-request" }, { "product", product }, { "purpose", PurposeReset },
+            { "machine", machine }, { "installationId", installationId },
+            { "requestId", LicenseProtocol.Encode(random.Take(16).ToArray()) }, { "nonce", LicenseProtocol.Encode(random.Skip(16).ToArray()) },
+            { "createdAt", created }, { "expiresAt", created + RequestTtl }, { "scope", scope }
         };
         RequireRequest(request);
         string canonical = Canonicalize(request);
         store.AddPending(new RecoveryStore.PendingEntry
         {
-            Request = (string)request["request"], Canonical = canonical, State = "PENDING",
-            CreatedAt = now - backdate, Account = account, Purpose = purpose
+            Request = (string)request["requestId"], Canonical = canonical, State = "PENDING",
+            CreatedAt = created, ExpiresAt = created + RequestTtl, Account = KindCompany + ":" + accountId
         }, now);
         return RequestPrefix + LicenseProtocol.Encode(Encoding.UTF8.GetBytes(canonical));
     }
 
     // ---------- Bên kiểm tra ----------
 
-    /// <summary>Tách phản hồi, kiểm chữ ký Ed25519 trong miền hak-recovery-v1, đọc payload chuẩn tắc. Chưa kiểm trường nghiệp vụ.</summary>
+    /// <summary>Tách phản hồi HAKRA1, kiểm chữ ký Ed25519 trong miền hak-recovery-response-v1, đọc payload chuẩn tắc. Khóa kiểm chỉ là khóa ghim trong ứng dụng.</summary>
     internal static IDictionary<string, object> OpenGrant(string wire, string issuerPublicKeyB64)
     {
         wire = Regex.Replace(wire ?? "", @"\s+", "");
         var parts = wire.Split('.');
-        if (wire.Length > 4096 || parts.Length != 3 || parts[0] + "." != GrantPrefix) throw Fail("GRANT_WIRE", "Mã phản hồi HAKR1 không hợp lệ.");
+        if (wire.Length > 4096 || parts.Length != 3 || parts[0] + "." != GrantPrefix) throw Fail("GRANT_WIRE", "Mã phản hồi HAKRA1 không hợp lệ.");
         string text = new UTF8Encoding(false, true).GetString(Unb64(parts[1]));
         byte[] signature = Unb64(parts[2], 64);
         var verifier = new Ed25519Signer();
@@ -231,99 +249,124 @@ internal static class Hakr1
         return ParseCanonical(text);
     }
 
-    /// <summary>Kiểm tra phản hồi theo mục 7.3 của đặc tả. Mọi bước phải đạt; hỏng một bước thì ném RecoveryException và không đổi gì.</summary>
-    internal static IDictionary<string, object> VerifyGrant(string wire, string issuerPublicKeyB64, string expectedPurpose,
-        RecoveryEnv env, RecoveryStore store, long now)
+    /// <summary>Kiểm tra phản hồi. Mọi bước phải đạt; hỏng một bước thì ném RecoveryException và không đổi gì. Chưa cấp phiên quản trị.</summary>
+    internal static VerifiedGrant VerifyGrant(string wire, string issuerPublicKeyB64, RecoveryEnv env, RecoveryStore store, long now)
     {
         var grant = OpenGrant(wire, issuerPublicKeyB64);
-        ExactKeys(grant, "expiresAt", "install", "issuedAt", "kid", "machine", "product", "purpose", "request", "requestHash", "scope", "type", "v");
-        if (Num(grant, "v") != 1 || Str(grant, "type") != "recovery-grant") throw Fail("GRANT_FIELDS", "Phản hồi sai loại hoặc phiên bản.");
+        ExactKeys(grant, "expiresAt", "installationId", "issuedAt", "kid", "machine", "product", "purpose", "requestHash", "requestId", "responseId", "scope", "type", "v");
+        if (Num(grant, "v") != 1 || Str(grant, "type") != "recovery-response") throw Fail("GRANT_FIELDS", "Phản hồi sai loại hoặc phiên bản.");
         if (Str(grant, "kid") != KeyId(issuerPublicKeyB64)) throw Fail("KEY_ID", "Khóa cấp không khớp.");
-        if (expectedPurpose != PurposeCompany) throw Fail("RECOVERY_UNSUPPORTED", "Mục đích khôi phục không được hỗ trợ.");
-        if (Str(grant, "purpose") != expectedPurpose) throw Fail("PURPOSE_MISMATCH", "Phản hồi không đúng mục đích.");
+        Unb64(Str(grant, "responseId"), 16);
+        if (Str(grant, "purpose") != PurposeReset) throw Fail("PURPOSE_MISMATCH", "Phản hồi không đúng mục đích.");
+        var scope = ScopeOf(grant);
+        RequireScope(scope);   // INSTALL_ADMIN và phạm vi lạ bị từ chối ở đây (capability của Báo cáo ngày = COMPANY_ADMIN)
 
         // So với yêu cầu ĐANG CHỜ do chính ứng dụng lưu (không tin dữ liệu tự khai trong phản hồi).
-        var pending = store.FindPending(Str(grant, "request"));
+        var pending = store.FindPending(Str(grant, "requestId"));
         if (pending == null) throw Fail("NO_PENDING", "Không có yêu cầu đang chờ cho phản hồi này (đã dùng, hết hạn hoặc không phải của máy này).");
+        if (pending.State == "SUPERSEDED") throw Fail("REQUEST_SUPERSEDED", "Yêu cầu đã bị thay bằng yêu cầu mới hơn.");
         if (pending.State != "PENDING") throw Fail("REQUEST_CONSUMED", "Yêu cầu đã được sử dụng.");
         if (Sha256B64(pending.Canonical) != Str(grant, "requestHash")) throw Fail("REQUEST_HASH", "Phản hồi thuộc yêu cầu khác.");
         var request = ParseCanonical(pending.Canonical);
-        foreach (var field in new[] { "product", "purpose", "machine", "install", "request" })
+        foreach (var field in new[] { "product", "purpose", "machine", "installationId", "requestId" })
             if (Str(grant, field) != Str(request, field)) throw Fail("FIELD_MISMATCH", "Trường " + field + " không khớp yêu cầu.");
-        var scope = ScopeOf(grant);
         if (Canonicalize(scope) != Canonicalize(ScopeOf(request))) throw Fail("SCOPE_MISMATCH", "Phạm vi không khớp yêu cầu.");
-        RequireScope(expectedPurpose, scope);
 
         // So với môi trường hiện tại.
         if (Str(grant, "product") != env.Product) throw Fail("PRODUCT_MISMATCH", "Sai sản phẩm.");
         if (Str(grant, "machine") != env.Machine) throw Fail("MACHINE_MISMATCH", "Sai thiết bị.");
-        if (Str(grant, "install") != env.Install) throw Fail("INSTALL_MISMATCH", "Sai bản cài.");
+        if (Str(grant, "installationId") != env.Install) throw Fail("INSTALL_MISMATCH", "Sai bản cài.");
+        if (Str(scope, "companyId") != env.Company) throw Fail("COMPANY_MISMATCH", "Sai công ty.");
         if (Str(scope, "mst") != env.Mst) throw Fail("MST_MISMATCH", "Sai MST.");
-        if (Str(scope, "database") != env.Database) throw Fail("DATABASE_MISMATCH", "Sai cơ sở dữ liệu.");
-        if (!env.AccountExists(Str(scope, "account"))) throw Fail("ACCOUNT_MISSING", "Tài khoản đích không còn là quản trị viên hoạt động.");
+        if (Str(scope, "databaseId") != env.Database) throw Fail("DATABASE_MISMATCH", "Sai cơ sở dữ liệu.");
+        if (!env.AccountActive(Str(scope, "accountId"))) throw Fail("ACCOUNT_MISSING", "Tài khoản đích không còn là quản trị viên hoạt động.");
 
         // Thời hạn do ISSUER ký; đồng hồ máy cho lệch Skew.
-        long issuedAt = Num(grant, "issuedAt"), expiresAt = Num(grant, "expiresAt"), createdAt = Num(request, "createdAt");
-        if (expiresAt - issuedAt > MaxLifetime || expiresAt <= issuedAt) throw Fail("LIFETIME", "Thời hạn phản hồi quá dài hoặc không hợp lệ.");
-        if (issuedAt < createdAt || issuedAt - createdAt > MaxLifetime) throw Fail("ISSUED_BEFORE_REQUEST", "Thời điểm cấp không hợp lệ so với yêu cầu.");
+        long issuedAt = Num(grant, "issuedAt"), expiresAt = Num(grant, "expiresAt"), createdAt = Num(request, "createdAt"), requestExpires = Num(request, "expiresAt");
+        if (now > requestExpires + Skew) throw Fail("REQUEST_EXPIRED", "Yêu cầu đã quá 24 giờ. Tạo yêu cầu mới.");
+        if (expiresAt - issuedAt > ResponseTtl || expiresAt <= issuedAt) throw Fail("LIFETIME", "Thời hạn phản hồi quá dài hoặc không hợp lệ.");
+        if (issuedAt < createdAt - Skew || issuedAt > requestExpires + Skew) throw Fail("ISSUED_OUT_OF_WINDOW", "Thời điểm cấp không hợp lệ so với yêu cầu.");
         if (issuedAt > now + Skew) throw Fail("GRANT_FUTURE", "Phản hồi chưa có hiệu lực.");
         if (now > expiresAt + Skew) throw Fail("GRANT_EXPIRED", "Phản hồi đã hết hạn (quá 15 phút). Tạo yêu cầu mới.");
-        return grant;
+        return new VerifiedGrant { Grant = grant, GrantExpiresAt = Math.Min(now + GrantTtl, expiresAt) };
     }
 
     // ---------- Giao dịch đổi mật khẩu + tiêu thụ yêu cầu (journal) ----------
 
-    private static string AuditEvent(string purpose)
+    private static void TryAudit(string auditPath, string action, string target, string detail)
     {
-        return "AUTH_RESET_BY_LICENSE";
+        try { AuditLog.Append(auditPath, action, target, detail); } catch (Exception) { /* nhật ký bổ sung: không đổi kết quả giao dịch */ }
     }
 
-    /// <summary>crash(point) cho phép kiểm thử mô phỏng mất điện ở: after-journal, after-committing, after-account, after-consume.</summary>
-    internal static void Apply(RecoveryStore store, AccountStore accounts, string auditPath, IDictionary<string, object> grant,
-        string newPassword, Action<string> crash = null)
+    /// <summary>
+    /// PREPARED → VERIFIED → STAGED → COMMITTING → COMMITTED → CLEANED. crash(point) cho kiểm thử mô phỏng mất điện ở: after-prepared, after-verified,
+    /// after-staged, after-committing, after-account, after-committed. Trước COMMITTING mọi lỗi giữ nguyên credential cũ.
+    /// </summary>
+    internal static void Apply(RecoveryStore store, AccountStore accounts, string auditPath, VerifiedGrant verified, string newPassword, long now,
+        Action<string> crash = null)
     {
         crash = crash ?? (point => { });
-        string target = Str(ScopeOf(grant), "account"), purpose = Str(grant, "purpose");
+        var grant = verified.Grant;
+        string accountId = Str(ScopeOf(grant), "accountId");
+        string username = accounts.UsernameOf(accountId);
+        if (username == null) throw Fail("ACCOUNT_MISSING", "Tài khoản đích không còn là quản trị viên hoạt động.");
         if (store.ReadJournal() != null) throw Fail("JOURNAL_BUSY", "Còn giao dịch khôi phục dở dang; khởi động lại ứng dụng để hoàn tất.");
         var credential = accounts.PrepareCredential(newPassword);   // kiểm độ dài mật khẩu trước khi bắt đầu
         var journal = new RecoveryStore.Journal
         {
-            Request = Str(grant, "request"), RequestHash = Str(grant, "requestHash"), Purpose = purpose, Target = target,
-            State = "PREPARED", OldDigest = accounts.CredentialDigest(target), Credential = credential
+            Request = Str(grant, "requestId"), RequestHash = Str(grant, "requestHash"), Target = accountId, State = "PREPARED",
+            OldDigest = accounts.CredentialDigest(username), Credential = credential, GrantExpiresAt = verified.GrantExpiresAt
         };
         store.WriteJournal(journal);
-        crash("after-journal");
-        // Ghi nhật ký TRƯỚC khi đổi: không có lần đặt lại nào mà không có dòng nhật ký.
-        try { AuditLog.Append(auditPath, AuditEvent(purpose), target, "request=" + Fingerprint(journal.RequestHash)); }
+        crash("after-prepared");
+        if (now > verified.GrantExpiresAt + Skew)
+        {
+            store.DeleteJournal();
+            throw Fail("GRANT_EXPIRED", "Quyền đặt lại đã hết hạn (5 phút). Xác minh lại mã phản hồi nếu còn hiệu lực, hoặc tạo yêu cầu mới.");
+        }
+        journal.State = "VERIFIED";
+        store.WriteJournal(journal);
+        crash("after-verified");
+        // Ghi nhật ký TRƯỚC khi đổi: không có lần đặt lại nào mà không có dòng nhật ký; lỗi ghi ⇒ không đổi gì.
+        try { AuditLog.Append(auditPath, "RECOVERY_RESET_AUTHORIZED", username, "request=" + Fingerprint(journal.RequestHash)); }
         catch (Exception error)
         {
             store.DeleteJournal();
             throw new IOException("Không ghi được nhật ký nên chưa đổi mật khẩu. " + error.Message);
         }
+        journal.State = "STAGED";
+        store.WriteJournal(journal);
+        crash("after-staged");
         journal.State = "COMMITTING";
         store.WriteJournal(journal);
         crash("after-committing");
-        accounts.ApplyCredential(target, journal.Credential);
+        accounts.ApplyCredential(username, journal.Credential);   // đổi đúng một tài khoản, xóa khóa tạm của chính nó
         crash("after-account");
         store.MarkConsumed(journal.Request);
-        crash("after-consume");
-        store.DeleteJournal();
+        TryAudit(auditPath, "RECOVERY_RESET_COMMITTED", username, "request=" + Fingerprint(journal.RequestHash));
+        journal.State = "COMMITTED";
+        store.WriteJournal(journal);
+        crash("after-committed");
+        store.DeleteJournal();   // CLEANED
     }
 
-    /// <summary>Gọi khi khởi động. PREPARED → bỏ (chưa đổi gì; yêu cầu vẫn dùng được trong hạn). COMMITTING → hoàn tất (đặt mật khẩu mới nếu chưa, tiêu thụ yêu cầu).</summary>
+    /// <summary>Gọi khi khởi động. Trước COMMITTING → hủy (credential cũ giữ nguyên, yêu cầu còn dùng được trong hạn). COMMITTING/COMMITTED → hoàn tất.</summary>
     internal static string Recover(RecoveryStore store, AccountStore accounts, string auditPath)
     {
         var journal = store.ReadJournal();
         if (journal == null) return "none";
-        if (journal.State == "PREPARED")
+        if (journal.State == "PREPARED" || journal.State == "VERIFIED" || journal.State == "STAGED")
         {
-            try { AuditLog.Append(auditPath, "AUTH_RESET_ABORTED", journal.Target, "request=" + Fingerprint(journal.RequestHash)); } catch (Exception) { /* nhật ký phụ */ }
+            TryAudit(auditPath, "RECOVERY_ROLLBACK", journal.Target, "request=" + Fingerprint(journal.RequestHash));
             store.DeleteJournal();
             return "rolled_back";
         }
-        if (journal.State != "COMMITTING") throw Fail("JOURNAL_STATE", "Trạng thái journal khôi phục không hợp lệ.");
-        if (!accounts.HasCredential(journal.Target, journal.Credential)) accounts.ApplyCredential(journal.Target, journal.Credential);
+        if (journal.State != "COMMITTING" && journal.State != "COMMITTED") throw Fail("JOURNAL_STATE", "Trạng thái journal khôi phục không hợp lệ.");
+        string username = accounts.UsernameOf(journal.Target);
+        if (username == null) throw Fail("ACCOUNT_MISSING", "Tài khoản đích của giao dịch dở dang không còn; giữ nguyên journal.");
+        if (!accounts.HasCredential(username, journal.Credential)) accounts.ApplyCredential(username, journal.Credential);
         store.MarkConsumed(journal.Request);
+        TryAudit(auditPath, "RECOVERY_RESET_COMMITTED", username, "request=" + Fingerprint(journal.RequestHash));
         store.DeleteJournal();
         return "rolled_forward";
     }
@@ -333,7 +376,7 @@ internal static class Hakr1
 internal sealed class RecoveryStore
 {
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 1 << 20 };
-    private static readonly byte[] Context = Encoding.UTF8.GetBytes("com.hakgroup.baocaongay.recovery-v1");
+    private static readonly byte[] Context = Encoding.UTF8.GetBytes("com.hakgroup.baocaongay.recovery-v1");   // khóa DPAPI riêng: trạng thái khôi phục không nằm trong sao lưu nghiệp vụ
     private readonly string pendingPath, journalPath;
 
     internal RecoveryStore(string directory)
@@ -346,19 +389,19 @@ internal sealed class RecoveryStore
     {
         public string Request { get; set; }
         public string Canonical { get; set; }
-        public string State { get; set; }          // PENDING | CONSUMED
+        public string State { get; set; }          // PENDING | CONSUMED | SUPERSEDED
         public long CreatedAt { get; set; }
-        public string Account { get; set; }
-        public string Purpose { get; set; }
+        public long ExpiresAt { get; set; }
+        public string Account { get; set; }        // "COMPANY_ADMIN:<accountId>": mỗi tài khoản + phạm vi một yêu cầu hiệu lực
     }
     public sealed class PendingFile { public int Version { get; set; } public List<PendingEntry> Entries { get; set; } }
     public sealed class Journal
     {
         public string Request { get; set; }
         public string RequestHash { get; set; }
-        public string Purpose { get; set; }
-        public string Target { get; set; }
-        public string State { get; set; }           // PREPARED | COMMITTING
+        public string Target { get; set; }          // accountId ổn định
+        public string State { get; set; }           // PREPARED | VERIFIED | STAGED | COMMITTING | COMMITTED
+        public long GrantExpiresAt { get; set; }
         public string OldDigest { get; set; }
         public AccountStore.Credential Credential { get; set; }
     }
@@ -392,17 +435,16 @@ internal sealed class RecoveryStore
     {
         var file = Read<PendingFile>(pendingPath) ?? new PendingFile { Version = 1, Entries = new List<PendingEntry>() };
         if (file.Entries == null) file.Entries = new List<PendingEntry>();
-        // Dọn yêu cầu đã quá hạn (kể cả dung sai) hoặc đã tiêu thụ quá 1 ngày.
-        file.Entries.RemoveAll(e => e.State == "PENDING" ? now > e.CreatedAt + Hakr1.MaxLifetime + 2 * Hakr1.Skew + Hakr1.MaxLifetime
-                                                         : now > e.CreatedAt + 86400);
+        // Dọn yêu cầu quá hạn (24 giờ + dung sai) hoặc đã tiêu thụ/bị thay quá 1 ngày sau khi hết hạn: khởi động lại không kéo dài hạn.
+        file.Entries.RemoveAll(e => e.State == "PENDING" ? now > e.ExpiresAt + Hakr1.Skew : now > e.ExpiresAt + 86400);
         return file;
     }
 
     internal void AddPending(PendingEntry entry, long now)
     {
         var file = LoadPending(now);
-        // Yêu cầu mới thay yêu cầu cũ cùng tài khoản và mục đích: phản hồi của mã cũ không còn dùng được.
-        file.Entries.RemoveAll(e => e.State == "PENDING" && e.Account == entry.Account && e.Purpose == entry.Purpose);
+        // Yêu cầu mới vô hiệu hóa yêu cầu cũ của cùng tài khoản + phạm vi: phản hồi của mã cũ không còn dùng được.
+        foreach (var older in file.Entries.Where(e => e.State == "PENDING" && e.Account == entry.Account)) older.State = "SUPERSEDED";
         file.Entries.Add(entry);
         while (file.Entries.Count > 16) file.Entries.RemoveAt(0);
         Write(pendingPath, file);

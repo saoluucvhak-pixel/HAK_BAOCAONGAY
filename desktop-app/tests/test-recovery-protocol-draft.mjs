@@ -1,207 +1,207 @@
-// Kiểm thử PROTOTYPE đặc tả nháp HAKR1 bằng khóa thử sinh tại chỗ (không dùng khóa HAK thật). Không động tới giao thức cấp phép V4 hay mã production.
+// Kiểm thử PROTOTYPE THAM CHIẾU Recovery V1.0 (HAKR1 yêu cầu / HAKRA1 phản hồi, purpose RESET_ADMIN_PASSWORD) bằng khóa thử sinh tại chỗ.
+// Không dùng khóa HAK thật; không động tới HAK4/HAKA4/.haksetup v4 hay mã production.
 import assert from 'node:assert/strict';
-import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import {
-  DOMAIN, MAX_LIFETIME_S, SKEW_S, RecoveryError, applyRecovery, canonicalize, createRequest, issueGrant, keyId, newStore, parseCanonical, recover, verifyGrant,
+  CAPABILITIES, DOMAIN, GRANT_TTL_S, PURPOSE, REQUEST_TTL_S, RESPONSE_TTL_S, SKEW_S, RecoveryError, applyRecovery, canonicalize, createRequest, issueGrant, keyId,
+  newStore, parseCanonical, recover, verifyGrant,
 } from '../../docs/recovery-protocol-draft/hakr1-prototype.mjs';
 import { buildVectors } from '../../docs/recovery-protocol-draft/make-vectors.mjs';
-import { readFileSync } from 'node:fs';
 
 const b64 = (bytes) => Buffer.from(bytes).toString('base64url');
 const issuerKeys = generateKeyPairSync('ed25519');
 const otherKeys = generateKeyPairSync('ed25519');
 const PRODUCT = 'com.hakgroup.baocaongay';
 const MACHINE = b64(randomBytes(16)), INSTALL = b64(randomBytes(16));
-const SID_HASH = b64(createHash('sha256').update('S-1-5-21-test-1001').digest());
-const MST = '0401000001', DATABASE = '11111111-2222-4333-8444-555555555555';
+const MST = '0401000001', DATABASE = '11111111-2222-4333-8444-555555555555', COMPANY = 'co-11111111-2222-4333-8444-666666666666';
+const ADMIN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90', ADMIN2 = 'b1b2c3d4e5f60718293a4b5c6d7e8f91';
 const NOW = 1_800_000_000;
 const code = (fn) => { try { fn(); } catch (error) { return error instanceof RecoveryError ? error.code : 'OTHER:' + error.message; } return 'NO_ERROR'; };
+const VERIFIED = { verified: true, reason: 'Người yêu cầu đã xác minh qua điện thoại', channel: 'phone' };
 
 function fresh() {
   const store = newStore(
-    { hak: { hash: 'scrypt:old-hak' }, nhanvien: { hash: 'scrypt:old-nv' }, quanly2: { hash: 'scrypt:old-ql2' } },
+    { [ADMIN]: { hash: 'scrypt:old-hak', failedCount: 3 }, nhanvien: { hash: 'scrypt:old-nv' }, [ADMIN2]: { hash: 'scrypt:old-ql2' } },
     { sha256: 'LICENSE-HASH-KHONG-DOI' });
-  const env = { product: PRODUCT, machine: MACHINE, install: INSTALL, mst: MST, database: DATABASE, sidHash: SID_HASH, accountExists: (user) => user === 'hak' || user === 'quanly2' };
-  return { store, env, ledger: new Set() };
+  const env = { product: PRODUCT, machine: MACHINE, installationId: INSTALL, companyId: COMPANY, mst: MST, database: DATABASE, accountActive: (id) => id === ADMIN || id === ADMIN2 };
+  return { store, env, ledger: new Map() };
 }
-const scopeOf = (purpose, account = 'hak') => (purpose === 'install_admin' ? { account, database: DATABASE, mst: MST, sidHash: SID_HASH } : { account, database: DATABASE, mst: MST });
-function request(ctx, purpose, overrides = {}, now = NOW) {
-  return createRequest({ product: PRODUCT, purpose, machine: MACHINE, install: INSTALL, scope: scopeOf(purpose, overrides.account), now, store: ctx.store });
+const scopeOf = (accountId = ADMIN) => ({ kind: 'COMPANY_ADMIN', accountId, companyId: COMPANY, databaseId: DATABASE, mst: MST });
+function request(ctx, accountId, now = NOW) {
+  return createRequest({ product: PRODUCT, machine: MACHINE, installationId: INSTALL, scope: scopeOf(accountId), now, store: ctx.store });
 }
-const issue = (ctx, wire, now = NOW, extra = {}) => issueGrant({ privateKey: issuerKeys.privateKey, now, ledger: ctx.ledger, approvedProducts: [PRODUCT], ...extra }, wire);
-const verifyOf = (ctx, wire, purpose, now = NOW, key = issuerKeys.publicKey, env = ctx.env) =>
-  verifyGrant({ publicKey: key, now, store: ctx.store, env, expected: { purpose } }, wire);
+const issue = (ctx, wire, now = NOW, extra = {}) => issueGrant({ privateKey: issuerKeys.privateKey, now, ledger: ctx.ledger, approvedProducts: [PRODUCT], requester: VERIFIED, ...extra }, wire);
+const verifyOf = (ctx, wire, now = NOW, key = issuerKeys.publicKey, env = ctx.env) =>
+  verifyGrant({ publicKey: key, now, store: ctx.store, env, expected: { kinds: CAPABILITIES[PRODUCT] } }, wire);
 
-// ---- 1) Mã hóa chuẩn tắc ----
+// ---- 1) Hằng số theo chỉ đạo ----
+assert.equal(PURPOSE, 'RESET_ADMIN_PASSWORD');
+assert.deepEqual([REQUEST_TTL_S, RESPONSE_TTL_S, GRANT_TTL_S, SKEW_S], [86400, 900, 300, 60]);
+assert.deepEqual(CAPABILITIES[PRODUCT], ['COMPANY_ADMIN'], 'Báo cáo ngày: không có INSTALL_ADMIN (Windows Authentication)');
+
+// ---- 2) Mã hóa chuẩn tắc ----
 assert.equal(canonicalize({ b: 1, a: 'x' }), '{"a":"x","b":1}');
 assert.equal(code(() => canonicalize({ a: 1.5 })), 'CANON_NUMBER');
 assert.equal(code(() => canonicalize({ a: null })), 'CANON_NULL');
-assert.equal(code(() => canonicalize({ a: 'é' })), 'CANON_UNICODE', 'chuỗi không NFC bị từ chối');
-assert.equal(canonicalize({ a: 'é' }), '{"a":"é"}');
-assert.equal(code(() => parseCanonical('{"b":1,"a":2}')), 'NOT_CANONICAL', 'sai thứ tự khóa');
-assert.equal(code(() => parseCanonical('{"a":1,"a":2}')), 'NOT_CANONICAL', 'khóa trùng');
-assert.equal(code(() => parseCanonical('{ "a":1 }')), 'NOT_CANONICAL', 'có khoảng trắng');
-assert.equal(code(() => parseCanonical('{"a":1.0}')), 'NOT_CANONICAL', 'số thực');
-assert.deepEqual(parseCanonical('{"a":1,"b":"x"}'), { a: 1, b: 'x' });
+assert.equal(code(() => canonicalize({ a: 'e\u0301' })), 'CANON_UNICODE', 'chuỗi không NFC bị từ chối');
+assert.equal(code(() => parseCanonical('{"b":1,"a":2}')), 'NOT_CANONICAL');
+assert.equal(code(() => parseCanonical('{"a":1,"a":2}')), 'NOT_CANONICAL');
+assert.equal(code(() => parseCanonical('{ "a":1 }')), 'NOT_CANONICAL');
+assert.equal(code(() => parseCanonical('{"a":1.0}')), 'NOT_CANONICAL');
 
-// ---- 2) Đường thành công cho cả hai phạm vi ----
-for (const purpose of ['company_admin', 'install_admin']) {
+// ---- 3) Đường thành công COMPANY_ADMIN ----
+{
   const ctx = fresh();
-  const req = request(ctx, purpose);
+  const req = request(ctx);
+  assert(req.wire.startsWith('HAKR1.'));
+  assert.equal(req.request.expiresAt - req.request.createdAt, 86400);
   const wire = issue(ctx, req.wire);
-  assert(wire.startsWith('HAKR1.'));
-  const grant = verifyOf(ctx, wire, purpose);
-  assert.equal(grant.purpose, purpose);
-  assert.equal(grant.scope.account, 'hak');
-  assert.equal(grant.expiresAt - grant.issuedAt, MAX_LIFETIME_S);
-  assert.equal(grant.requestHash, req.requestHash);
-  applyRecovery(ctx.store, grant, 'scrypt:new-hak');
-  assert.equal(ctx.store.accounts.hak.hash, 'scrypt:new-hak');
-  // Chỉ tài khoản đích đổi; tài khoản khác và giấy phép giữ nguyên.
+  assert(wire.startsWith('HAKRA1.'));
+  assert.equal(ctx.ledger.get(req.request.requestId).reason, VERIFIED.reason, 'sổ phát hành ghi lý do');
+  const verified = verifyOf(ctx, wire);
+  assert.equal(verified.grant.expiresAt - verified.grant.issuedAt, 900);
+  assert.equal(verified.grantExpiresAt, NOW + 300, 'quyền đặt lại tối đa 5 phút');
+  assert.equal(verified.grant.requestHash, req.requestHash);
+  applyRecovery(ctx.store, verified, 'scrypt:new-hak', NOW + 10);
+  assert.equal(ctx.store.accounts[ADMIN].hash, 'scrypt:new-hak');
+  assert.equal(ctx.store.accounts[ADMIN].failedCount, 0, 'xóa khóa tạm của đúng tài khoản');
   assert.equal(ctx.store.accounts.nhanvien.hash, 'scrypt:old-nv');
-  assert.equal(ctx.store.accounts.quanly2.hash, 'scrypt:old-ql2');
+  assert.equal(ctx.store.accounts[ADMIN2].hash, 'scrypt:old-ql2');
   assert.equal(ctx.store.license.sha256, 'LICENSE-HASH-KHONG-DOI');
   assert.equal(ctx.store.journal, null);
-  assert.equal(ctx.store.pending.get(grant.request).state, 'CONSUMED');
-  // Phát lại sau khi đã tiêu thụ: từ chối.
-  assert.equal(code(() => verifyOf(ctx, wire, purpose)), 'REQUEST_CONSUMED', 'phát lại sau tiêu thụ (' + purpose + ')');
+  assert.equal(ctx.store.pending.get(req.request.requestId).state, 'CONSUMED');
+  assert.deepEqual(ctx.store.audit.map((a) => a.event), ['RECOVERY_RESET_AUTHORIZED', 'RECOVERY_RESET_COMMITTED']);
+  assert.equal(code(() => verifyOf(ctx, wire)), 'REQUEST_CONSUMED', 'phản hồi chỉ dùng một lần');
 }
 
-// ---- 3) Mục đích không dùng chéo ----
+// ---- 4) Capability và xác minh người yêu cầu ở issuer ----
 {
   const ctx = fresh();
-  const wire = issue(ctx, request(ctx, 'company_admin').wire);
-  assert.equal(code(() => verifyOf(ctx, wire, 'install_admin')), 'PURPOSE_MISMATCH');
-  const ctx2 = fresh();
-  const wire2 = issue(ctx2, request(ctx2, 'install_admin').wire);
-  assert.equal(code(() => verifyOf(ctx2, wire2, 'company_admin')), 'PURPOSE_MISMATCH');
+  const install = createRequest({ product: PRODUCT, machine: MACHINE, installationId: INSTALL, scope: { kind: 'INSTALL_ADMIN', accountId: ADMIN }, now: NOW, store: ctx.store });
+  assert.equal(code(() => issue(ctx, install.wire)), 'CAPABILITY', 'issuer: Báo cáo ngày không hỗ trợ INSTALL_ADMIN');
+  const req = request(ctx);
+  assert.equal(code(() => issue(ctx, req.wire, NOW, { requester: undefined })), 'REQUESTER_NOT_VERIFIED');
+  assert.equal(code(() => issue(ctx, req.wire, NOW, { requester: { verified: true, reason: '  ' } })), 'REQUESTER_NOT_VERIFIED', 'lý do bắt buộc');
+  assert.equal(code(() => issue(ctx, req.wire, NOW, { requester: { verified: false, reason: 'x' } })), 'REQUESTER_NOT_VERIFIED');
+  assert.equal(ctx.ledger.size, 0, 'không phát hành thì không ghi sổ');
+  // Verifier tự kiểm capability: phản hồi INSTALL_ADMIN hợp lệ về chữ ký vẫn bị từ chối.
+  const capabilities = { [PRODUCT]: ['COMPANY_ADMIN', 'INSTALL_ADMIN'] };
+  const wire = issue(ctx, install.wire, NOW, { capabilities });
+  assert.equal(code(() => verifyOf(ctx, wire)), 'CAPABILITY');
+  assert.equal(code(() => issue(ctx, req.wire, NOW, { approvedProducts: ['com.hakgroup.khac'] })), 'PRODUCT_NOT_APPROVED');
+  issue(ctx, req.wire);
+  assert.equal(code(() => issue(ctx, req.wire)), 'REQUEST_ALREADY_ISSUED');
 }
 
-// ---- 4) Bị sửa / sai khóa / sai miền chữ ký ----
+// ---- 5) Một yêu cầu hiệu lực cho mỗi tài khoản + phạm vi; yêu cầu mới vô hiệu hóa cũ ----
 {
   const ctx = fresh();
-  const wire = issue(ctx, request(ctx, 'company_admin').wire);
+  const first = request(ctx), second = request(ctx);
+  const oldWire = issue(ctx, first.wire);
+  assert.equal(code(() => verifyOf(ctx, oldWire)), 'REQUEST_SUPERSEDED');
+  const other = request(ctx, ADMIN2);   // tài khoản khác không làm mất yêu cầu của tài khoản kia
+  assert.doesNotThrow(() => verifyOf(ctx, issue(ctx, second.wire)));
+  assert.doesNotThrow(() => verifyOf(ctx, issue(ctx, other.wire)));
+}
+
+// ---- 6) Bị sửa / sai khóa / sai miền / không chuẩn tắc ----
+{
+  const ctx = fresh();
+  const wire = issue(ctx, request(ctx).wire);
   const [head, body, signature] = wire.split('.');
   const tampered = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-  tampered.scope.account = 'quanly2';
-  const text = canonicalize(tampered);
-  assert.equal(code(() => verifyOf(ctx, [head, b64(Buffer.from(text)), signature].join('.'), 'company_admin')), 'SIGNATURE', 'đổi tài khoản đích → chữ ký sai');
-  assert.equal(code(() => verifyOf(ctx, wire, 'company_admin', NOW, otherKeys.publicKey)), 'SIGNATURE', 'sai khóa công khai');
-  // Chữ ký đúng khóa nhưng sai miền (ví dụ miền của HAKA4) → không được chấp nhận.
+  tampered.scope.accountId = ADMIN2;
+  assert.equal(code(() => verifyOf(ctx, [head, b64(Buffer.from(canonicalize(tampered))), signature].join('.'))), 'SIGNATURE');
+  assert.equal(code(() => verifyOf(ctx, wire, NOW, otherKeys.publicKey)), 'SIGNATURE');
   const payload = Buffer.from(body, 'base64url').toString('utf8');
   const wrongDomain = b64(sign(null, Buffer.from('hak-unlock-v4\n' + payload, 'utf8'), issuerKeys.privateKey));
-  assert.equal(code(() => verifyOf(ctx, [head, body, wrongDomain].join('.'), 'company_admin')), 'SIGNATURE', 'miền chữ ký khác');
+  assert.equal(code(() => verifyOf(ctx, [head, body, wrongDomain].join('.'))), 'SIGNATURE', 'miền chữ ký của HAKA4 không được chấp nhận');
   assert.notEqual(DOMAIN, 'hak-unlock-v4\n');
-  // Payload ký đúng khóa/miền nhưng không ở dạng chuẩn tắc (khoảng trắng) → từ chối.
   const spaced = JSON.stringify(JSON.parse(payload), null, 1);
-  const spacedWire = [head, b64(Buffer.from(spaced)), b64(sign(null, Buffer.from(DOMAIN + spaced, 'utf8'), issuerKeys.privateKey))].join('.');
-  assert.equal(code(() => verifyOf(ctx, spacedWire, 'company_admin')), 'NOT_CANONICAL');
+  assert.equal(code(() => verifyOf(ctx, [head, b64(Buffer.from(spaced)), b64(sign(null, Buffer.from(DOMAIN + spaced, 'utf8'), issuerKeys.privateKey))].join('.'))), 'NOT_CANONICAL');
+  assert.equal(code(() => verifyOf(ctx, wire.replace('HAKRA1.', 'HAKR1.'))), 'GRANT_WIRE', 'tiền tố khác');
   assert.equal(keyId(issuerKeys.publicKey), JSON.parse(payload).kid);
-  assert.notEqual(keyId(issuerKeys.publicKey), keyId(otherKeys.publicKey));
 }
 
-// ---- 5) Ràng buộc với thiết bị, bản cài, sản phẩm, MST, cơ sở dữ liệu, tài khoản, SID ----
-{
-  const cases = [
-    ['MACHINE_MISMATCH', { machine: b64(randomBytes(16)) }],
-    ['INSTALL_MISMATCH', { install: b64(randomBytes(16)) }],
-    ['PRODUCT_MISMATCH', { product: 'com.hakgroup.xuathang' }],
-    ['MST_MISMATCH', { mst: '0401000002' }],
-    ['DATABASE_MISMATCH', { database: '99999999-2222-4333-8444-555555555555' }],
-    ['ACCOUNT_MISSING', { accountExists: () => false }],
-  ];
-  for (const [expected, change] of cases) {
-    const ctx = fresh();
-    const wire = issue(ctx, request(ctx, 'company_admin').wire);
-    assert.equal(code(() => verifyOf(ctx, wire, 'company_admin', NOW, issuerKeys.publicKey, { ...ctx.env, ...change })), expected);
-  }
+// ---- 7) Ràng buộc thiết bị, bản cài, sản phẩm, công ty, MST, cơ sở dữ liệu, tài khoản ----
+for (const [expected, change] of [
+  ['MACHINE_MISMATCH', { machine: b64(randomBytes(16)) }], ['INSTALL_MISMATCH', { installationId: b64(randomBytes(16)) }],
+  ['PRODUCT_MISMATCH', { product: 'com.hakgroup.xuathang' }], ['COMPANY_MISMATCH', { companyId: 'co-khac' }], ['MST_MISMATCH', { mst: '0401000002' }],
+  ['DATABASE_MISMATCH', { database: '99999999-2222-4333-8444-555555555555' }], ['ACCOUNT_MISSING', { accountActive: () => false }],
+]) {
   const ctx = fresh();
-  const wire = issue(ctx, request(ctx, 'install_admin').wire);
-  assert.equal(code(() => verifyOf(ctx, wire, 'install_admin', NOW, issuerKeys.publicKey, { ...ctx.env, sidHash: b64(randomBytes(32)) })), 'SID_MISMATCH', 'tài khoản Windows khác');
+  const wire = issue(ctx, request(ctx).wire);
+  assert.equal(code(() => verifyOf(ctx, wire, NOW, issuerKeys.publicKey, { ...ctx.env, ...change })), expected);
 }
-
-// ---- 6) Phản hồi của máy khác (không có yêu cầu chờ) và phản hồi cho yêu cầu khác ----
 {
   const a = fresh(), b = fresh();
-  const wire = issue(a, request(a, 'company_admin').wire);
-  assert.equal(code(() => verifyOf(b, wire, 'company_admin')), 'NO_PENDING', 'máy khác không có yêu cầu chờ');
-  const first = request(b, 'company_admin');
-  const second = request(b, 'company_admin');
-  const wireSecond = issue(b, second.wire);
-  // Giả mạo: đổi yêu cầu chờ của mã thứ hai thành nội dung khác → hash không khớp.
-  b.store.pending.get(JSON.parse(Buffer.from(second.wire.slice(7), 'base64url')).request).canonical = first.wire && JSON.stringify(first.request);
-  assert.equal(code(() => verifyOf(b, wireSecond, 'company_admin')), 'REQUEST_HASH');
+  assert.equal(code(() => verifyOf(b, issue(a, request(a).wire))), 'NO_PENDING', 'máy khác không có yêu cầu chờ');
 }
 
-// ---- 7) Thời hạn ----
+// ---- 8) Thời hạn: request 24 giờ, response 15 phút, grant 5 phút, lệch đồng hồ 60 giây ----
 {
   const ctx = fresh();
-  const wire = issue(ctx, request(ctx, 'company_admin').wire);
-  assert.doesNotThrow(() => verifyOf(ctx, wire, 'company_admin', NOW + MAX_LIFETIME_S + SKEW_S), 'còn trong dung sai');
-  assert.equal(code(() => verifyOf(ctx, wire, 'company_admin', NOW + MAX_LIFETIME_S + SKEW_S + 1)), 'GRANT_EXPIRED');
-  assert.equal(code(() => verifyOf(ctx, wire, 'company_admin', NOW - SKEW_S - 1)), 'GRANT_FUTURE');
-  const stale = request(ctx, 'company_admin', {}, NOW - MAX_LIFETIME_S - 1);
-  assert.equal(code(() => issue(ctx, stale.wire)), 'REQUEST_STALE', 'issuer từ chối yêu cầu quá 15 phút');
-  const future = request(ctx, 'company_admin', {}, NOW + SKEW_S + 1);
-  assert.equal(code(() => issue(ctx, future.wire)), 'REQUEST_FUTURE');
-  // Issuer không bao giờ ký thời hạn dài hơn 15 phút: tự dựng phản hồi dài hạn bằng khóa thử vẫn bị verifier từ chối.
-  const req = request(ctx, 'company_admin');
-  const base = JSON.parse(Buffer.from(issue(ctx, req.wire).split('.')[1], 'base64url').toString('utf8'));
-  base.expiresAt = base.issuedAt + MAX_LIFETIME_S + 1;
+  const req = request(ctx);
+  const wire = issue(ctx, req.wire);
+  assert.doesNotThrow(() => verifyOf(ctx, wire, NOW + RESPONSE_TTL_S + SKEW_S));
+  assert.equal(code(() => verifyOf(ctx, wire, NOW + RESPONSE_TTL_S + SKEW_S + 1)), 'GRANT_EXPIRED');
+  assert.equal(code(() => verifyOf(ctx, wire, NOW - SKEW_S - 1)), 'GRANT_FUTURE');
+  // Issuer: yêu cầu hết hạn 24 giờ / từ tương lai bị từ chối; yêu cầu cũ nhưng còn trong 24 giờ vẫn cấp được.
+  const old = request(ctx, ADMIN2, NOW - 23 * 3600);
+  assert.doesNotThrow(() => issue(ctx, old.wire));
+  const stale = request(ctx, ADMIN2, NOW - REQUEST_TTL_S - SKEW_S - 1);
+  assert.equal(code(() => issue(ctx, stale.wire)), 'REQUEST_EXPIRED');
+  assert.equal(code(() => issue(ctx, request(ctx, ADMIN2, NOW + SKEW_S + 1).wire)), 'REQUEST_FUTURE');
+  // Grant 5 phút: xác minh xong mà 5 phút sau (cộng dung sai) mới đặt mật khẩu ⇒ hết hạn, credential cũ giữ nguyên.
+  const ctx2 = fresh();
+  const verified = verifyOf(ctx2, issue(ctx2, request(ctx2).wire));
+  assert.equal(code(() => applyRecovery(ctx2.store, verified, 'scrypt:new', NOW + GRANT_TTL_S + SKEW_S + 1)), 'GRANT_EXPIRED');
+  assert.equal(ctx2.store.accounts[ADMIN].hash, 'scrypt:old-hak');
+  assert.equal(ctx2.store.journal, null);
+  assert.equal(ctx2.store.pending.get(verified.grant.requestId).state, 'PENDING', 'hết hạn grant chưa tiêu thụ yêu cầu');
+  // Issuer không ký phản hồi dài hơn 15 phút: tự dựng bằng khóa thử vẫn bị verifier từ chối.
+  const base = JSON.parse(Buffer.from(issue(ctx, request(ctx, ADMIN).wire).split('.')[1], 'base64url').toString('utf8'));
+  base.expiresAt = base.issuedAt + RESPONSE_TTL_S + 1;
   const text = canonicalize(base);
-  const longWire = ['HAKR1', b64(Buffer.from(text)), b64(sign(null, Buffer.from(DOMAIN + text, 'utf8'), issuerKeys.privateKey))].join('.');
-  assert.equal(code(() => verifyOf(ctx, longWire, 'company_admin')), 'LIFETIME');
+  const longWire = ['HAKRA1', b64(Buffer.from(text)), b64(sign(null, Buffer.from(DOMAIN + text, 'utf8'), issuerKeys.privateKey))].join('.');
+  assert.equal(code(() => verifyOf(ctx, longWire)), 'LIFETIME');
 }
 
-// ---- 8) Issuer: danh mục, trường sai, phát lại mã yêu cầu ----
-{
-  const ctx = fresh();
-  const req = request(ctx, 'company_admin');
-  assert.equal(code(() => issueGrant({ privateKey: issuerKeys.privateKey, now: NOW, ledger: ctx.ledger, approvedProducts: ['com.hakgroup.khac'] }, req.wire)), 'PRODUCT_NOT_APPROVED');
-  issue(ctx, req.wire);
-  assert.equal(code(() => issue(ctx, req.wire)), 'REQUEST_ALREADY_ISSUED', 'mỗi mã yêu cầu chỉ cấp một lần');
-  assert.equal(code(() => issue(ctx, 'HAKR1Q.' + b64(Buffer.from('{ "a":1 }')))), 'NOT_CANONICAL');
-  assert.equal(code(() => issue(ctx, 'HAKR1Q.' + b64(Buffer.from('{"a":1}')))), 'REQUEST_FIELDS', 'đúng chuẩn tắc nhưng thiếu trường');
-  const extra = { ...req.request, extra: 'x' };
-  assert.equal(code(() => issue(ctx, 'HAKR1Q.' + b64(Buffer.from(canonicalize(extra))))), 'REQUEST_FIELDS', 'trường thừa');
-  const bad = { ...req.request, purpose: 'root' };
-  assert.equal(code(() => issue(ctx, 'HAKR1Q.' + b64(Buffer.from(canonicalize(bad))))), 'PURPOSE');
-  assert.equal(code(() => createRequest({ product: PRODUCT, purpose: 'company_admin', machine: MACHINE, install: INSTALL, scope: { ...scopeOf('company_admin'), mst: '123' }, now: NOW, store: ctx.store })), 'SCOPE_MST');
-  assert.equal(code(() => createRequest({ product: PRODUCT, purpose: 'company_admin', machine: MACHINE, install: INSTALL, scope: { ...scopeOf('company_admin'), sidHash: SID_HASH }, now: NOW, store: ctx.store })), 'SCOPE', 'company_admin không mang sidHash');
-}
-
-// ---- 9) Journal: mất điện ở mọi điểm vẫn nhất quán ----
+// ---- 9) Journal: mất điện ở mọi pha ----
 function consistent(ctx, grant, expectChanged) {
-  const changed = ctx.store.accounts.hak.hash === 'scrypt:new-hak';
-  const consumed = ctx.store.pending.get(grant.request).state === 'CONSUMED';
+  const changed = ctx.store.accounts[ADMIN].hash === 'scrypt:new-hak';
+  const consumed = ctx.store.pending.get(grant.requestId).state === 'CONSUMED';
   assert.equal(changed, consumed, 'mật khẩu đã đổi ⇔ yêu cầu đã tiêu thụ');
   assert.equal(changed, expectChanged);
-  assert.equal(ctx.store.consumed.has(grant.request), consumed);
   assert.equal(ctx.store.accounts.nhanvien.hash, 'scrypt:old-nv');
-  assert.equal(ctx.store.accounts.quanly2.hash, 'scrypt:old-ql2');
+  assert.equal(ctx.store.accounts[ADMIN2].hash, 'scrypt:old-ql2');
   assert.equal(ctx.store.license.sha256, 'LICENSE-HASH-KHONG-DOI');
   assert.equal(ctx.store.journal, null);
 }
-for (const [point, outcome, changed] of [['after-journal', 'rolled_back', false], ['after-committing', 'rolled_forward', true], ['after-account', 'rolled_forward', true], ['after-consume', 'rolled_forward', true]]) {
+for (const [point, outcome, changed] of [
+  ['after-prepared', 'rolled_back', false], ['after-verified', 'rolled_back', false], ['after-staged', 'rolled_back', false],
+  ['after-committing', 'rolled_forward', true], ['after-account', 'rolled_forward', true], ['after-committed', 'rolled_forward', true],
+]) {
   const ctx = fresh();
-  const wire = issue(ctx, request(ctx, 'company_admin').wire);
-  const grant = verifyOf(ctx, wire, 'company_admin');
-  assert.throws(() => applyRecovery(ctx.store, grant, 'scrypt:new-hak', point), new RegExp('CRASH:' + point));
+  const wire = issue(ctx, request(ctx).wire);
+  const verified = verifyOf(ctx, wire);
+  assert.throws(() => applyRecovery(ctx.store, verified, 'scrypt:new-hak', NOW, point), new RegExp('CRASH:' + point));
   assert(ctx.store.journal, 'journal còn lại sau crash tại ' + point);
   assert.equal(recover(ctx.store), outcome, point);
-  consistent(ctx, grant, changed);
-  assert.equal(recover(ctx.store), 'none', 'recover lặp lại không đổi gì');
-  if (!changed) assert.doesNotThrow(() => verifyOf(ctx, wire, 'company_admin'), 'chưa đổi gì thì phản hồi vẫn dùng được (trong hạn)');
-  else assert.equal(code(() => verifyOf(ctx, wire, 'company_admin')), 'REQUEST_CONSUMED', 'đã đổi thì không phát lại được');
+  consistent(ctx, verified.grant, changed);
+  assert.equal(recover(ctx.store), 'none');
+  if (!changed) assert.doesNotThrow(() => verifyOf(ctx, wire), 'chưa đổi gì thì phản hồi vẫn dùng được (trong hạn)');
+  else assert.equal(code(() => verifyOf(ctx, wire)), 'REQUEST_CONSUMED');
 }
 {
-  // Không bắt đầu giao dịch mới khi còn journal dở.
+  // Hai giao dịch đồng thời: giao dịch thứ hai bị chặn khi còn journal dở.
   const ctx = fresh();
-  const grant = verifyOf(ctx, issue(ctx, request(ctx, 'company_admin').wire), 'company_admin');
-  assert.throws(() => applyRecovery(ctx.store, grant, 'scrypt:new-hak', 'after-account'), /CRASH/);
-  assert.equal(code(() => applyRecovery(ctx.store, grant, 'scrypt:khac')), 'JOURNAL_BUSY');
+  const verified = verifyOf(ctx, issue(ctx, request(ctx).wire));
+  assert.throws(() => applyRecovery(ctx.store, verified, 'scrypt:new-hak', NOW, 'after-account'), /CRASH/);
+  assert.equal(code(() => applyRecovery(ctx.store, verified, 'scrypt:khac', NOW)), 'JOURNAL_BUSY');
 }
-// ---- Vector kiểm chéo Node↔C#: tệp vectors.json phải đúng bằng kết quả sinh lại (bộ kiểm tra C# đọc tệp này trong CI Windows) ----
+// ---- Vector kiểm chéo Node↔C# ----
 assert.deepEqual(JSON.parse(readFileSync(new URL('../../docs/recovery-protocol-draft/vectors.json', import.meta.url), 'utf8')), JSON.parse(JSON.stringify(buildVectors())),
   'vectors.json lệch: chạy node docs/recovery-protocol-draft/make-vectors.mjs');
-console.log('PASS: prototype HAKR1 — chuẩn tắc, hai phạm vi, ràng buộc mật mã/thiết bị/bản cài/MST/tài khoản/SID, hạn 15 phút, một lần, journal chịu crash.');
+console.log('PASS: prototype Recovery V1.0 (HAKR1/HAKRA1) — chuẩn tắc, capability, xác minh người yêu cầu, một yêu cầu hiệu lực, TTL 24h/15p/5p/60s, ràng buộc, journal 6 pha.');
