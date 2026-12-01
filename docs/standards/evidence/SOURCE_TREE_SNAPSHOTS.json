@@ -1,0 +1,3390 @@
+{
+  "status": "INVENTORY_ONLY",
+  "note": "Git tracked entries; not source review or test; refresh on acceptance SHA. No file contents included.",
+  "snapshots": [
+    {
+      "ref": "main",
+      "sha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
+      "treeSha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
+      "entries": [
+        {
+          "path": ".gitattributes",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "45e3af9263174b2cae6d46727f71a69596332e2e",
+          "size": 446
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "65a263935b6e7e2975b1c9c774d0095e119f5371",
+          "size": 6899
+        },
+        {
+          "path": ".github/workflows/release-installer.yml",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3bb0809afd043250202a5e81cf78ac1385fbd687",
+          "size": 4426
+        },
+        {
+          "path": ".gitignore",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e77c30e6b30403cd3c6184f8cd95ec2cd41fc2e5",
+          "size": 394
+        },
+        {
+          "path": "DOC_TRUOC.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c9649c73449c621356ec320d8359a1b2cc6819c6",
+          "size": 2698
+        },
+        {
+          "path": "README.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a25033de6205983d00f2dfedca3b642c0bcbe2d1",
+          "size": 8564
+        },
+        {
+          "path": "app/ARCHITECTURE.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0da72a55fc06992fc6b62c5d9e718d113bdd1892",
+          "size": 17259
+        },
+        {
+          "path": "app/BUG_FIXED.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "54a04d01070aef85045da85ee35d0347095e42dc",
+          "size": 35688
+        },
+        {
+          "path": "app/CHANGELOG.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ae6a11db26f701ef89d5ed9cf63df40090420de6",
+          "size": 105141
+        },
+        {
+          "path": "app/HUONG_DAN.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9eb4719d1f116d163365a75c9e911d60fe662c55",
+          "size": 31927
+        },
+        {
+          "path": "app/MIGRATION.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7f97eb19db786d6aa69edb7490cb9ebf21a80874",
+          "size": 4189
+        },
+        {
+          "path": "app/OPTIMIZATION_REPORT.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4cf3448c0f30f1137a9ae4480aea8da210d8ded6",
+          "size": 5376
+        },
+        {
+          "path": "app/PERFORMANCE_REPORT.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bd06702210bc524411638c8943cd294b10b48c81",
+          "size": 8718
+        },
+        {
+          "path": "app/README.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "981ff9e3ce5af1ec7c07dfba94d68ea9066e0634",
+          "size": 10718
+        },
+        {
+          "path": "app/TODO.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5a45fa21a6b656cd3482f491f01bbc828b597d42",
+          "size": 17781
+        },
+        {
+          "path": "app/config.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1ac40b818a62e8ab3d299766857dafbb788e9784",
+          "size": 5184472
+        },
+        {
+          "path": "app/dist/index.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1eaa533b6f9401450dcedf8b7c10a142a96cee5b",
+          "size": 3880266
+        },
+        {
+          "path": "app/eslint.config.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a306faad873516445616965452237b7ad56f30f8",
+          "size": 862
+        },
+        {
+          "path": "app/index.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9e9ab6380f413586cd4b18710811f65cd07acde2",
+          "size": 50953
+        },
+        {
+          "path": "app/package-lock.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fab9ddbcf23f56931ab4a44457f6bfde0f1570ef",
+          "size": 117497
+        },
+        {
+          "path": "app/package.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b7c86617307e234adb2ef05bdad1d029f52d8cd8",
+          "size": 3720
+        },
+        {
+          "path": "app/scripts/build-config-html.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "218301fc5e59bf6f8611afaea4d422544f589005",
+          "size": 1528
+        },
+        {
+          "path": "app/scripts/verify-build.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dd9376ef356db5820b40588c92b66fff35733615",
+          "size": 2702
+        },
+        {
+          "path": "app/server.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f99bc1da50fc620dd023135339fe851f78eb240c",
+          "size": 3017
+        },
+        {
+          "path": "app/src/assets/forest-mist.webp",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "401e5866508025a6576d1eaa5e861515336a1437",
+          "size": 134972
+        },
+        {
+          "path": "app/src/assets/logo-pine.svg",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e98b4f3f07178d218a2820987ddbb2e090d1a403",
+          "size": 438
+        },
+        {
+          "path": "app/src/components/backup-log.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1586ca227702fdeab44596a65f3681131ed884ae",
+          "size": 5050
+        },
+        {
+          "path": "app/src/components/card-fit.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "30098d60c469bbdcecab12591b0a883de4680c86",
+          "size": 2471
+        },
+        {
+          "path": "app/src/components/dashboard.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bd4136c36257dc0cceab43f12f5237cd55897711",
+          "size": 7452
+        },
+        {
+          "path": "app/src/components/dm-tables.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "22eb65262540df1bf2b2ed4719feffaeacae1716",
+          "size": 5718
+        },
+        {
+          "path": "app/src/components/forestry-reports.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ebed7079acf1be4581e3654cf08a47f8a5d8df5f",
+          "size": 21619
+        },
+        {
+          "path": "app/src/components/forestry-settings.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "734ff8286f2055d7b8bf20a4ef62058ebd625c17",
+          "size": 11762
+        },
+        {
+          "path": "app/src/components/loan-editor.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4b417b29a5b8796d4ff90168184b3b15097cdace",
+          "size": 20053
+        },
+        {
+          "path": "app/src/components/number-input.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c21b3401332620b300968269e94f444754def4c1",
+          "size": 5149
+        },
+        {
+          "path": "app/src/components/precision-settings.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ffe7c9fbe5669e6aaa45502a22170971014b5df2",
+          "size": 1533
+        },
+        {
+          "path": "app/src/components/report-table.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e1b8aca515756ba7f9cb3d20588a30a5562a3911",
+          "size": 13070
+        },
+        {
+          "path": "app/src/components/stat-cards.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ff1c401e3686377fc5ce4ab868ce370a5fdbfdb9",
+          "size": 838
+        },
+        {
+          "path": "app/src/components/tau-modal.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e8a35f8478e5714effdadf697705e7fcf559999b",
+          "size": 7554
+        },
+        {
+          "path": "app/src/components/theme-picker.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "df556d91f06b234e01ea06b5c9881e83e9ec65f8",
+          "size": 3415
+        },
+        {
+          "path": "app/src/components/tienvay-summary.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3866e3e1bd060519190721963b78a35469d304d3",
+          "size": 9870
+        },
+        {
+          "path": "app/src/components/toast.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "701d640674dc241eb3ec6a65dcf3750b019cc81a",
+          "size": 962
+        },
+        {
+          "path": "app/src/config/config.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c07fdceb0cca23053e4792ea2859ea517b1629e0",
+          "size": 4900
+        },
+        {
+          "path": "app/src/config/forestry-defaults.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f24bc522d3a39ac383b5f60c3323610159ded882",
+          "size": 1133
+        },
+        {
+          "path": "app/src/config/pdf-fonts.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f59455354d0f4faef4083013991f1d10c9dce0a9",
+          "size": 456940
+        },
+        {
+          "path": "app/src/constants/brand.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0e3115e847cf670cc1643090cfac02ece3414854",
+          "size": 1081
+        },
+        {
+          "path": "app/src/constants/columns.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "05dfdab1f7124be906676577d0da4c2844ebdd61",
+          "size": 11803
+        },
+        {
+          "path": "app/src/legacy-app.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f3bed5133f96db9de7e6a631be7e65a56a91484c",
+          "size": 28962
+        },
+        {
+          "path": "app/src/services/backup-log.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0efadb297d23b6fa4d52ea32ab59360ed84e7814",
+          "size": 2001
+        },
+        {
+          "path": "app/src/services/backup-restore.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9b9c0dcda7c3643b7014d4c8318f062a1b82915d",
+          "size": 10766
+        },
+        {
+          "path": "app/src/services/data-service.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "52bb22d57d2868b04dc2719711473c34ca8ee3bd",
+          "size": 16278
+        },
+        {
+          "path": "app/src/services/excel-import-worker.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2e7a51d664819b34e0b01797ad738194f64f0c01",
+          "size": 9562
+        },
+        {
+          "path": "app/src/services/export-libs.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9ba616d913c8dbcb05ffccec9c203ad30f4af248",
+          "size": 3257
+        },
+        {
+          "path": "app/src/services/export-runner.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "03d29186e3b5b4a26acf2d24b1a8026d1b71b400",
+          "size": 2970
+        },
+        {
+          "path": "app/src/services/export/bank-forms.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "21c68205b7fb82e285efa3dd75f8587d004b764e",
+          "size": 29222
+        },
+        {
+          "path": "app/src/services/export/excel-export.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "30651f534bef12bf694673f40c0518bd0d09ad8a",
+          "size": 17651
+        },
+        {
+          "path": "app/src/services/export/forestry-documents.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7174706f57b971f1e558b1c719afdb0e78791de8",
+          "size": 11878
+        },
+        {
+          "path": "app/src/services/export/forestry-layout.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "76e5e017fe109699e31b9cc44e0abfdb4815c1fa",
+          "size": 7632
+        },
+        {
+          "path": "app/src/services/export/forestry-pdf.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ac46f52994541fd55604ac65905b34cbb8fded0d",
+          "size": 5621
+        },
+        {
+          "path": "app/src/services/export/pdf-export.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2254ff68afbdd44a9634a5534be6e63b08dc3dbe",
+          "size": 8817
+        },
+        {
+          "path": "app/src/services/export/print-sheet.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a04a6de280519e93e7240544f683fb5a69b24fa5",
+          "size": 4774
+        },
+        {
+          "path": "app/src/services/export/report-meta.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "208648030fa99101921d128a9bc22dc3c5ab49a5",
+          "size": 2649
+        },
+        {
+          "path": "app/src/services/export/wo-form.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5b864b1105b2bbc4139b1064b85c170b93c4e089",
+          "size": 18178
+        },
+        {
+          "path": "app/src/services/forestry-history.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6f7aae01213a12e57c5220e64ddef62117ceb522",
+          "size": 3606
+        },
+        {
+          "path": "app/src/services/forestry-report.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dffeff9e8442d578389975dfe2da4a14e341cc8d",
+          "size": 14441
+        },
+        {
+          "path": "app/src/services/loan-model.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "061b1113d111d9e41c4e12ee1dd4b58c284aca65",
+          "size": 10681
+        },
+        {
+          "path": "app/src/services/loan-store.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ec50a02cc0c570e5c4ce36147650a342722e9889",
+          "size": 15229
+        },
+        {
+          "path": "app/src/services/logger.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "61c0a96bfb41ead3e7f142d92b3fb04cb5c81628",
+          "size": 2168
+        },
+        {
+          "path": "app/src/services/offline-cache.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "614c32c490330d0da08d20d34340850a7fb1303e",
+          "size": 6620
+        },
+        {
+          "path": "app/src/services/report-batch.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d9aff5b8e5abbe0b57d0b6ba5ee893c4424c8028",
+          "size": 2719
+        },
+        {
+          "path": "app/src/services/report-service.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1d62c3a7fd31b4923c376c875a1c27a70f0ffdf1",
+          "size": 41656
+        },
+        {
+          "path": "app/src/services/report-worker.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "457aa18fa37bd23d466fdd429bbf0d6a6da2bdfc",
+          "size": 225
+        },
+        {
+          "path": "app/src/services/storage-service.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d65efb26e669e422c79df1bddc4076c84d5bd528",
+          "size": 6547
+        },
+        {
+          "path": "app/src/services/tau-assignment.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c4827c68a9254a5b4699fcb2bf25e29fc11d39d2",
+          "size": 4211
+        },
+        {
+          "path": "app/src/store/app-state.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5bb7009fe7110971b58e2e58427984f04331c872",
+          "size": 2515
+        },
+        {
+          "path": "app/src/store/report-runtime.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7aead05799aa7465aab04d3e637de97f7ade5f0c",
+          "size": 1455
+        },
+        {
+          "path": "app/src/store/state.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "440e7b2be5ad26c113d48724d8d4c0145cda4ba7",
+          "size": 4361
+        },
+        {
+          "path": "app/src/styles/glass-themes.css",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8b2381a28a85e57551da29384883b0fef3a98352",
+          "size": 4436
+        },
+        {
+          "path": "app/src/styles/main.css",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6074f86ca6fe5d5b2a7c522b3fc4c879b095c4a0",
+          "size": 32318
+        },
+        {
+          "path": "app/src/utils/cell-format.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1640566d2474eef2f2c1f4c1eaa79cbde096912f",
+          "size": 1925
+        },
+        {
+          "path": "app/src/utils/csv-utils.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5d47bd1a340f4edc4ed840d3053b9195f59aa822",
+          "size": 1576
+        },
+        {
+          "path": "app/src/utils/data-integrity.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cb492c7eccf794568a327c1c23be22750e635711",
+          "size": 706
+        },
+        {
+          "path": "app/src/utils/date-utils.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "89ba7754a4c78ed11e0fe57935c75329a0c48227",
+          "size": 7243
+        },
+        {
+          "path": "app/src/utils/display-format.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "632dd8de8b4747cf5182c5dfd918f536e70c32cd",
+          "size": 3826
+        },
+        {
+          "path": "app/src/utils/dom-utils.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d7012db0d8da20812116556c1d2afebb6d08be87",
+          "size": 1211
+        },
+        {
+          "path": "app/src/utils/event-bus.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a363564ce5043f7f443a76301e1029f8a25cfef9",
+          "size": 437
+        },
+        {
+          "path": "app/src/utils/fuzzy-search.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "64210dfac21f1e8f3a8e90820ae2ae6e4e39539a",
+          "size": 2977
+        },
+        {
+          "path": "app/src/utils/hak-format.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7730071d916f98d86eb2ff1c011665832d1f116f",
+          "size": 6022
+        },
+        {
+          "path": "app/src/utils/number-to-words-vn.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1131a4e298fe923e9b0bad13d22373ba48ac830c",
+          "size": 2018
+        },
+        {
+          "path": "app/src/utils/number-utils.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d5f837b472521b026f892386eb3f7374b747d791",
+          "size": 4087
+        },
+        {
+          "path": "app/start.bat",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ef2614e29b5dfbf39b589252662423decd8a7e21",
+          "size": 373
+        },
+        {
+          "path": "app/start.sh",
+          "mode": "100755",
+          "type": "blob",
+          "sha": "946f619fdcb2c74f5a0f34e4aaa445bb0416d2e5",
+          "size": 93
+        },
+        {
+          "path": "app/tests/benchmark-reports.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6884856e4e917d2a4a796aedb288ecc3626dbc59",
+          "size": 4750
+        },
+        {
+          "path": "app/tests/browser-launcher.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "512576c98439c5b10fb06dac673c3aac5cf70ad1",
+          "size": 320
+        },
+        {
+          "path": "app/tests/export-golden.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0c9ddc3f161622159a383713ecee298b9ba5087b",
+          "size": 3508
+        },
+        {
+          "path": "app/tests/fixtures.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7b947957ca96cca896183e8a9612571bde0fea81",
+          "size": 3289
+        },
+        {
+          "path": "app/tests/run-all.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c6671ca6e8a03a39b6ec59cda53242dddb823642",
+          "size": 1217
+        },
+        {
+          "path": "app/tests/test-backup-log-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cb6fb403315b5851933200341bee59a5171370d4",
+          "size": 8681
+        },
+        {
+          "path": "app/tests/test-backup-noidb.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a805df5c5de213283e2cfe84f119939064d0c68d",
+          "size": 2989
+        },
+        {
+          "path": "app/tests/test-bank-kpi.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "039a15547967bc60e1b9549197350a7ec0a6faf4",
+          "size": 9929
+        },
+        {
+          "path": "app/tests/test-bank-tabs.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "852bf91cbe566062a4ce12e0562bcb0787d2e88b",
+          "size": 5753
+        },
+        {
+          "path": "app/tests/test-company-switch-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "14404815ffab18ea824350ca5bbd6586aee81a74",
+          "size": 2503
+        },
+        {
+          "path": "app/tests/test-config-generator.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dfa9f91471c7e48c75739220c34bbf800b72d74e",
+          "size": 8427
+        },
+        {
+          "path": "app/tests/test-config-tabs.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "60a236c40f23089eca498356a1a95e15b14ecda0",
+          "size": 4619
+        },
+        {
+          "path": "app/tests/test-control-style.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "32d5314c7eb2086265ffbaed3b8d5e4a0dbcbbfc",
+          "size": 3171
+        },
+        {
+          "path": "app/tests/test-csp.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2ad0788e64994127b8effe033cfa686211a643a8",
+          "size": 4598
+        },
+        {
+          "path": "app/tests/test-dashboard-fit.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "735ae44ec48156fb94e340595649463e32a1671d",
+          "size": 3744
+        },
+        {
+          "path": "app/tests/test-data-integrity.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d653bd3d4db719f6f4055ddf04bf83f454eaacea",
+          "size": 683
+        },
+        {
+          "path": "app/tests/test-date-validity.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bb530da1a4c3c966f94a6935860ac37c9df6be0c",
+          "size": 935
+        },
+        {
+          "path": "app/tests/test-dm-recalc.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2893e998b3b0a8fbd6a009175486f3a01527379d",
+          "size": 6468
+        },
+        {
+          "path": "app/tests/test-error-handling.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a238a7585e9d91844e952bc17ab45ebeb7071d81",
+          "size": 9931
+        },
+        {
+          "path": "app/tests/test-export-filter-period.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e7bcdbff7c12ff428852f8d9f240e2484c9c4d96",
+          "size": 4264
+        },
+        {
+          "path": "app/tests/test-export-golden.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "080d5d48fe6021290d7d11911d2a2d5ce8c680e2",
+          "size": 9169
+        },
+        {
+          "path": "app/tests/test-export-libs.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dfefde84fcdac48a6aaeb786b31c48a7c03e48d3",
+          "size": 6505
+        },
+        {
+          "path": "app/tests/test-forestry-folder-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8b9f596db1c5f4b4f2ff75a5c963e763b4a52c11",
+          "size": 2198
+        },
+        {
+          "path": "app/tests/test-forestry-format.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "282f74e0823437f05d025d92cf48520e64215061",
+          "size": 2751
+        },
+        {
+          "path": "app/tests/test-forestry-opening-note.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e412cba39f5f697d0fc514f5e64baa2b67b2f955",
+          "size": 2142
+        },
+        {
+          "path": "app/tests/test-forestry-pdf-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "883ce36ade5f59384d5b937ebe3dbc402a4a4025",
+          "size": 6435
+        },
+        {
+          "path": "app/tests/test-forestry-pdf.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "010507c1112eb2a67bb3902b582cc15e932341ea",
+          "size": 2378
+        },
+        {
+          "path": "app/tests/test-forestry-report.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b6f090877d3dc20c57b4a9c02e57e54f9080a315",
+          "size": 7577
+        },
+        {
+          "path": "app/tests/test-forestry-save-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "044bcc9b761119d75e39c4032f06658816c04fed",
+          "size": 6712
+        },
+        {
+          "path": "app/tests/test-format-everywhere.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2618b5bee8b7e22cf64c4805eb637d8d136778fc",
+          "size": 5341
+        },
+        {
+          "path": "app/tests/test-format-settings.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "18726205a88e028e0d0004c48fb47246f04b5faa",
+          "size": 2813
+        },
+        {
+          "path": "app/tests/test-glass-themes.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7a15ad317d05f23a4375401c528a7b52d5f75799",
+          "size": 3502
+        },
+        {
+          "path": "app/tests/test-hak-theme.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "73444a4cf50fd85850d347a8965560842aecfb5a",
+          "size": 6618
+        },
+        {
+          "path": "app/tests/test-khoanvay-model.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d7eb43cefac747fc965be90e92280893e22f543e",
+          "size": 21230
+        },
+        {
+          "path": "app/tests/test-khoanvay.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6bf944ad54a8013dcdf3f72a17ae9816aa5f1e3a",
+          "size": 21925
+        },
+        {
+          "path": "app/tests/test-license-admin.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "155257893a5b85910e93389756a0cb8b31cd5859",
+          "size": 16309
+        },
+        {
+          "path": "app/tests/test-loan-db-timeout.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8efae0cb658909262e2ccf6d24259123de9c48e3",
+          "size": 1013
+        },
+        {
+          "path": "app/tests/test-logo.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2a718b245fbd47ece103543c935fb839fa73a0d6",
+          "size": 3095
+        },
+        {
+          "path": "app/tests/test-new-features.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fd5e5a9ffa08128f3f1677f93e88ff5ddcf31cd0",
+          "size": 12167
+        },
+        {
+          "path": "app/tests/test-ng-codes.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "450d3d90a42cfe4cb7b3ed0e6f6975e7a2e002ed",
+          "size": 4280
+        },
+        {
+          "path": "app/tests/test-number-input.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bcdcf2d99d9f4bca6512acbc18ea56efb0d924c4",
+          "size": 7388
+        },
+        {
+          "path": "app/tests/test-number-parse-strict.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e17f63370502a78825062ba880d1a74b3e0117d4",
+          "size": 908
+        },
+        {
+          "path": "app/tests/test-offline-cache.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6f9da8e954b0ac45bbfc536704896844180ebc13",
+          "size": 9690
+        },
+        {
+          "path": "app/tests/test-offline-timeout.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "10335de819a7cbfd0ea15f0e393ba81eadb6b61b",
+          "size": 1618
+        },
+        {
+          "path": "app/tests/test-pdf-custom-money-wrap.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dcd7643d887c4025bd966cf6d653e6759afc87b7",
+          "size": 8320
+        },
+        {
+          "path": "app/tests/test-pdf-money-wrap.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "88b6e23b90ee9a462a427bbe4c74b4d21f85ab12",
+          "size": 5304
+        },
+        {
+          "path": "app/tests/test-perf-equivalence.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "52cf615240f9c0861aae7edecd57f60480482e1a",
+          "size": 14326
+        },
+        {
+          "path": "app/tests/test-print-blankpage.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c89533a2e9c4ba545a6eafd0e19f7ca6a9402cf8",
+          "size": 4152
+        },
+        {
+          "path": "app/tests/test-print-total-row.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ebdfe30f8ca57e2579de1bde9715ab679f179ded",
+          "size": 4032
+        },
+        {
+          "path": "app/tests/test-report-hotro-hoahong.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2b62602ec0e22af91f0b2b2b0ab03dbbe7b2c17b",
+          "size": 15442
+        },
+        {
+          "path": "app/tests/test-report-service.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b487585f166a3c79df400790b0bff8e5b602555f",
+          "size": 9788
+        },
+        {
+          "path": "app/tests/test-report-tonghop-bank.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c02813f83cde9d056c5560e65df7901c00ab030d",
+          "size": 16887
+        },
+        {
+          "path": "app/tests/test-report-upgrade.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9b1e214ce31f19341d2cfaad8a96fc4617bc7fb3",
+          "size": 6571
+        },
+        {
+          "path": "app/tests/test-report-xuathang-tau.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c22567747ede241635c04ee76953e0257aa520af",
+          "size": 16652
+        },
+        {
+          "path": "app/tests/test-rounding-escape.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9c2da78dd4c0ba57ff8e218bbd1f1ec2a18f60a8",
+          "size": 813
+        },
+        {
+          "path": "app/tests/test-save-failure-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "16f1f6d185539c05ee3ea57d26a2844faeacf3a4",
+          "size": 2577
+        },
+        {
+          "path": "app/tests/test-sheet-settings-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5dfd7708d2613bf2736a3f5c42c7eb655011c058",
+          "size": 3321
+        },
+        {
+          "path": "app/tests/test-storage-restore.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "880bf4e7f75f8fec2773b1d60a3cf596b2c801a9",
+          "size": 3178
+        },
+        {
+          "path": "app/tests/test-tau-assignment.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9f69884e93dd5b121df8cfa55872947961819547",
+          "size": 9594
+        },
+        {
+          "path": "app/tests/test-theme-picker.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4649c07deed1bee8b91d16f958aff2808f9e9d6b",
+          "size": 9005
+        },
+        {
+          "path": "app/tests/test-tienvay-import.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e1ae310658fbc15208bc8fe6a2861c4b89e17538",
+          "size": 7274
+        },
+        {
+          "path": "app/tests/test-tienvay-opening.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "aa4f4b52b38d522f012793ee3d218eaeddb67825",
+          "size": 15709
+        },
+        {
+          "path": "app/tests/test-yearly-backup.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d797657795b31a8664262a48099903ee4141e6ff",
+          "size": 6149
+        },
+        {
+          "path": "app/tests/ui-baseline.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d54131c60e00c7df279b459672088a9105ce8aaa",
+          "size": 1460
+        },
+        {
+          "path": "app/tests/ui-baseline.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "86d40ce2dfaa0d3d0d4d74b977c8b548c96b5dc6",
+          "size": 7003
+        },
+        {
+          "path": "app/tests/windows-installer-upgrade.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bd3cd91c927328a37500936ef10f59d495edb5a8",
+          "size": 15370
+        },
+        {
+          "path": "app/vite.config.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c081022a52993f524ea7749384d4541a34f6615b",
+          "size": 1081
+        },
+        {
+          "path": "desktop-app/Dong-Bo-Cai-HAK.cmd",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3250f47c160c8015818c5a17472013c560cb7df7",
+          "size": 256
+        },
+        {
+          "path": "desktop-app/INSTALLER_SECURITY.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2f4629203dccc4bb68395e529c6304a6f90910de",
+          "size": 3865
+        },
+        {
+          "path": "desktop-app/app/index.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1eaa533b6f9401450dcedf8b7c10a142a96cee5b",
+          "size": 3880266
+        },
+        {
+          "path": "desktop-app/app/source-validator.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "67243562fa44aa73119cdec58285eb7d506a02f5",
+          "size": 6861
+        },
+        {
+          "path": "desktop-app/backup-folder.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8b826a5ac512a75855f8d638738b8acee684059a",
+          "size": 5396
+        },
+        {
+          "path": "desktop-app/build/icon.ico",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6f16ed86e7791cba12061160f6bd9f5d1d62eb97",
+          "size": 24516
+        },
+        {
+          "path": "desktop-app/build/icon.png",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6eaabf0233cd82c11224541bcd8a029badec2f7f",
+          "size": 50861
+        },
+        {
+          "path": "desktop-app/build/installer.nsh",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "df806846f2520e260a5b11960a78bcc4b98b7f2a",
+          "size": 948
+        },
+        {
+          "path": "desktop-app/company-change.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "66e4036e100b986aff0f7ca550755977a08bd51f",
+          "size": 5664
+        },
+        {
+          "path": "desktop-app/forestry-export.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "24584b61164fe5c2e713b3be2d20a9f24ee8727b",
+          "size": 3611
+        },
+        {
+          "path": "desktop-app/licensing/AccountDialog.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7e8fc1f3c0b2862222046bb9aa7b6e4cda93648f",
+          "size": 6655
+        },
+        {
+          "path": "desktop-app/licensing/AccountStore.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c1a7988299d66d06ff43e33d565a0d4f7c868b5b",
+          "size": 6789
+        },
+        {
+          "path": "desktop-app/licensing/ActivationDialog.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "35b02091d5ecb55de8927e7df6ff808598230842",
+          "size": 8170
+        },
+        {
+          "path": "desktop-app/licensing/AuditLog.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "25bdb84f2a2c0ec5e8e895f7d4375e649dace2ea",
+          "size": 1136
+        },
+        {
+          "path": "desktop-app/licensing/HAK-CapPhep.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7896c14286eae4653057c156297fa8350c795bb6",
+          "size": 47498
+        },
+        {
+          "path": "desktop-app/licensing/HAK-PublicKey.jwk",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8c3daea6a63a6936c93224ad9981e94d523bfe77",
+          "size": 93
+        },
+        {
+          "path": "desktop-app/licensing/HakLicense.csproj",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fde4bc428dfc817329c002ed76527b82b21f83de",
+          "size": 707
+        },
+        {
+          "path": "desktop-app/licensing/LicenseProtocol.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1f0c2131f9e58d6228931b07ee1fceeaa1bff1f1",
+          "size": 10889
+        },
+        {
+          "path": "desktop-app/licensing/Program.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b2974a5979ee43e3235d28046b565c2df7b23ab7",
+          "size": 20496
+        },
+        {
+          "path": "desktop-app/licensing/Register-HAK.cmd",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "57ecefe6422948c0fe72186658f98a8961baeb98",
+          "size": 70
+        },
+        {
+          "path": "desktop-app/licensing/UiKit.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b17fa6d36b04fbc08fd63e86e2935ad197cc08cd",
+          "size": 16220
+        },
+        {
+          "path": "desktop-app/licensing/WorkspaceDialogs.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "692d4bb56ac1a31db1b2a29ac7a78f89f1b0b615",
+          "size": 11594
+        },
+        {
+          "path": "desktop-app/main.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d3bdea18fe7bc84e5927e237acac7adaa5b0004f",
+          "size": 30088
+        },
+        {
+          "path": "desktop-app/package-lock.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d31d84a021756a0d10c10b774527a9bdb38cb692",
+          "size": 127121
+        },
+        {
+          "path": "desktop-app/package.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b22b5ccc205b89ef47e9eb17fa3139ebc20fe8a8",
+          "size": 2219
+        },
+        {
+          "path": "desktop-app/preload.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c18af4b68688ec28ad3966d92ba280680baa8bc0",
+          "size": 901
+        },
+        {
+          "path": "desktop-app/scripts/GHEP_FILE.template.bat",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1e3bde8cec2fd85d5985ad347735053b8a29ebdc",
+          "size": 2493
+        },
+        {
+          "path": "desktop-app/scripts/audit-installer.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4bc564ef5e9ce1eba0e06cb6c668d0f163d7c80c",
+          "size": 4220
+        },
+        {
+          "path": "desktop-app/scripts/build-license.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "02fb25edae7b38945277128e4dd60ebc4088c919",
+          "size": 2473
+        },
+        {
+          "path": "desktop-app/scripts/build-local.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3cafebb9dc442ec4dd5222de0455c7916dee15e6",
+          "size": 2887
+        },
+        {
+          "path": "desktop-app/scripts/release.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3dbf07339c9b9090ff1d76f7826c75eeeb04254d",
+          "size": 6824
+        },
+        {
+          "path": "desktop-app/scripts/verify-fuses.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "abd485e35fa35bea0eb44154f6a6af7de90bae37",
+          "size": 2638
+        },
+        {
+          "path": "desktop-app/tests/account-store/AccountStoreTests.csproj",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9617c96e65927c78f664b269a43e566a0d416186",
+          "size": 437
+        },
+        {
+          "path": "desktop-app/tests/account-store/Program.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6cc4e27771ac4808ab218c029061683145805114",
+          "size": 4810
+        },
+        {
+          "path": "desktop-app/tests/ed25519-fixtures.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4bbe0d6abf469b8575b93ffc4ee0234db9869351",
+          "size": 2777
+        },
+        {
+          "path": "desktop-app/tests/install-for-test.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "faebc97fd4c6a5f7e374e910acaa9a99cbe00d80",
+          "size": 252
+        },
+        {
+          "path": "desktop-app/tests/prepare-license-fixtures.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8a2b7f918169285c8fbef193b13575d6646391c2",
+          "size": 2232
+        },
+        {
+          "path": "desktop-app/tests/sign-for-test.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ecc059c370758221fe397f9ea232f07119567d12",
+          "size": 1319
+        },
+        {
+          "path": "desktop-app/tests/test-backup-folder.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9bf6b8566af6035b150cca51a8522e39f4a2412a",
+          "size": 6324
+        },
+        {
+          "path": "desktop-app/tests/test-company-change.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "93644dfed275f69aea0596894950466e6ad7cf81",
+          "size": 7965
+        },
+        {
+          "path": "desktop-app/tests/test-forestry-export-folder.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1c9092f0cb776676a659b16965fc935db1a1bd5b",
+          "size": 5823
+        },
+        {
+          "path": "desktop-app/tests/test-fuses.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a3dc1b7fe060a8e5c33f45eb8063226f09f49bde",
+          "size": 2346
+        },
+        {
+          "path": "desktop-app/tests/test-installer-activation-window.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "95960b7087cc055b6cf5c0a3ddabfc0d2f060fab",
+          "size": 1330
+        },
+        {
+          "path": "desktop-app/tests/test-password-recovery.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1c5ce2afb7555e9a0d7dd6f68b061e455b85e54f",
+          "size": 7525
+        },
+        {
+          "path": "desktop-app/tests/test-source-validator.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d28e09f4b43ddd9353d77e9b4a585edc0855f5dd",
+          "size": 3386
+        },
+        {
+          "path": "desktop-app/tests/test-template-refresh.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "68a23d4820e5f0b77013c16643d01ed13d7696d0",
+          "size": 13706
+        },
+        {
+          "path": "desktop-app/tests/test-workspaces.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b863bc8e419454c30dc970a63ed600f34eeb37a4",
+          "size": 3504
+        },
+        {
+          "path": "desktop-app/workspaces.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5ee4a4762fa558809014eff95b07b72e3788ae21",
+          "size": 6100
+        },
+        {
+          "path": "docs/superpowers/plans/2026-11-28-glass-themes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "64d7b0ba484371ef05f29e8a366f5dbd1b10d60c",
+          "size": 10265
+        },
+        {
+          "path": "docs/superpowers/plans/2026-11-28-settings-forestry-export.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9341d6da81aaa63f336abb041fb6541d5a54242c",
+          "size": 11949
+        },
+        {
+          "path": "docs/superpowers/plans/HANDOFF-2026-11-28.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dba7784ebd572491ed8fc2d2bfda12fd04f3b41b",
+          "size": 6211
+        },
+        {
+          "path": "docs/superpowers/specs/2026-11-28-glass-themes-design.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dbdf25df2d5ebe829faa1e601f5b208a6e8137f0",
+          "size": 4899
+        },
+        {
+          "path": "docs/superpowers/specs/2026-11-28-settings-forestry-export-design.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fc04801b7be038f95f9943f76d292820163a1dc7",
+          "size": 5346
+        },
+        {
+          "path": "docs/superpowers/specs/2026-11-29-password-recovery-by-license-design.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1a829a140c6c097311ad3e696a54d5f8817d56f2",
+          "size": 2463
+        },
+        {
+          "path": "docs/superpowers/specs/2026-11-30-company-workspaces-design.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "693997c80a04eefc3dac3c68037bf581968e85f6",
+          "size": 2356
+        }
+      ]
+    },
+    {
+      "ref": "claude/admiring-newton-5fwfib",
+      "sha": "ae11e2aece9432490bc9ecfa2ec050dd161d05de",
+      "pr": 35,
+      "base": "main",
+      "baseSha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
+      "treeSha": "ae11e2aece9432490bc9ecfa2ec050dd161d05de",
+      "entries": [
+        {
+          "path": ".gitattributes",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "45e3af9263174b2cae6d46727f71a69596332e2e",
+          "size": 446
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "78bbf657b3a83f8e16894fa3ab75702af89f0d4b",
+          "size": 11023
+        },
+        {
+          "path": ".github/workflows/release-installer.yml",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3bb0809afd043250202a5e81cf78ac1385fbd687",
+          "size": 4426
+        },
+        {
+          "path": ".gitignore",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0953525bbcea557256928c549e07035da1677f1b",
+          "size": 453
+        },
+        {
+          "path": "BUILD_INFO.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "aec62d67d2dcfe0c8a36d7524e5c0605fff81606",
+          "size": 2211
+        },
+        {
+          "path": "BUSINESS_REGRESSION_REPORT.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a573839aad77159bfc8ac9ffc91d736f9cdbc9ef",
+          "size": 4356
+        },
+        {
+          "path": "CHANGELOG.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8529c8407c4a7c3edbee7566f7c79b005cd48ca2",
+          "size": 6741
+        },
+        {
+          "path": "DATABASE_MIGRATION.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "529e0a4723bf61b4fc5e259969c4f0c05ae5b44e",
+          "size": 5404
+        },
+        {
+          "path": "DOC_TRUOC.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c9649c73449c621356ec320d8359a1b2cc6819c6",
+          "size": 2698
+        },
+        {
+          "path": "E2E_3_CONG_TY.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5858a0dc5f69ec8205ad5118f0e955d2af593144",
+          "size": 14052
+        },
+        {
+          "path": "HAK_ACCEPTANCE_MATRIX.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "db5c7e056053c19d1d9c67a1f8cc35f092f8e9fc",
+          "size": 49744
+        },
+        {
+          "path": "HAK_BAOCAONGAY_ACCEPTANCE_CHECKLIST.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "44f6ffeeb1d80dab2bf70a43d48a7af70fe721c1",
+          "size": 4148
+        },
+        {
+          "path": "HAK_BAOCAONGAY_IMPLEMENTATION_STANDARD_V1.0.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6865d9a3fb0956b8828160ce651b6dcb24fa1bac",
+          "size": 4621
+        },
+        {
+          "path": "HAK_CONFORMANCE_REPORT.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e1c27b5523f1a469e7a4121811824de102a32888",
+          "size": 6519
+        },
+        {
+          "path": "HAK_IMPLEMENTATION_MANIFEST.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0f392eca449e4e22b5976e70b1f2de6d2bc93bf5",
+          "size": 10863
+        },
+        {
+          "path": "HAK_PROGRESS.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dbb4f42d3c591430ab37b21ba49986e3d438d9af",
+          "size": 48447
+        },
+        {
+          "path": "HAK_RECOVERY_COMPATIBILITY_MATRIX.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a445ca148cd0ff34f81fba2e3886237f0fbfcb87",
+          "size": 1782
+        },
+        {
+          "path": "HAK_RECOVERY_PRODUCT_MANIFEST.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f5317dbdf34da7892a8fe8caa73abd7400a9a646",
+          "size": 2582
+        },
+        {
+          "path": "HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "785d4d397c6557b5266679261d85f8214769f664",
+          "size": 24566
+        },
+        {
+          "path": "HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e4260853e0dbff77f176c12de72d1387e864cbd7",
+          "size": 3238
+        },
+        {
+          "path": "HAK_RECOVERY_THREAT_MODEL.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d75aa61573245cd70f7487f391310d5c5272d6a9",
+          "size": 3630
+        },
+        {
+          "path": "HUONG_DAN_CAI_THU.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f98f7ca6e90a2017270103533955e5601942ff4e",
+          "size": 5353
+        },
+        {
+          "path": "LICENSE_PROTOCOL_COMPATIBILITY.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2852fb06a10687145524b1e4b883052bd6c1a8fb",
+          "size": 5329
+        },
+        {
+          "path": "README.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a25033de6205983d00f2dfedca3b642c0bcbe2d1",
+          "size": 8564
+        },
+        {
+          "path": "SECURITY_REVIEW.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "34fb34ebbf7875eb80e416e919ba423c829bc24e",
+          "size": 5664
+        },
+        {
+          "path": "USER_GUIDE.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0ae530200aaf5d11a9856bda45c3d513602e89b0",
+          "size": 8114
+        },
+        {
+          "path": "WINDOWS_ACCEPTANCE_REPORT.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3525e320ae1594f06cbf3defbef90c5b6d085d9c",
+          "size": 5777
+        },
+        {
+          "path": "app/ARCHITECTURE.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0da72a55fc06992fc6b62c5d9e718d113bdd1892",
+          "size": 17259
+        },
+        {
+          "path": "app/BUG_FIXED.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "54a04d01070aef85045da85ee35d0347095e42dc",
+          "size": 35688
+        },
+        {
+          "path": "app/CHANGELOG.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ae6a11db26f701ef89d5ed9cf63df40090420de6",
+          "size": 105141
+        },
+        {
+          "path": "app/HUONG_DAN.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9eb4719d1f116d163365a75c9e911d60fe662c55",
+          "size": 31927
+        },
+        {
+          "path": "app/MIGRATION.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7f97eb19db786d6aa69edb7490cb9ebf21a80874",
+          "size": 4189
+        },
+        {
+          "path": "app/OPTIMIZATION_REPORT.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4cf3448c0f30f1137a9ae4480aea8da210d8ded6",
+          "size": 5376
+        },
+        {
+          "path": "app/PERFORMANCE_REPORT.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bd06702210bc524411638c8943cd294b10b48c81",
+          "size": 8718
+        },
+        {
+          "path": "app/README.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "981ff9e3ce5af1ec7c07dfba94d68ea9066e0634",
+          "size": 10718
+        },
+        {
+          "path": "app/TODO.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5a45fa21a6b656cd3482f491f01bbc828b597d42",
+          "size": 17781
+        },
+        {
+          "path": "app/config.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1ac40b818a62e8ab3d299766857dafbb788e9784",
+          "size": 5184472
+        },
+        {
+          "path": "app/dist/index.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1eaa533b6f9401450dcedf8b7c10a142a96cee5b",
+          "size": 3880266
+        },
+        {
+          "path": "app/eslint.config.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a306faad873516445616965452237b7ad56f30f8",
+          "size": 862
+        },
+        {
+          "path": "app/index.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9e9ab6380f413586cd4b18710811f65cd07acde2",
+          "size": 50953
+        },
+        {
+          "path": "app/package-lock.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "39bf55ef3f86bf59d1c68a6d76f290154a77500b",
+          "size": 117497
+        },
+        {
+          "path": "app/package.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b7c86617307e234adb2ef05bdad1d029f52d8cd8",
+          "size": 3720
+        },
+        {
+          "path": "app/scripts/build-config-html.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "218301fc5e59bf6f8611afaea4d422544f589005",
+          "size": 1528
+        },
+        {
+          "path": "app/scripts/verify-build.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dd9376ef356db5820b40588c92b66fff35733615",
+          "size": 2702
+        },
+        {
+          "path": "app/server.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f99bc1da50fc620dd023135339fe851f78eb240c",
+          "size": 3017
+        },
+        {
+          "path": "app/src/assets/forest-mist.webp",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "401e5866508025a6576d1eaa5e861515336a1437",
+          "size": 134972
+        },
+        {
+          "path": "app/src/assets/logo-pine.svg",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e98b4f3f07178d218a2820987ddbb2e090d1a403",
+          "size": 438
+        },
+        {
+          "path": "app/src/components/backup-log.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1586ca227702fdeab44596a65f3681131ed884ae",
+          "size": 5050
+        },
+        {
+          "path": "app/src/components/card-fit.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "30098d60c469bbdcecab12591b0a883de4680c86",
+          "size": 2471
+        },
+        {
+          "path": "app/src/components/dashboard.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bd4136c36257dc0cceab43f12f5237cd55897711",
+          "size": 7452
+        },
+        {
+          "path": "app/src/components/dm-tables.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "22eb65262540df1bf2b2ed4719feffaeacae1716",
+          "size": 5718
+        },
+        {
+          "path": "app/src/components/forestry-reports.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ebed7079acf1be4581e3654cf08a47f8a5d8df5f",
+          "size": 21619
+        },
+        {
+          "path": "app/src/components/forestry-settings.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "734ff8286f2055d7b8bf20a4ef62058ebd625c17",
+          "size": 11762
+        },
+        {
+          "path": "app/src/components/loan-editor.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4b417b29a5b8796d4ff90168184b3b15097cdace",
+          "size": 20053
+        },
+        {
+          "path": "app/src/components/number-input.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c21b3401332620b300968269e94f444754def4c1",
+          "size": 5149
+        },
+        {
+          "path": "app/src/components/precision-settings.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ffe7c9fbe5669e6aaa45502a22170971014b5df2",
+          "size": 1533
+        },
+        {
+          "path": "app/src/components/report-table.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e1b8aca515756ba7f9cb3d20588a30a5562a3911",
+          "size": 13070
+        },
+        {
+          "path": "app/src/components/stat-cards.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ff1c401e3686377fc5ce4ab868ce370a5fdbfdb9",
+          "size": 838
+        },
+        {
+          "path": "app/src/components/tau-modal.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e8a35f8478e5714effdadf697705e7fcf559999b",
+          "size": 7554
+        },
+        {
+          "path": "app/src/components/theme-picker.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "df556d91f06b234e01ea06b5c9881e83e9ec65f8",
+          "size": 3415
+        },
+        {
+          "path": "app/src/components/tienvay-summary.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3866e3e1bd060519190721963b78a35469d304d3",
+          "size": 9870
+        },
+        {
+          "path": "app/src/components/toast.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "701d640674dc241eb3ec6a65dcf3750b019cc81a",
+          "size": 962
+        },
+        {
+          "path": "app/src/config/config.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c07fdceb0cca23053e4792ea2859ea517b1629e0",
+          "size": 4900
+        },
+        {
+          "path": "app/src/config/forestry-defaults.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f24bc522d3a39ac383b5f60c3323610159ded882",
+          "size": 1133
+        },
+        {
+          "path": "app/src/config/pdf-fonts.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f59455354d0f4faef4083013991f1d10c9dce0a9",
+          "size": 456940
+        },
+        {
+          "path": "app/src/constants/brand.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0e3115e847cf670cc1643090cfac02ece3414854",
+          "size": 1081
+        },
+        {
+          "path": "app/src/constants/columns.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "05dfdab1f7124be906676577d0da4c2844ebdd61",
+          "size": 11803
+        },
+        {
+          "path": "app/src/legacy-app.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f3bed5133f96db9de7e6a631be7e65a56a91484c",
+          "size": 28962
+        },
+        {
+          "path": "app/src/services/backup-log.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0efadb297d23b6fa4d52ea32ab59360ed84e7814",
+          "size": 2001
+        },
+        {
+          "path": "app/src/services/backup-restore.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9b9c0dcda7c3643b7014d4c8318f062a1b82915d",
+          "size": 10766
+        },
+        {
+          "path": "app/src/services/data-service.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "52bb22d57d2868b04dc2719711473c34ca8ee3bd",
+          "size": 16278
+        },
+        {
+          "path": "app/src/services/excel-import-worker.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2e7a51d664819b34e0b01797ad738194f64f0c01",
+          "size": 9562
+        },
+        {
+          "path": "app/src/services/export-libs.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9ba616d913c8dbcb05ffccec9c203ad30f4af248",
+          "size": 3257
+        },
+        {
+          "path": "app/src/services/export-runner.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "03d29186e3b5b4a26acf2d24b1a8026d1b71b400",
+          "size": 2970
+        },
+        {
+          "path": "app/src/services/export/bank-forms.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "21c68205b7fb82e285efa3dd75f8587d004b764e",
+          "size": 29222
+        },
+        {
+          "path": "app/src/services/export/excel-export.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "30651f534bef12bf694673f40c0518bd0d09ad8a",
+          "size": 17651
+        },
+        {
+          "path": "app/src/services/export/forestry-documents.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7174706f57b971f1e558b1c719afdb0e78791de8",
+          "size": 11878
+        },
+        {
+          "path": "app/src/services/export/forestry-layout.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "76e5e017fe109699e31b9cc44e0abfdb4815c1fa",
+          "size": 7632
+        },
+        {
+          "path": "app/src/services/export/forestry-pdf.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ac46f52994541fd55604ac65905b34cbb8fded0d",
+          "size": 5621
+        },
+        {
+          "path": "app/src/services/export/pdf-export.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2254ff68afbdd44a9634a5534be6e63b08dc3dbe",
+          "size": 8817
+        },
+        {
+          "path": "app/src/services/export/print-sheet.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a04a6de280519e93e7240544f683fb5a69b24fa5",
+          "size": 4774
+        },
+        {
+          "path": "app/src/services/export/report-meta.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "208648030fa99101921d128a9bc22dc3c5ab49a5",
+          "size": 2649
+        },
+        {
+          "path": "app/src/services/export/wo-form.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5b864b1105b2bbc4139b1064b85c170b93c4e089",
+          "size": 18178
+        },
+        {
+          "path": "app/src/services/forestry-history.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6f7aae01213a12e57c5220e64ddef62117ceb522",
+          "size": 3606
+        },
+        {
+          "path": "app/src/services/forestry-report.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dffeff9e8442d578389975dfe2da4a14e341cc8d",
+          "size": 14441
+        },
+        {
+          "path": "app/src/services/loan-model.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "061b1113d111d9e41c4e12ee1dd4b58c284aca65",
+          "size": 10681
+        },
+        {
+          "path": "app/src/services/loan-store.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ec50a02cc0c570e5c4ce36147650a342722e9889",
+          "size": 15229
+        },
+        {
+          "path": "app/src/services/logger.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "61c0a96bfb41ead3e7f142d92b3fb04cb5c81628",
+          "size": 2168
+        },
+        {
+          "path": "app/src/services/offline-cache.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "614c32c490330d0da08d20d34340850a7fb1303e",
+          "size": 6620
+        },
+        {
+          "path": "app/src/services/report-batch.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d9aff5b8e5abbe0b57d0b6ba5ee893c4424c8028",
+          "size": 2719
+        },
+        {
+          "path": "app/src/services/report-service.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1d62c3a7fd31b4923c376c875a1c27a70f0ffdf1",
+          "size": 41656
+        },
+        {
+          "path": "app/src/services/report-worker.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "457aa18fa37bd23d466fdd429bbf0d6a6da2bdfc",
+          "size": 225
+        },
+        {
+          "path": "app/src/services/storage-service.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d65efb26e669e422c79df1bddc4076c84d5bd528",
+          "size": 6547
+        },
+        {
+          "path": "app/src/services/tau-assignment.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c4827c68a9254a5b4699fcb2bf25e29fc11d39d2",
+          "size": 4211
+        },
+        {
+          "path": "app/src/store/app-state.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5bb7009fe7110971b58e2e58427984f04331c872",
+          "size": 2515
+        },
+        {
+          "path": "app/src/store/report-runtime.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7aead05799aa7465aab04d3e637de97f7ade5f0c",
+          "size": 1455
+        },
+        {
+          "path": "app/src/store/state.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "440e7b2be5ad26c113d48724d8d4c0145cda4ba7",
+          "size": 4361
+        },
+        {
+          "path": "app/src/styles/glass-themes.css",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8b2381a28a85e57551da29384883b0fef3a98352",
+          "size": 4436
+        },
+        {
+          "path": "app/src/styles/main.css",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6074f86ca6fe5d5b2a7c522b3fc4c879b095c4a0",
+          "size": 32318
+        },
+        {
+          "path": "app/src/utils/cell-format.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1640566d2474eef2f2c1f4c1eaa79cbde096912f",
+          "size": 1925
+        },
+        {
+          "path": "app/src/utils/csv-utils.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5d47bd1a340f4edc4ed840d3053b9195f59aa822",
+          "size": 1576
+        },
+        {
+          "path": "app/src/utils/data-integrity.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cb492c7eccf794568a327c1c23be22750e635711",
+          "size": 706
+        },
+        {
+          "path": "app/src/utils/date-utils.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "89ba7754a4c78ed11e0fe57935c75329a0c48227",
+          "size": 7243
+        },
+        {
+          "path": "app/src/utils/display-format.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "632dd8de8b4747cf5182c5dfd918f536e70c32cd",
+          "size": 3826
+        },
+        {
+          "path": "app/src/utils/dom-utils.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d7012db0d8da20812116556c1d2afebb6d08be87",
+          "size": 1211
+        },
+        {
+          "path": "app/src/utils/event-bus.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a363564ce5043f7f443a76301e1029f8a25cfef9",
+          "size": 437
+        },
+        {
+          "path": "app/src/utils/fuzzy-search.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "64210dfac21f1e8f3a8e90820ae2ae6e4e39539a",
+          "size": 2977
+        },
+        {
+          "path": "app/src/utils/hak-format.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7730071d916f98d86eb2ff1c011665832d1f116f",
+          "size": 6022
+        },
+        {
+          "path": "app/src/utils/number-to-words-vn.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1131a4e298fe923e9b0bad13d22373ba48ac830c",
+          "size": 2018
+        },
+        {
+          "path": "app/src/utils/number-utils.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d5f837b472521b026f892386eb3f7374b747d791",
+          "size": 4087
+        },
+        {
+          "path": "app/start.bat",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ef2614e29b5dfbf39b589252662423decd8a7e21",
+          "size": 373
+        },
+        {
+          "path": "app/start.sh",
+          "mode": "100755",
+          "type": "blob",
+          "sha": "946f619fdcb2c74f5a0f34e4aaa445bb0416d2e5",
+          "size": 93
+        },
+        {
+          "path": "app/tests/benchmark-reports.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6884856e4e917d2a4a796aedb288ecc3626dbc59",
+          "size": 4750
+        },
+        {
+          "path": "app/tests/browser-launcher.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "512576c98439c5b10fb06dac673c3aac5cf70ad1",
+          "size": 320
+        },
+        {
+          "path": "app/tests/export-golden.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0c9ddc3f161622159a383713ecee298b9ba5087b",
+          "size": 3508
+        },
+        {
+          "path": "app/tests/fixtures.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7b947957ca96cca896183e8a9612571bde0fea81",
+          "size": 3289
+        },
+        {
+          "path": "app/tests/run-all.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d1252692422d22d96013a0156183d36063746b83",
+          "size": 1218
+        },
+        {
+          "path": "app/tests/test-backup-log-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cb6fb403315b5851933200341bee59a5171370d4",
+          "size": 8681
+        },
+        {
+          "path": "app/tests/test-backup-noidb.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a805df5c5de213283e2cfe84f119939064d0c68d",
+          "size": 2989
+        },
+        {
+          "path": "app/tests/test-bank-kpi.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "039a15547967bc60e1b9549197350a7ec0a6faf4",
+          "size": 9929
+        },
+        {
+          "path": "app/tests/test-bank-tabs.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "852bf91cbe566062a4ce12e0562bcb0787d2e88b",
+          "size": 5753
+        },
+        {
+          "path": "app/tests/test-company-switch-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "14404815ffab18ea824350ca5bbd6586aee81a74",
+          "size": 2503
+        },
+        {
+          "path": "app/tests/test-config-generator.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dfa9f91471c7e48c75739220c34bbf800b72d74e",
+          "size": 8427
+        },
+        {
+          "path": "app/tests/test-config-tabs.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "60a236c40f23089eca498356a1a95e15b14ecda0",
+          "size": 4619
+        },
+        {
+          "path": "app/tests/test-control-style.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "32d5314c7eb2086265ffbaed3b8d5e4a0dbcbbfc",
+          "size": 3171
+        },
+        {
+          "path": "app/tests/test-csp.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2ad0788e64994127b8effe033cfa686211a643a8",
+          "size": 4598
+        },
+        {
+          "path": "app/tests/test-dashboard-fit.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "735ae44ec48156fb94e340595649463e32a1671d",
+          "size": 3744
+        },
+        {
+          "path": "app/tests/test-data-integrity.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d653bd3d4db719f6f4055ddf04bf83f454eaacea",
+          "size": 683
+        },
+        {
+          "path": "app/tests/test-date-validity.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bb530da1a4c3c966f94a6935860ac37c9df6be0c",
+          "size": 935
+        },
+        {
+          "path": "app/tests/test-dm-recalc.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2893e998b3b0a8fbd6a009175486f3a01527379d",
+          "size": 6468
+        },
+        {
+          "path": "app/tests/test-error-handling.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a238a7585e9d91844e952bc17ab45ebeb7071d81",
+          "size": 9931
+        },
+        {
+          "path": "app/tests/test-export-filter-period.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e7bcdbff7c12ff428852f8d9f240e2484c9c4d96",
+          "size": 4264
+        },
+        {
+          "path": "app/tests/test-export-golden.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "080d5d48fe6021290d7d11911d2a2d5ce8c680e2",
+          "size": 9169
+        },
+        {
+          "path": "app/tests/test-export-libs.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dfefde84fcdac48a6aaeb786b31c48a7c03e48d3",
+          "size": 6505
+        },
+        {
+          "path": "app/tests/test-forestry-folder-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8b9f596db1c5f4b4f2ff75a5c963e763b4a52c11",
+          "size": 2198
+        },
+        {
+          "path": "app/tests/test-forestry-format.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "282f74e0823437f05d025d92cf48520e64215061",
+          "size": 2751
+        },
+        {
+          "path": "app/tests/test-forestry-opening-note.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e412cba39f5f697d0fc514f5e64baa2b67b2f955",
+          "size": 2142
+        },
+        {
+          "path": "app/tests/test-forestry-pdf-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "883ce36ade5f59384d5b937ebe3dbc402a4a4025",
+          "size": 6435
+        },
+        {
+          "path": "app/tests/test-forestry-pdf.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "010507c1112eb2a67bb3902b582cc15e932341ea",
+          "size": 2378
+        },
+        {
+          "path": "app/tests/test-forestry-report.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b6f090877d3dc20c57b4a9c02e57e54f9080a315",
+          "size": 7577
+        },
+        {
+          "path": "app/tests/test-forestry-save-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "044bcc9b761119d75e39c4032f06658816c04fed",
+          "size": 6712
+        },
+        {
+          "path": "app/tests/test-format-everywhere.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2618b5bee8b7e22cf64c4805eb637d8d136778fc",
+          "size": 5341
+        },
+        {
+          "path": "app/tests/test-format-settings.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "18726205a88e028e0d0004c48fb47246f04b5faa",
+          "size": 2813
+        },
+        {
+          "path": "app/tests/test-glass-themes.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7a15ad317d05f23a4375401c528a7b52d5f75799",
+          "size": 3502
+        },
+        {
+          "path": "app/tests/test-hak-theme.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "73444a4cf50fd85850d347a8965560842aecfb5a",
+          "size": 6618
+        },
+        {
+          "path": "app/tests/test-khoanvay-model.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d7eb43cefac747fc965be90e92280893e22f543e",
+          "size": 21230
+        },
+        {
+          "path": "app/tests/test-khoanvay.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6bf944ad54a8013dcdf3f72a17ae9816aa5f1e3a",
+          "size": 21925
+        },
+        {
+          "path": "app/tests/test-license-admin-moiapp.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7421742a21d80fb8654a18ad8f8abd27c7d33ca2",
+          "size": 15460
+        },
+        {
+          "path": "app/tests/test-license-admin.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "155257893a5b85910e93389756a0cb8b31cd5859",
+          "size": 16309
+        },
+        {
+          "path": "app/tests/test-loan-db-timeout.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8efae0cb658909262e2ccf6d24259123de9c48e3",
+          "size": 1013
+        },
+        {
+          "path": "app/tests/test-logo.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2a718b245fbd47ece103543c935fb839fa73a0d6",
+          "size": 3095
+        },
+        {
+          "path": "app/tests/test-new-features.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fd5e5a9ffa08128f3f1677f93e88ff5ddcf31cd0",
+          "size": 12167
+        },
+        {
+          "path": "app/tests/test-ng-codes.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "450d3d90a42cfe4cb7b3ed0e6f6975e7a2e002ed",
+          "size": 4280
+        },
+        {
+          "path": "app/tests/test-number-input.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bcdcf2d99d9f4bca6512acbc18ea56efb0d924c4",
+          "size": 7388
+        },
+        {
+          "path": "app/tests/test-number-parse-strict.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e17f63370502a78825062ba880d1a74b3e0117d4",
+          "size": 908
+        },
+        {
+          "path": "app/tests/test-offline-cache.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6f9da8e954b0ac45bbfc536704896844180ebc13",
+          "size": 9690
+        },
+        {
+          "path": "app/tests/test-offline-timeout.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "10335de819a7cbfd0ea15f0e393ba81eadb6b61b",
+          "size": 1618
+        },
+        {
+          "path": "app/tests/test-pdf-custom-money-wrap.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dcd7643d887c4025bd966cf6d653e6759afc87b7",
+          "size": 8320
+        },
+        {
+          "path": "app/tests/test-pdf-money-wrap.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "88b6e23b90ee9a462a427bbe4c74b4d21f85ab12",
+          "size": 5304
+        },
+        {
+          "path": "app/tests/test-perf-equivalence.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "52cf615240f9c0861aae7edecd57f60480482e1a",
+          "size": 14326
+        },
+        {
+          "path": "app/tests/test-print-blankpage.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c89533a2e9c4ba545a6eafd0e19f7ca6a9402cf8",
+          "size": 4152
+        },
+        {
+          "path": "app/tests/test-print-total-row.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ebdfe30f8ca57e2579de1bde9715ab679f179ded",
+          "size": 4032
+        },
+        {
+          "path": "app/tests/test-readonly-guard.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b4312fba4ece3026d973669cebcf01dca7733c1e",
+          "size": 9430
+        },
+        {
+          "path": "app/tests/test-report-hotro-hoahong.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2b62602ec0e22af91f0b2b2b0ab03dbbe7b2c17b",
+          "size": 15442
+        },
+        {
+          "path": "app/tests/test-report-service.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b487585f166a3c79df400790b0bff8e5b602555f",
+          "size": 9788
+        },
+        {
+          "path": "app/tests/test-report-tonghop-bank.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c02813f83cde9d056c5560e65df7901c00ab030d",
+          "size": 16887
+        },
+        {
+          "path": "app/tests/test-report-upgrade.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4b8fc8eb2c6ec65f1accaee301bedb3f4636670b",
+          "size": 7129
+        },
+        {
+          "path": "app/tests/test-report-xuathang-tau.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c22567747ede241635c04ee76953e0257aa520af",
+          "size": 16652
+        },
+        {
+          "path": "app/tests/test-restore-gate.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3c8ac8ca013670892e5be790fe7c18a34f0aeef9",
+          "size": 8134
+        },
+        {
+          "path": "app/tests/test-rounding-escape.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9c2da78dd4c0ba57ff8e218bbd1f1ec2a18f60a8",
+          "size": 813
+        },
+        {
+          "path": "app/tests/test-save-failure-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "16f1f6d185539c05ee3ea57d26a2844faeacf3a4",
+          "size": 2577
+        },
+        {
+          "path": "app/tests/test-sheet-settings-ui.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5dfd7708d2613bf2736a3f5c42c7eb655011c058",
+          "size": 3321
+        },
+        {
+          "path": "app/tests/test-storage-restore.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "880bf4e7f75f8fec2773b1d60a3cf596b2c801a9",
+          "size": 3178
+        },
+        {
+          "path": "app/tests/test-tau-assignment.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9f69884e93dd5b121df8cfa55872947961819547",
+          "size": 9594
+        },
+        {
+          "path": "app/tests/test-theme-picker.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4649c07deed1bee8b91d16f958aff2808f9e9d6b",
+          "size": 9005
+        },
+        {
+          "path": "app/tests/test-tienvay-import.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e1ae310658fbc15208bc8fe6a2861c4b89e17538",
+          "size": 7274
+        },
+        {
+          "path": "app/tests/test-tienvay-opening.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "aa4f4b52b38d522f012793ee3d218eaeddb67825",
+          "size": 15709
+        },
+        {
+          "path": "app/tests/test-yearly-backup.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d797657795b31a8664262a48099903ee4141e6ff",
+          "size": 6149
+        },
+        {
+          "path": "app/tests/ui-baseline.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d54131c60e00c7df279b459672088a9105ce8aaa",
+          "size": 1460
+        },
+        {
+          "path": "app/tests/ui-baseline.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "86d40ce2dfaa0d3d0d4d74b977c8b548c96b5dc6",
+          "size": 7003
+        },
+        {
+          "path": "app/tests/windows-installer-upgrade.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "05e5440407346557048d715df9fdea1491290807",
+          "size": 20550
+        },
+        {
+          "path": "app/vite.config.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c081022a52993f524ea7749384d4541a34f6615b",
+          "size": 1081
+        },
+        {
+          "path": "desktop-app/Dong-Bo-Cai-HAK.cmd",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3250f47c160c8015818c5a17472013c560cb7df7",
+          "size": 256
+        },
+        {
+          "path": "desktop-app/INSTALLER_SECURITY.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2f4629203dccc4bb68395e529c6304a6f90910de",
+          "size": 3865
+        },
+        {
+          "path": "desktop-app/app/index.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1eaa533b6f9401450dcedf8b7c10a142a96cee5b",
+          "size": 3880266
+        },
+        {
+          "path": "desktop-app/app/source-validator.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "67243562fa44aa73119cdec58285eb7d506a02f5",
+          "size": 6861
+        },
+        {
+          "path": "desktop-app/audit.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "96a43044b39de647493061c81473f9c12569c3d0",
+          "size": 2699
+        },
+        {
+          "path": "desktop-app/authz.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "24221716bd0198330f32607ed2e2f06f40437838",
+          "size": 10149
+        },
+        {
+          "path": "desktop-app/backup-folder.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dfa44ea5a0739f54936ebc457300d5733570b451",
+          "size": 18327
+        },
+        {
+          "path": "desktop-app/build/icon.ico",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6f16ed86e7791cba12061160f6bd9f5d1d62eb97",
+          "size": 24516
+        },
+        {
+          "path": "desktop-app/build/icon.png",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6eaabf0233cd82c11224541bcd8a029badec2f7f",
+          "size": 50861
+        },
+        {
+          "path": "desktop-app/build/installer.nsh",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "df806846f2520e260a5b11960a78bcc4b98b7f2a",
+          "size": 948
+        },
+        {
+          "path": "desktop-app/company-change.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "66e4036e100b986aff0f7ca550755977a08bd51f",
+          "size": 5664
+        },
+        {
+          "path": "desktop-app/expiry-warning.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "28d0d966c415af889a69261043ada9d5f82144c6",
+          "size": 2394
+        },
+        {
+          "path": "desktop-app/forestry-export.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "81dd776468a344a37a1c1874bf495ebdfdd57085",
+          "size": 4517
+        },
+        {
+          "path": "desktop-app/journal.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8ec19b169e546763b6d2cd517736417f18103b3b",
+          "size": 5230
+        },
+        {
+          "path": "desktop-app/licensing/AccountDialog.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ec99a26506b64ded47807a54954612b4f1246a3d",
+          "size": 6836
+        },
+        {
+          "path": "desktop-app/licensing/AccountStore.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a8e4f19cb4483bb07639d644bf6722a2d762c69d",
+          "size": 35034
+        },
+        {
+          "path": "desktop-app/licensing/ActivationDialog.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "35b02091d5ecb55de8927e7df6ff808598230842",
+          "size": 8170
+        },
+        {
+          "path": "desktop-app/licensing/AuditLog.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "25bdb84f2a2c0ec5e8e895f7d4375e649dace2ea",
+          "size": 1136
+        },
+        {
+          "path": "desktop-app/licensing/ClockGuard.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7ac5060d59c71d5b9f922f3e19ab4de9fe7a89dd",
+          "size": 6951
+        },
+        {
+          "path": "desktop-app/licensing/HAK-CapPhep-MoiApp.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c6b6e9288cfaf82d9998086050d0be2e3a10bf4e",
+          "size": 39171
+        },
+        {
+          "path": "desktop-app/licensing/HAK-CapPhep.html",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7896c14286eae4653057c156297fa8350c795bb6",
+          "size": 47498
+        },
+        {
+          "path": "desktop-app/licensing/HAK-PublicKey.jwk",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8c3daea6a63a6936c93224ad9981e94d523bfe77",
+          "size": 93
+        },
+        {
+          "path": "desktop-app/licensing/HakLicense.csproj",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fde4bc428dfc817329c002ed76527b82b21f83de",
+          "size": 707
+        },
+        {
+          "path": "desktop-app/licensing/Hakr1.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "72aaab851e91d719f25c8c9a88208a1f37a5b894",
+          "size": 27232
+        },
+        {
+          "path": "desktop-app/licensing/InstallAuth.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0e4a49e0bc9864135096d12094dad9910188fdac",
+          "size": 7792
+        },
+        {
+          "path": "desktop-app/licensing/LicenseProtocol.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "af73c4b025b81f523086850603776d6ecf3dd516",
+          "size": 10918
+        },
+        {
+          "path": "desktop-app/licensing/Program.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ba17c4106494b9a55ade0e66b5ecc06f40308af8",
+          "size": 29332
+        },
+        {
+          "path": "desktop-app/licensing/RecoveryDialog.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c548f6e4a80212215f6ac292a911ff56cb6b8025",
+          "size": 6907
+        },
+        {
+          "path": "desktop-app/licensing/Register-HAK.cmd",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "57ecefe6422948c0fe72186658f98a8961baeb98",
+          "size": 70
+        },
+        {
+          "path": "desktop-app/licensing/UiKit.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b17fa6d36b04fbc08fd63e86e2935ad197cc08cd",
+          "size": 16220
+        },
+        {
+          "path": "desktop-app/licensing/UserDialog.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7bc100f94ccea14fb6ea4578323a84aa1a25daef",
+          "size": 8312
+        },
+        {
+          "path": "desktop-app/licensing/WorkspaceDialogs.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "923b75fd842e8dec130f11c25d2cb785f3035b95",
+          "size": 11004
+        },
+        {
+          "path": "desktop-app/main.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "28c70f2083654110b690e503f6d9adaedeabc0ce",
+          "size": 52555
+        },
+        {
+          "path": "desktop-app/package-lock.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9438e99dde5a7d10251077e45a177191904aa4df",
+          "size": 127121
+        },
+        {
+          "path": "desktop-app/package.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "033049b655febac3999978fe0109545f9e6bee11",
+          "size": 2370
+        },
+        {
+          "path": "desktop-app/preload.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5c65ea25e7c9b6af1599aef06d73dcf21ca2d67c",
+          "size": 3962
+        },
+        {
+          "path": "desktop-app/readonly-guard.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "656835d431131b4e7a1e44c4bcdf230a0f44d135",
+          "size": 9083
+        },
+        {
+          "path": "desktop-app/registry.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4cea5599474cde92e308ccec025fa90db3161fc3",
+          "size": 24113
+        },
+        {
+          "path": "desktop-app/renewal.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3839a771bd92eb10a98740d0d754704c1268b8fc",
+          "size": 6870
+        },
+        {
+          "path": "desktop-app/scripts/GHEP_FILE.template.bat",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1e3bde8cec2fd85d5985ad347735053b8a29ebdc",
+          "size": 2493
+        },
+        {
+          "path": "desktop-app/scripts/audit-installer.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4bc564ef5e9ce1eba0e06cb6c668d0f163d7c80c",
+          "size": 4220
+        },
+        {
+          "path": "desktop-app/scripts/build-license.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "02fb25edae7b38945277128e4dd60ebc4088c919",
+          "size": 2473
+        },
+        {
+          "path": "desktop-app/scripts/build-local.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3cafebb9dc442ec4dd5222de0455c7916dee15e6",
+          "size": 2887
+        },
+        {
+          "path": "desktop-app/scripts/release.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3dbf07339c9b9090ff1d76f7826c75eeeb04254d",
+          "size": 6824
+        },
+        {
+          "path": "desktop-app/scripts/verify-fuses.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "abd485e35fa35bea0eb44154f6a6af7de90bae37",
+          "size": 2638
+        },
+        {
+          "path": "desktop-app/tests/account-store/AccountStoreTests.csproj",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f632d4019b23e61a0ab95676a01544a0b8e7d526",
+          "size": 591
+        },
+        {
+          "path": "desktop-app/tests/account-store/ClockGuardTests.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8d46300c2d8b47cbb9838a76854bdea34dce8775",
+          "size": 7677
+        },
+        {
+          "path": "desktop-app/tests/account-store/Program.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "79e7da97dcfc776151d5595ed526f24d33ce1362",
+          "size": 4975
+        },
+        {
+          "path": "desktop-app/tests/account-store/Version2Tests.cs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0ec8172bd329e133f3ba393de36fa5f1f13f6fa9",
+          "size": 18507
+        },
+        {
+          "path": "desktop-app/tests/ed25519-fixtures.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "4bbe0d6abf469b8575b93ffc4ee0234db9869351",
+          "size": 2777
+        },
+        {
+          "path": "desktop-app/tests/install-for-test.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "faebc97fd4c6a5f7e374e910acaa9a99cbe00d80",
+          "size": 252
+        },
+        {
+          "path": "desktop-app/tests/prepare-license-fixtures.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8a2b7f918169285c8fbef193b13575d6646391c2",
+          "size": 2232
+        },
+        {
+          "path": "desktop-app/tests/sign-for-test.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ecc059c370758221fe397f9ea232f07119567d12",
+          "size": 1319
+        },
+        {
+          "path": "desktop-app/tests/test-authz.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "40acb37c04416028444111159c8524d05bc7d804",
+          "size": 14133
+        },
+        {
+          "path": "desktop-app/tests/test-backup-binding.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "250a8e0a1099bc01849f04637e5fd3d4783f7a32",
+          "size": 18477
+        },
+        {
+          "path": "desktop-app/tests/test-backup-folder.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9bf6b8566af6035b150cca51a8522e39f4a2412a",
+          "size": 6324
+        },
+        {
+          "path": "desktop-app/tests/test-company-change.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "93644dfed275f69aea0596894950466e6ad7cf81",
+          "size": 7965
+        },
+        {
+          "path": "desktop-app/tests/test-dialogs-ui.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2d821c604e17b17e89fbf3a94ddd23f06e924c5c",
+          "size": 15602
+        },
+        {
+          "path": "desktop-app/tests/test-expiry-warning.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3d251d73d6f62a4b45edbd348dd0bf61adbde776",
+          "size": 4962
+        },
+        {
+          "path": "desktop-app/tests/test-forestry-export-folder.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7507f691f1e243e20cae6ca7ab1201c7390decf5",
+          "size": 7970
+        },
+        {
+          "path": "desktop-app/tests/test-fuses.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a3dc1b7fe060a8e5c33f45eb8063226f09f49bde",
+          "size": 2346
+        },
+        {
+          "path": "desktop-app/tests/test-install-auth-credentials.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9025b2cd17578b8552bc538d67ea7128bbcf8b29",
+          "size": 5246
+        },
+        {
+          "path": "desktop-app/tests/test-installer-activation-window.ps1",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "95960b7087cc055b6cf5c0a3ddabfc0d2f060fab",
+          "size": 1330
+        },
+        {
+          "path": "desktop-app/tests/test-journal.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2c4e8346849090898b53470070e24a2fe7f207ac",
+          "size": 12191
+        },
+        {
+          "path": "desktop-app/tests/test-multi-company.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0dbb7d935842d51cb4fd4918886e6a6d7bd3c496",
+          "size": 6388
+        },
+        {
+          "path": "desktop-app/tests/test-password-recovery.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "63021d1d3df27477235c8b6ae28d283e7c2b50a2",
+          "size": 12843
+        },
+        {
+          "path": "desktop-app/tests/test-preload-guard.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f577183edac5d493ad68272e08a3ee2d164d03d5",
+          "size": 2800
+        },
+        {
+          "path": "desktop-app/tests/test-readonly-config.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "61de32d0fa1fbc6e4d68d00b49d789589270c74f",
+          "size": 2506
+        },
+        {
+          "path": "desktop-app/tests/test-recovery-protocol-draft.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ff4a4ba094a7cb3af7482150f76aebcefa6cdb8e",
+          "size": 14181
+        },
+        {
+          "path": "desktop-app/tests/test-registry.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "51b06840600fc5640a32da113685a2806d84e08c",
+          "size": 17558
+        },
+        {
+          "path": "desktop-app/tests/test-renewal.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b1213fedc1e9153b21f684af4a1cfa9915918157",
+          "size": 11990
+        },
+        {
+          "path": "desktop-app/tests/test-security-config.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "261bc4529d13fb36b7b2e3e0d190f0e494d6e327",
+          "size": 5096
+        },
+        {
+          "path": "desktop-app/tests/test-source-validator.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d28e09f4b43ddd9353d77e9b4a585edc0855f5dd",
+          "size": 3386
+        },
+        {
+          "path": "desktop-app/tests/test-template-refresh.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ef371e759834d43a82ed89e32650fdfe067b7ce9",
+          "size": 38733
+        },
+        {
+          "path": "desktop-app/tests/test-workspaces.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "45ee14a609921a7bc8c5caef96a84d50aae1ca5a",
+          "size": 4199
+        },
+        {
+          "path": "desktop-app/workspaces.js",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "2383be5f22ba79caa40cd790924584fcf5e5b4a8",
+          "size": 15420
+        },
+        {
+          "path": "docs/recovery-protocol-draft/hakr1-prototype.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cf226c8f54d1706a51f5e792fd6d39ee951d1bdf",
+          "size": 13221
+        },
+        {
+          "path": "docs/recovery-protocol-draft/make-vectors.mjs",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3d2058f87004702c840b55b94ce4df5bfe26f5e2",
+          "size": 3382
+        },
+        {
+          "path": "docs/recovery-protocol-draft/vectors.json",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8612d1a3d0225952d9f779bd397e35d82e0f4e2e",
+          "size": 4997
+        },
+        {
+          "path": "docs/superpowers/plans/2026-11-28-glass-themes.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "64d7b0ba484371ef05f29e8a366f5dbd1b10d60c",
+          "size": 10265
+        },
+        {
+          "path": "docs/superpowers/plans/2026-11-28-settings-forestry-export.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "9341d6da81aaa63f336abb041fb6541d5a54242c",
+          "size": 11949
+        },
+        {
+          "path": "docs/superpowers/plans/HANDOFF-2026-11-28.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dba7784ebd572491ed8fc2d2bfda12fd04f3b41b",
+          "size": 6211
+        },
+        {
+          "path": "docs/superpowers/specs/2026-11-28-glass-themes-design.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dbdf25df2d5ebe829faa1e601f5b208a6e8137f0",
+          "size": 4899
+        },
+        {
+          "path": "docs/superpowers/specs/2026-11-28-settings-forestry-export-design.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fc04801b7be038f95f9943f76d292820163a1dc7",
+          "size": 5346
+        },
+        {
+          "path": "docs/superpowers/specs/2026-11-29-password-recovery-by-license-design.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1a829a140c6c097311ad3e696a54d5f8817d56f2",
+          "size": 2463
+        },
+        {
+          "path": "docs/superpowers/specs/2026-11-30-company-workspaces-design.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ba02a388b265d42c0e706890ae5d8f6854068604",
+          "size": 2446
+        }
+      ]
+    }
+  ]
+}
