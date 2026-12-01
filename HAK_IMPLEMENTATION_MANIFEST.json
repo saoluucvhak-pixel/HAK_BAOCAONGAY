@@ -7,20 +7,21 @@
     "baseBranch": "main",
     "baseSha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
     "workBranch": "claude/admiring-newton-5fwfib",
-    "headSha": null,
+    "headSha": "95b184d4de891358becc1a999f556da423f29b3b (mã sản phẩm = c5d0365)",
     "pullRequest": null,
-    "sourceVersion": "desktop-app 2.7.0 (đích dự kiến; bản production hiện hành 2.6.1)",
-    "targetVersion": null
+    "sourceVersion": "2.6.1",
+    "targetVersion": "2.7.0 (đề xuất, chưa được chủ dự án duyệt; package.json đã nâng để dựng bộ cài thử, có thể hoàn nguyên)"
   },
   "permissions": {
-    "commit": false,
-    "push": false,
-    "pullRequest": false,
+    "commit": true,
+    "push": true,
+    "pullRequest": true,
     "merge": false,
     "release": false,
     "tag": false,
     "sign": false,
-    "production": false
+    "production": false,
+    "note": "commit/push trên nhánh claude/admiring-newton-5fwfib và PR nháp #35 theo yêu cầu của người dùng trong phiên; chưa giao merge, release, tag, ký số, production"
   },
   "identity": {
     "appName": "Báo cáo ngày HAK",
@@ -241,18 +242,19 @@
   },
   "progress": {
     "blockers": [
-      "Recovery HAKR1 đã tích hợp theo lựa chọn Q1–Q8 của chủ dự án; chưa có chữ ký duyệt chính thức, chưa thử tay trên Windows thật",
-      "Chưa có quyền commit/push/PR/merge được giao rõ",
-      "C# (InstallAuth.cs, Program.cs) chưa biên dịch; cần PR để CI Windows chạy",
-      "UserDialog/step-up/manage-users chưa thử tay trên Windows",
-      "Khóa chỉ xem (readonly-guard) chưa chạy thật trong Electron; entry chưa bị hạn chế khôi phục/nhập hàng loạt từ file trong trình duyệt",
-      "Không build lại được web app ở môi trường phát triển: mạng chặn cdn.sheetjs.com và 3 phụ thuộc ở repo khác ngoài phạm vi"
+      "Giao thức khôi phục HAKR1 chưa có phê duyệt riêng theo Recovery Master (wire, domain, trust, binding, TTL, migration, rollout)",
+      "install_admin xung đột Recovery Master §05/D13 (Windows Auth = N/A): chờ chủ dự án quyết định",
+      "Nâng cấp từ production 2.6.1 và BC-30 cần giấy phép ký bằng khóa HAK thật (CI không có)",
+      "Chưa thử tay hộp thoại Windows (CredUI) và E2E 3 công ty",
+      "Issuer MoiApp chưa có bước xác minh quyền người yêu cầu (RC-52)"
     ],
     "decisions": [
-      "P0 ưu tiên: Registry v2 (chủ dự án)",
-      "Install Admin = xác thực Windows (chủ dự án)"
+      "Issuer chính thức: HAK-CapPhep-MoiApp.html (chủ dự án chọn)",
+      "Q1–Q8 của bản nháp HAKR1 chọn theo đề xuất (xác nhận trong phiên, chưa văn bản)",
+      "Danh mục app của issuer: baocaongay, xuathang",
+      "Chưa giao quyền merge/release/tag/ký số"
     ],
-    "nextAction": "Thử tay trên Windows; E2E nhiều công ty; nâng cấp từ bộ cài production liền trước; journal move/restore khi các chức năng đó tồn tại"
+    "nextAction": "Chủ dự án quyết định install_admin và các điểm lệch ở HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md mục 15; thử tay Windows theo E2E_3_CONG_TY.md"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []

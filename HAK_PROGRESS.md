@@ -214,3 +214,8 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 ## Bộ cài 2.7.0 có HAKR1 đã dựng (CI `95b184d` xanh cả 4 job)
 - `Báo cáo ngày Setup 2.7.0.exe`, SHA-256 `d88e29ae083fb3b342c319687073da0b258b888ce86a434230f96d7073c59499`, run `46653877617` (`publish=false`: không release/tag). Chưa ký; Defender không phát hiện; cờ Electron đạt; có chứng thực nguồn gốc.
 - Thay thế bản `5bdc3ab` (`9688024d…`, chưa có HAKR1). `HUONG_DAN_CAI_THU.md`, `BUILD_INFO.json`, `WINDOWS_ACCEPTANCE_REPORT.md` đã cập nhật.
+
+## Đối chiếu với bộ chuẩn Recovery của chủ dự án (HAK Recovery Master V1.0, Checklist RC-01–60, Manifest, Upgrade Prompt)
+- Bộ chuẩn Recovery đến SAU khi HAKR1 đã được cài đặt trên nhánh. Chúng coi HAKR1/HAKRA1 và `purpose/id/createdAt/scope` là **đề xuất chờ phê duyệt riêng**; Windows Install Admin **không reset bằng HAKR1** (RC-47 N/A).
+- Đã làm (chỉ tài liệu, không đổi mã/wire để tránh đổi nhiều lần): bảng **RC-01–60** trong `HAK_ACCEPTANCE_MATRIX.md` (PARTIAL 39, NOT_RUN 18, BLOCKED 2, FAIL 1); mục 15 của `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` liệt kê chỗ lệch; `HAK_RECOVERY_PRODUCT_MANIFEST.json`; cập nhật `HAK_IMPLEMENTATION_MANIFEST.json` (quyền, blocker, quyết định).
+- **Cần chủ dự án quyết định:** `install_admin` (đề xuất gỡ khỏi Báo cáo ngày); có căn chỉnh tên/miền/TTL/định danh theo Recovery Master (D01–D08) hay giữ như hiện tại. Bộ cài 2.7.0 `d88e29ae…` giữ nguyên cho tới khi quyết định, vì đổi wire sẽ làm các bản đã phát hành thử không còn khớp.

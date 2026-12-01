@@ -1,0 +1,40 @@
+{
+  "status": "DRAFT",
+  "protocolApproved": false,
+  "productId": "com.hakgroup.baocaongay",
+  "appId": "com.hakgroup.baocaongay",
+  "repo": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY",
+  "sha": "95b184d4de891358becc1a999f556da423f29b3b",
+  "issuerFingerprint": "Ed25519 x=aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E (khóa công khai HAK hiện hành; kid HAKR1 = 11 ký tự đầu của base64url(SHA-256(SPKI)))",
+  "bindingPolicy": "product, machine, installId (DPAPI), MST từ giấy phép đã xác minh, databaseId, tên tài khoản đích; sidHash SHA-256(SID Windows) cho install_admin. Chưa có companyId/accountId ổn định.",
+  "capabilities": {
+    "companyAdmin": "Cài đặt trên nhánh (Hakr1.cs, issuer MoiApp), test Windows CI đạt; chưa phê duyệt đặc tả",
+    "installAdmin": "Cài đặt là đặt lại mật khẩu admin công ty từ ngữ cảnh Windows; XUNG ĐỘT Recovery Master §05/D13 (Windows Auth = N/A): chờ quyết định, đề xuất gỡ",
+    "osAuth": "Windows (CredUI + LogonUser + so khớp SID). Không reset thông tin Windows."
+  },
+  "wireSpec": "HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md (mục 15 liệt kê chỗ lệch với Recovery Master); prefix HAKR1Q./HAKR1.; miền hak-recovery-v1",
+  "clockPolicy": "ClockGuard dùng chung (dung sai 600 giây khi kiểm giấy phép); khôi phục: skew 120 giây, hạn 900 giây do issuer ký. Chưa test lùi đồng hồ cho khôi phục (RC-26/27).",
+  "kdf": "scrypt (AccountStore), mật khẩu tối thiểu 8 ký tự, giữ băm cũ pbkdf2 chỉ để đọc",
+  "journal": "RecoveryStore: recovery-journal.hak (DPAPI) PREPARED→COMMITTING, recover() khi khởi động; chịu mất điện tại 4 điểm (test Windows CI). Chưa có các pha VERIFIED/STAGED/COMMITTED/CLEANED.",
+  "goldenVectors": [
+    "docs/recovery-protocol-draft/vectors.json (khóa thử cố định; Node và C# phải khớp)"
+  ],
+  "evidence": [
+    {
+      "sha": "c5d0365",
+      "job": "desktop-upgrade-tests",
+      "tests": [
+        "test-password-recovery.mjs",
+        "test-dialogs-ui.ps1",
+        "test-install-auth-credentials.ps1"
+      ],
+      "result": "success"
+    },
+    {
+      "sha": "95b184d",
+      "ci": "4/4 job xanh",
+      "installer": "run 46653877617, SHA-256 d88e29ae083fb3b342c319687073da0b258b888ce86a434230f96d7073c59499, chưa ký, chưa phát hành"
+    }
+  ],
+  "notes": "Không chứa bí mật hay giấy phép sản xuất. null/đề xuất = chưa kiểm hoặc chưa phê duyệt. RC-01–60: xem HAK_ACCEPTANCE_MATRIX.md."
+}

@@ -1,6 +1,6 @@
 # HAK_RECOVERY_PROTOCOL_DRAFT V1.0 — Đặc tả nháp giao thức khôi phục mật khẩu (HAKR1)
 
-**Trạng thái: ĐÃ ĐƯỢC CHỦ DỰ ÁN CHỌN THEO ĐỀ XUẤT (Q1–Q8) VÀ ĐÃ TÍCH HỢP VÀO NHÁNH `claude/admiring-newton-5fwfib`; CHƯA PHÁT HÀNH, CHƯA CÓ VĂN BẢN KÝ DUYỆT CHÍNH THỨC.** Phê duyệt được ghi nhận bằng xác nhận trong phiên làm việc ("làm theo đề xuất") — chưa phải chữ ký của chủ dự án. Vì vậy tài liệu này vẫn là *đặc tả nháp*: **không gọi là HAKR1 chính thức/ban hành**, không thay đổi giao thức cấp phép V4, khóa công khai Ed25519, Product ID hay bất kỳ bản production nào đã phát hành. Các tiêu chí recovery vẫn ở PARTIAL cho tới khi chủ dự án ký duyệt và kiểm thử trên máy thật (mục 14).
+**Trạng thái: ĐÃ ĐƯỢC CHỦ DỰ ÁN CHỌN THEO ĐỀ XUẤT (Q1–Q8); RECOVERY MASTER V1.0 YÊU CẦU PHÊ DUYỆT RIÊNG TỪNG HẠNG MỤC — XEM MỤC 15 (CÒN NHIỀU ĐIỂM LỆCH, TRONG ĐÓ `install_admin`)**. Ghi nhận:  (Q1–Q8) VÀ ĐÃ TÍCH HỢP VÀO NHÁNH `claude/admiring-newton-5fwfib`; CHƯA PHÁT HÀNH, CHƯA CÓ VĂN BẢN KÝ DUYỆT CHÍNH THỨC.** Phê duyệt được ghi nhận bằng xác nhận trong phiên làm việc ("làm theo đề xuất") — chưa phải chữ ký của chủ dự án. Vì vậy tài liệu này vẫn là *đặc tả nháp*: **không gọi là HAKR1 chính thức/ban hành**, không thay đổi giao thức cấp phép V4, khóa công khai Ed25519, Product ID hay bất kỳ bản production nào đã phát hành. Các tiêu chí recovery vẫn ở PARTIAL cho tới khi chủ dự án ký duyệt và kiểm thử trên máy thật (mục 14).
 
 Prototype kiểm chứng thiết kế (khóa thử): `docs/recovery-protocol-draft/hakr1-prototype.mjs`; test: `desktop-app/tests/test-recovery-protocol-draft.mjs`; vector kiểm chéo Node↔C#: `docs/recovery-protocol-draft/vectors.json`. **Tích hợp trong mã:** `desktop-app/licensing/Hakr1.cs`, `RecoveryDialog.cs`, `AccountStore.cs` (credential idempotent), `HAK-CapPhep-MoiApp.html` (issuer HAKR1); test Windows: `test-password-recovery.mjs`, `test-dialogs-ui.ps1`.
 
@@ -214,3 +214,25 @@ Tích hợp C# trên Windows CI (`c5d0365`): `test-password-recovery.mjs` (helpe
 | Cho phép phát hành bản có HAKR1 | Chủ dự án | ☐ Chưa giao | Quyền riêng |
 
 Chưa làm so với đặc tả: giới hạn 5 lần xác minh sai (Q7); `install_admin` theo nghĩa gắn lại SID (Q1, phương án B); thử tay trên Windows thật.
+
+## 15. Đối chiếu với HAK Recovery Master Standard V1.0 (bản nháp của chủ dự án)
+
+Recovery Master V1.0 và Checklist RC-01–60 (đính kèm sau khi HAKR1 đã được viết) coi HAKR1/HAKRA1, `purpose/id/createdAt/scope` và các tham số thời gian là **đề xuất chờ phê duyệt riêng** (wire, domain, trust, binding, TTL/clock/replay, migration, rollout). Bảng dưới là chỗ **cài đặt hiện tại khác chuẩn nháp đó**. Chưa sửa mã cho các điểm này, để chủ dự án quyết định trước (tránh đổi wire nhiều lần):
+
+| Mục (Recovery Master) | Chuẩn nháp | Cài đặt hiện tại | Đề xuất |
+|---|---|---|---|
+| §05, D13, RC-47 | Install Admin dùng Windows Authentication: **không reset bằng HAKR1**, ghi N/A có bằng chứng; hai phạm vi không thay thế nhau (Group Master §08.1) | `install_admin` = quản trị cài đặt (xác thực Windows) đặt lại mật khẩu **tài khoản quản trị công ty**, cùng đích với `company_admin` | **Gỡ `install_admin` khỏi Báo cáo ngày** (RC-47, TC-50, LC-19, LC-44 ghi N/A có bằng chứng). Đây là điểm lệch quan trọng nhất; cần chủ dự án quyết định |
+| D01 | Tiền tố `HAKR1` (yêu cầu) / `HAKRA1` (phản hồi) | `HAKR1Q.` / `HAKR1.` | Đổi tên cho khớp |
+| D05, §07 | Hai miền `hak-recovery-request-v1`, `hak-recovery-response-v1` | Một miền `hak-recovery-v1`, chỉ ký phản hồi | Dùng `hak-recovery-response-v1` cho phản hồi; yêu cầu không ký (Master không bắt buộc) |
+| D06–D08, §09 | Pending 24 giờ; phản hồi 15 phút từ lúc cấp; **grant 5 phút** sau xác minh; skew tối đa 60 giây | Pending dọn sau ~34 phút; yêu cầu phải ≤15 phút khi cấp; phản hồi 15 phút; **chưa có giai đoạn grant**; skew 120 giây | Đổi skew 60 giây, thêm grant 5 phút (xác minh lại tại commit), pending 24 giờ |
+| §06 | Định danh ổn định: `companyId`, `accountId`, `installationId` | `databaseId`, **tên tài khoản**, `install` | Thêm `companyId`, dùng `userId` của tài khoản |
+| §06 | Phản hồi có `responseId`, `machineBinding`, `companyBinding`, capability | Chưa có `responseId`/capability | Bổ sung |
+| §08 | Vòng đời CREATED→PENDING→VERIFIED→RESET_AUTHORIZED→COMMITTING→CONSUMED… | Chỉ PENDING/CONSUMED | Bổ sung trạng thái |
+| §12 | Journal PREPARED→VERIFIED→STAGED→COMMITTING→COMMITTED→CLEANED | PREPARED→COMMITTING | Bổ sung các pha |
+| §16–17 | Audit `RECOVERY_REQUEST_CREATED/…/RECOVERY_ROLLBACK`; mã lỗi tiền tố `RECOVERY_` | Audit `AUTH_RESET_BY_*`/`AUTH_RESET_ABORTED`; mã lỗi như `PURPOSE_MISMATCH` | Đổi tên theo chuẩn |
+| §11, RC-52, RC-54 | Issuer: tab riêng, **xác minh quyền người yêu cầu qua kênh độc lập**, ghi lý do/phương thức xác minh, `responseId`, trạng thái giao | Issuer nhập lại mật khẩu khóa và ghi sổ, **chưa có bước xác minh và chưa ghi lý do** | Thêm khung xác nhận + lý do bắt buộc + trường sổ |
+| §10, Group Master 08.1 | Nút khôi phục cũng ở **màn xác thực quản trị bản cài** | Chỉ ở màn đăng nhập | Phụ thuộc quyết định `install_admin` |
+| §20 | Báo cáo ngày: `LicenseProtocol.cs/AccountStore.cs/Program.cs/Main`, Windows Install Admin không reset bằng HAKR1 | Đúng các tệp; Install Admin reset: lệch | Như dòng đầu |
+| §26–31 | Bàn giao Threat Model, Protocol Spec, Test Vectors, Compatibility Matrix, Product Manifest | Có Protocol Spec (tài liệu này), vector, compat matrix một phần, manifest `HAK_RECOVERY_PRODUCT_MANIFEST.json`; **chưa có Threat Model riêng** (bảng mục 2 chỉ là phác thảo) | Viết Threat Model sau khi chốt các điểm trên |
+
+Quyết định D01–D15 của chuẩn nháp được trả lời ở mục 12 của tài liệu này theo đề xuất ban đầu của agent; **chưa phải phê duyệt riêng cho từng hạng mục** như Recovery Master §22/§31 yêu cầu. Trạng thái giao thức: `protocolApproved = false`.

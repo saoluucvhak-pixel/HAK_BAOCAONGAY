@@ -27,7 +27,8 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 - TC (72): PASS 17, PARTIAL 44, NOT_RUN 7, N/A 4
 - LC (48): PASS 4, PARTIAL 32, NOT_RUN 9, N/A 3
 - BC (30): PARTIAL 24, BLOCKED 1, NOT_RUN 5
-- Tổng đối chiếu: 150 tiêu chí (72 TC + 48 LC + 30 BC)
+- RC (60, Recovery — dùng chung bằng chứng, không đếm trùng): PARTIAL 39, BLOCKED 2, FAIL 1, NOT_RUN 18
+- Tổng đối chiếu: 150 tiêu chí (72 TC + 48 LC + 30 BC) + 60 RC (chuẩn Recovery, bản nháp)
 - APP: PARTIAL 1
 
 ## TC — ứng dụng
@@ -191,6 +192,70 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | BC-28 | Mất kết nối không ghi đè dữ liệu mới | PARTIAL | test-offline-cache, test-offline-timeout, test-save-failure-ui. |
 | BC-29 | Sao lưu và phục hồi theo năm đầy đủ | PARTIAL | test-yearly-backup, test-backup-noidb, test-storage-restore. |
 | BC-30 | Đối chiếu toàn bộ số liệu trước/sau nâng cấp | BLOCKED | Cần chạy bản production 2.6.1 (installer-v2.6.1-27.1) trên cùng dữ liệu; bản đó đòi giấy phép ký bằng khóa HAK thật, không có trong CI. |
+
+## RC — Recovery (HAK Recovery Acceptance Checklist, bản nháp)
+| ID | Tình huống | Trạng thái | Bằng chứng / lý do |
+|---|---|---|---|
+| RC-01 | Request hợp lệ | PARTIAL | Yêu cầu HAKR1Q do helper C# tạo được issuer (Node) phân tích; issuer MoiApp phân tích yêu cầu từ prototype (test-password-recovery, test-license-admin-moiapp). |
+| RC-02 | Response hợp lệ | PARTIAL | Phản hồi hợp lệ được helper C# xác minh và áp dụng (Windows CI); phản hồi do issuer MoiApp cấp qua được bộ kiểm tra Node. Chưa nạp phản hồi do MoiApp tạo vào C#. |
+| RC-03 | Sai chữ ký | PARTIAL | Khóa lạ ký bị từ chối (test-password-recovery); vector C# từ chối chữ ký sai (hakr1-vector-qa). |
+| RC-04 | Sai khóa ghim | PARTIAL | Khóa công khai ghim theo policy của helper; khóa lạ và kid sai bị từ chối (test-password-recovery, prototype). |
+| RC-05 | Sai signature domain | PARTIAL | Chữ ký trong miền hak-unlock-v4 bị cả C# (vector) và Node từ chối. |
+| RC-06 | Sửa purpose | PARTIAL | purpose nằm trong payload ký: sửa thì chữ ký sai; verifier so purpose do bên gọi kỳ vọng (test-password-recovery, prototype). |
+| RC-07 | Sửa scope | PARTIAL | Sửa scope thì chữ ký sai (prototype; test-password-recovery sửa payload). |
+| RC-08 | Sửa request ID | PARTIAL | Sửa request/requestHash → REQUEST_HASH hoặc chữ ký sai (prototype). |
+| RC-09 | Encoding không hợp lệ | PARTIAL | Payload không chuẩn tắc (khoảng trắng, khóa trùng, số thực, Unicode không NFC) bị từ chối: vector Node↔C#, issuer. |
+| RC-10 | Payload vượt giới hạn | NOT_RUN | Giới hạn độ dài có trong mã (≤4096 phản hồi, ≤2048 yêu cầu) nhưng chưa có test payload vượt giới hạn. |
+| RC-11 | Sai Product ID | PARTIAL | Issuer từ chối sản phẩm ngoài danh mục; prototype từ chối sai product. Chưa có test C# sai product. |
+| RC-12 | Sai Machine binding | PARTIAL | Sai thiết bị bị từ chối ở prototype; C# so machine nhưng chưa có test riêng. |
+| RC-13 | Sai Installation ID | PARTIAL | Sai bản cài: xóa install-id.hak rồi dùng phản hồi cũ → bị từ chối (test-password-recovery). |
+| RC-14 | Sai Company ID | PARTIAL | HAKR1 dùng databaseId (chưa có companyId riêng như Master đòi): sai databaseId bị từ chối (test-password-recovery). Khoảng trống so với Master. |
+| RC-15 | Sai MST | PARTIAL | Sai MST bị từ chối (test-password-recovery). |
+| RC-16 | Sai Account ID | PARTIAL | Tài khoản đích nằm trong scope được ký (prototype). Đang dùng tên tài khoản, chưa dùng accountId ổn định như Master đòi. |
+| RC-17 | COMPANY_ADMIN dùng cho INSTALL_ADMIN | PARTIAL | Phản hồi company_admin dùng cho install_admin bị từ chối (test-password-recovery, issuer, prototype). |
+| RC-18 | INSTALL_ADMIN dùng cho COMPANY_ADMIN | PARTIAL | Phản hồi install_admin dùng cho company_admin bị từ chối (như trên). |
+| RC-19 | Response app A dùng cho app B | PARTIAL | Prototype: PRODUCT_MISMATCH; issuer chỉ ký baocaongay cho HAKR1. Chưa có app khác dùng HAKR1. |
+| RC-20 | HAKA4 thông thường dùng để reset | PARTIAL | Mã HAKA4 dán làm phản hồi khôi phục bị từ chối (test-password-recovery); issuer từ chối HAK4 mang trường khôi phục. |
+| RC-21 | Request hết hạn | PARTIAL | Issuer từ chối yêu cầu quá 15 phút/tương lai; pending quá hạn tự dọn. Master đề xuất pending 24 giờ: đang lệch. |
+| RC-22 | Response hết hạn | PARTIAL | Phản hồi hết hạn bị từ chối (test-password-recovery, prototype). |
+| RC-23 | Response phát lại | PARTIAL | Dùng lại phản hồi bị từ chối; issuer từ chối mã yêu cầu đã cấp. |
+| RC-24 | Request cũ sau khi tạo request mới | PARTIAL | Yêu cầu mới thay yêu cầu cũ: phản hồi của mã cũ bị từ chối (test-password-recovery). |
+| RC-25 | Hai lần submit đồng thời | NOT_RUN | Chỉ có JOURNAL_BUSY khi còn journal; chưa test hai lần submit đồng thời. |
+| RC-26 | Lùi đồng hồ | NOT_RUN | NowChecked dùng ClockGuard nhưng chưa có test lùi đồng hồ cho khôi phục. |
+| RC-27 | Mất file clock | NOT_RUN | Chưa có test mất file clock trong luồng khôi phục. |
+| RC-28 | Khởi động lại trong phiên recovery | NOT_RUN | Pending lưu bền (DPAPI), hạn tính từ createdAt nên không tự gia hạn khi khởi động lại; chưa có test. |
+| RC-29 | Hủy recovery | NOT_RUN | Chưa có test hủy hộp thoại không đổi gì. |
+| RC-30 | Response cho tài khoản đã xóa | PARTIAL | Prototype: ACCOUNT_MISSING; C# IsActiveAdmin chưa có test riêng. |
+| RC-31 | Reset admin hợp lệ | PARTIAL | Đặt lại company_admin và install_admin thành công, đăng nhập bằng mật khẩu mới (test-password-recovery). |
+| RC-32 | Mật khẩu cũ sau reset | PARTIAL | Mật khẩu cũ không còn đăng nhập được (test-password-recovery). |
+| RC-33 | Mật khẩu mới không hợp lệ | PARTIAL | Mật khẩu mới quá ngắn không commit (test-password-recovery). |
+| RC-34 | Xác nhận mật khẩu không khớp | NOT_RUN | Chưa có test xác nhận mật khẩu không khớp trong luồng khôi phục. |
+| RC-35 | Crash trước commit | PARTIAL | Mất điện tại after-journal: mật khẩu cũ giữ nguyên, giao dịch hủy, phản hồi còn dùng được trong hạn (test-password-recovery). |
+| RC-36 | Crash sau commit | PARTIAL | Mất điện tại after-committing/after-account/after-consume: hoàn tất, mật khẩu mới giữ, không phát lại (test-password-recovery). |
+| RC-37 | Lỗi ghi journal | NOT_RUN | Đường lỗi ghi nhật ký chặn đổi mật khẩu có trong mã nhưng chưa có test. |
+| RC-38 | Hết dung lượng | NOT_RUN | Chưa có test hết dung lượng. |
+| RC-39 | Journal hỏng | NOT_RUN | STORE_CORRUPT/JOURNAL_STATE fail closed có trong mã; chưa có test journal hỏng. |
+| RC-40 | Reset tài khoản A | PARTIAL | Prototype: tài khoản khác và giấy phép không đổi. Test C# chỉ có một tài khoản. |
+| RC-41 | Verify thành công nhưng chưa đổi mật khẩu | NOT_RUN | Luồng chỉ trả về màn đăng nhập sau khi đặt mật khẩu; chưa có test riêng. |
+| RC-42 | Gọi IPC trực tiếp | PARTIAL | Khôi phục chạy trong helper C# do Main mở, không có kênh IPC khôi phục cho renderer (test-authz: kênh mặc định từ chối). |
+| RC-43 | Renderer tự khai admin | PARTIAL | Như RC-42: vai trò không lấy từ renderer. |
+| RC-44 | Reset khi license hết hạn | NOT_RUN | Chưa có test khôi phục khi giấy phép hết hạn. |
+| RC-45 | Reset khi lockout | NOT_RUN | ApplyCredential xóa FailedCount/LockedUntil của tài khoản đích nhưng chưa có test. |
+| RC-46 | Reset thành công | NOT_RUN | Khôi phục chạy trước khi có phiên; chưa có test thu hồi phiên cũ. |
+| RC-47 | Reset Install Admin | BLOCKED | Xung đột chuẩn: Recovery Master §05/D13 coi Install Admin dùng Windows Auth là N/A với HAKR1; mã hiện có install_admin (đặt lại mật khẩu quản trị công ty từ ngữ cảnh Windows). Chờ chủ dự án quyết định (bản nháp, mục 15). |
+| RC-48 | Reset không đổi account mode | NOT_RUN | ApplyCredential không đụng chế độ tài khoản nhưng chưa có test. |
+| RC-49 | So sánh license trước/sau | PARTIAL | Prototype: hash giấy phép không đổi. Chưa có test C# với giấy phép thật. |
+| RC-50 | So sánh dữ liệu nghiệp vụ trước/sau | NOT_RUN | Khôi phục không chạm dữ liệu nghiệp vụ nhưng chưa có test so sánh trước/sau. |
+| RC-51 | Product chưa đăng ký | PARTIAL | Issuer từ chối sản phẩm ngoài danh mục (test-license-admin-moiapp). |
+| RC-52 | Chưa xác minh quyền yêu cầu | FAIL | Sai lệch đã biết: issuer chưa có bước xác minh quyền người yêu cầu qua kênh độc lập (Master §11, License Master §08); người vận hành chỉ nhập lại mật khẩu khóa. |
+| RC-53 | Vault chưa xác thực lại | PARTIAL | Khôi phục luôn đòi nhập lại mật khẩu khóa (test-license-admin-moiapp). |
+| RC-54 | Lỗi ghi sổ phát hành | NOT_RUN | Sổ phát hành được ghi trước khi hiển thị phản hồi nên lỗi ghi sẽ chặn; chưa có test lỗi ghi sổ. |
+| RC-55 | Golden fixture HAK V4 | PARTIAL | HAK4/HAKA4/.haksetup vẫn hoạt động (test-license-admin-moiapp, test-license-admin); LicenseProtocol.cs đã trả về bản trước khi thêm purpose. |
+| RC-56 | Issuer mới, verifier chưa hỗ trợ | NOT_RUN | Chưa có cơ chế capability giữa issuer và verifier. |
+| RC-57 | E2E License Center ↔ app | PARTIAL | Node (prototype cấp) → C# (helper thật) đạt; issuer MoiApp → bộ kiểm tra Node đạt. Chưa nạp phản hồi do MoiApp tạo vào C#. |
+| RC-58 | Production artifact | PARTIAL | Lệnh QA trả mã 2 ở bản production (CI). Chưa quét artifact tìm khóa thử. |
+| RC-59 | Nâng cấp từ bản production trước | BLOCKED | Cần bản production 2.6.1 và giấy phép ký bằng khóa HAK thật; CI không có. |
+| RC-60 | Kiểm thử hoàn chỉnh trên từng app | PARTIAL | Có bằng chứng đúng SHA cho Báo cáo ngày; các app khác ngoài phạm vi repo này. |
 
 ## Test nghiệp vụ riêng
 | ID | Tình huống | Trạng thái | Bằng chứng |
