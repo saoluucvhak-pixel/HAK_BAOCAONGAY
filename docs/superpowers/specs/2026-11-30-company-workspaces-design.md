@@ -12,7 +12,7 @@ thì tạo không gian dữ liệu mới đúng công ty đó, người dùng ch
 - Không gian = thư mục chứa `userData` của Electron (Local Storage, IndexedDB, company-config.json, backup-folder.json…) và `license.haklic` + `account.hakaccount`.
 - Danh mục `workspaces.json` nằm cố định ở `%LOCALAPPDATA%\HAK\BaoCaoNgay`. Không gian "mặc định" của bản cài cũ giữ nguyên chỗ cũ (không phải di chuyển).
 - Mở app: 1 công ty → vào thẳng; nhiều → màn "Chọn công ty" (có "Thêm công ty mới…"). Chọn xong, `userData` đặt trước khi app sẵn sàng.
-- Giấy phép khác công ty (menu Đổi cấu hình, hoặc khởi động): màn "Tạo dữ liệu cho <công ty>" với ô chọn thư mục; nút "Dùng dữ liệu hiện tại" vẫn có. Tạo xong: chép giấy phép vào thư mục mới, ghi danh mục, mở lại app vào công ty mới.
+- Giấy phép khác công ty (menu Đổi cấu hình, hoặc khởi động): màn "Tạo dữ liệu cho <công ty>" với ô chọn thư mục; không còn nút "Dùng dữ liệu hiện tại" (bỏ 2026-12-01 theo chuẩn V3.3: lệch MST chỉ tạo hồ sơ mới hoặc Hủy). Tạo xong: chép giấy phép vào thư mục mới, ghi danh mục, mở lại app vào công ty mới.
 - Trình trợ giúp C# nhận biến môi trường `HAK_WORKSPACE_DIR` để dùng thư mục giấy phép của không gian đang chọn; thêm lệnh `choose-workspace` và `new-workspace` (nhận/ trả JSON qua file/stdout).
 - Cách B (một `userData`, chép dữ liệu qua lại) bị loại: dễ mất dữ liệu.
 

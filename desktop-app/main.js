@@ -372,14 +372,14 @@ function readSavedConfig() {
   } catch { return { _unreadable: true }; }
 }
 
-/** Hỏi người dùng bằng màn "Tạo dữ liệu công ty mới". Trả về thư mục đã chọn, 'KEEP' (dùng dữ liệu hiện tại) hoặc null (hủy). */
-async function askNewWorkspace(profile, result, allowKeep) {
+/** Hỏi người dùng bằng màn "Tạo dữ liệu công ty mới". Trả về thư mục đã chọn hoặc null (hủy). Không có lối "dùng dữ liệu hiện tại". */
+async function askNewWorkspace(profile, result, otherCompany) {
   const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-nw-'));
   const input = path.join(dir, 'new.json');
   try {
     fs.writeFileSync(input, JSON.stringify({
       name: profile.TenCty || '', mst: profile.MST || '', address: profile.DiaChi || '',
-      suggested: workspaces.suggestFolder(profile.TenCty, profile.MST), allowKeep: !!allowKeep,
+      suggested: workspaces.suggestFolder(profile.TenCty, profile.MST), otherCompany: !!otherCompany,
       current: result ? { name: result.oldName || '', mst: result.oldMst || '' } : null,
     }), 'utf8');
     // Lặp tới khi thư mục hợp lệ hoặc người dùng hủy: màn hình trả về đường dẫn, kiểm tra lại ở đây.
@@ -387,7 +387,6 @@ async function askNewWorkspace(profile, result, allowKeep) {
       let answer;
       try { answer = b64Text((await runLicense('new-workspace', [input])).stdout); }
       catch (error) { if (error.code === 1 && !error.stderr?.trim()) return null; throw error; }
-      if (answer === 'KEEP' && allowKeep) return 'KEEP';
       const checked = workspaces.checkFolder(answer);
       if (checked.ok) return checked.folder;
       await dialog.showMessageBox(mainWindow || undefined, { type: 'warning', title: 'Thư mục chưa dùng được', message: checked.error, buttons: ['Chọn lại'], noLink: true });
@@ -413,12 +412,6 @@ async function confirmCompanyChange(profile) {
   }
   const answer = await askNewWorkspace(profile, result, true);
   if (answer === null) return { proceed: false };
-  if (answer === 'KEEP') {
-    // Giữ dữ liệu hiện tại mà giấy phép là của công ty khác: ghi nhận định danh cũ để bước kiểm tra phía sau
-    // từ chối MST_MISMATCH, thay vì gán MST mới lên dữ liệu của công ty cũ.
-    if (oldConfig && !oldConfig._unreadable) workspaces.remember(activeWorkspace, oldConfig);
-    return { proceed: true };
-  }
   return { proceed: true, newFolder: answer, oldConfig };
 }
 

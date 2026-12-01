@@ -60,10 +60,10 @@ Chạy baseline `app/` (npm ci + test) rồi lập ma trận TC/LC đầy đủ;
 Test desktop sau thay đổi: 8/8 PASS (template-refresh, source-validator, forestry-export-folder, company-change, backup-folder, workspaces, registry, fuses).
 TC liên quan: TC-03 (PASS mức unit), TC-15 (migration registry, PASS mức unit), TC-20/21 (PASS mức unit, Linux), TC-22/23 (registry phần tombstone/reattach, mức unit), TC-39 (registry hỏng, PASS mức unit). Chưa tính là nghiệm thu: cần E2E thật trên Windows và CI đúng SHA.
 
-### Thay đổi hành vi cần chủ dự án xác nhận
-1. **"Dùng dữ liệu hiện tại" với giấy phép MST khác nay bị từ chối** (`MST_MISMATCH`, kiểm trước khi áp/commit giấy phép). Trước đây nút này gán MST mới lên dữ liệu công ty cũ. Theo V3.3 §07/§14 đây là cách đúng, nhưng giao diện C# vẫn còn nút `KEEP`; cần quyết định bỏ nút hoặc giữ cho trường hợp khác MST-changed.
-2. Danh mục hỏng không còn mở "default": hiện hộp thoại lỗi và thoát; cần quy trình recovery thủ công (chưa có UI).
-3. Thư mục dữ liệu mới không được nằm bên trong `userData` mặc định cũ (chồng lấn). Test cũ đã chỉnh cho đúng chuẩn, invariant "dữ liệu cũ không bị đụng" giữ nguyên.
+### Quyết định của chủ dự án (đã áp dụng)
+1. **Bỏ nút "Dùng dữ liệu hiện tại"** (C# `WorkspaceDialogs.cs`, `main.js`): giấy phép MST khác chỉ có thể tạo hồ sơ mới hoặc Hủy. Vẫn có lớp chặn `MST_MISMATCH` (`assertCompatible`) trước khi áp/commit giấy phép. C# chưa biên dịch được ở môi trường này (không có dotnet) → cần Windows CI.
+2. **Danh mục hỏng: hiện lỗi rồi thoát** (giữ nguyên như đã làm), chưa có giao diện recovery.
+3. **Thư mục dữ liệu mới không được lồng trong `userData` mặc định cũ**; test cũ chỉnh theo, invariant "dữ liệu cũ không bị đụng" giữ nguyên.
 
 ### Chưa làm (còn P0/P1)
 - Journal giao dịch cho tạo/gỡ/đăng ký lại (gap #2): registry hiện chỉ atomic từng lần ghi; `remove`/`reattach` chưa nối vào UI/luồng gỡ hồ sơ; chưa có `profile.json` per-profile.

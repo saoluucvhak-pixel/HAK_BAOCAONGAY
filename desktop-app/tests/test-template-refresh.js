@@ -54,6 +54,7 @@ let openWindow;
 let external = [];
 let quits = 0;
 let newWorkspaceAnswer = null;
+let lastNewWorkspaceInput = null;
 const relaunched = [];
 const handlers = {};
 const switches = {};
@@ -107,6 +108,7 @@ Module._load = function (name) {
           callback(null, { stdout: accountMode });
           return;
         case 'new-workspace':
+          try { lastNewWorkspaceInput = JSON.parse(fs.readFileSync(id, 'utf8')); } catch { lastNewWorkspaceInput = null; }
           if (newWorkspaceAnswer === null) callback(Object.assign(new Error('Canceled'), { code: 1 }));
           else callback(null, { stdout: Buffer.from(newWorkspaceAnswer).toString('base64') });
           return;
@@ -181,16 +183,18 @@ async function run() {
   fs.writeFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'cong ty cu');
   fs.writeFileSync(licenseFile, 'GIAY-PHEP-CONG-TY-MOI');
 
-  // a) "Dùng dữ liệu hiện tại" với giấy phép MST khác: bị từ chối MST_MISMATCH (V3.3 §07/§14), không áp giấy phép, không đụng dữ liệu cũ.
-  newWorkspaceAnswer = 'KEEP';
+  // a) Giấy phép MST khác: màn hình chỉ cho TẠO dữ liệu mới hoặc Hủy, không còn lối "Dùng dữ liệu hiện tại" (V3.3 §07/§14).
+  newWorkspaceAnswer = null;
   notices.length = 0; commands.length = 0; showError = '';
+  const quitsA = quits;
   await start();
+  assert.equal(lastNewWorkspaceInput.otherCompany, true);
+  assert.equal('allowKeep' in lastNewWorkspaceInput, false, 'không còn tùy chọn giữ dữ liệu cũ');
   assert.deepEqual(loaded, [], 'không mở báo cáo bằng giấy phép của công ty khác');
-  assert.match(showError, /MST khác/);
-  assert.equal(commands.find((step) => step.command === 'new-workspace').command, 'new-workspace');
   assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).MST, '0400000001', 'cấu hình công ty cũ không bị ghi đè');
   assert.equal(fs.readFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'utf8'), 'cong ty cu', 'dữ liệu cũ nằm nguyên chỗ');
   assert.equal(fs.existsSync(path.join(tmp, 'Du-lieu-cu')), false);
+  assert.equal(quits, quitsA + 1, 'hủy: không mở app');
   showError = '';
 
   // b) Hủy: không mở app, không đổi gì.
