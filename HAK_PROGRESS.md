@@ -148,6 +148,12 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - **Tài liệu:** HAK_ACCEPTANCE_MATRIX.md (đủ TC-01..72, LC-01..48, APP-01, Gate; trạng thái trung thực theo mức bằng chứng), HAK_CONFORMANCE_REPORT.md, DATABASE_MIGRATION.md, USER_GUIDE.md, CHANGELOG.md. Ma trận sinh từ một bộ dữ liệu duy nhất để số liệu không lệch.
 - **Bài học CI:** commit `bb1ea35` đỏ ở `desktop-windows-tests` do kỳ vọng sai của test tôi viết (đường UNC tới máy chủ không tồn tại) — chỉ lộ trên Windows; đã sửa.
 
+## Củng cố bằng chứng bảo mật và thư mục xuất (kết quả CI `c6d8291`)
+- **Thư mục xuất kiểm lâm:** `forestry-export.js` nhận `validateFolder` (cùng kiểm tra chồng lấn với thư mục sao lưu; không ghi vào hồ sơ); kiểm khi chọn và trước mỗi lần ghi. Test: `test-forestry-export-folder.js`.
+- **TC-70 bản không-QA (CI Windows, đã chạy xanh):** helper dựng không dùng chính sách QA — mọi lệnh QA (`enable-account-qa`, `login-qa`, `prepare-reset-qa`, `accept-reset-qa`, `check-other-machine-qa`, `prepare-install-qa`, `accept-install-qa`) thoát mã 2 (không tồn tại) và `HAK_QA_INSTALL_AUTH=allow` không bỏ qua xác thực Windows. Giới hạn: chưa quét toàn bộ artifact production; hộp thoại xác thực thật không thể hiện trên runner nên chỉ chứng minh không có đường bỏ qua, chưa chứng minh hộp thoại hoạt động.
+- **Test cấu hình bảo mật tĩnh:** `test-security-config.js` (CSP cả hai bản HTML, cửa sổ cô lập, phạm vi gói sao lưu) và hai lần gia hạn đồng thời trong `test-template-refresh.js`, cả hai có đối chứng.
+- **Ma trận:** TC-20, TC-46, TC-60, TC-61 chuyển PASS với bằng chứng ở trên; TC-70 vẫn PARTIAL.
+
 ### Chưa làm (còn P0/P1)
 - Journal cho gia hạn/move/restore (xem mục Journal); `remove`/`reattach` chưa có UI; chưa có `profile.json` per-profile.
 - Binding `hak-binding.json` mới chỉ ghi cho hồ sơ tạo mới; hồ sơ legacy ở `bindingState: unverified`, chưa có recovery xác minh binding.

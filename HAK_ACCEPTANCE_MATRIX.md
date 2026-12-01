@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `82224d2` | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `c6d8291` | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
@@ -22,7 +22,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | G5 | Quyền merge và kiểm tra main | N/A | Không có quyền merge được giao. |
 
 ## Tổng kết số liệu
-- TC (72): PASS 15, PARTIAL 41, BLOCKED 3, NOT_RUN 8, N/A 5
+- TC (72): PASS 18, PARTIAL 38, BLOCKED 3, NOT_RUN 8, N/A 5
 - LC (48): PASS 4, PARTIAL 25, BLOCKED 1, FAIL 1, NOT_RUN 12, N/A 5
 - APP: PARTIAL 1
 
@@ -48,7 +48,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-17 | Form chưa lưu: Lưu/Bỏ/Hủy đúng lựa chọn | NOT_RUN | Thuộc giao diện web, chưa làm. |
 | TC-18 | Rút ổ dữ liệu ngoài: khóa ghi, không tạo DB trắng | PARTIAL | Hồ sơ mất kết nối bị đánh dấu missing; main không tự tạo thư mục trắng (test-template-refresh, có đối chứng). Chưa thử rút ổ thật. |
 | TC-19 | Hết dung lượng khi backup/move/restore: giữ nguồn và backup tốt | PARTIAL | Sao lưu không ghi đè, ghi tạm rồi đưa vào (writeNew), dọn file tạm. Chưa có test hết dung lượng. |
-| TC-20 | Path chồng lấn giữa hồ sơ: từ chối; backup mặc định cùng profile hợp lệ | PASS | registry.validateDir/checkBackupFolder (test-registry, test-backup-binding). |
+| TC-20 | Path chồng lấn giữa hồ sơ: từ chối; backup mặc định cùng profile hợp lệ | PASS | registry.validateDir/checkBackupFolder dùng cho thư mục dữ liệu, sao lưu và xuất kiểm lâm; kiểm khi chọn và kiểm lại trước khi ghi (test-registry, test-backup-binding, test-forestry-export-folder), CI Windows. |
 | TC-21 | Traversal/junction/symlink/UNC/case | PARTIAL | Chặn "..", UNC (dữ liệu), symlink (kể cả treo); UNC cho sao lưu. Chưa thử junction và phân biệt hoa/thường trên Windows thật. |
 | TC-22 | Gỡ hồ sơ nội bộ/ngoài: dữ liệu, auth, backup được giữ | PARTIAL | removeCompany (tombstone, không xóa dữ liệu) có test; chưa có giao diện gỡ hồ sơ. |
 | TC-23 | Đăng ký lại tombstone: đúng identity, không reset auth | PARTIAL | reattachCompany có test (giữ databaseId); chưa có giao diện. |
@@ -74,7 +74,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-43 | Worker timeout khi switch: không ép thoát/không báo thành công | NOT_RUN | Chưa có drain/task registry. |
 | TC-44 | Quản trị bản cài không có admin hồ sơ: không truy cập nghiệp vụ | PARTIAL | Xác thực bản cài (Windows) chỉ cấp phép thao tác cấp bản cài, không mở dữ liệu; chưa có danh tính Install Admin tách riêng. |
 | TC-45 | Khác MST đối tác trên phiếu cân: nhập hợp lệ | NOT_RUN | Chưa có test nhập phiếu cân khác MST (không thấy mã áp MST chủ lên dữ liệu đối tác). |
-| TC-46 | Backup auth/clock/license từ gói nghiệp vụ: không ghi đè trạng thái bảo mật | PARTIAL | Gói sao lưu chỉ gồm khóa dữ liệu nghiệp vụ + khoản vay (CONFIG.STORAGE_KEYS). Chưa có test khẳng định. |
+| TC-46 | Backup auth/clock/license từ gói nghiệp vụ: không ghi đè trạng thái bảo mật | PASS | test-security-config.js (CI Windows): khóa sao lưu của app không chứa giấy phép/tài khoản/đồng hồ/token; khôi phục chỉ ghi qua storageService.importAll; thư mục sao lưu không đụng tệp bảo mật. |
 | TC-47 | License hết hạn giữa phiên: dừng ghi mới, đóng giao dịch an toàn | PARTIAL | Kiểm định kỳ 5 phút, khóa ghi + hạn chế quyền (test-template-refresh, Electron giả). Chưa hoàn tất/rollback tác vụ nền. |
 | TC-48 | Fault injection registry commit, audit fail: không mất dữ liệu | PASS | test-journal (crash từng pha), test-registry (atomic/LKG), test-authz (audit bắt buộc không ghi được thì không chạy). |
 | TC-49 | Quên mật khẩu admin hồ sơ, recovery CapPhep hợp lệ | BLOCKED | Đang dùng lại luồng HAKA4 kích hoạt (hoạt động nhưng không có purpose riêng); cần protocol được duyệt. |
@@ -88,8 +88,8 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-57 | Đọc DB lỗi/schema lạ/MST sai trước Store/migrator | N/A | App không có DB engine; dữ liệu nằm trong trình duyệt nhúng. Tương đương: registry/tài khoản/sao lưu đọc có xác thực trước khi dùng (TC-39/42). |
 | TC-58 | Crash đăng ký mới từng pha registry/license/settings | PASS | test-journal: crash ở PREPARED..COMMITTED, rollback/roll-forward, tạo lại cùng MST sau rollback. |
 | TC-59 | Migration license legacy, đích tồn tại, lỗi giữa copy và commit | N/A | Không di chuyển license legacy: không gian mặc định giữ nguyên tại chỗ; tạo mới có kiểm hash và rollback (TC-58). |
-| TC-60 | Hai submit đồng thời; đổi màn/hủy giữa xác minh | PARTIAL | importingCompanyFile chặn vào lại; chưa có test đồng thời. |
-| TC-61 | IPC từ màn sai, iframe, session cũ, drain: default deny | PARTIAL | Kiểm nguồn + phiên thu hồi + DRAINING/restricted (test-authz, test-template-refresh); CSP cấm iframe. Chưa có test iframe. |
+| TC-60 | Hai submit đồng thời; đổi màn/hủy giữa xác minh | PASS | test-template-refresh.js: hai lần gia hạn đồng thời chỉ chạy một (có đối chứng); hủy giữa xác minh không commit; commit luôn vào hồ sơ đang mở của tiến trình (không đổi giữa chừng). |
+| TC-61 | IPC từ màn sai, iframe, session cũ, drain: default deny | PASS | Kiểm nguồn/khung IPC + phiên thu hồi + DRAINING/restricted (test-authz, test-template-refresh); CSP cấm iframe/đối tượng/nguồn rộng và cửa sổ cô lập (test-security-config, có đối chứng). |
 | TC-62 | Backup thành công/lỗi, hàng đợi nhiều tác vụ | N/A | App desktop không có hàng đợi sao lưu; sao lưu do giao diện web thực hiện từng lần. |
 | TC-63 | Crash trong migration account và lockout | PARTIAL | Ghi atomic dưới Mutex, nâng v1→v2 giữ .v1.bak (AccountStoreTests). Chưa có test crash. |
 | TC-64 | Installer chạy đồng thời với app / journal chưa commit | NOT_RUN | Chưa kiểm bộ cài khi app đang chạy. |
@@ -98,7 +98,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-67 | Gia hạn/reattach với admin bản cài nhưng thiếu admin hồ sơ | PARTIAL | Ma trận: gia hạn cần step-up admin (hoặc xác thực bản cài ở chế độ một người). Chưa có danh tính Install Admin tách riêng. |
 | TC-68 | Journal hỏng/quá giới hạn/đường dẫn ngoài allowlist: fail closed | PASS | test-journal, test-renewal: journal hỏng, quá 64 KB, sai id, đường dẫn/session xấu → RECOVERY_REQUIRED, không đụng dữ liệu. |
 | TC-69 | CI bị hủy, test timeout, thiếu artifact hoặc SHA khác: không PASS | PASS | Quy trình: mọi trạng thái trong tài liệu này gắn với SHA cụ thể; CI chạy lại đúng SHA khi lỗi (ví dụ run lỗi ở 33a7668 và d830a40 đã sửa và chạy lại). |
-| TC-70 | Build QA và production: QA không phát hành được, khóa ghim, không bypass | PARTIAL | Chính sách QA chỉ bật trong CI; lệnh QA (kể cả HAK_QA_INSTALL_AUTH) bị bỏ ở bản phát hành; verify-fuses. Chưa quét artifact production. |
+| TC-70 | Build QA và production: QA không phát hành được, khóa ghim, không bypass | PARTIAL | CI Windows dựng helper theo chính sách KHÔNG-QA: mọi lệnh QA không tồn tại (mã 2), HAK_QA_INSTALL_AUTH không bỏ qua xác thực Windows; verify-fuses. Chưa quét artifact production hoàn chỉnh. |
 | TC-71 | Khôi phục snapshot cũ hoặc xóa clock: không tự coi lần đầu | PARTIAL | Chủ dự án chọn: thiếu mốc → khởi tạo từ giờ hiện tại + audit (không phát hiện xóa file). Giới hạn offline đã ghi. |
 | TC-72 | Nghiệp vụ đặc thù, import/export trước/sau nâng cấp | PARTIAL | CI nâng cấp kiểm tổng số liệu và khoản vay trước/sau; golden export 36 file. Chưa kiểm mẫu in/template theo từng kỳ. |
 

@@ -12,6 +12,7 @@
 - **Xác thực quản trị bản cài bằng tài khoản Windows** cho các thao tác cấp bản cài.
 - **Khóa chỉ xem** ở lớp lưu trữ cửa sổ báo cáo cho vai trò Chỉ xem.
 - **Sao lưu có manifest** (định danh công ty, SHA-256) và **khôi phục có kiểm tra** (sản phẩm, MST, databaseId, toàn vẹn, schema) cho cả khôi phục từ nhật ký và chọn file; kiểm tra chồng lấn thư mục sao lưu.
+- Thư mục xuất báo cáo kiểm lâm cũng được kiểm chồng lấn dữ liệu công ty (khi chọn và trước mỗi lần ghi).
 - **Mốc đồng hồ chung** phát hiện đồng hồ máy chạy lùi; **kiểm tra giấy phép/đồng hồ định kỳ 5 phút** trong phiên (hết hạn → ngừng ghi, chỉ còn gia hạn/chọn công ty).
 - **Cảnh báo giấy phép sắp hết hạn** (30/15/7/3/1 ngày, tối đa một lần mỗi ngày).
 - Tài liệu: HAK_PROGRESS.md, HAK_IMPLEMENTATION_MANIFEST.json, HAK_ACCEPTANCE_MATRIX.md, HAK_CONFORMANCE_REPORT.md, DATABASE_MIGRATION.md, USER_GUIDE.md.
