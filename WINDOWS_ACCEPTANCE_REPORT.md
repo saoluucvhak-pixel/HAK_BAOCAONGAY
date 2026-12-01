@@ -10,7 +10,7 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 | Chữ ký | Chưa ký Authenticode (`NotSigned`); Windows Defender trên runner: không phát hiện |
 | Cờ Electron | Đạt (`verify-fuses`) |
 | Nguồn gốc bản dựng | Có chứng thực build provenance cho file Setup |
-| Bộ cài đã dựng để thử (CHƯA có HAKR1) | **2.7.0** từ `5bdc3ab`, run `46636375303`, SHA-256 `9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a`; CI xanh cả 4 job trên commit này. Xem `BUILD_INFO.json` |
+| Bộ cài đã dựng để thử | **2.7.0 có HAKR1** từ `95b184d` (mã sản phẩm = `c5d0365`), run `46653877617`, SHA-256 `d88e29ae083fb3b342c319687073da0b258b888ce86a434230f96d7073c59499`; CI xanh cả 4 job trên commit này. Xem `BUILD_INFO.json`. Bản `5bdc3ab` (`9688024d…`) không còn dùng |
 
 ## 2. Kiểm thử đã chạy trên Windows (job `desktop-upgrade-tests`, `desktop-windows-tests`)
 

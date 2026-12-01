@@ -9,13 +9,19 @@
   "note": "Bản dựng thử 2.7.0: chưa ký, chưa phát hành, chưa gắn tag. Dùng để cài thử và nghiệm thu; không gửi khách hàng.",
   "latestTestBuild": {
     "version": "2.7.0",
-    "commit": "5bdc3abd965e1a3e9d7f37322ba0e26bab462429",
-    "productCodeEquivalentTo": "dcf8cc86f1f9601dd241cd745383f8a4aa294d92 (các commit sau chỉ thêm tài liệu, test và prototype nằm ngoài danh sách đóng gói)",
+    "commit": "95b184d4de891358becc1a999f556da423f29b3b",
+    "productCodeEquivalentTo": "c5d0365f2b1f75794ee7ce96f5a18106ff5ad680 (commit sau đó chỉ đổi tài liệu)",
+    "includes": [
+      "HAKR1 company_admin/install_admin (Hakr1.cs, RecoveryDialog.cs, issuer MoiApp)",
+      "INSTALL_ADMIN_RESET theo HAKR1",
+      "xác thực quản trị cài đặt đã sửa tách tên tài khoản (CheckLogon)",
+      "version 2.7.0"
+    ],
     "workflow": "Release installer (publish=false)",
-    "runId": 46636375303,
+    "runId": 46653877617,
     "artifact": "BaoCaoNgay-installer",
     "installer": "Báo cáo ngày Setup 2.7.0.exe",
-    "sha256": "9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a",
+    "sha256": "d88e29ae083fb3b342c319687073da0b258b888ce86a434230f96d7073c59499",
     "authenticode": "NotSigned",
     "defender": "completed_no_detection",
     "electronFuses": "passed",
@@ -26,9 +32,17 @@
       "desktop-windows-tests": "success",
       "desktop-upgrade-tests": "success"
     },
+    "supersedes": [
+      {
+        "commit": "5bdc3ab",
+        "sha256": "9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a",
+        "reason": "Chưa có HAKR1"
+      }
+    ],
     "limits": [
       "Chưa nâng cấp được từ production 2.6.1 trong CI (cần giấy phép ký bằng khóa HAK thật).",
-      "Chưa thử tay hộp thoại mật khẩu Windows (CredUI) và E2E 3 công ty."
+      "Chưa thử tay hộp thoại mật khẩu Windows (CredUI) và E2E 3 công ty.",
+      "HAKR1 chưa có chữ ký duyệt chính thức; chưa có giới hạn 5 lần xác minh sai (Q7)."
     ]
   },
   "publicKeyX": "aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E",

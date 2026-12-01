@@ -210,3 +210,7 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - Windows CI đạt: `test-password-recovery.mjs` (mất điện 4 điểm, vector chéo Node↔C#), `test-dialogs-ui.ps1` (HAKR1Q, hai mục đích), `test-install-auth-credentials.ps1`.
 - Chưa làm: giới hạn 5 lần xác minh sai (Q7); `install_admin` nghĩa gắn lại SID; thử tay; ký duyệt chính thức.
 - **Bộ cài 2.7.0 đã dựng trước đó (`5bdc3ab`) CHƯA có HAKR1** — cần dựng lại từ commit này.
+
+## Bộ cài 2.7.0 có HAKR1 đã dựng (CI `95b184d` xanh cả 4 job)
+- `Báo cáo ngày Setup 2.7.0.exe`, SHA-256 `d88e29ae083fb3b342c319687073da0b258b888ce86a434230f96d7073c59499`, run `46653877617` (`publish=false`: không release/tag). Chưa ký; Defender không phát hiện; cờ Electron đạt; có chứng thực nguồn gốc.
+- Thay thế bản `5bdc3ab` (`9688024d…`, chưa có HAKR1). `HUONG_DAN_CAI_THU.md`, `BUILD_INFO.json`, `WINDOWS_ACCEPTANCE_REPORT.md` đã cập nhật.
