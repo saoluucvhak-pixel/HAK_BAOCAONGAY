@@ -150,11 +150,12 @@ try {
 
   // ---- Mất điện ở từng điểm của giao dịch: nhất quán sau khi khởi động lại ----
   for (const [point, outcome] of [['after-journal', 'rolled_back'], ['after-committing', 'rolled_forward'], ['after-account', 'rolled_forward'], ['after-consume', 'rolled_forward']]) {
+    const fresh = 'Crash-' + point + '-pw5';   // mỗi điểm mất điện một mật khẩu riêng, khác mật khẩu hiện hành
     const wire = prepare('company_admin');
     const grant = grantFor(wire);
     const file = path.join(work, 'g-crash-' + point + '.txt');
     writeFileSync(file, grant);
-    const crashed = run(['accept-reset-qa', file, 'Crash-password-5', 'company_admin'], { HAK_QA_CRASH_AT: point });
+    const crashed = run(['accept-reset-qa', file, fresh, 'company_admin'], { HAK_QA_CRASH_AT: point });
     assert.equal(crashed.status, 99, point + ': tiến trình phải dừng đột ngột (mã 99): ' + crashed.stderr);
     fails(['accept-reset-qa', file, 'Khac-password-6', 'company_admin'], point + ': không bắt đầu giao dịch mới khi còn journal dở');
     const recovered = ok(['recover-reset-qa'], point + ': khôi phục journal');
@@ -164,23 +165,23 @@ try {
       ok(['login-qa', 'HAK', current], point + ': chưa đổi gì, mật khẩu cũ còn dùng được');
       assert.equal(resetLines('AUTH_RESET_ABORTED').length, 1, point + ': ghi nhận hủy giao dịch');
       // Yêu cầu vẫn chờ: dùng lại chính phản hồi đó (còn trong hạn) thì thành công.
-      ok(['accept-reset-qa', file, 'Crash-password-5', 'company_admin'], point + ': dùng lại phản hồi sau khi hủy');
-      ok(['login-qa', 'HAK', 'Crash-password-5'], point + ': mật khẩu mới có hiệu lực');
+      ok(['accept-reset-qa', file, fresh, 'company_admin'], point + ': dùng lại phản hồi sau khi hủy');
+      ok(['login-qa', 'HAK', fresh], point + ': mật khẩu mới có hiệu lực');
     } else {
-      ok(['login-qa', 'HAK', 'Crash-password-5'], point + ': mật khẩu mới có hiệu lực sau khi hoàn tất');
+      ok(['login-qa', 'HAK', fresh], point + ': mật khẩu mới có hiệu lực sau khi hoàn tất');
       fails(['login-qa', 'HAK', current], point + ': mật khẩu cũ hết hiệu lực');
-      rejects2(file, point);
+      rejects2(file, point, fresh);
     }
-    current = 'Crash-password-5';
+    current = fresh;
     const fingerprint = fingerprintOf(wire);
     const lines = auditText().trim().split(/\r?\n/).filter((line) => line.includes('request=' + fingerprint) && /AUTH_RESET_BY_LICENSE/.test(line));
     assert.equal(lines.length, 1, point + ': đúng một dòng đặt lại cho yêu cầu này');
   }
-  function rejects2(file, point) {
+  function rejects2(file, point, expected) {
     // Phản hồi đã tiêu thụ sau khôi phục: không dùng lại được, mật khẩu hiện tại giữ nguyên.
     const result = run(['accept-reset-qa', file, 'Lai-password-7', 'company_admin']);
     assert.notEqual(result.status, 0, point + ': phản hồi đã tiêu thụ không dùng lại được');
-    ok(['login-qa', 'HAK', 'Crash-password-5'], point + ': mật khẩu không đổi sau khi thử dùng lại');
+    ok(['login-qa', 'HAK', expected], point + ': mật khẩu không đổi sau khi thử dùng lại');
   }
   console.log('PASS: khôi phục mật khẩu HAKR1 — hai phạm vi, chữ ký/miền/mục đích/MST/cơ sở dữ liệu/bản cài, hết hạn, thay yêu cầu, dùng một lần, mất điện ở 4 điểm, vector chéo Node↔C#.');
 } finally {
