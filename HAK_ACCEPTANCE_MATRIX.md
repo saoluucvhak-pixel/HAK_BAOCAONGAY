@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `c6d8291` | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `7f099ae` | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
@@ -22,7 +22,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | G5 | Quyền merge và kiểm tra main | N/A | Không có quyền merge được giao. |
 
 ## Tổng kết số liệu
-- TC (72): PASS 18, PARTIAL 38, BLOCKED 3, NOT_RUN 8, N/A 5
+- TC (72): PASS 18, PARTIAL 39, BLOCKED 3, NOT_RUN 7, N/A 5
 - LC (48): PASS 4, PARTIAL 25, BLOCKED 1, FAIL 1, NOT_RUN 12, N/A 5
 - APP: PARTIAL 1
 
@@ -58,7 +58,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-27 | Build NSIS -WX | NOT_RUN | Dùng electron-builder; chưa kiểm cờ cảnh báo NSIS. |
 | TC-28 | Silent install/argv/log: không lộ credential, không bypass setup | PARTIAL | Mật khẩu không đi qua argv ở bản phát hành (lệnh QA chỉ có trong bản dựng CI); install-auth chỉ nhận mục đích trong danh sách. Chưa quét log bộ cài. |
 | TC-29 | Regression nghiệp vụ: baseline và test mới đạt | PASS | build-test: 60/60 test web (export golden, UI, báo cáo...), CI Windows/Ubuntu xanh trên SHA. |
-| TC-30 | Windows sạch: new/update/uninstall/reinstall | PARTIAL | CI cài mới + nâng cấp. Chưa có gỡ cài đặt/cài lại. |
+| TC-30 | Windows sạch: new/update/uninstall/reinstall | PARTIAL | CI (7f099ae, bộ cài thật) cài mới + nâng cấp + gỡ cài đặt giữ nguyên dữ liệu và giấy phép. Chưa có cài lại sau gỡ (chính sách kích hoạt chờ quyết định). |
 | TC-31 | Launcher chưa auth, entry thao tác license: từ chối mutation | PARTIAL | Thao tác license cần quyền + xác thực (authz). Màn chọn công ty (C#) chưa có xác thực riêng. |
 | TC-32 | Single và chuyển account mode: step-up, không bypass | PARTIAL | AccountStore (Enable/Disable cần xác thực) + authz step-up. Hộp thoại chưa thử tay. |
 | TC-33 | Reset mật khẩu A bằng recovery B: từ chối | BLOCKED | Cần recovery có purpose/binding (protocol chưa được duyệt). |
@@ -73,7 +73,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-42 | Downgrade schema không hỗ trợ: chặn ghi, hướng dẫn recovery | PASS | Registry SCHEMA_INCOMPATIBLE, tài khoản phiên bản lạ, backup schema mới hơn (test-registry, AccountStoreTests, test-backup-binding). |
 | TC-43 | Worker timeout khi switch: không ép thoát/không báo thành công | NOT_RUN | Chưa có drain/task registry. |
 | TC-44 | Quản trị bản cài không có admin hồ sơ: không truy cập nghiệp vụ | PARTIAL | Xác thực bản cài (Windows) chỉ cấp phép thao tác cấp bản cài, không mở dữ liệu; chưa có danh tính Install Admin tách riêng. |
-| TC-45 | Khác MST đối tác trên phiếu cân: nhập hợp lệ | NOT_RUN | Chưa có test nhập phiếu cân khác MST (không thấy mã áp MST chủ lên dữ liệu đối tác). |
+| TC-45 | Khác MST đối tác trên phiếu cân: nhập hợp lệ | PARTIAL | Có test tĩnh (CI 7f099ae) chứng minh MST chủ không dùng để đối chiếu phiếu cân. Chưa có test nhập phiếu cân khác MST end-to-end. |
 | TC-46 | Backup auth/clock/license từ gói nghiệp vụ: không ghi đè trạng thái bảo mật | PASS | test-security-config.js (CI Windows): khóa sao lưu của app không chứa giấy phép/tài khoản/đồng hồ/token; khôi phục chỉ ghi qua storageService.importAll; thư mục sao lưu không đụng tệp bảo mật. |
 | TC-47 | License hết hạn giữa phiên: dừng ghi mới, đóng giao dịch an toàn | PARTIAL | Kiểm định kỳ 5 phút, khóa ghi + hạn chế quyền (test-template-refresh, Electron giả). Chưa hoàn tất/rollback tác vụ nền. |
 | TC-48 | Fault injection registry commit, audit fail: không mất dữ liệu | PASS | test-journal (crash từng pha), test-registry (atomic/LKG), test-authz (audit bắt buộc không ghi được thì không chạy). |

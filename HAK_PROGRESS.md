@@ -159,3 +159,8 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - Binding `hak-binding.json` mới chỉ ghi cho hồ sơ tạo mới; hồ sơ legacy ở `bindingState: unverified`, chưa có recovery xác minh binding.
 - Khóa OS theo dữ liệu hồ sơ, Install Admin, vai trò, clock, audit bản cài, recovery có purpose (BLOCKED).
 - Chưa chạy: app/ tests, C# build, Windows CI, installer, E2E ≥3 công ty.
+
+## Gỡ cài đặt giữ dữ liệu và sửa audit (kết quả CI `7f099ae`)
+- `desktop-upgrade-tests` xanh với bước mới: bộ cài thật gỡ chương trình nhưng giữ nguyên dữ liệu người dùng, `company-config.json` và giấy phép (TC-30 vẫn PARTIAL vì chưa có cài lại sau gỡ).
+- `build-test` xanh sau khi nâng `cross-spawn` 7.1.2 (chỉ lockfile) để qua `npm audit` do advisory mới, không do PR này gây ra.
+- Ma trận: TC PASS 18 / PARTIAL 39 / BLOCKED 3 / NOT_RUN 7 / N/A 5. TC-45 PARTIAL (chỉ có test tĩnh, chưa có E2E).
