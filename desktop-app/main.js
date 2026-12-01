@@ -268,7 +268,19 @@ guarded('forestry-export-choose', 'report.export', () => forestryExport.choose()
 guarded('forestry-export-folder', 'report.export', () => forestryExport.folder(), () => '');
 guarded('forestry-export-save', 'report.export', (_event, payload) => forestryExport.save(payload));
 const { createBackupFolder } = require('./backup-folder');
-const backupFolder = createBackupFolder({ dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData') });
+/** Định danh công ty đang mở để gắn vào/đối chiếu với bản sao lưu: sản phẩm, hồ sơ, MST chuẩn hóa (từ giấy phép đã xác minh), databaseId. */
+function currentBackupIdentity() {
+  const { normalizeMst } = require('./registry');
+  let item = null;
+  try { item = workspaces.read().items.find((entry) => entry.id === activeWorkspace.id) || null; } catch { /* danh mục không đọc được: không có định danh */ }
+  let mst = '';
+  try { mst = normalizeMst(String(authorizedProfile?.MST ?? item?.mst ?? '')); } catch { mst = ''; }
+  return { productId: 'com.hakgroup.baocaongay', companyId: item?.id || activeWorkspace.id, mst, databaseId: item?.databaseId || '', appVersion: typeof app.getVersion === 'function' ? app.getVersion() : '' };
+}
+const backupFolder = createBackupFolder({
+  dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData'), identity: currentBackupIdentity,
+  audit: (event) => audit.append({ ...event, companyId: activeWorkspace.id, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' }),
+});
 guarded('backup-folder-choose', 'config.paths', () => backupFolder.choose());
 guarded('backup-folder-get', 'report.view', () => backupFolder.folder(), () => '');
 guarded('backup-folder-save', 'backup.run', (_event, payload) => backupFolder.save(payload));

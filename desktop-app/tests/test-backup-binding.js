@@ -1,0 +1,152 @@
+// Sao lưu có manifest và khôi phục có kiểm tra định danh (V3.3 §10): MST/sản phẩm/databaseId, toàn vẹn, schema, bản cũ, ghi manifest lỗi.
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createBackupFolder } = require('../backup-folder.js');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hak-backup-bind-'));
+const userData = path.join(tmp, 'userData');
+const chosen = path.join(tmp, 'Sao luu');
+fs.mkdirSync(userData); fs.mkdirSync(chosen);
+
+const events = [];
+let answers = [];
+const prompts = [];
+const dialog = {
+  showOpenDialog: async () => ({ canceled: false, filePaths: [chosen] }),
+  showMessageBox: async (_window, options) => { prompts.push(options); return { response: answers.shift() ?? 0 }; },
+};
+let who = { productId: 'com.hakgroup.baocaongay', companyId: 'co-1', mst: '0100000001', databaseId: 'db-A', appVersion: '2.6.1' };
+const make = () => createBackupFolder({ dialog, getWindow: () => null, userDataDir: userData, identity: () => who, audit: (event) => events.push(event) });
+const bytes = (text) => new TextEncoder().encode(text);
+const NAME = 'BaoCaoNgay_Backup_2026-12-01.json';
+const BODY = '{"data":{"DM_DL":[{"ten":"Dai ly A"}]},"secret":"KHONG-LOT-VAO-AUDIT"}';
+const manifestPath = (file) => file + '.manifest.json';
+const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
+(async () => {
+  const api = make();
+  await api.choose();
+
+  // ---- Lưu: file nguyên định dạng cũ + manifest đủ trường ----
+  const saved = await api.save({ name: NAME, bytes: bytes(BODY) });
+  assert.equal(saved.ok, true);
+  assert.equal(fs.readFileSync(saved.destination, 'utf8'), BODY, 'file sao lưu giữ nguyên định dạng (bản web/bản cũ vẫn đọc được)');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath(saved.destination), 'utf8'));
+  assert.equal(manifest.backupFormatVersion, 1);
+  assert.deepEqual([manifest.productId, manifest.companyId, manifest.mst, manifest.databaseId, manifest.appVersion, manifest.backupType],
+    ['com.hakgroup.baocaongay', 'co-1', '0100000001', 'db-A', '2.6.1', 'manual']);
+  assert.match(manifest.createdAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+  assert.deepEqual(manifest.files, [{ path: NAME, size: Buffer.byteLength(BODY), sha256: sha(BODY) }]);
+  const yearly = await api.save({ name: 'BaoCaoNgay_Backup_Nam_2026_2026-12-01.json', bytes: bytes('{"y":1}') });
+  assert.equal(JSON.parse(fs.readFileSync(manifestPath(yearly.destination), 'utf8')).backupType, 'yearly');
+  const copy = await api.save({ name: NAME, bytes: bytes(BODY) });
+  assert.equal(path.basename(copy.destination), 'BaoCaoNgay_Backup_2026-12-01 (2).json');
+  assert.equal(JSON.parse(fs.readFileSync(manifestPath(copy.destination), 'utf8')).files[0].path, path.basename(copy.destination), 'manifest của bản trùng tên khớp tên file thật');
+
+  // ---- Đọc đúng công ty: được trả về, đã xác minh, không hỏi thay thế ----
+  prompts.length = 0;
+  assert.deepEqual(await api.read(NAME), { ok: true, text: BODY, verified: true });
+  assert.equal(prompts.length, 0);
+
+  // ---- TC-11: khác MST → từ chối, không trả nội dung ----
+  who = { ...who, mst: '0200000002' };
+  let denied = await api.read(NAME);
+  assert.equal(denied.ok, false); assert.equal(denied.code, 'MST_MISMATCH'); assert.equal('text' in denied, false);
+  assert.match(denied.error, /0100000001/);
+  // MST chi nhánh khác 10 số gốc cũng là MST khác.
+  who = { ...who, mst: '0100000001-001' };
+  assert.equal((await api.read(NAME)).code, 'MST_MISMATCH');
+  // Công ty đang mở không có MST xác định → không đối chiếu được.
+  who = { ...who, mst: '' };
+  assert.equal((await api.read(NAME)).code, 'BINDING_UNKNOWN');
+  who = { ...who, mst: '0100000001' };
+
+  // ---- TC-12: khác sản phẩm ----
+  const file = saved.destination;
+  const original = fs.readFileSync(manifestPath(file), 'utf8');
+  const tamper = (change) => { const m = JSON.parse(original); change(m); fs.writeFileSync(manifestPath(file), JSON.stringify(m)); };
+  tamper((m) => { m.productId = 'com.hakgroup.khac'; });
+  assert.equal((await api.read(NAME)).code, 'PRODUCT_MISMATCH');
+
+  // ---- TC-34: schema mới hơn, manifest hỏng/giả, traversal ----
+  tamper((m) => { m.backupFormatVersion = 2; });
+  assert.equal((await api.read(NAME)).code, 'SCHEMA_INCOMPATIBLE');
+  tamper((m) => { m.backupFormatVersion = 0; });
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID');
+  tamper((m) => { m.files[0].path = '../' + NAME; });
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID', 'đường dẫn trong manifest không được chứa thư mục');
+  tamper((m) => { m.files[0].path = 'BaoCaoNgay_Backup_2099-01-01.json'; });
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID', 'manifest của file khác');
+  tamper((m) => { m.files = [m.files[0], m.files[0]]; });
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID');
+  tamper((m) => { m.files[0].sha256 = 'xyz'; });
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID');
+  tamper((m) => { delete m.mst; });
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID');
+  fs.writeFileSync(manifestPath(file), '{không phải json');
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID');
+  fs.writeFileSync(manifestPath(file), '[]');
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID');
+  fs.writeFileSync(manifestPath(file), 'x'.repeat(70 * 1024));
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID', 'manifest quá giới hạn');
+  fs.rmSync(manifestPath(file)); fs.mkdirSync(manifestPath(file));
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID', 'manifest là thư mục');
+  fs.rmSync(manifestPath(file), { recursive: true });
+  fs.writeFileSync(manifestPath(file), original);
+  assert.equal((await api.read(NAME)).ok, true, 'khôi phục manifest gốc thì đọc lại được');
+
+  // ---- Toàn vẹn: sửa nội dung (cùng kích thước) hoặc cắt cụt ----
+  fs.writeFileSync(file, BODY.replace('Dai ly A', 'Dai ly B'));
+  assert.equal(Buffer.byteLength(BODY), fs.statSync(file).size);
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID', 'sửa nội dung cùng kích thước vẫn bị phát hiện');
+  fs.writeFileSync(file, BODY + ' ');
+  assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID');
+  fs.writeFileSync(file, BODY);
+
+  // ---- Bản cũ không có manifest: không tự nhận ----
+  fs.writeFileSync(path.join(chosen, 'BaoCaoNgay_Backup_2025-01-01.json'), '{"data":{}}');
+  denied = await api.read('BaoCaoNgay_Backup_2025-01-01.json');
+  assert.equal(denied.code, 'BACKUP_UNVERIFIED'); assert.equal('text' in denied, false);
+
+  // ---- Cùng MST, khác databaseId: phải xác nhận thay thế ----
+  who = { ...who, databaseId: 'db-B' };
+  prompts.length = 0; answers = [0];
+  denied = await api.read(NAME);
+  assert.equal(denied.code, 'OPERATION_CANCELLED'); assert.equal('text' in denied, false);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0].detail, /THAY THẾ/);
+  assert.deepEqual(prompts[0].buttons, ['Hủy', 'Thay thế dữ liệu']);
+  assert.equal(prompts[0].defaultId, 0, 'mặc định là Hủy');
+  answers = [1];
+  assert.deepEqual(await api.read(NAME), { ok: true, text: BODY, verified: true });
+  who = { ...who, databaseId: '' }; // chưa có databaseId hiện tại: không xác minh được dòng dữ liệu → cũng hỏi
+  answers = [0];
+  assert.equal((await api.read(NAME)).code, 'OPERATION_CANCELLED');
+  who = { ...who, databaseId: 'db-A' };
+
+  // ---- Ghi manifest lỗi: không để lại file sao lưu mồ côi ----
+  fs.mkdirSync(path.join(chosen, 'BaoCaoNgay_Backup_2026-12-02.json' + '.manifest.json'));
+  const orphan = await api.save({ name: 'BaoCaoNgay_Backup_2026-12-02.json', bytes: bytes('{"o":1}') });
+  assert.equal(orphan.ok, false);
+  assert.equal(fs.existsSync(path.join(chosen, 'BaoCaoNgay_Backup_2026-12-02.json')), false, 'không có sao lưu thiếu manifest');
+  assert(fs.statSync(path.join(chosen, 'BaoCaoNgay_Backup_2026-12-02.json.manifest.json')).isDirectory(), 'không xóa thứ không phải của giao dịch');
+  fs.rmSync(path.join(chosen, 'BaoCaoNgay_Backup_2026-12-02.json.manifest.json'), { recursive: true });
+
+  // ---- Audit: có sự kiện, không chứa nội dung sao lưu ----
+  const names = events.map((e) => e.action);
+  for (const expected of ['BACKUP_CREATED', 'RESTORE_VERIFIED', 'RESTORE_REJECTED', 'RESTORE_REPLACE_CONFIRMED', 'OPERATION_FAILED']) assert(names.includes(expected), 'audit có ' + expected);
+  assert.equal(JSON.stringify(events).includes('KHONG-LOT-VAO-AUDIT'), false, 'audit không chứa dữ liệu sao lưu');
+  assert(events.some((e) => e.errorCode === 'MST_MISMATCH'));
+
+  // ---- Audit lỗi không làm hỏng sao lưu/khôi phục ----
+  const flaky = createBackupFolder({ dialog, getWindow: () => null, userDataDir: userData, identity: () => who, audit: () => { throw new Error('đĩa đầy'); } });
+  assert.equal((await flaky.save({ name: 'BaoCaoNgay_Backup_2026-12-03.json', bytes: bytes('{"f":1}') })).ok, true);
+
+  // ---- main.js nối đúng định danh và audit ----
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert(main.includes('identity: currentBackupIdentity') && main.includes('audit: (event) => audit.append'), 'main truyền identity và audit cho thư mục sao lưu');
+  console.log('PASS: sao lưu có manifest, khôi phục kiểm tra sản phẩm/MST/databaseId/toàn vẹn/schema, từ chối bản cũ, không để file mồ côi.');
+})().catch((error) => { console.error(error); process.exit(1); }).finally(() => fs.rmSync(tmp, { recursive: true, force: true }));

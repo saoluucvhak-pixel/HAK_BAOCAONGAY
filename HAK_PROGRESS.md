@@ -97,6 +97,15 @@ Test (Linux): 10/10 PASS. TC liên quan (mức unit/tích hợp mock): TC-09, TC
 3. Step-up đang dùng màn `login` nên tiêu đề cửa sổ là "Đăng nhập Báo cáo ngày"; tắt đăng nhập (`disable`) sẽ hỏi mật khẩu hai lần (step-up + hộp thoại tắt). Chưa xem trên Windows thật.
 4. Audit mới ở cấp hồ sơ; chưa có audit cấp bản cài (registry/bootstrap) và chưa audit COMPANY_SWITCHED, BACKUP_CREATED, RESTORE_COMPLETED… (cần nối vào các luồng đó).
 
+## Sao lưu có manifest + khôi phục có kiểm tra định danh (§10) — đã làm cho đường khôi phục qua nhật ký
+File: `desktop-app/backup-folder.js` (sửa), `main.js` (truyền `identity` + `audit`), `tests/test-backup-binding.js` (mới, đã vào CI).
+- **Lưu:** cạnh file sao lưu (giữ nguyên định dạng cũ, bản web/bản cũ vẫn đọc được) ghi `<tên>.manifest.json`: `backupFormatVersion`, `productId`, `companyId`, `mst` (chuẩn hóa), `databaseId`, `appVersion`, `createdAt` UTC, `backupType` (manual/yearly), `files[{path,size,sha256}]`. Ghi manifest lỗi thì xóa file sao lưu vừa ghi (không để bản sao lưu thiếu định danh) và không xóa thứ không phải của mình.
+- **Khôi phục qua IPC `backup-folder-read` (đã cần quyền `data.restore`):** khác sản phẩm → `PRODUCT_MISMATCH`; khác MST (kể cả chi nhánh) → `MST_MISMATCH`; thiếu MST ở một trong hai phía → `BINDING_UNKNOWN`; manifest hỏng/thiếu trường/đường dẫn lạ/quá 64 KB/là thư mục → `BACKUP_INVALID`; `backupFormatVersion` mới hơn → `SCHEMA_INCOMPATIBLE`; kích thước hoặc SHA-256 lệch (kể cả sửa cùng kích thước) → `BACKUP_INVALID`; cùng MST nhưng khác (hoặc thiếu) `databaseId` → hộp thoại xác nhận THAY THẾ dữ liệu (mặc định Hủy) → `OPERATION_CANCELLED` nếu hủy. Không trả nội dung khi bị từ chối.
+- **Bản sao lưu cũ không có manifest:** `BACKUP_UNVERIFIED`, không tự nhận (§10).
+- **Audit:** `BACKUP_CREATED`, `RESTORE_VERIFIED`, `RESTORE_REJECTED` (kèm mã lỗi), `RESTORE_REPLACE_CONFIRMED`, `OPERATION_FAILED`; không ghi nội dung sao lưu.
+- Bằng chứng: `test-backup-binding.js` PASS cục bộ (TC-11, TC-12, TC-34 phần manifest/hash/schema, TC-35).
+- **Giới hạn thật:** (1) **Khôi phục bằng nút "Khôi phục dữ liệu" chọn file trực tiếp trong trình duyệt KHÔNG đi qua main nên chưa được kiểm tra định danh** (không build lại được web app để chặn/đổi); chỉ đường khôi phục từ nhật ký sao lưu được kiểm tra. Đây là hở lớn nhất còn lại của TC-11/12 cho tới khi sửa giao diện web. (2) Manifest nằm cạnh file nên ai có quyền ghi thư mục sao lưu có thể sửa cả hai; SHA-256 chỉ phát hiện hỏng/sửa lẻ, không chứng minh nguồn gốc (§10: cần ký nếu mô hình đe dọa yêu cầu). (3) Chưa có schema/manifest cho nội dung bên trong (số lượng bản ghi, IndexedDB khoản vay) và chưa có restore theo giai đoạn staging/snapshot/rollback — việc khôi phục dữ liệu thực tế vẫn do giao diện web thực hiện. (4) Chưa chạy thật trên Windows.
+
 ### Chưa làm (còn P0/P1)
 - Journal cho gia hạn/move/restore (xem mục Journal); `remove`/`reattach` chưa có UI; chưa có `profile.json` per-profile.
 - Binding `hak-binding.json` mới chỉ ghi cho hồ sơ tạo mới; hồ sơ legacy ở `bindingState: unverified`, chưa có recovery xác minh binding.
