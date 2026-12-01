@@ -9,18 +9,18 @@
   "note": "Bản dựng thử 2.7.0: chưa ký, chưa phát hành, chưa gắn tag. Dùng để cài thử và nghiệm thu; không gửi khách hàng.",
   "latestTestBuild": {
     "version": "2.7.0",
-    "commit": "a2d75a87063e30f83d7b5f4824d4ab67730e10ab",
-    "productCodeEquivalentTo": "a2d75a87063e30f83d7b5f4824d4ab67730e10ab",
+    "commit": "05d41f4efbc86520169b22c0c9dff39d406a603e",
+    "productCodeEquivalentTo": "05d41f4efbc86520169b22c0c9dff39d406a603e",
     "includes": [
-      "HAKR1 company_admin (không có install_admin) (Hakr1.cs, RecoveryDialog.cs, issuer MoiApp)",
+      "HAKR1 company_admin chỉ ở bản QA; production dùng khôi phục 2.6.1; issuer mặc định từ chối HAKR1Q",
       "xác thực quản trị cài đặt đã sửa tách tên tài khoản (CheckLogon)",
       "version 2.7.0"
     ],
     "workflow": "Release installer (publish=false)",
-    "runId": 46674533509,
+    "runId": 46683579944,
     "artifact": "BaoCaoNgay-installer",
     "installer": "Báo cáo ngày Setup 2.7.0.exe",
-    "sha256": "f08b5b333a18c6b22fc3eac98e24eea60ed2aadb4a8cdacc3a8f3a474912a7ab",
+    "sha256": "d73327fa78b64c469ac37d150e0a0ac4bc164e10d5486238e3f91c2b60407f8f",
     "authenticode": "NotSigned",
     "defender": "completed_no_detection",
     "electronFuses": "passed",

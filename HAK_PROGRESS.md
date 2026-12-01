@@ -227,3 +227,8 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 ## Hồ sơ trình phê duyệt Recovery (chưa đổi wire sản phẩm)
 - Đã thêm: `HAK_RECOVERY_THREAT_MODEL.md`, `HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md`, `HAK_RECOVERY_COMPATIBILITY_MATRIX.md`.
 - CI `a2d75a8`: 4 job xanh. Còn thiếu: test RC-01–60 trên prototype V1.1 (chờ duyệt wire), test race (T10), giới hạn thử (Q7), bước xác minh người xin ở issuer (RC-52).
+
+## Tiếp nhận bàn giao issue #36 (2026-12-01)
+- Đã làm: HAKR1 chặn khỏi production (helper `policy.qa`, issuer mặc định từ chối); production dùng lại khôi phục 2.6.1; test RC1 ↔ verifier C# (khóa giả lập) trong job `desktop-upgrade-tests`; đối chiếu 35 PR (`docs/evidence/PR_RECONCILIATION.json`); inventory 271 tệp (`docs/evidence/SOURCE_INVENTORY.json`); ma trận dùng tên chính thức, Install Admin/RC-47/RC-17/18 N/A có bằng chứng, recovery phụ thuộc giao thức BLOCKED; gate G0–G5 và danh sách thiếu trong `HAK_CONFORMANCE_REPORT.md`.
+- Mã sản phẩm `05d41f4`: CI 4 job xanh; bộ cài thử run `46683579944` SHA-256 `d73327fa…`; chưa ký, chưa phát hành.
+- Chưa SẴN SÀNG KIỂM: G2 (E2E Electron A→B→C→A tự động, task drain, thử tay), G3 (production 2.6.1 → candidate BLOCKED, repair, NSIS -WX), G4 (P1 còn mở), G5 (chưa người kiểm độc lập/phê duyệt).

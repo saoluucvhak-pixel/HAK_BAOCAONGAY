@@ -10,7 +10,7 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 | Chữ ký | Chưa ký Authenticode (`NotSigned`); Windows Defender trên runner: không phát hiện |
 | Cờ Electron | Đạt (`verify-fuses`) |
 | Nguồn gốc bản dựng | Có chứng thực build provenance cho file Setup |
-| Bộ cài đã dựng để thử | **2.7.0 có HAKR1 (chỉ company_admin)** từ `a2d75a8`, run `46674533509`, SHA-256 `f08b5b333a18c6b22fc3eac98e24eea60ed2aadb4a8cdacc3a8f3a474912a7ab`; CI xanh cả 4 job trên commit này. Xem `BUILD_INFO.json`. Bản `5bdc3ab` (`9688024d…`) không còn dùng |
+| Bộ cài đã dựng để thử | **2.7.0, HAKR1 chặn khỏi production** từ `05d41f4`, run `46683579944`, SHA-256 `d73327fa78b64c469ac37d150e0a0ac4bc164e10d5486238e3f91c2b60407f8f`; CI xanh cả 4 job trên commit này. Xem `BUILD_INFO.json`. Bản `5bdc3ab` (`9688024d…`) không còn dùng |
 
 ## 2. Kiểm thử đã chạy trên Windows (job `desktop-upgrade-tests`, `desktop-windows-tests`)
 
@@ -24,11 +24,13 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 | 6 | Gỡ cài đặt giữ nguyên dữ liệu và giấy phép | Đạt | như trên |
 | 7 | Cài lại sau khi gỡ cần phê duyệt mới; dữ liệu và giấy phép cũ giữ | Đạt | như trên |
 | 8 | Setup tương tác hiện cửa sổ kích hoạt, hủy thì thoát mã 31 | Đạt | `test-installer-activation-window.ps1` |
-| 9 | **Khôi phục mật khẩu HAKR1** qua helper QA thật: vector chéo Node↔C# (mã hóa chuẩn tắc, chữ ký miền `hak-recovery-v1`); từ chối khóa lạ, payload bị sửa, phản hồi trống, mã HAKA4 dán nhầm, dùng chéo mục đích, sai MST, sai cơ sở dữ liệu, sai bản cài, yêu cầu bị thay, hết hạn, mật khẩu quá ngắn; đặt lại hợp lệ `company_admin`; yêu cầu `install_admin` bị từ chối; dùng lại bị từ chối; **mất điện tại 4 điểm** (`after-journal`, `after-committing`, `after-account`, `after-consume`) nhất quán sau khi khởi động lại | Đạt (CI `c5d0365`) | `test-password-recovery.mjs` |
+| 9 | **Khôi phục mật khẩu HAKR1 (chỉ bản QA, giao thức chưa duyệt)** qua helper QA thật: vector chéo Node↔C# (mã hóa chuẩn tắc, chữ ký miền `hak-recovery-v1`); từ chối khóa lạ, payload bị sửa, phản hồi trống, mã HAKA4 dán nhầm, dùng chéo mục đích, sai MST, sai cơ sở dữ liệu, sai bản cài, yêu cầu bị thay, hết hạn, mật khẩu quá ngắn; đặt lại hợp lệ `company_admin`; yêu cầu `install_admin` bị từ chối; dùng lại bị từ chối; **mất điện tại 4 điểm** (`after-journal`, `after-committing`, `after-account`, `after-consume`) nhất quán sau khi khởi động lại | Đạt (CI `c5d0365`) | `test-password-recovery.mjs` |
 | 10 | **Hộp thoại đăng nhập thật:** đủ điều khiển, nằm trong cửa sổ, không đè nhau; sai mật khẩu giữ lại, đúng mật khẩu thoát mã 0 với vai trò quản trị | Đạt | `test-dialogs-ui.ps1` (UI Automation) |
-| 11 | **Liên kết khôi phục mở đúng cửa sổ**; mã yêu cầu `HAKR1Q` mang `company_admin`; không có liên kết Install Admin, có `request`, `install`, `createdAt`, `scope` (tài khoản, MST, cơ sở dữ liệu) | Đạt (CI `c5d0365`) | như trên |
+| 11 | **(Bản QA)** Liên kết khôi phục mở đúng cửa sổ; mã yêu cầu `HAKR1Q` mang `company_admin`; không có liên kết Install Admin, có `request`, `install`, `createdAt`, `scope` (tài khoản, MST, cơ sở dữ liệu) | Đạt (CI `c5d0365`) | như trên |
 | 12 | Không có liên kết khôi phục Install Admin (Windows Authentication) | Đạt | như trên |
 | 13 | **Xác thực quản trị cài đặt với tài khoản Windows thật** (tài khoản cục bộ tạm, chạy dưới chính tài khoản đó): chấp nhận `MAY\tên`, `tên`, `tên` + domain máy, `.\tên`; từ chối sai mật khẩu, mật khẩu trống, tên không tồn tại, đúng mật khẩu nhưng là tài khoản khác | Đạt | `test-install-auth-credentials.ps1` |
+| 15 | **License Center V2.0 RC1 ↔ verifier C# thật** với khóa giả lập: kích hoạt hợp lệ chấp nhận; sai máy, sai khóa, file bị sửa bị từ chối; RC1 từ chối ngày quá khứ, sản phẩm ngoài danh mục, `HAKR1Q` | Đạt (CI `34132c6` trở đi) | `test-license-center-rc1.mjs` |
+| 16 | **Production không chạy HAKR1:** helper production dùng `RecoverPasswordLegacy`; issuer mặc định từ chối `HAKR1Q` (`?recoveryDraft=test` chỉ để kiểm thử) | Đạt: biên dịch production + test issuer (CI `05d41f4`); không có test giao diện cho đường khôi phục 2.6.1 trong production | `test-license-admin-moiapp.mjs`, bước biên dịch helper |
 | 14 | Kiểm chứng tài khoản/sổ tài khoản C# (AccountStoreTests, ClockGuardTests) | Đạt | job `desktop-windows-tests` |
 
 ## 3. Chưa chạy hoặc chưa đạt được
