@@ -313,8 +313,9 @@ verifyRun(await installedExecutable(), 0);
 await stageApproval();
 install(candidate, 31); // A previously accepted company file also fails for the next installation.
 const configured = await openInstalled(false, path.join(dir, 'company-file-profile'));
+const companyConfigPath = path.join(configured.appInfo.userData, 'company-config.json');
 try {
-  const config = JSON.parse(await readFile(path.join(configured.appInfo.userData, 'company-config.json'), 'utf8'));
+  const config = JSON.parse(await readFile(companyConfigPath, 'utf8'));
   assert.equal(config.TenCty, 'Công ty HAK QA');
   assert.equal(config.DiaChi, 'Đắk Lắk');
   assert.equal(config.PhieuCan, Object.keys(sheets)[0]);
@@ -335,7 +336,7 @@ try {
 {
   const userDataBefore = (await readdir(profile, { recursive: true })).sort();
   assert(userDataBefore.length > 0, 'Thư mục dữ liệu người dùng phải có nội dung trước khi gỡ.');
-  const configBefore = await readFile(path.join(dir, 'company-file-profile', 'company-config.json'), 'utf8');
+  const configBefore = await readFile(companyConfigPath, 'utf8');
   assert(existsSync(licensePath), 'Giấy phép phải có trước khi gỡ.');
   const mainExe = await installedExecutable();
   const uninstaller = (await readdir(installDir)).find((name) => /^uninstall.*\.exe$/i.test(name));
@@ -346,7 +347,7 @@ try {
   assert.equal(removal.status, 0, 'Trình gỡ cài đặt phải thoát mã 0: ' + (removal.stderr || removal.stdout));
   assert(!existsSync(mainExe), 'Tệp chạy chính phải bị gỡ.');
   assert.deepEqual((await readdir(profile, { recursive: true })).sort(), userDataBefore, 'Gỡ cài đặt không được xóa hay đổi dữ liệu người dùng.');
-  assert.equal(await readFile(path.join(dir, 'company-file-profile', 'company-config.json'), 'utf8'), configBefore, 'Cấu hình công ty giữ nguyên.');
+  assert.equal(await readFile(companyConfigPath, 'utf8'), configBefore, 'Cấu hình công ty giữ nguyên.');
   assert(existsSync(licensePath), 'Gỡ cài đặt không được xóa giấy phép.');
   console.log('Gỡ cài đặt giữ nguyên dữ liệu người dùng và giấy phép.');
 }
