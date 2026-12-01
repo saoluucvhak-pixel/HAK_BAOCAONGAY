@@ -198,3 +198,8 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - **Đã làm:** `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` (khảo sát 9 hạn chế của thiết kế tạm, mã hóa chuẩn tắc, yêu cầu `HAKR1Q`, phản hồi `HAKR1` do issuer ký với miền riêng `hak-recovery-v1`, hai phạm vi `company_admin`/`install_admin`, ràng buộc thiết bị/bản cài/MST/databaseId/tài khoản/SID, hạn 15 phút do issuer ký, một lần, journal chịu crash, tương thích, 8 câu hỏi cần phê duyệt) và prototype `docs/recovery-protocol-draft/hakr1-prototype.mjs` + `desktop-app/tests/test-recovery-protocol-draft.mjs` (khóa thử sinh tại chỗ; chạy trong CI; kiểm tra đột biến đỏ khi bỏ 5 kiểm soát chính).
 - **Hệ quả cho ma trận:** TC-52, LC-21, LC-43, LC-44 hạ từ PASS xuống PARTIAL; mọi tiêu chí recovery ghi "chờ phê duyệt HAKR1". TC: PASS 17/PARTIAL 44/NOT_RUN 7/N/A 4; LC: PASS 4/PARTIAL 32/NOT_RUN 9/N/A 3.
 - **Chưa làm (cần phê duyệt trước):** tích hợp C#, sinh `installId`, journal `RESET_PASSWORD` thật, màn issuer HAKR1, test Windows. Thiết kế tạm vẫn là đường đang chạy cho tới khi được thay.
+
+## Bộ cài 2.7.0 đã dựng (CI `5bdc3ab` xanh cả 4 job)
+- `Báo cáo ngày Setup 2.7.0.exe`, SHA-256 `9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a`, run `46636375303` (`publish=false`: không release/tag). Chưa ký, Defender không phát hiện, cờ Electron đạt, có chứng thực nguồn gốc.
+- Bản 2.6.1 dựng trước đó không còn dùng (không có version 2.7.0, tách `CheckLogon`).
+- `HUONG_DAN_CAI_THU.md`, `BUILD_INFO.json`, `WINDOWS_ACCEPTANCE_REPORT.md` đã cập nhật theo bản này.

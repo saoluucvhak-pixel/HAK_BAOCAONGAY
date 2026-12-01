@@ -6,15 +6,16 @@
   "currentProductionVersion": "2.6.1",
   "currentProductionTag": "installer-v2.6.1-27.1",
   "status": "NOT_RELEASED",
-  "note": "Bản dựng thử, chưa ký, chưa phát hành. Bản 2.7.0 chưa được dựng; cập nhật tệp này khi dựng từ commit cuối cùng đã xanh CI.",
+  "note": "Bản dựng thử 2.7.0: chưa ký, chưa phát hành, chưa gắn tag. Dùng để cài thử và nghiệm thu; không gửi khách hàng.",
   "latestTestBuild": {
-    "version": "2.6.1 (package tại thời điểm dựng)",
-    "commit": "6f7a4643e357aaea1088714c73512785f0260904",
+    "version": "2.7.0",
+    "commit": "5bdc3abd965e1a3e9d7f37322ba0e26bab462429",
+    "productCodeEquivalentTo": "dcf8cc86f1f9601dd241cd745383f8a4aa294d92 (các commit sau chỉ thêm tài liệu, test và prototype nằm ngoài danh sách đóng gói)",
     "workflow": "Release installer (publish=false)",
-    "runId": 46594706742,
+    "runId": 46636375303,
     "artifact": "BaoCaoNgay-installer",
-    "installer": "Báo cáo ngày Setup 2.6.1.exe",
-    "sha256": "b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f",
+    "installer": "Báo cáo ngày Setup 2.7.0.exe",
+    "sha256": "9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a",
     "authenticode": "NotSigned",
     "defender": "completed_no_detection",
     "electronFuses": "passed",
@@ -25,8 +26,9 @@
       "desktop-windows-tests": "success",
       "desktop-upgrade-tests": "success"
     },
-    "missingFeatures": [
-      "Không có thay đổi chức năng sau commit này: các commit sau chỉ tách hàm InstallAuth.CheckLogon (không đổi hành vi), thêm lệnh QA install-auth-credential-qa, test, tài liệu và nâng version package lên 2.7.0."
+    "limits": [
+      "Chưa nâng cấp được từ production 2.6.1 trong CI (cần giấy phép ký bằng khóa HAK thật).",
+      "Chưa thử tay hộp thoại mật khẩu Windows (CredUI) và E2E 3 công ty."
     ]
   },
   "publicKeyX": "aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E",

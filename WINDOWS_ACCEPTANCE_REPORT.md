@@ -1,16 +1,16 @@
-# WINDOWS_ACCEPTANCE_REPORT — Bộ cài Báo cáo ngày HAK 2.7.0 (đích)
+# WINDOWS_ACCEPTANCE_REPORT — Bộ cài Báo cáo ngày HAK 2.7.0
 
 Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runner Windows của GitHub Actions (CI), **không phải thử tay**. Mục chưa chạy ghi rõ.
 
 ## 1. Bản dựng
 | Mục | Giá trị |
 |---|---|
-| Phiên bản package | 2.7.0 (đích dự kiến; production hiện hành là 2.6.1, tag `installer-v2.6.1-27.1`) |
+| Phiên bản package | 2.7.0 (production hiện hành là 2.6.1, tag `installer-v2.6.1-27.1`); chưa tag, chưa phát hành |
 | Quy trình | `Release installer`, `publish = false` (chỉ tạo artifact, không release/tag) |
 | Chữ ký | Chưa ký Authenticode (`NotSigned`); Windows Defender trên runner: không phát hiện |
 | Cờ Electron | Đạt (`verify-fuses`) |
 | Nguồn gốc bản dựng | Có chứng thực build provenance cho file Setup |
-| Bộ cài đã dựng để thử | Từ `6f7a464` (version 2.6.1), run `46594706742`, SHA-256 `b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f`. Bản 2.7.0 chưa dựng; xem `BUILD_INFO.json` |
+| Bộ cài đã dựng để thử | **2.7.0** từ `5bdc3ab`, run `46636375303`, SHA-256 `9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a`; CI xanh cả 4 job trên commit này. Xem `BUILD_INFO.json` |
 
 ## 2. Kiểm thử đã chạy trên Windows (job `desktop-upgrade-tests`, `desktop-windows-tests`)
 

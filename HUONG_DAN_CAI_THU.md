@@ -1,4 +1,4 @@
-# Hướng dẫn tải và cài thử bộ cài Báo cáo ngày HAK 2.6.1
+# Hướng dẫn tải và cài thử bộ cài Báo cáo ngày HAK 2.7.0
 
 Bộ cài này **chưa phát hành** (chưa gắn thẻ, chưa ký Authenticode, chưa có Release trên GitHub). Nó là bản dựng để bạn cài và thử trước khi nghiệm thu.
 
@@ -6,26 +6,26 @@ Bộ cài này **chưa phát hành** (chưa gắn thẻ, chưa ký Authenticode,
 
 | Mục | Giá trị |
 |---|---|
-| Commit nguồn | `6f7a464` (CI xanh cả 4 job) (nhánh `claude/admiring-newton-5fwfib`) |
+| Commit nguồn | `5bdc3ab` (nhánh `claude/admiring-newton-5fwfib`); CI xanh cả 4 job. Mã sản phẩm giống `dcf8cc8`, các commit sau chỉ thêm tài liệu/test/prototype |
 | CI trên commit này | `build-test`, `desktop-security-tests`, `desktop-windows-tests`, `desktop-upgrade-tests`: cả 4 xanh |
-| Lần dựng | GitHub Actions, workflow "Release installer", run `46594706742`, `publish = false` |
-| Tên file | `Báo cáo ngày Setup 2.6.1.exe` |
-| SHA-256 của file Setup | `b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f` |
+| Lần dựng | GitHub Actions, workflow "Release installer", run `46636375303`, `publish = false` |
+| Tên file | `Báo cáo ngày Setup 2.7.0.exe` |
+| SHA-256 của file Setup | `9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a` |
 | Ký số | **Chưa ký** (Authenticode: NotSigned). Windows/SmartScreen có thể cảnh báo |
 | Quét | Windows Defender trên runner: không phát hiện (`completed_no_detection`) |
 | Cờ bảo mật Electron | Đạt (`verify-fuses`) |
 | Nguồn gốc bản dựng | Có chứng thực nguồn gốc GitHub (build provenance) cho file Setup |
 
-Các sửa sau rà soát mã và tính năng `INSTALL_ADMIN_RESET` (xem `CHANGELOG.md`) đã nằm trong bản này. Bản dựng trước (`0407929`, SHA-256 `a7f2a6ce…`) **không** có `INSTALL_ADMIN_RESET`: đừng dùng.
+Bản này gồm các sửa sau rà soát mã, `INSTALL_ADMIN_RESET`, xác thực Windows đã sửa tách tên tài khoản, và version 2.7.0. Các bản dựng trước (2.6.1, SHA-256 bắt đầu `b1c6e99d…` và `a7f2a6ce…`) **không dùng nữa**.
 
 ## 2. Tải về
 
 1. Đăng nhập GitHub bằng tài khoản có quyền vào kho `saoluucvhak-pixel/HAK_BAOCAONGAY`.
-2. Mở: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/46594706742
+2. Mở: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/46636375303
 3. Cuối trang, mục **Artifacts**, tải `BaoCaoNgay-installer` (khoảng 243 MB). Artifact giữ đến 31/12/2026.
 4. Giải nén file zip vào một thư mục mới trống.
 
-Artifact có thể gồm: `Báo cáo ngày Setup 2.6.1.exe` hoặc các file `BaoCaoNgay_Setup_00.part` … `_04.part` kèm `GHEP_FILE.bat`, `HUONG_DAN_GHEP_FILE.txt`, `SHA256SUMS.txt`, `INSTALLER_SECURITY.json`.
+Artifact có thể gồm: `Báo cáo ngày Setup 2.7.0.exe` hoặc các file `BaoCaoNgay_Setup_00.part` … `_04.part` kèm `GHEP_FILE.bat`, `HUONG_DAN_GHEP_FILE.txt`, `SHA256SUMS.txt`, `INSTALLER_SECURITY.json`.
 - Nếu chỉ có các file `.part`: để chung một thư mục, chạy `GHEP_FILE.bat` để ghép ra file Setup (xem `HUONG_DAN_GHEP_FILE.txt`).
 
 ## 3. Kiểm tra trước khi cài
@@ -33,10 +33,10 @@ Artifact có thể gồm: `Báo cáo ngày Setup 2.6.1.exe` hoặc các file `Ba
 Mở PowerShell trong thư mục chứa file Setup:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 ".\Báo cáo ngày Setup 2.6.1.exe"
+Get-FileHash -Algorithm SHA256 ".\Báo cáo ngày Setup 2.7.0.exe"
 ```
 
-Kết quả phải đúng `b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f`. Sai thì **không cài**, báo lại.
+Kết quả phải đúng `9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a`. Sai thì **không cài**, báo lại.
 
 ## 4. Kiểm tra khóa cấp phép trước khi cài (quan trọng)
 
