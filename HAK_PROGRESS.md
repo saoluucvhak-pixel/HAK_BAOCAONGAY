@@ -65,8 +65,17 @@ TC liên quan: TC-03 (PASS mức unit), TC-15 (migration registry, PASS mức un
 2. **Danh mục hỏng: hiện lỗi rồi thoát** (giữ nguyên như đã làm), chưa có giao diện recovery.
 3. **Thư mục dữ liệu mới không được lồng trong `userData` mặc định cũ**; test cũ chỉnh theo, invariant "dữ liệu cũ không bị đụng" giữ nguyên.
 
+## Journal giao dịch (P0 #2) — đã triển khai cho tạo / gỡ / đăng ký lại hồ sơ
+File: `desktop-app/journal.js` (mới), `workspaces.js` (create/removeCompany/reattachCompany/recover/confirmCreate/abortCreate), `main.js` (PREFLIGHT recover + xác nhận/hoàn tác sau kiểm tra giấy phép), `tests/test-journal.js` (mới, đã thêm vào CI và đóng gói).
+- Pha PREPARED → STAGED → VERIFIED → COMMITTING → COMMITTED → CLEANED, ghi atomic + fsync trước mỗi tác dụng phụ; registry commit cuối cùng. Journal không chứa secret (chỉ định danh, đường dẫn, hash).
+- Khởi động: crash trước commit registry → rollback đúng phần giao dịch đã tạo (file allowlist có hash/databaseId khớp, thư mục do giao dịch tạo nếu rỗng); crash sau commit → roll-forward; chạy lại không làm gì thêm.
+- Fail closed (TC-68): journal hỏng/quá 64 KB/sai id, đường dẫn `..` hoặc trùng hồ sơ khác, file đã bị sửa → `RECOVERY_REQUIRED`, giữ nguyên bằng chứng; app hiện lỗi rồi thoát.
+- Giấy phép trong thư mục mới không khớp → `abortCreate` hoàn tác hồ sơ (không để lại tombstone chặn MST).
+Test (Linux): journal PASS + 8 test cũ PASS (9/9). Bằng chứng mức unit/fault-injection: TC-13/14 phần tạo hồ sơ, TC-58, TC-68, TC-15 (replay). Chưa phải nghiệm thu E2E Windows.
+Chưa nối: giao diện gỡ/đăng ký lại hồ sơ (API sẵn); journal cho gia hạn license, move data, restore, migration registry v1→v2 (v1→v2 idempotent, không xóa nguồn nên chưa cần); retention/dọn journal đã CLEANED chưa làm.
+
 ### Chưa làm (còn P0/P1)
-- Journal giao dịch cho tạo/gỡ/đăng ký lại (gap #2): registry hiện chỉ atomic từng lần ghi; `remove`/`reattach` chưa nối vào UI/luồng gỡ hồ sơ; chưa có `profile.json` per-profile.
+- Journal cho gia hạn/move/restore (xem mục Journal); `remove`/`reattach` chưa có UI; chưa có `profile.json` per-profile.
 - Binding `hak-binding.json` mới chỉ ghi cho hồ sơ tạo mới; hồ sơ legacy ở `bindingState: unverified`, chưa có recovery xác minh binding.
 - Khóa OS theo dữ liệu hồ sơ, Install Admin, vai trò, clock, audit bản cài, recovery có purpose (BLOCKED).
 - Chưa chạy: app/ tests, C# build, Windows CI, installer, E2E ≥3 công ty.

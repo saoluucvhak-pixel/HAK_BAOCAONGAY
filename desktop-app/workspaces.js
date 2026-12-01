@@ -2,7 +2,9 @@
 // Không phụ thuộc Electron để kiểm thử riêng. Không bao giờ xóa dữ liệu.
 const fs = require('node:fs');
 const path = require('node:path');
-const { createRegistry, RegistryError } = require('./registry');
+const crypto = require('node:crypto');
+const { createRegistry, RegistryError, normalizeMst, canonicalize } = require('./registry');
+const { createJournal } = require('./journal');
 
 const LICENSE_FILE = 'license.haklic';
 const DEFAULT_ID = 'default';
@@ -19,12 +21,14 @@ function folderName(name, mst) {
   return parts.join('-') || 'Cong-ty-moi';
 }
 
-function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '' }) {
+function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase = () => {} }) {
   const legacy = () => ({ id: DEFAULT_ID, name: '', mst: '', dataDir: defaultDataDir, licenseDir: rootDir, lastOpened: '' });
   const registry = createRegistry({
     rootDir, productId: PRODUCT_ID,
     reserved: () => [{ id: DEFAULT_ID, dirs: [defaultDataDir, rootDir] }],
   });
+  const journal = createJournal({ rootDir });
+  const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
   const toEntry = (item) => ({
     id: item.id, name: item.ten, mst: item.mst || '', dataDir: item.dataDir, licenseDir: item.licenseDir, backupDir: item.backupDir || '',
     databaseId: item.databaseId, lifecycle: item.lifecycle, lastOpened: item.lastUsedAt || '',
@@ -79,33 +83,188 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '' }) {
     }
   }
 
-  /** Tạo không gian mới: thư mục + giấy phép đã xác minh + binding. `licenseFile` được chép sang (không xóa ở đây). */
+  /**
+   * Hoàn tác giao dịch tạo hồ sơ: chỉ xóa đúng những gì giao dịch này tạo ra (file trong allowlist có hash/định danh khớp,
+   * thư mục do giao dịch tạo nếu rỗng). Không khớp → giữ nguyên và RECOVERY_REQUIRED, không bao giờ xóa dữ liệu lạ.
+   */
+  function rollbackCreate(op) {
+    const { companyId, databaseId } = op.identity;
+    const dataDir = op.target.dataDir;
+    try {
+      const real = canonicalize(dataDir);
+      const others = registry.snapshot();
+      for (const other of [...others.items, ...others.removed]) {
+        if (other.id !== companyId && (real === other.dataDir || real.startsWith(other.dataDir + path.sep) || other.dataDir.startsWith(real + path.sep))) {
+          throw new RegistryError('DATA_DIR_CONFLICT', 'Thư mục giao dịch trùng hồ sơ khác.');
+        }
+      }
+      registry.discard(companyId, databaseId);
+      let clean = true;
+      const license = path.join(real, LICENSE_FILE), binding = path.join(real, BINDING_FILE);
+      if (fs.existsSync(license)) {
+        if (op.details.licenseSha256 && sha256(license) === op.details.licenseSha256) fs.rmSync(license, { force: true }); else clean = false;
+      }
+      if (fs.existsSync(binding)) {
+        let own = false;
+        try { own = JSON.parse(fs.readFileSync(binding, 'utf8')).databaseId === databaseId; } catch { /* không phải của giao dịch */ }
+        if (own) fs.rmSync(binding, { force: true }); else clean = false;
+      }
+      if (op.target.createdDir && fs.existsSync(real) && !fs.readdirSync(real).length) fs.rmdirSync(real);
+      if (!clean) { journal.close(op, 'RECOVERY_REQUIRED', 'Có file không phải của giao dịch trong thư mục dữ liệu; giữ nguyên.'); return 'recovery_required'; }
+      journal.close(op, 'FAILED', 'rolled_back');
+      return 'rolled_back';
+    } catch (error) {
+      journal.close(op, 'RECOVERY_REQUIRED', error.code || 'ROLLBACK_FAILED');
+      return 'recovery_required';
+    }
+  }
+
+  /** Tạo không gian mới theo giao dịch có journal. `licenseFile` được chép sang (không xóa ở đây). Trả { ok, entry, operationId }. */
   function create({ folder, licenseFile, company }) {
     const checked = checkFolder(folder);
     if (!checked.ok) return checked;
-    let created = false;
+    let op;
     try {
-      if (!fs.existsSync(checked.folder)) { fs.mkdirSync(checked.folder, { recursive: true }); created = true; }
-      fs.copyFileSync(licenseFile, path.join(checked.folder, LICENSE_FILE));
-      const entry = registry.add({ mst: String(company?.MST ?? ''), ten: company?.TenCty ?? '', dataDir: checked.folder, licenseDir: checked.folder, operation: 'OPEN_EXISTING' });
-      try {
-        fs.writeFileSync(path.join(checked.folder, BINDING_FILE), JSON.stringify({
-          format: 'hak-binding-v1', productId: PRODUCT_ID, mst: entry.mst, databaseId: entry.databaseId, schemaVersion: 1,
-        }, null, 2), 'utf8');
-      } catch (error) {
-        // Binding không ghi được thì không để hồ sơ nửa vời trong danh mục.
-        registry.remove(entry.id, { confirmMst: entry.mst });
-        throw error;
+      const mst = normalizeMst(String(company?.MST ?? ''));
+      const snapshot = registry.snapshot();
+      if (snapshot.items.some((item) => item.mst === mst) || snapshot.removed.some((gone) => gone.mst === mst)) {
+        throw new RegistryError('DUPLICATE_MST', 'Mã số thuế ' + mst + ' đã có trong danh mục (hoặc đang chờ đăng ký lại).');
       }
+      const companyId = 'co-' + crypto.randomUUID(), databaseId = crypto.randomUUID();
+      op = journal.begin('CREATE_COMPANY', {
+        identity: { companyId, databaseId, mst },
+        target: { dataDir: checked.folder, createdDir: !fs.existsSync(checked.folder), files: [LICENSE_FILE, BINDING_FILE] },
+        details: { licenseSha256: sha256(licenseFile) },
+      });
+      onPhase('PREPARED');
+      fs.mkdirSync(checked.folder, { recursive: true });
+      fs.copyFileSync(licenseFile, path.join(checked.folder, LICENSE_FILE));
+      journal.advance(op, 'STAGED');
+      onPhase('STAGED');
+      fs.writeFileSync(path.join(checked.folder, BINDING_FILE), JSON.stringify({
+        format: 'hak-binding-v1', productId: PRODUCT_ID, mst, databaseId, schemaVersion: 1,
+      }, null, 2), 'utf8');
+      if (sha256(path.join(checked.folder, LICENSE_FILE)) !== op.details.licenseSha256) throw new RegistryError('DATA_CORRUPTED', 'Bản sao giấy phép không khớp.');
+      journal.advance(op, 'VERIFIED');
+      onPhase('VERIFIED');
+      journal.advance(op, 'COMMITTING');
+      onPhase('COMMITTING');
+      const entry = registry.add({ id: companyId, databaseId, mst, ten: company?.TenCty ?? '', dataDir: checked.folder, licenseDir: checked.folder, operation: 'OPEN_EXISTING' });
+      onPhase('REGISTRY_COMMITTED');
       registry.setLastUsed(entry.id);
-      return { ok: true, entry: toEntry(entry) };
+      journal.advance(op, 'COMMITTED');
+      onPhase('COMMITTED');
+      return { ok: true, entry: toEntry(entry), operationId: op.operationId };
     } catch (error) {
-      try { fs.rmSync(path.join(checked.folder, LICENSE_FILE), { force: true }); fs.rmSync(path.join(checked.folder, BINDING_FILE), { force: true }); if (created) fs.rmdirSync(checked.folder); } catch { /* giữ nguyên nếu dọn không được */ }
+      if (error && error.crash) throw error; // mô phỏng mất điện/crash trong test: không dọn, để recover() xử lý
+      if (op) rollbackCreate(op);
       return failure(error);
     }
   }
 
-  return { list, remember, assertCompatible, setLast, suggestFolder, checkFolder, create, read, registry };
+  const findOp = (operationId) => journal.pending().ops.find((op) => op.operationId === operationId);
+
+  /** Người gọi đã xác minh giấy phép ở thư mục mới: đóng giao dịch (CLEANED). */
+  function confirmCreate(operationId) {
+    const op = findOp(operationId);
+    if (op && op.phase === 'COMMITTED') journal.advance(op, 'CLEANED');
+  }
+
+  /** Xác minh sau khi tạo thất bại: hoàn tác hồ sơ vừa tạo (không để lại tombstone, không chặn tạo lại cùng MST). */
+  function abortCreate(operationId) {
+    const op = findOp(operationId);
+    return op ? rollbackCreate(op) : 'not_found';
+  }
+
+  /** Gỡ khỏi danh mục (tombstone, không xóa dữ liệu) theo giao dịch. Quyền bản cài/admin hồ sơ do trusted layer kiểm trước. */
+  function removeCompany(id, { confirmMst } = {}) {
+    const item = registry.snapshot().items.find((candidate) => candidate.id === id);
+    if (!item) throw new RegistryError('RECOVERY_REQUIRED', 'Hồ sơ không có trong danh mục.');
+    const op = journal.begin('REMOVE_COMPANY', { identity: { companyId: id, databaseId: item.databaseId, mst: item.mst }, target: { dataDir: item.dataDir } });
+    try {
+      journal.advance(op, 'COMMITTING');
+      onPhase('COMMITTING');
+      registry.remove(id, { confirmMst, operationId: op.operationId });
+      onPhase('REGISTRY_COMMITTED');
+      journal.advance(op, 'COMMITTED');
+      journal.advance(op, 'CLEANED');
+    } catch (error) {
+      if (error && error.crash) throw error;
+      journal.close(op, 'FAILED', error.code || 'FAILED');
+      throw error;
+    }
+    return { operationId: op.operationId };
+  }
+
+  /** Đăng ký lại từ tombstone (đúng identity) theo giao dịch. */
+  function reattachCompany(id) {
+    const gone = registry.snapshot().removed.find((candidate) => candidate.id === id);
+    if (!gone) throw new RegistryError('RECOVERY_REQUIRED', 'Không có tombstone này.');
+    const op = journal.begin('REATTACH_COMPANY', { identity: { companyId: id, databaseId: gone.databaseId, mst: gone.mst }, target: { dataDir: gone.dataDir } });
+    try {
+      journal.advance(op, 'COMMITTING');
+      onPhase('COMMITTING');
+      const item = registry.reattach(id, { operationId: op.operationId });
+      onPhase('REGISTRY_COMMITTED');
+      journal.advance(op, 'COMMITTED');
+      journal.advance(op, 'CLEANED');
+      return toEntry(item);
+    } catch (error) {
+      if (error && error.crash) throw error;
+      journal.close(op, 'FAILED', error.code || 'FAILED');
+      throw error;
+    }
+  }
+
+  /**
+   * Khôi phục giao dịch dở dang (gọi ở PREFLIGHT, trước khi đọc danh mục để chọn công ty).
+   * Journal hỏng/không xử lý được → { ok:false, code:'RECOVERY_REQUIRED' } và app phải dừng (fail closed).
+   */
+  function recover() {
+    let pending;
+    try { pending = journal.pending(); } catch (error) { return { ok: false, code: error.code || 'RECOVERY_REQUIRED', safeMessage: error.safeMessage || 'Không đọc được journal giao dịch.' }; }
+    if (pending.corrupt.length) {
+      return { ok: false, code: 'RECOVERY_REQUIRED', safeMessage: 'Journal giao dịch bị hỏng (' + pending.corrupt.join(', ') + '). Dữ liệu được giữ nguyên.', corrupt: pending.corrupt };
+    }
+    const results = [];
+    for (const op of pending.ops) {
+      let outcome;
+      try {
+        const state = registry.snapshot();
+        const { companyId, databaseId } = op.identity;
+        if (op.type === 'CREATE_COMPANY') {
+          const entry = state.items.find((item) => item.id === companyId && item.databaseId === databaseId);
+          // Giao dịch từng bị đóng RECOVERY_REQUIRED: dùng pha cuối cùng trước đó để quyết định tiến/lùi.
+          const phase = op.phase === 'RECOVERY_REQUIRED' ? op.details.lastPhase : op.phase;
+          if (phase === 'COMMITTED' || (phase === 'COMMITTING' && entry)) {
+            // Đã commit registry: tiến tới (xác minh giấy phép sẽ làm lại khi mở hồ sơ).
+            if (op.phase === 'COMMITTING') journal.advance(op, 'COMMITTED');
+            if (op.phase === 'RECOVERY_REQUIRED') op.phase = 'COMMITTED';
+            journal.advance(op, 'CLEANED', { note: 'roll_forward' });
+            outcome = 'rolled_forward';
+          } else outcome = rollbackCreate(op);
+        } else if (op.type === 'REMOVE_COMPANY') {
+          const done = state.removed.some((gone) => gone.id === companyId && gone.operationId === op.operationId);
+          if (done) { if (op.phase !== 'COMMITTED') journal.advance(op, 'COMMITTED'); journal.advance(op, 'CLEANED', { note: 'roll_forward' }); outcome = 'rolled_forward'; }
+          else { journal.close(op, 'FAILED', 'not_applied'); outcome = 'rolled_back'; }
+        } else if (op.type === 'REATTACH_COMPANY') {
+          const done = state.items.some((item) => item.id === companyId && item.reattachedBy === op.operationId);
+          if (done) { if (op.phase !== 'COMMITTED') journal.advance(op, 'COMMITTED'); journal.advance(op, 'CLEANED', { note: 'roll_forward' }); outcome = 'rolled_forward'; }
+          else { journal.close(op, 'FAILED', 'not_applied'); outcome = 'rolled_back'; }
+        }
+      } catch (error) {
+        if (error && error.crash) throw error;
+        try { journal.close(op, 'RECOVERY_REQUIRED', error.code || 'RECOVERY_FAILED'); } catch { /* giữ nguyên bằng chứng */ }
+        outcome = 'recovery_required';
+      }
+      results.push({ operationId: op.operationId, type: op.type, outcome });
+    }
+    const stuck = results.filter((entry) => entry.outcome === 'recovery_required');
+    if (stuck.length) return { ok: false, code: 'RECOVERY_REQUIRED', safeMessage: 'Có giao dịch dở dang chưa tự phục hồi được. Dữ liệu được giữ nguyên.', results };
+    return { ok: true, results };
+  }
+
+  return { list, remember, assertCompatible, setLast, recover, confirmCreate, abortCreate, removeCompany, reattachCompany, journal, suggestFolder, checkFolder, create, read, registry };
 }
 
 module.exports = { createWorkspaces, folderName, DEFAULT_ID, LICENSE_FILE, PRODUCT_ID, BINDING_FILE };

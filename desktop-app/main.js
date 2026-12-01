@@ -67,6 +67,13 @@ function hostWorkspace(items, lastId) {
 
 /** Chọn không gian dữ liệu của lần mở này. null = người dùng thoát. */
 function pickWorkspaceSync() {
+  // PREFLIGHT (V3.3 §06/§11): phục hồi giao dịch dở dang TRƯỚC khi đọc danh mục. Không phục hồi được → dừng, giữ nguyên dữ liệu.
+  const recovery = workspaces.recover();
+  if (!recovery.ok) {
+    dialog.showErrorBox('Cần phục hồi giao dịch dở dang', recovery.safeMessage + '\n\nMã lỗi: ' + recovery.code +
+      '\nDữ liệu công ty không bị thay đổi. Hãy liên hệ HAK để khôi phục, không xóa thư mục system/operations.');
+    return null;
+  }
   const { items, lastId, error } = workspaces.list();
   if (error) {
     // Danh mục công ty hỏng/không đọc được: KHÔNG mở không gian mặc định (tránh tạo dữ liệu trắng hoặc lẫn công ty).
@@ -431,9 +438,10 @@ async function createWorkspaceFor(profile, folder, licenseFile, oldConfig) {
     const checked = readVerifiedProfile((await runLicense('check', [], made.entry)).stdout);
     if (checked.TenCty !== profile.TenCty) throw new Error('Giấy phép trong thư mục mới không khớp.');
   } catch (error) {
-    fs.rmSync(path.join(folder, 'license.haklic'), { force: true });
+    workspaces.abortCreate(made.operationId); // hoàn tác đúng phần giao dịch đã tạo (hồ sơ, giấy phép, binding), không đụng file khác
     throw error;
   }
+  workspaces.confirmCreate(made.operationId);
   workspaces.setLast(made.entry.id);
   return made.entry;
 }

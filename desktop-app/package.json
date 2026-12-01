@@ -29,6 +29,7 @@
       "backup-folder.js",
       "workspaces.js",
       "registry.js",
+      "journal.js",
       "preload.js",
       "app/**/*"
     ],

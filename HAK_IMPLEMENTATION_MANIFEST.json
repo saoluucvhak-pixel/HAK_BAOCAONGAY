@@ -91,8 +91,8 @@
   "migration": {
     "supportedSources": [],
     "previousProductionInstaller": null,
-    "journal": null,
-    "rollback": null
+    "journal": "desktop-app/journal.js -> <root>/system/operations/<operationId>.json; CREATE/REMOVE/REATTACH_COMPANY; recover() ở PREFLIGHT",
+    "rollback": "rollbackCreate: chỉ xóa file allowlist có hash/databaseId khớp; fail closed RECOVERY_REQUIRED"
   },
   "build": {
     "commands": {
@@ -134,6 +134,12 @@
         "env": "Linux, Node 22.23.5",
         "note": "sau Registry v2, chưa đúng SHA CI",
         "result": "8/8 PASS"
+      },
+      {
+        "cmd": "9 test desktop (thêm test-journal.js)",
+        "env": "Linux, Node 22.23.5",
+        "result": "9/9 PASS",
+        "note": "chưa đúng SHA CI"
       }
     ],
     "requirements": [],
@@ -149,7 +155,7 @@
     "decisions": [
       "P0 ưu tiên: Registry v2 (chủ dự án)"
     ],
-    "nextAction": "Journal giao dịch cho tạo/gỡ/đăng ký lại; quyết định về nút KEEP khi MST khác; chạy CI Windows"
+    "nextAction": "Gap P0 tiếp theo: Install Admin + vai trò/step-up (đang BLOCKED recovery có purpose); chạy CI Windows kiểm tra build C#"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted."
 }

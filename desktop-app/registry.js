@@ -287,7 +287,7 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
     snapshot() { return transact((state) => copy(state)); },
 
     /** Thêm hồ sơ mới. Từ chối MST sai/trùng (kể cả tombstone) và thư mục xung đột. */
-    add({ id, mst, ten, dataDir, backupDir = null, licenseDir, operation = 'CREATE_NEW', forbid = [] }) {
+    add({ id, databaseId, mst, ten, dataDir, backupDir = null, licenseDir, operation = 'CREATE_NEW', forbid = [] }) {
       const key = normalizeMst(mst);
       return transact((state) => {
         if (state.items.some((item) => item.mst === key) || state.removed.some((gone) => gone.mst === key)) {
@@ -299,7 +299,7 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
         const license = licenseDir ? validateDir(licenseDir, { operation: 'OPEN_EXISTING', state, forbid, ignoreId: newId }) : data;
         const backup = checkBackupDir(data, backupDir, state, newId);
         const entry = {
-          id: newId, mst: key, ten: clean(ten), dataDir: data, backupDir: backup, licenseDir: license, databaseId: uuid(),
+          id: newId, mst: key, ten: clean(ten), dataDir: data, backupDir: backup, licenseDir: license, databaseId: databaseId || uuid(),
           createdAt: stamp(), lastUsedAt: null, lifecycle: 'registered', bindingState: 'verified',
         };
         state.items.push(entry);
@@ -341,15 +341,26 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
       });
     },
 
+    /** Hoàn tác một hồ sơ vừa tạo dở (giao dịch lỗi/hủy): xóa MỤC khỏi danh mục, không tombstone, không đụng dữ liệu. Chỉ đúng databaseId. */
+    discard(id, databaseId) {
+      return transact((state) => {
+        const at = state.items.findIndex((item) => item.id === id && item.databaseId === databaseId);
+        if (at < 0) return false;
+        state.items.splice(at, 1);
+        for (const key of ['defaultId', 'lastUsedId']) if (state[key] === id) state[key] = null;
+        return true;
+      });
+    },
+
     /** Đăng ký lại từ tombstone với đúng identity (MST, databaseId, đường dẫn). */
-    reattach(id) {
+    reattach(id, { operationId = uuid() } = {}) {
       return transact((state) => {
         const at = state.removed.findIndex((gone) => gone.id === id);
         if (at < 0) throw new RegistryError('RECOVERY_REQUIRED', 'Không có tombstone này.');
         const gone = state.removed[at];
         if (state.items.some((item) => item.mst === gone.mst)) throw new RegistryError('DUPLICATE_MST', 'MST này đã được đăng ký bởi hồ sơ khác.');
         const item = { id: gone.id, mst: gone.mst, ten: gone.ten, dataDir: gone.dataDir, backupDir: gone.backupDir, licenseDir: gone.licenseDir,
-          databaseId: gone.databaseId, createdAt: gone.createdAt, lastUsedAt: null, lifecycle: 'registered', bindingState: 'unverified' };
+          databaseId: gone.databaseId, createdAt: gone.createdAt, lastUsedAt: null, lifecycle: 'registered', bindingState: 'unverified', reattachedBy: operationId };
         state.removed.splice(at, 1);
         state.items.push(item);
         return copy(item);
@@ -370,4 +381,4 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
   return api;
 }
 
-module.exports = { createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };
+module.exports = { atomicWrite, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };

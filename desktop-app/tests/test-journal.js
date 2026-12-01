@@ -1,0 +1,194 @@
+// Journal giao dịch (V3.3 §11): crash từng pha tạo/gỡ/đăng ký lại, rollback/roll-forward, journal hỏng/ngoài phạm vi, replay.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createWorkspaces } = require('../workspaces');
+
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hak-jrnl-')));
+let n = 0;
+const crashAt = (phase) => (current) => { if (current === phase) throw Object.assign(new Error('crash ' + phase), { crash: true }); };
+function setup(onPhase) {
+  const base = path.join(tmp, 'case' + ++n);
+  const root = path.join(base, 'local'), defaultData = path.join(base, 'roaming'), docs = path.join(base, 'docs');
+  fs.mkdirSync(defaultData, { recursive: true });
+  const license = path.join(base, 'pending.lic'); fs.writeFileSync(license, 'LICENSE-' + n);
+  const open = (hook) => createWorkspaces({ rootDir: root, defaultDataDir: defaultData, documentsDir: docs, onPhase: hook });
+  return { base, root, docs, license, open, ws: open(onPhase) };
+}
+const company = (mst, ten = 'Cty ' + mst) => ({ TenCty: ten, MST: mst });
+const files = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : null);
+const opsOf = (ws) => fs.readdirSync(ws.journal.dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(ws.journal.dir, f), 'utf8')));
+
+// ---- Thành công: đủ pha, registry commit cuối, confirm → CLEANED ----
+{
+  const phases = [];
+  const c = setup((p) => phases.push(p));
+  const target = path.join(c.docs, 'A');
+  const made = c.ws.create({ folder: target, licenseFile: c.license, company: company('0100000001') });
+  assert.equal(made.ok, true, made.error);
+  assert.deepEqual(phases, ['PREPARED', 'STAGED', 'VERIFIED', 'COMMITTING', 'REGISTRY_COMMITTED', 'COMMITTED']);
+  assert.deepEqual(files(target), ['hak-binding.json', 'license.haklic']);
+  assert.equal(opsOf(c.ws)[0].phase, 'COMMITTED');
+  c.ws.confirmCreate(made.operationId);
+  assert.equal(opsOf(c.ws)[0].phase, 'CLEANED');
+  assert.deepEqual(c.ws.recover(), { ok: true, results: [] }, 'không còn gì để phục hồi');
+  assert.equal(JSON.stringify(opsOf(c.ws)).includes('LICENSE-'), false, 'journal không chứa nội dung giấy phép');
+}
+
+// ---- TC-13/58: crash TRƯỚC commit registry → rollback sạch, tạo lại cùng MST được ----
+for (const phase of ['PREPARED', 'STAGED', 'VERIFIED', 'COMMITTING']) {
+  const c = setup(crashAt(phase));
+  const target = path.join(c.docs, 'B');
+  assert.throws(() => c.ws.create({ folder: target, licenseFile: c.license, company: company('0100000002') }), (e) => e.crash);
+  const after = c.open();
+  const result = after.recover();
+  assert.equal(result.ok, true, phase);
+  assert.deepEqual(result.results.map((r) => r.outcome), ['rolled_back'], phase);
+  assert.equal(after.list().items.some((i) => i.mst === '0100000002'), false, 'không có hồ sơ nửa vời: ' + phase);
+  assert.equal(fs.existsSync(target), false, 'thư mục do giao dịch tạo đã dọn: ' + phase);
+  assert.equal(fs.readFileSync(c.license, 'utf8'), 'LICENSE-' + n, 'file nguồn nguyên vẹn');
+  const again = after.create({ folder: target, licenseFile: c.license, company: company('0100000002') });
+  assert.equal(again.ok, true, 'tạo lại cùng MST sau rollback: ' + phase);
+  after.confirmCreate(again.operationId);
+  assert.deepEqual(after.recover().results, [], 'recover lặp lại không làm gì thêm (idempotent): ' + phase);
+}
+
+// ---- crash SAU commit registry (journal còn COMMITTING / COMMITTED) → roll-forward, giữ dữ liệu ----
+for (const phase of ['REGISTRY_COMMITTED', 'COMMITTED']) {
+  const c = setup(crashAt(phase));
+  const target = path.join(c.docs, 'C');
+  assert.throws(() => c.ws.create({ folder: target, licenseFile: c.license, company: company('0100000003') }), (e) => e.crash);
+  const after = c.open();
+  const result = after.recover();
+  assert.deepEqual(result.results.map((r) => r.outcome), ['rolled_forward'], phase);
+  const item = after.list().items.find((i) => i.mst === '0100000003');
+  assert.ok(item, 'hồ sơ được giữ: ' + phase);
+  assert.deepEqual(files(target), ['hak-binding.json', 'license.haklic']);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(target, 'hak-binding.json'), 'utf8')).databaseId, item.databaseId, 'binding khớp registry');
+  assert.deepEqual(after.recover().results, []);
+}
+
+// ---- Rollback không xóa file lạ: file của người dùng, license bị sửa → giữ nguyên, RECOVERY_REQUIRED ----
+{
+  const c = setup(crashAt('VERIFIED'));
+  const target = path.join(c.docs, 'D');
+  assert.throws(() => c.ws.create({ folder: target, licenseFile: c.license, company: company('0100000004') }), (e) => e.crash);
+  fs.writeFileSync(path.join(target, 'cua-nguoi-dung.txt'), 'giữ');
+  const after = c.open();
+  const result = after.recover();
+  assert.equal(result.ok, true, 'file lạ không chặn rollback phần của giao dịch');
+  assert.deepEqual(files(target), ['cua-nguoi-dung.txt'], 'chỉ xóa file của giao dịch, giữ file người dùng');
+
+  const d = setup(crashAt('VERIFIED'));
+  const t2 = path.join(d.docs, 'D2');
+  assert.throws(() => d.ws.create({ folder: t2, licenseFile: d.license, company: company('0100000005') }), (e) => e.crash);
+  fs.writeFileSync(path.join(t2, 'license.haklic'), 'DA-BI-SUA');
+  const out = d.open().recover();
+  assert.equal(out.ok, false);
+  assert.equal(out.code, 'RECOVERY_REQUIRED');
+  assert.equal(fs.readFileSync(path.join(t2, 'license.haklic'), 'utf8'), 'DA-BI-SUA', 'không xóa file đã bị sửa');
+  assert.equal(d.open().recover().ok, false, 'fail closed: lần khởi động sau vẫn báo');
+}
+
+// ---- TC-68: journal hỏng / quá giới hạn / sai id / đường dẫn ngoài phạm vi → fail closed, không đụng dữ liệu ----
+{
+  const c = setup();
+  const keep = path.join(c.docs, 'KEEP');
+  assert.equal(c.ws.create({ folder: keep, licenseFile: c.license, company: company('0100000006') }).ok, true);
+  const dir = c.ws.journal.dir;
+  const sentinel = JSON.stringify(opsOf(c.ws));
+  for (const [name, content] of [['rac.json', '{không phải json'], ['x'.repeat(8) + '.json', 'x'.repeat(70000)],
+    ['11111111-1111-4111-8111-111111111111.json', JSON.stringify({ operationId: 'khac', type: 'CREATE_COMPANY' })]]) {
+    fs.writeFileSync(path.join(dir, name), content);
+    const out = c.open().recover();
+    assert.equal(out.ok, false, name);
+    assert.equal(out.code, 'RECOVERY_REQUIRED');
+    assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), content, 'giữ bằng chứng');
+    fs.rmSync(path.join(dir, name));
+  }
+  assert.equal(JSON.stringify(opsOf(c.ws)), sentinel, 'journal hợp lệ không bị đổi');
+  assert.equal(c.open().recover().ok, true);
+
+  // Giao dịch giả trỏ vào thư mục của hồ sơ khác: từ chối xóa.
+  const op = c.ws.journal.begin('CREATE_COMPANY', {
+    identity: { companyId: 'co-gia', databaseId: 'db-gia', mst: '0100000099' },
+    target: { dataDir: keep, createdDir: true }, details: { licenseSha256: 'x' },
+  });
+  const out = c.open().recover();
+  assert.equal(out.ok, false);
+  assert.deepEqual(files(keep), ['hak-binding.json', 'license.haklic'], 'dữ liệu hồ sơ khác nguyên vẹn');
+  assert.equal(c.open().list().items.length, 1, 'registry không bị đụng (chỉ hồ sơ KEEP)');
+  fs.rmSync(path.join(c.ws.journal.dir, op.operationId + '.json'));
+  // Đường dẫn chứa '..' / tương đối trong journal cũng bị từ chối.
+  const bad = c.ws.journal.begin('CREATE_COMPANY', {
+    identity: { companyId: 'co-gia2', databaseId: 'db-gia2', mst: '0100000098' }, target: { dataDir: keep + path.sep + '..' + path.sep + 'KEEP', createdDir: true }, details: {},
+  });
+  assert.equal(c.open().recover().ok, false);
+  assert.deepEqual(files(keep), ['hak-binding.json', 'license.haklic']);
+  fs.rmSync(path.join(c.ws.journal.dir, bad.operationId + '.json'));
+}
+
+// ---- abortCreate: hoàn tác hồ sơ vừa tạo (giấy phép trong thư mục mới không khớp) ----
+{
+  const c = setup();
+  const target = path.join(c.docs, 'E');
+  const made = c.ws.create({ folder: target, licenseFile: c.license, company: company('0100000007') });
+  assert.equal(c.ws.abortCreate(made.operationId), 'rolled_back');
+  assert.equal(fs.existsSync(target), false);
+  assert.equal(c.ws.list().items.some((i) => i.mst === '0100000007'), false);
+  assert.equal(c.ws.create({ folder: target, licenseFile: c.license, company: company('0100000007') }).ok, true, 'không để tombstone chặn MST');
+}
+
+// ---- MST trùng/sai: từ chối trước mọi tác dụng phụ (không journal, không thư mục) ----
+{
+  const c = setup();
+  assert.equal(c.ws.create({ folder: path.join(c.docs, 'F'), licenseFile: c.license, company: company('0100000008') }).ok, true);
+  const before = opsOf(c.ws).length;
+  const dup = c.ws.create({ folder: path.join(c.docs, 'F2'), licenseFile: c.license, company: company('0100000008') });
+  assert.equal(dup.code, 'DUPLICATE_MST');
+  const bad = c.ws.create({ folder: path.join(c.docs, 'F3'), licenseFile: c.license, company: company('sai') });
+  assert.equal(bad.code, 'INVALID_MST');
+  assert.equal(opsOf(c.ws).length, before, 'không tạo journal');
+  assert.equal(fs.existsSync(path.join(c.docs, 'F2')) || fs.existsSync(path.join(c.docs, 'F3')), false);
+}
+
+// ---- Gỡ / đăng ký lại theo giao dịch; crash từng pha ----
+for (const [phase, expectRemoved, outcome] of [['COMMITTING', false, 'rolled_back'], ['REGISTRY_COMMITTED', true, 'rolled_forward']]) {
+  const c = setup();
+  const dir = path.join(c.docs, 'G');
+  const made = c.ws.create({ folder: dir, licenseFile: c.license, company: company('0100000009') });
+  c.ws.confirmCreate(made.operationId);
+  fs.writeFileSync(path.join(dir, 'du-lieu.txt'), 'giữ');
+  const crashing = c.open(crashAt(phase));
+  assert.throws(() => crashing.removeCompany(made.entry.id, { confirmMst: '0100000009' }), (e) => e.crash);
+  const after = c.open();
+  assert.deepEqual(after.recover().results.map((r) => r.outcome), [outcome], phase);
+  assert.equal(after.registry.snapshot().removed.length, expectRemoved ? 1 : 0, phase);
+  assert.equal(fs.readFileSync(path.join(dir, 'du-lieu.txt'), 'utf8'), 'giữ', 'gỡ không xóa dữ liệu');
+}
+{
+  const c = setup();
+  const dir = path.join(c.docs, 'H');
+  const made = c.ws.create({ folder: dir, licenseFile: c.license, company: company('0100000010') });
+  c.ws.confirmCreate(made.operationId);
+  assert.throws(() => c.ws.removeCompany(made.entry.id, { confirmMst: '0999999999' }), (e) => e.code === 'MST_MISMATCH');
+  assert.equal(c.ws.registry.snapshot().items.some((i) => i.id === made.entry.id), true, 'sai MST: không gỡ');
+  assert.equal(opsOf(c.ws).filter((o) => o.phase === 'FAILED').length, 1, 'giao dịch hỏng được đóng FAILED');
+  c.ws.removeCompany(made.entry.id, { confirmMst: '0100000010' });
+  assert.equal(c.ws.create({ folder: path.join(c.docs, 'H2'), licenseFile: c.license, company: company('0100000010') }).code, 'DUPLICATE_MST', 'tombstone giữ MST');
+  // reattach: crash trước/sau commit
+  const crashPre = c.open(crashAt('COMMITTING'));
+  assert.throws(() => crashPre.reattachCompany(made.entry.id), (e) => e.crash);
+  assert.deepEqual(c.open().recover().results.map((r) => r.outcome), ['rolled_back']);
+  assert.equal(c.open().registry.snapshot().removed.length, 1);
+  const crashPost = c.open(crashAt('REGISTRY_COMMITTED'));
+  assert.throws(() => crashPost.reattachCompany(made.entry.id), (e) => e.crash);
+  assert.deepEqual(c.open().recover().results.map((r) => r.outcome), ['rolled_forward']);
+  const state = c.open().registry.snapshot();
+  assert.deepEqual([state.items.some((i) => i.id === made.entry.id), state.removed.length], [true, 0]);
+  assert.equal(state.items.find((i) => i.id === made.entry.id).databaseId, made.entry.databaseId, 'giữ identity');
+}
+
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log('PASS: journal — crash từng pha tạo/gỡ/đăng ký lại, rollback/roll-forward, journal hỏng/ngoài phạm vi, replay idempotent.');
