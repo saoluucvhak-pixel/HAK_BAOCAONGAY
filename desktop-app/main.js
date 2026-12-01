@@ -177,8 +177,31 @@ const installAuthWithWindows = async ({ permission }) => {
 const authz = createAuthz({ audit, installAudit, installAuth: installAuthWithWindows });
 let authSessionId = null;
 
-function startAuthSession(mode) {
-  authSessionId = authz.openSession({ mode, role: mode === 'account' ? 'admin' : 'single', actorId: mode === 'account' ? 'account' : 'single', companyId: activeWorkspace.id });
+let loginIdentity = null; // danh tính do lệnh login của trợ giúp in ra: { userId, username, role }
+let authIdentity = null;  // danh tính của phiên đang mở (null ở chế độ một người sử dụng)
+const IDENTITY_ROLES = new Set(['admin', 'entry', 'view']);
+/** Đọc dòng JSON danh tính cuối cùng trong stdout của trợ giúp. Sai cấu trúc → null (không có phiên, mọi thao tác nhạy cảm bị từ chối). */
+function parseIdentity(text) {
+  const line = String(text || '').split(/\r?\n/).map((part) => part.trim()).filter(Boolean).pop();
+  if (!line) return null;
+  try {
+    const value = JSON.parse(line);
+    if (value && typeof value.userId === 'string' && /^[0-9a-f]{32}$/.test(value.userId) && IDENTITY_ROLES.has(value.role) && typeof value.username === 'string') {
+      return { userId: value.userId, username: value.username, role: value.role };
+    }
+  } catch { /* không phải danh tính */ }
+  return null;
+}
+/** Vai trò của phiên do trusted layer lấy từ kho tài khoản (không nhận từ renderer). Chế độ tài khoản mà không có danh tính hợp lệ → ném lỗi. */
+function startAuthSession(mode, identity) {
+  if (mode === 'account') {
+    if (!identity) throw new Error('Không xác định được tài khoản đăng nhập.');
+    authIdentity = identity;
+    authSessionId = authz.openSession({ mode, role: identity.role, actorId: identity.userId, companyId: activeWorkspace.id });
+  } else {
+    authIdentity = null;
+    authSessionId = authz.openSession({ mode, role: 'single', actorId: 'single', companyId: activeWorkspace.id });
+  }
 }
 /** Mở phiên sau khi giấy phép + đăng nhập đã xác minh. Không xác định được chế độ → không có phiên → mọi thao tác bị từ chối. */
 async function openAuthSession() {
@@ -186,17 +209,20 @@ async function openAuthSession() {
   try {
     const mode = (await runLicense('account-mode')).stdout.trim();
     if (mode !== 'account' && mode !== 'direct') throw new Error('Chế độ tài khoản không hợp lệ.');
-    startAuthSession(mode);
-    try { audit.append({ action: 'COMPANY_OPENED', result: 'OK', mode, role: mode === 'account' ? 'admin' : 'single', companyId: activeWorkspace.id }); } catch { /* không chặn mở app */ }
+    startAuthSession(mode, loginIdentity);
+    try { audit.append({ action: 'COMPANY_OPENED', result: 'OK', mode, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single', companyId: activeWorkspace.id }); } catch { /* không chặn mở app */ }
   } catch (error) {
     authSessionId = null;
     dialog.showErrorBox('Không xác định được phiên đăng nhập', error.stderr?.trim() || error.message);
   }
 }
-/** Xác thực lại admin hiện tại (step-up): dùng đúng màn đăng nhập sẵn có của trợ giúp. */
-const stepUpWithLogin = async () => { try { await runLicense('login'); return true; } catch { return false; } };
+/** Xác thực lại ĐÚNG tài khoản của phiên hiện tại (step-up): trợ giúp chỉ chấp nhận tên + mật khẩu của chính userId đó. */
+const stepUpWithLogin = async () => {
+  if (!authIdentity) return false;
+  try { await runLicense('step-up', [authIdentity.userId]); return true; } catch { return false; }
+};
 const authorizeNow = (permission) => authz.authorize(authSessionId, permission, { stepUp: stepUpWithLogin });
-const closeAuthSession = (reason) => { authz.revoke(reason); authSessionId = null; };
+const closeAuthSession = (reason) => { authz.revoke(reason); authSessionId = null; authIdentity = null; };
 
 /** Bọc endpoint IPC: nguồn tin cậy → quyền (+step-up) → handler. `denied` giữ đúng kiểu giá trị trả về cũ của từng endpoint. */
 function guarded(channel, permission, handler, denied = (reason) => ({ ok: false, error: reason })) {
@@ -248,9 +274,10 @@ async function accountAction(event, action) {
     const { stdout } = await (action
       ? runLicense('configure-account', [action])
       : runLicense('account-mode'));
-    const mode = stdout.trim();
+    const lines = stdout.trim().split(/\r?\n/);
+    const mode = lines[0].trim();
     if (mode !== 'account' && mode !== 'direct') throw new Error('Không đọc được chế độ tài khoản.');
-    return { ok: true, mode };
+    return { ok: true, mode, identity: parseIdentity(lines.slice(1).join('\n')) }; // identity chỉ dùng nội bộ, không trả về renderer
   } catch (error) {
     if (action && error.code === 1 && !error.stderr?.trim()) return { ok: true, canceled: true };
     return { ok: false, error: error.stderr?.trim() || error.message };
@@ -258,13 +285,14 @@ async function accountAction(event, action) {
     configuringAccount = false;
   }
 }
-guarded('account-mode', 'report.view', (event) => accountAction(event));
+const publicAccountResult = ({ identity, ...rest }) => rest;
+guarded('account-mode', 'report.view', async (event) => publicAccountResult(await accountAction(event)));
 guarded('configure-account', 'account.manage', async (event, action) => {
   if (action !== 'enable' && action !== 'disable') return { ok: false, error: 'Lựa chọn không hợp lệ.' };
   const result = await accountAction(event, action);
   // Đổi chế độ tài khoản làm đổi vai trò: phiên cũ hết hiệu lực, phiên mới theo chế độ vừa được xác thực/tạo.
-  if (result.ok && !result.canceled && result.mode) { try { startAuthSession(result.mode); } catch { closeAuthSession('MODE_CHANGED'); } }
-  return result;
+  if (result.ok && !result.canceled && result.mode) { try { startAuthSession(result.mode, result.identity); } catch { closeAuthSession('MODE_CHANGED'); } }
+  return publicAccountResult(result);
 });
 
 function validateCompanyConfig(data) {
@@ -348,6 +376,7 @@ function buildMenu() {
         { type: 'separator' },
         ...(!app.isPackaged ? [{ label: 'Công cụ hỗ trợ (DevTools)', accelerator: 'CmdOrCtrl+Shift+I', click: () => mainWindow && mainWindow.webContents.toggleDevTools() }] : []),
         ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: async () => { const decision = await authorizeNow('license.update'); if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; } importCompanyFile(); } }] : []),
+        ...(app.isPackaged ? [{ label: 'Quản lý người dùng…', click: manageUsers }] : []),
         ...(app.isPackaged ? [{ label: 'Chọn công ty khác…', click: () => relaunchInto('') }] : []),
         { role: 'quit', label: 'Thoát' }
       ]
@@ -381,7 +410,7 @@ function runLicense(command, args = [], workspace = activeWorkspace) {
   const helper = verifiedHelper();
   // Node's windowsHide also starts the child's first window hidden (SW_HIDE), so the
   // interactive WinForms dialogs must not use it or they wait invisibly for input.
-  const interactive = /^(enroll|login$|install-auth$|configure-account$|choose-workspace$|new-workspace$)/.test(command);
+  const interactive = /^(enroll|login$|step-up$|manage-users$|install-auth$|configure-account$|choose-workspace$|new-workspace$)/.test(command);
   return execLicense(helper, [command, ...args], { windowsHide: !interactive, timeout: interactive ? 0 : 45000, env: workspaceEnv(workspace) });
 }
 
@@ -456,6 +485,30 @@ async function confirmCompanyChange(profile) {
   const answer = await askNewWorkspace(profile, result, true);
   if (answer === null) return { proceed: false };
   return { proceed: true, newFolder: answer, oldConfig };
+}
+
+/** Quản lý người dùng của công ty đang mở: chỉ admin (step-up), danh tính hiện hành được đọc lại sau khi đóng cửa sổ. */
+async function manageUsers() {
+  if (!authIdentity) {
+    dialog.showErrorBox('Quản lý người dùng', 'Chỉ dùng được khi đang đăng nhập bằng tài khoản. Bật đăng nhập trong Cấu hình → Cài đặt chung → Tài khoản đăng nhập.');
+    return;
+  }
+  const decision = await authorizeNow('account.manage');
+  if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; }
+  try {
+    const next = parseIdentity((await runLicense('manage-users', [authIdentity.userId])).stdout);
+    if (!next) {
+      // Tài khoản của chính người đang dùng đã bị xóa/vô hiệu: phiên hết hiệu lực, quay lại màn chọn công ty.
+      closeAuthSession('USER_REMOVED');
+      dialog.showMessageBoxSync(mainWindow || undefined, { type: 'info', message: 'Tài khoản của bạn đã bị đổi trạng thái.', detail: 'Ứng dụng sẽ mở lại để đăng nhập.', buttons: ['Mở lại'] });
+      relaunchInto('');
+      return;
+    }
+    if (next.role !== authIdentity.role) startAuthSession('account', next); // vai trò đổi: phiên mới với vai trò mới
+  } catch (error) {
+    if (error.code === 1 && !error.stderr?.trim()) return;
+    dialog.showErrorBox('Không mở được quản lý người dùng', error.stderr?.trim() || error.message);
+  }
 }
 
 function relaunchInto(id) {
@@ -597,7 +650,7 @@ async function authorizeInstalledApp() {
       return false;
     }
     try {
-      await runLicense('login');
+      loginIdentity = parseIdentity((await runLicense('login')).stdout);
     } catch (error) {
       if (error.code !== 1 || error.stderr?.trim())
         dialog.showErrorBox('Không thể đăng nhập', error.stderr?.trim() || error.message);

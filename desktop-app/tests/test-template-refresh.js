@@ -58,6 +58,11 @@ let quits = 0;
 let newWorkspaceAnswer = null;
 let lastNewWorkspaceInput = null;
 let installAuthAnswer = true;
+let accountIdentity = { userId: 'a'.repeat(32), username: 'HAK', role: 'admin' };
+let loginOutput = null; // ghi đè stdout của lệnh login (dùng thử danh tính hỏng)
+let stepUpAnswer = true;
+const stepUpAsked = [];
+const identityLine = (value) => JSON.stringify(value) + '\n';
 const installAuthAsked = [];
 const relaunched = [];
 const handlers = {};
@@ -103,13 +108,18 @@ Module._load = function (name) {
             callback(Object.assign(new Error('Login canceled'), { code: 1 }));
             return;
           }
-          break;
+          callback(null, { stdout: loginOutput !== null ? loginOutput : (accountMode === 'account' ? identityLine(accountIdentity) : '') });
+          return;
+        case 'step-up':
+          stepUpAsked.push(id);
+          if (stepUpAnswer) callback(null, { stdout: '' }); else callback(Object.assign(new Error('Canceled'), { code: 1 }));
+          return;
         case 'account-mode':
           callback(null, { stdout: accountMode });
           return;
         case 'configure-account':
           accountMode = id === 'enable' ? 'account' : 'direct';
-          callback(null, { stdout: accountMode });
+          callback(null, { stdout: accountMode + (accountMode === 'account' ? '\n' + identityLine(accountIdentity) : '') });
           return;
         case 'install-auth':
           installAuthAsked.push(id);
@@ -249,13 +259,62 @@ async function run() {
   await start();
   assert.equal(fs.existsSync(path.join(tmp, 'pending-split.json')), false);
 
-  const trusted = { sender: reportContents, senderFrame: { url: pathToFileURL(report).href } };
+  let trusted = { sender: reportContents, senderFrame: { url: pathToFileURL(report).href } };
+  const refreshTrusted = () => { trusted = { sender: reportContents, senderFrame: { url: pathToFileURL(report).href } }; };
   const untrusted = { senderFrame: { url: 'https://untrusted.example/' } };
   assert.equal((await handlers['account-mode'](untrusted)).ok, false);
   assert.equal((await handlers['configure-account'](trusted, 'unexpected')).ok, false);
   assert.deepEqual(await handlers['account-mode'](trusted), { ok: true, mode: 'direct' });
   assert.deepEqual(await handlers['configure-account'](trusted, 'enable'), { ok: true, mode: 'account' });
   assert.deepEqual(await handlers['configure-account'](trusted, 'disable'), { ok: true, mode: 'direct' });
+
+  // Vai trò thật của phiên lấy từ danh tính do trợ giúp in ra (V3.3 §08); renderer không có đường chọn vai trò.
+  accountMode = 'account';
+  const denies = (result) => result.ok === false && /không có quyền/.test(result.error || '');
+  accountIdentity = { userId: 'b'.repeat(32), username: 'Xem', role: 'view' };
+  await start();
+  refreshTrusted();
+  assert.equal((await handlers['account-mode'](trusted)).mode, 'account', 'view được xem');
+  assert.equal(denies(await handlers['backup-folder-save'](trusted, {})), true, 'view không sao lưu');
+  assert.equal(denies(await handlers['backup-folder-choose'](trusted)), true, 'view không đổi thư mục sao lưu');
+  assert.equal(denies(await handlers['open-config'](trusted)), true, 'view không cập nhật giấy phép');
+  assert.equal(denies(await handlers['configure-account'](trusted, 'disable')), true, 'view không quản lý tài khoản');
+  assert.deepEqual(await handlers['account-mode'](trusted), { ok: true, mode: 'account' }, 'identity không lộ cho renderer');
+
+  accountIdentity = { userId: 'c'.repeat(32), username: 'NhapLieu', role: 'entry' };
+  await start();
+  refreshTrusted();
+  assert.equal(denies(await handlers['backup-folder-save'](trusted, {})), false, 'entry được sao lưu');
+  assert.equal(denies(await handlers['backup-folder-read'](trusted, 'x')), true, 'entry không khôi phục');
+  assert.equal(denies(await handlers['open-config'](trusted)), true, 'entry không cập nhật giấy phép');
+
+  accountIdentity = { userId: 'd'.repeat(32), username: 'QuanTri', role: 'admin' };
+  await start();
+  refreshTrusted();
+  pending = null;
+  stepUpAsked.length = 0; stepUpAnswer = false;
+  const noStepUp = await handlers['open-config'](trusted);
+  assert.equal(noStepUp.ok, false);
+  assert.match(noStepUp.error, /xác thực lại/);
+  assert.deepEqual(stepUpAsked, ['d'.repeat(32)], 'step-up đúng tài khoản của phiên');
+  stepUpAnswer = true;
+  assert.deepEqual(await handlers['open-config'](trusted), { ok: true, canceled: true });
+  assert.equal(stepUpAsked.length, 2);
+  assert.deepEqual(await handlers['open-config'](trusted), { ok: true, canceled: true });
+  assert.equal(stepUpAsked.length, 2, 'trong hạn không hỏi lại');
+
+  // Danh tính hỏng ở chế độ tài khoản: không có phiên, mọi thao tác nhạy cảm bị từ chối.
+  loginOutput = 'khong phai danh tinh\n';
+  showError = '';
+  await start();
+  refreshTrusted();
+  assert.match(showError, /tài khoản đăng nhập/);
+  assert.equal((await handlers['account-mode'](trusted)).ok, false);
+  loginOutput = null;
+  accountMode = 'direct';
+  accountIdentity = { userId: 'a'.repeat(32), username: 'HAK', role: 'admin' };
+  await start();
+  refreshTrusted();
 
   // Đổi công ty ngay trong app: chỉ từ báo cáo tin cậy; xác nhận rồi mở lại ở màn chọn công ty (không kèm mã công ty).
   assert.equal((await handlers['switch-company'](untrusted)).ok, false);

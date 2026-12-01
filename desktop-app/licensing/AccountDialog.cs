@@ -53,7 +53,7 @@ internal static class AccountDialog
     }
 
     internal static bool Credentials(string title, string action, Action<string, string> apply,
-        bool create = false, IWin32Window owner = null, string lockedUser = null, Func<bool> forgot = null)
+        bool create = false, IWin32Window owner = null, string lockedUser = null, Func<string, bool> forgot = null)
     {
         Application.EnableVisualStyles();
         var confirm = UiKit.MakeButton(action, true, 170);
@@ -92,7 +92,7 @@ internal static class AccountDialog
                 {
                     try
                     {
-                        if (!forgot()) return;
+                        if (!forgot(user.Text.Trim())) return;
                         MessageBox.Show(dialog, "Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.", dialog.Text,
                             MessageBoxButtons.OK, MessageBoxIcon.Information);
                         password.Clear();

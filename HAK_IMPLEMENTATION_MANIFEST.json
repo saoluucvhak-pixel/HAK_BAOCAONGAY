@@ -44,7 +44,7 @@
     "dbEngine": "Không có DB server: Chromium Local Storage + IndexedDB trong userData; company-config.json; license.haklic; account.hakaccount (DPAPI); auth-audit.log",
     "schemaVersions": [],
     "registry": "desktop-app/registry.js -> companies.json (schemaVersion 2; productId, defaultId, lastUsedId, items[id,mst,ten,dataDir,backupDir,licenseDir,databaseId,createdAt,lastUsedAt,lifecycle,bindingState], removed[] tombstone) + companies.json.lkg; lớp tương thích workspaces.js; migrate từ workspaces.json v1",
-    "accountStore": "licensing/AccountStore.cs (DPAPI)",
+    "accountStore": "licensing/AccountStore.cs v2 (DPAPI, Mutex, atomic, .v1.bak khi nâng cấp)",
     "audit": "desktop-app/audit.js -> <userData>/audit/audit-YYYYMM.jsonl (schema v1); auth-audit.log (C#) cho sự kiện tài khoản",
     "backup": [],
     "cacheTempDrafts": [],
@@ -83,11 +83,10 @@
     "roles": [
       "admin",
       "entry",
-      "view",
-      "single (ma trận trong authz.js); chỉ admin/single có thể xảy ra vì AccountStore.cs chỉ có một tài khoản"
+      "view (kho tài khoản v2); single (chế độ không đăng nhập)"
     ],
-    "kdf": "chưa xác minh (AccountStore.cs)",
-    "lockout": "KHÔNG CÓ (ngoài phạm vi theo spec 2026-11-29)",
+    "kdf": "scrypt N=32768 r=8 p=1 (BouncyCastle); đọc được PBKDF2 600k của v1 rồi băm lại",
+    "lockout": "5 lần sai → khóa 15 phút, bền trong file DPAPI, theo tài khoản + giới hạn tên không tồn tại theo hồ sơ",
     "stepUp": "authz.js: step-up admin 120s (lệnh login); INSTALL_AUTH 120s theo quyền (lệnh install-auth)",
     "endpointPermissions": [
       {
@@ -198,21 +197,29 @@
     ],
     "requirements": [],
     "tests": [],
-    "ciRuns": [],
+    "ciRuns": [
+      {
+        "sha": "0750b4b",
+        "job": "desktop-windows-tests",
+        "result": "success",
+        "note": "AccountStoreTests + Version2Tests PASS, helper build 0 error"
+      }
+    ],
     "artifacts": []
   },
   "progress": {
     "blockers": [
       "BLOCKED: recovery có purpose (Install Admin / Admin công ty) cần capability trong issuer+verifier; HAK-CapPhep-MoiApp_2.html hiện chỉ có HAK4->HAKA4+.haksetup, không có purpose recovery",
       "Chưa có quyền commit/push/PR/merge được giao rõ",
-      "AccountStore đa người dùng/lockout/scrypt cần viết lại C# và chạy trên Windows CI",
-      "C# (InstallAuth.cs, Program.cs) chưa biên dịch; cần PR để CI Windows chạy"
+      "C# (InstallAuth.cs, Program.cs) chưa biên dịch; cần PR để CI Windows chạy",
+      "Renderer chưa đọc vai trò: entry/view chưa khóa được sửa dữ liệu trên màn hình báo cáo (cần thay đổi app/ web)",
+      "UserDialog/step-up/manage-users chưa thử tay trên Windows"
     ],
     "decisions": [
       "P0 ưu tiên: Registry v2 (chủ dự án)",
       "Install Admin = xác thực Windows (chủ dự án)"
     ],
-    "nextAction": "Mở PR draft để chạy CI Windows; sau đó AccountStore đa người dùng (entry/view, scrypt, lockout, last admin)"
+    "nextAction": "Thử tay hộp thoại trên Windows; phần web đọc vai trò (preload) để khóa sửa dữ liệu với view/entry; backup manifest + restore binding"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []

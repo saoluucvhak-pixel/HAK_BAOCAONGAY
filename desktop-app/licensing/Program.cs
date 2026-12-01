@@ -22,9 +22,9 @@ internal static class Program
         if (!string.IsNullOrWhiteSpace(requested) && Path.IsPathRooted(requested)) return Path.GetFullPath(requested);
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HAK", "BaoCaoNgay");
     }
-    private static readonly AccountStore Accounts = new AccountStore(
-        Path.Combine(Path.GetDirectoryName(LicensePath), "account.hakaccount"));
     private static readonly string AuditPath = Path.Combine(Path.GetDirectoryName(LicensePath), "auth-audit.log");
+    private static readonly AccountStore Accounts = new AccountStore(
+        Path.Combine(Path.GetDirectoryName(LicensePath), "account.hakaccount"), AuditPath);
 
     [STAThread]
     private static int Main(string[] args)
@@ -39,10 +39,44 @@ internal static class Program
             if (args.Length == 1 && args[0] == "login")
             {
                 var mode = Accounts.Read();
-                if (mode == null) return AccountDialog.ChooseMode(Accounts) ? 0 : 1;
+                if (mode == null)
+                {
+                    if (!AccountDialog.ChooseMode(Accounts)) return 1;
+                    // Vừa chọn chế độ: nếu là tài khoản thì người dùng vừa tạo quản trị viên đầu tiên, đó là danh tính của phiên.
+                    var created = Accounts.Read();
+                    if (created != null && created.Enabled) WriteIdentity(Accounts.Lookup(created.Username));
+                    return 0;
+                }
                 if (!mode.Enabled) return 0;
-                return AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập", Accounts.Verify,
-                    false, null, null, () => RecoverPassword(policy)) ? 0 : 1;
+                AccountStore.Identity who = null;
+                bool loggedIn = AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập",
+                    (user, password) => { who = Accounts.Authenticate(user, password); },
+                    false, null, null, typed => RecoverPassword(policy, typed));
+                if (!loggedIn) return 1;
+                WriteIdentity(who); // vai trò thật của phiên để ứng dụng phân quyền; không có mật khẩu hay hash
+                return 0;
+            }
+            // Xác thực lại ĐÚNG tài khoản của phiên hiện tại (step-up cho thao tác nhạy cảm). 0 = đúng, 1 = hủy/sai.
+            if (args.Length == 2 && args[0] == "step-up")
+            {
+                if (!Regex.IsMatch(args[1], @"\A[0-9a-f]{32}\z")) throw new ArgumentException("Mã phiên không hợp lệ.");
+                var current = Accounts.Describe(args[1]);
+                if (current == null) throw new UnauthorizedAccessException("Phiên đăng nhập không còn hiệu lực.");
+                return AccountDialog.Credentials("Xác nhận quản trị", "Xác nhận", (user, password) =>
+                {
+                    var who = Accounts.Authenticate(user, password);
+                    if (who.UserId != args[1]) throw new UnauthorizedAccessException("Sai tài khoản hoặc mật khẩu.");
+                }, false, null, current.Username) ? 0 : 1;
+            }
+            // Quản lý người dùng của hồ sơ (chỉ quản trị viên; ứng dụng đã step-up trước). In lại danh tính hiện hành của người gọi.
+            if (args.Length == 2 && args[0] == "manage-users")
+            {
+                if (!Regex.IsMatch(args[1], @"\A[0-9a-f]{32}\z")) throw new ArgumentException("Mã phiên không hợp lệ.");
+                var me = Accounts.Describe(args[1]);
+                if (me == null || me.Role != AccountStore.RoleAdmin) throw new UnauthorizedAccessException("Chỉ quản trị viên được quản lý người dùng.");
+                UserDialog.Manage(Accounts, me);
+                WriteIdentity(Accounts.Describe(args[1])); // trống nếu tài khoản vừa bị xóa/vô hiệu
+                return 0;
             }
             // Xác thực quản trị bản cài bằng tài khoản Windows (0 = đã xác thực, 1 = hủy/sai). Chỉ nhận mục đích trong danh sách cho phép.
             if (args.Length == 2 && args[0] == "install-auth")
@@ -72,14 +106,20 @@ internal static class Program
             {
                 bool enabled = Accounts.Read()?.Enabled == true;
                 bool saved;
+                string enabledAs = null;
                 if (args[1] == "enable" && !enabled)
-                    saved = AccountDialog.Credentials("Bật đăng nhập", "Tạo tài khoản", Accounts.Enable, true);
+                    saved = AccountDialog.Credentials("Bật đăng nhập", "Tạo tài khoản", (user, password) =>
+                    {
+                        Accounts.Enable(user, password);
+                        enabledAs = user;
+                    }, true);
                 else if (args[1] == "disable" && enabled)
                     saved = AccountDialog.Credentials("Tắt đăng nhập", "Xác nhận tắt", Accounts.Disable);
                 else
                     throw new InvalidOperationException("Chế độ tài khoản đã thay đổi. Mở lại Cấu hình.");
                 if (!saved) return 1;
                 WriteAccountMode();
+                if (enabledAs != null) WriteIdentity(Accounts.Lookup(enabledAs)); // dòng thứ hai: danh tính của người vừa bật đăng nhập
                 return 0;
             }
             if (args.Length == 2 && Regex.IsMatch(args[1], @"\A[0-9a-f]{32}\z"))
@@ -165,7 +205,7 @@ internal static class Program
                 var session = Json.Deserialize<LicenseProtocol.Session>(Unprotect(ReadLimited(pending)));
                 File.Delete(pending); // a pending request is good for one attempt
                 VerifyRecovery(policy, session, Utf8.GetString(ReadLimited(args[2])), ReadLimited(args[1]));
-                ApplyReset(args[3], session);
+                ApplyReset(args[3], session, Accounts.ResolveRecoveryTarget(null));
                 return 0;
             }
             Console.Error.WriteLine("Usage: HAK-License check | enroll | enroll-install | login | account-mode");
@@ -190,7 +230,7 @@ internal static class Program
     }
 
     /// <summary>Ghi nhật ký TRƯỚC rồi mới đổi mật khẩu: không có lần đặt lại nào mà không có dòng AUTH_RESET_BY_LICENSE.</summary>
-    private static void ApplyReset(string newPassword, LicenseProtocol.Session session)
+    private static void ApplyReset(string newPassword, LicenseProtocol.Session session, string target)
     {
         var state = Accounts.Read();
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
@@ -198,16 +238,18 @@ internal static class Program
         string request;
         using (var sha = SHA256.Create())
             request = BitConverter.ToString(sha.ComputeHash(Utf8.GetBytes(session.wire))).Replace("-", "").ToLowerInvariant().Substring(0, 12);
-        try { AuditLog.Append(AuditPath, "AUTH_RESET_BY_LICENSE", state.Username, "request=" + request); }
+        try { AuditLog.Append(AuditPath, "AUTH_RESET_BY_LICENSE", target, "request=" + request); }
         catch (Exception error) { throw new IOException("Không ghi được nhật ký nên chưa đổi mật khẩu. " + error.Message); }
-        Accounts.ResetPassword(newPassword);
+        Accounts.ResetPassword(target, newPassword);
     }
 
     /// <summary>Quên mật khẩu: tạo yêu cầu HAK4 mới, chờ HAK cấp mã HAKA4 và file .haksetup, rồi cho đặt mật khẩu mới.</summary>
-    private static bool RecoverPassword(Policy policy)
+    private static bool RecoverPassword(Policy policy, string typedName)
     {
         var state = Accounts.Read();
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
+        // Chỉ khôi phục được MỘT tài khoản quản trị rõ ràng; không đổi mật khẩu/vai trò/chế độ của tài khoản khác.
+        string target = Accounts.ResolveRecoveryTarget(typedName);
         var session = LicenseProtocol.NewSession();
         var info = new ActivationDialog.Info
         {
@@ -223,8 +265,14 @@ internal static class Program
             text => LicenseProtocol.VerifyResponse(Regex.Replace(text, @"\s+", ""), policy.publicKey, session),
             file => Verify(ReadLimited(file), policy, session), options);
         if (!approved) return false;
-        return AccountDialog.Credentials("Đặt mật khẩu mới", "Đặt mật khẩu", (user, password) => ApplyReset(password, session),
-            true, null, state.Username);
+        return AccountDialog.Credentials("Đặt mật khẩu mới", "Đặt mật khẩu", (user, password) => ApplyReset(password, session, target),
+            true, null, target);
+    }
+
+    /// <summary>In danh tính phiên (không có mật khẩu/hash). Không có danh tính thì in dòng trống.</summary>
+    private static void WriteIdentity(AccountStore.Identity who)
+    {
+        Console.WriteLine(who == null ? "" : Json.Serialize(new { userId = who.UserId, username = who.Username, role = who.Role }));
     }
 
     private static void WriteAccountMode()

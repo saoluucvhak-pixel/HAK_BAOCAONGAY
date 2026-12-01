@@ -385,6 +385,16 @@ internal sealed class AccountStore
         return user == null ? null : new Identity { UserId = user.UserId, Username = user.Username, Role = user.Role };
     }
 
+    /// <summary>Danh tính của một tài khoản đang hoạt động theo tên (không kiểm tra mật khẩu: chỉ gọi ngay sau khi chính lệnh đó vừa xác thực/tạo tài khoản).</summary>
+    internal Identity Lookup(string username)
+    {
+        var state = Read();
+        if (state == null || state.Mode != "account") return null;
+        User user = null;
+        try { user = Find(state, username); } catch (ArgumentException) { }
+        return user == null || user.Disabled ? null : new Identity { UserId = user.UserId, Username = user.Username, Role = user.Role };
+    }
+
     internal void AddUser(string username, string password, string role)
     {
         string name = NormalizeUsername(username);

@@ -85,6 +85,10 @@ jobs:
           & $helper install-auth 'khong.hop.le' 2>$null
           # Mã 1 = từ chối (đúng mong đợi). Bước phải kết thúc bằng mã 0, nếu không pwsh lấy mã của lệnh cuối làm kết quả bước.
           if ($LASTEXITCODE -ne 1) { throw "install-auth must reject purposes outside the allowlist with exit code 1 (got $LASTEXITCODE)" }
+          foreach ($command in @('step-up', 'manage-users')) {
+            & $helper $command 'khong-hop-le' 2>$null
+            if ($LASTEXITCODE -ne 1) { throw "$command must reject an invalid session id with exit code 1 (got $LASTEXITCODE)" }
+          }
           exit 0
       - name: Smoke test installer audit on a signed Windows system executable
         shell: pwsh
