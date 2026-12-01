@@ -28,6 +28,8 @@ internal static class LicenseProtocol
 
     /// <summary>Mục đích duy nhất của yêu cầu khôi phục: đặt lại mật khẩu MỘT tài khoản quản trị (scope = tên tài khoản). Yêu cầu kích hoạt không có purpose.</summary>
     internal const string RecoveryPurpose = "COMPANY_ADMIN_RESET";
+    /// <summary>Quản trị cài đặt (đã xác thực tài khoản Windows) đặt lại mật khẩu tài khoản quản trị. Khác mục đích trên: phản hồi của bên này không dùng được cho bên kia.</summary>
+    internal const string InstallRecoveryPurpose = "INSTALL_ADMIN_RESET";
     /// <summary>Yêu cầu có mục đích chỉ có hiệu lực 15 phút kể từ lúc tạo (cho phép đồng hồ lệch 2 phút).</summary>
     internal const long PurposeLifetimeSeconds = 900;
     private const long PurposeClockSkewSeconds = 120;
@@ -48,7 +50,7 @@ internal static class LicenseProtocol
         }
         else
         {
-            if (purpose != RecoveryPurpose || string.IsNullOrWhiteSpace(scope) || scope.Length > 64)
+            if ((purpose != RecoveryPurpose && purpose != InstallRecoveryPurpose) || string.IsNullOrWhiteSpace(scope) || scope.Length > 64)
                 throw new InvalidOperationException("Mục đích yêu cầu không được hỗ trợ.");
             var id = new byte[16];
             random.NextBytes(id);

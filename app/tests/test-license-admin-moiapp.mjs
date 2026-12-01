@@ -126,7 +126,22 @@ try {
   const now = Math.floor(Date.now() / 1000);
   await refused(page, purposedRequest({ createdAt: now - 901 }), /quá 15 phút/);
   await refused(page, purposedRequest({ createdAt: now + 600 }), /quá 15 phút/);
-  await refused(page, purposedRequest({ purpose: 'INSTALL_ADMIN_RESET' }), /Mục đích yêu cầu không được hỗ trợ/);
+  await refused(page, purposedRequest({ purpose: 'OTHER_ADMIN_RESET' }), /Mục đích yêu cầu không được hỗ trợ/);
+  await refused(page, purposedRequest({ purpose: '__proto__' }), /Mục đích yêu cầu không được hỗ trợ/);
+  await refused(page, purposedRequest({ purpose: 'toString' }), /Mục đích yêu cầu không được hỗ trợ/);
+  // Quản trị cài đặt đặt lại mật khẩu quản trị: hiển thị khác hẳn, cũng nhập lại mật khẩu khóa và chỉ cấp một lần.
+  const installReset = purposedRequest({ purpose: 'INSTALL_ADMIN_RESET' });
+  await page.locator('#requestCode').fill(installReset.wire);
+  assert.match(await page.locator('#requestSummary').textContent(), /^QUẢN TRỊ CÀI ĐẶT ĐẶT LẠI MẬT KHẨU QUẢN TRỊ · tài khoản hak/);
+  await page.locator('#unlockIssuerPassword').fill(''); // ô mật khẩu còn dữ liệu từ bước trước: phải trống để kiểm tra đòi nhập lại
+  await page.evaluate(() => { const status = document.querySelector('#issueStatus'); status.textContent = ''; status.classList.remove('error'); });
+  await page.getByRole('button', { name: 'Tạo mã và file HAK', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('#issueStatus').classList.contains('error'));
+  assert.match(await page.locator('#issueStatus').textContent(), /Nhập mật khẩu mở khóa/);
+  await page.locator('#unlockIssuerPassword').fill(password);
+  assert.equal(openCompany(await issue(page, installReset), publicKey, installReset).TenCty, company.TenCty);
+  await page.locator('#unlockIssuerPassword').fill(password);
+  await refused(page, installReset, /đã được cấp một lần/);
   await refused(page, purposedRequest({}, 'com.hakgroup.xuathang'), /Mục đích yêu cầu không được hỗ trợ/);
   await refused(page, purposedRequest({ id: 'x' }), /thiếu mã yêu cầu/);
   await refused(page, purposedRequest({ scope: '' }), /thiếu mã yêu cầu/);
@@ -136,6 +151,7 @@ try {
   assert.equal(ledgerFile.suggestedFilename(), 'HAK-SoPhatHanh.json');
   const ledger = JSON.parse(await readFile(await ledgerFile.path(), 'utf8')).entries;
   assert.equal(ledger.filter((entry) => entry.purpose === 'COMPANY_ADMIN_RESET').length, 1, 'Chỉ lần cấp thành công được ghi sổ.');
+  assert.equal(ledger.filter((entry) => entry.purpose === 'INSTALL_ADMIN_RESET').length, 1);
   assert(ledger.some((entry) => entry.purpose === 'ACTIVATION'));
   assert(!JSON.stringify(ledger).includes('secret') && !JSON.stringify(ledger).includes(password), 'Sổ không chứa bí mật.');
 

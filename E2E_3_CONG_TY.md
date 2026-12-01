@@ -113,6 +113,10 @@ Mỗi công ty cần **file `.haksetup` riêng** cho **mã yêu cầu riêng** (
 | 8.7 | Tạo yêu cầu khôi phục mới, nhưng dùng **mã trả lời/file của một yêu cầu khác** | Từ chối trong app, mật khẩu cũ giữ nguyên |
 | 8.8 | Mở `auth-audit.log` | Có đúng 1 dòng `AUTH_RESET_BY_LICENSE` cho lần thành công; không có mật khẩu hay mã bí mật trong file |
 | 8.9 | Lấy mã yêu cầu **kích hoạt thường** của Setup (hoặc lần thêm công ty) và dán vào màn khôi phục mật khẩu của app | Bị từ chối dù chữ ký đúng (không dùng chéo mục đích) |
+| 8.10 | Ở màn đăng nhập A chọn "Quản trị cài đặt: đặt lại mật khẩu quản trị (cần tài khoản Windows)", nhập sai mật khẩu Windows | Từ chối, không tạo mã yêu cầu |
+| 8.11 | Lặp lại với đúng mật khẩu Windows; dán mã vào công cụ cấp phép | Tóm tắt "QUẢN TRỊ CÀI ĐẶT ĐẶT LẠI MẬT KHẨU QUẢN TRỊ · tài khoản …"; phải nhập lại mật khẩu khóa; cấp được một lần |
+| 8.12 | Nạp mã trả lời và file vào app, đặt mật khẩu mới | Đăng nhập được bằng mật khẩu mới; có dòng `AUTH_RESET_BY_INSTALL_ADMIN` trong `auth-audit.log`; tài khoản khác không đổi |
+| 8.13 | Dùng phản hồi của bước 8.4 (khôi phục thường) cho yêu cầu ở 8.11, và ngược lại | Bị từ chối cả hai chiều |
 
 ## 9. Nâng cấp, gỡ cài đặt, cài lại (TC-30)
 

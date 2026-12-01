@@ -4,6 +4,9 @@
 
 ## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3
 
+### Thêm (đợt này)
+- **`INSTALL_ADMIN_RESET`**: quản trị cài đặt (xác thực tài khoản Windows) đặt lại mật khẩu tài khoản quản trị, có phê duyệt của HAK; tách biệt với `COMPANY_ADMIN_RESET`. Phản hồi không dùng chéo. Issuer `HAK-CapPhep-MoiApp.html` hiển thị riêng, nhập lại mật khẩu khóa, một lần, ghi sổ phát hành.
+
 ### Sửa sau rà soát mã
 - **Thêm công ty qua nhập giấy phép** (menu "Đổi cấu hình công ty…", và khởi động với giấy phép của công ty khác) giờ cũng cần xác thực tài khoản Windows (`company.add`), như "Thêm công ty mới".
 - **Xác thực quản trị bản cài**: tách `MAY\\nguoidung` thành tên và domain trước khi gọi `LogonUser` (trước đây có thể từ chối mật khẩu Windows đúng). Chưa thử trên máy Windows tương tác thật.

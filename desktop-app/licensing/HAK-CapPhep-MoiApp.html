@@ -129,7 +129,10 @@ const reportingProduct = 'com.hakgroup.baocaongay';
 // Danh mục app được phép cấp phép (HAK Group V3.3 mục 07). Thêm app mới = thêm một dòng ở đây rồi phát hành lại công cụ này.
 const approvedProducts = new Set([reportingProduct, 'com.hakgroup.xuathang']);
 // Yêu cầu khôi phục có mục đích: chỉ cho Báo cáo ngày, chỉ mục đích dưới đây, hiệu lực 15 phút, mỗi mã yêu cầu cấp một lần, ký lại cần nhập mật khẩu khóa.
-const recoveryPurpose = 'COMPANY_ADMIN_RESET';
+const recoveryPurposes = {
+  COMPANY_ADMIN_RESET: 'ĐẶT LẠI MẬT KHẨU QUẢN TRỊ',
+  INSTALL_ADMIN_RESET: 'QUẢN TRỊ CÀI ĐẶT ĐẶT LẠI MẬT KHẨU QUẢN TRỊ'
+};
 const purposeLifetimeMs = 15 * 60 * 1000;
 const ledgerKey = 'hak-issue-ledger-v1';
 const vaultFormat = 'hak-ed25519-issuer-v1';
@@ -155,7 +158,7 @@ function parseRequest(wire) {
   if (!approvedProducts.has(request.product))
     throw new Error('Ứng dụng ' + request.product + ' chưa nằm trong danh mục được cấp phép. Không ký.');
   if (request.purpose !== undefined) {
-    if (request.purpose !== recoveryPurpose || request.product !== reportingProduct)
+    if (typeof request.purpose !== 'string' || !Object.hasOwn(recoveryPurposes, request.purpose) || request.product !== reportingProduct)
       throw new Error('Mục đích yêu cầu không được hỗ trợ. Không ký.');
     if (typeof request.id !== 'string' || !/^[A-Za-z0-9_-]{22}$/.test(request.id) || !Number.isSafeInteger(request.createdAt) ||
         typeof request.scope !== 'string' || !request.scope.trim() || request.scope.length > 64)
@@ -299,7 +302,7 @@ $('requestCode').addEventListener('input', () => {
     const request = parseRequest($('requestCode').value.replace(/\s+/g, ''));
     summary.textContent = request.purpose === undefined
       ? 'Ứng dụng ' + request.product + ' · Máy ' + request.machine
-      : 'ĐẶT LẠI MẬT KHẨU QUẢN TRỊ · tài khoản ' + request.scope + ' · Máy ' + request.machine + ' · mã ' + request.id;
+      : recoveryPurposes[request.purpose] + ' · tài khoản ' + request.scope + ' · Máy ' + request.machine + ' · mã ' + request.id;
     summary.hidden = false;
     needsProfile = true; // mọi app HAK đều nhận thông tin công ty trong .haksetup
   } catch {

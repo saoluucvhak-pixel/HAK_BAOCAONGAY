@@ -45,12 +45,12 @@ function pendingRequest(...extra) {
   ok(['prepare-reset-qa', file, ...extra], 'tạo yêu cầu khôi phục');
   return JSON.parse(readFileSync(file, 'utf8')).device;
 }
-function attempt({ setup, reply, password }, expectOk, label) {
+function attempt({ setup, reply, password }, expectOk, label, purpose = '') {
   const setupFile = path.join(work, 'approved-' + counter + '.haksetup');
   const replyFile = path.join(work, 'reply-' + counter + '.txt');
   writeFileSync(setupFile, JSON.stringify(setup));
   writeFileSync(replyFile, reply);
-  const args = ['accept-reset-qa', setupFile, replyFile, password];
+  const args = ['accept-reset-qa', setupFile, replyFile, password, ...(purpose ? [purpose] : [])];
   if (expectOk) ok(args, label); else fails(args, label);
 }
 const auditText = () => (existsSync(auditFile) ? readFileSync(auditFile, 'utf8') : '');
@@ -122,6 +122,33 @@ try {
   ok(['login-qa', 'HAK', 'New-password-2'], 'sau khi bị từ chối, mật khẩu mới vẫn đúng');
   fails(['login-qa', 'HAK', 'Third-password-3'], 'mật khẩu của lần dùng lại không có hiệu lực');
   assert.equal(auditText().trim().split(/\r?\n/).filter((line) => / AUTH_RESET_BY_LICENSE /.test(line)).length, 1, 'lần dùng lại không thêm dòng đặt lại');
+  // ---- Quản trị cài đặt đặt lại mật khẩu quản trị (INSTALL_ADMIN_RESET): phản hồi không dùng chéo với khôi phục thường ----
+  const installAttempts = [
+    ['yêu cầu khôi phục thường bị dùng như quản trị cài đặt', [], 'install-admin'],
+    ['yêu cầu quản trị cài đặt bị dùng như khôi phục thường', ['install-admin'], ''],
+    ['yêu cầu kích hoạt (không mục đích) bị dùng như quản trị cài đặt', ['no-purpose'], 'install-admin'],
+  ];
+  for (const [label, extra, expected] of installAttempts) {
+    const device = pendingRequest(...extra);
+    attempt({ setup: packSetup(issuer, device, company), reply: response(issuer, device), password: 'Inst-password-4' }, false, label, expected);
+    ok(['login-qa', 'HAK', 'New-password-2'], label + ': mật khẩu hiện tại giữ nguyên');
+    fails(['login-qa', 'HAK', 'Inst-password-4'], label + ': mật khẩu mới không có hiệu lực');
+  }
+  assert.doesNotMatch(auditText(), /AUTH_RESET_BY_INSTALL_ADMIN/, 'bị từ chối thì không có dòng nhật ký của quản trị cài đặt');
+  {
+    const device = pendingRequest('install-admin');
+    const requestBody = JSON.parse(Buffer.from(device.slice(5), 'base64url'));
+    assert.equal(requestBody.purpose, 'INSTALL_ADMIN_RESET');
+    attempt({ setup: packSetup(issuer, device, company), reply: response(issuer, device), password: 'Inst-password-4' }, true, 'quản trị cài đặt đặt lại hợp lệ', 'install-admin');
+    ok(['login-qa', 'HAK', 'Inst-password-4'], 'đăng nhập bằng mật khẩu do quản trị cài đặt đặt');
+    fails(['login-qa', 'HAK', 'New-password-2'], 'mật khẩu cũ hết hiệu lực');
+    const installLines = auditText().trim().split(/\r?\n/).filter((line) => / AUTH_RESET_BY_INSTALL_ADMIN /.test(line));
+    assert.equal(installLines.length, 1);
+    assert.match(installLines[0], /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ AUTH_RESET_BY_INSTALL_ADMIN user=HAK request=[0-9a-f]{12}$/);
+    assert.equal(auditText().trim().split(/\r?\n/).filter((line) => / AUTH_RESET_BY_LICENSE /.test(line)).length, 1, 'khôi phục thường không bị đếm thêm');
+    attempt({ setup: packSetup(issuer, device, company), reply: response(issuer, device), password: 'Fifth-password-5' }, false, 'dùng lại bộ trả lời của quản trị cài đặt', 'install-admin');
+    fails(['login-qa', 'HAK', 'Fifth-password-5'], 'lần dùng lại không có hiệu lực');
+  }
   console.log('PASS: quên mật khẩu — đặt lại bằng giấy phép hợp lệ; sai chữ ký, sai yêu cầu, hết hạn, thiếu mã, dùng lại và mật khẩu ngắn đều bị từ chối.');
 } finally {
   for (const file of [accountFile, auditFile]) rmSync(file, { force: true });

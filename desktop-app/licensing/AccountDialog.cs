@@ -53,7 +53,84 @@ internal static class AccountDialog
     }
 
     internal static bool Credentials(string title, string action, Action<string, string> apply,
-        bool create = false, IWin32Window owner = null, string lockedUser = null, Func<string, bool> forgot = null)
+        bool create = false, IWin32Window owner = null, string lockedUser = null, Func<string, bool> forgot = null,
+        Func<string, bool> forgotInstall = null)
+    {
+        Application.EnableVisualStyles();
+        var confirm = UiKit.MakeButton(action, true, 170);
+        var cancel = UiKit.MakeButton("Hủy", false, 100);
+        cancel.DialogResult = DialogResult.Cancel;
+        string subtitle = create
+            ? (lockedUser != null ? "Đặt mật khẩu mới cho tài khoản này. Mật khẩu ít nhất 8 ký tự." : "Tạo tài khoản đăng nhập. Mật khẩu ít nhất 8 ký tự.")
+            : "Nhập tên tài khoản và mật khẩu để tiếp tục.";
+        var shell = UiKit.Shell.Create(title, title, subtitle, 420, confirm, cancel);
+        using (var dialog = shell.Form)
+        {
+            var user = new TextBox { MaxLength = 80, AccessibleName = "Tên tài khoản", Text = lockedUser ?? "", ReadOnly = lockedUser != null };
+            var password = new TextBox { MaxLength = 128, UseSystemPasswordChar = true, AccessibleName = "Mật khẩu" };
+            var repeat = new TextBox { MaxLength = 128, UseSystemPasswordChar = true, AccessibleName = "Nhập lại mật khẩu" };
+            var banner = new UiKit.Banner();
+
+            var card = UiKit.Card();
+            card.Controls.Add(UiKit.Wrap("Tên tài khoản", UiKit.Bold, UiKit.Ink, 4));
+            card.Controls.Add(UiKit.Field(user));
+            card.Controls.Add(UiKit.Wrap(create ? "Mật khẩu (ít nhất 8 ký tự)" : "Mật khẩu", UiKit.Bold, UiKit.Ink, 4));
+            card.Controls.Add(UiKit.Field(password));
+            if (create)
+            {
+                card.Controls.Add(UiKit.Wrap("Nhập lại mật khẩu", UiKit.Bold, UiKit.Ink, 4));
+                card.Controls.Add(UiKit.Field(repeat));
+            }
+            Action<string, string, Func<string, bool>> addRecoveryLink = (text, accessibleName, handler) =>
+            {
+                var link = new LinkLabel
+                {
+                    Text = text, AutoSize = true, Margin = new Padding(0, 0, 0, 0),
+                    AccessibleName = accessibleName, LinkColor = UiKit.Primary, ActiveLinkColor = UiKit.PrimaryDark,
+                    BackColor = Color.Transparent
+                };
+                link.LinkClicked += (sender, args) =>
+                {
+                    try
+                    {
+                        if (!handler(user.Text.Trim())) return;
+                        MessageBox.Show(dialog, "Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.", dialog.Text,
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        password.Clear();
+                        banner.Clear();
+                        password.Focus();
+                    }
+                    catch (Exception error) { banner.Say(error.Message, false); }
+                };
+                card.Controls.Add(link);
+            };
+            if (forgot != null) addRecoveryLink("Quên mật khẩu quản trị?", "Quên mật khẩu quản trị", forgot);
+            if (forgotInstall != null)
+                addRecoveryLink("Quản trị cài đặt: đặt lại mật khẩu quản trị (cần tài khoản Windows)", "Quản trị cài đặt đặt lại mật khẩu quản trị", forgotInstall);
+            card.Controls.Add(banner);
+            shell.Stack.Controls.Add(card);
+            direct.Click += (sender, args) =>
+            {
+                try
+                {
+                    accounts.InitializeDirect();
+                    dialog.DialogResult = DialogResult.OK;
+                }
+                catch (Exception error) { banner.Say(error.Message, false); }
+            };
+            account.Click += (sender, args) =>
+            {
+                if (Credentials("Tạo tài khoản đăng nhập", "Tạo tài khoản", accounts.Enable, true, dialog))
+                    dialog.DialogResult = DialogResult.OK;
+            };
+            dialog.CancelButton = exit;
+            return dialog.ShowDialog() == DialogResult.OK;
+        }
+    }
+
+    internal static bool Credentials(string title, string action, Action<string, string> apply,
+        bool create = false, IWin32Window owner = null, string lockedUser = null, Func<string, bool> forgot = null,
+        Func<string, bool> forgotInstall = null)
     {
         Application.EnableVisualStyles();
         var confirm = UiKit.MakeButton(action, true, 170);

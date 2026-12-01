@@ -54,7 +54,8 @@ internal static class Program
                 AccountStore.Identity who = null;
                 bool loggedIn = AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập",
                     (user, password) => { who = Accounts.Authenticate(user, password); },
-                    false, null, null, typed => RecoverPassword(policy, typed));
+                    false, null, null, typed => RecoverPassword(policy, typed, LicenseProtocol.RecoveryPurpose),
+                    typed => RecoverPassword(policy, typed, LicenseProtocol.InstallRecoveryPurpose));
                 if (!loggedIn) return 1;
                 WriteIdentity(who); // vai trò thật của phiên để ứng dụng phân quyền; không có mật khẩu hay hash
                 return 0;
@@ -219,24 +220,29 @@ internal static class Program
             }
             if (policy.qa && (args.Length == 2 || args.Length == 3) && args[0] == "prepare-reset-qa")
             {
-                // QA: tham số 3 = "no-purpose" (yêu cầu kích hoạt thường) hoặc số giây lùi createdAt (yêu cầu cũ), để kiểm tra từ chối.
+                // QA: tham số 3 = "no-purpose" (yêu cầu kích hoạt thường), "install-admin" (yêu cầu của quản trị cài đặt)
+                // hoặc số giây lùi createdAt (yêu cầu cũ), để kiểm tra từ chối.
                 bool noPurpose = args.Length == 3 && args[2] == "no-purpose";
-                long backdate = args.Length == 3 && !noPurpose ? long.Parse(args[2]) : 0;
+                bool installAdmin = args.Length == 3 && args[2] == "install-admin";
+                long backdate = args.Length == 3 && !noPurpose && !installAdmin ? long.Parse(args[2]) : 0;
                 var session = noPurpose ? LicenseProtocol.NewSession()
-                    : LicenseProtocol.NewSession(LicenseProtocol.RecoveryPurpose, Accounts.ResolveRecoveryTarget(null), backdate);
+                    : LicenseProtocol.NewSession(installAdmin ? LicenseProtocol.InstallRecoveryPurpose : LicenseProtocol.RecoveryPurpose,
+                        Accounts.ResolveRecoveryTarget(null), backdate);
                 Directory.CreateDirectory(Path.GetDirectoryName(LicensePath));
                 File.WriteAllBytes(LicensePath + ".pending-reset-qa", Protect(Json.Serialize(session)));
                 File.WriteAllText(args[1], Json.Serialize(new { device = session.wire }), Utf8);
                 return 0;
             }
-            if (policy.qa && args.Length == 4 && args[0] == "accept-reset-qa")
+            if (policy.qa && (args.Length == 4 || args.Length == 5) && args[0] == "accept-reset-qa")
             {
+                // Mục đích kỳ vọng do bên gọi quyết định (không đọc từ yêu cầu): mặc định khôi phục thường; "install-admin" = quản trị cài đặt.
+                string expectedPurpose = args.Length == 5 && args[4] == "install-admin" ? LicenseProtocol.InstallRecoveryPurpose : LicenseProtocol.RecoveryPurpose;
                 string pending = LicensePath + ".pending-reset-qa";
                 var session = Json.Deserialize<LicenseProtocol.Session>(Unprotect(ReadLimited(pending)));
                 File.Delete(pending); // a pending request is good for one attempt
                 string recoveryTarget = Accounts.ResolveRecoveryTarget(null);
-                VerifyRecovery(policy, session, Utf8.GetString(ReadLimited(args[2])), ReadLimited(args[1]), recoveryTarget);
-                ApplyReset(args[3], session, recoveryTarget);
+                VerifyRecovery(policy, session, Utf8.GetString(ReadLimited(args[2])), ReadLimited(args[1]), recoveryTarget, expectedPurpose);
+                ApplyReset(args[3], session, recoveryTarget, expectedPurpose);
                 return 0;
             }
             Console.Error.WriteLine("Usage: HAK-License check | enroll | enroll-install | login | account-mode");
@@ -254,14 +260,14 @@ internal static class Program
     }
 
     /// <summary>Xác minh trả lời của HAK cho yêu cầu khôi phục: chữ ký HAK, đúng yêu cầu đang chờ, đúng máy, còn hạn. Không lưu giấy phép.</summary>
-    private static void VerifyRecovery(Policy policy, LicenseProtocol.Session session, string responseText, byte[] setupFile, string target)
+    private static void VerifyRecovery(Policy policy, LicenseProtocol.Session session, string responseText, byte[] setupFile, string target, string purpose)
     {
         LicenseProtocol.VerifyResponse(Regex.Replace(responseText ?? "", @"\s+", ""), policy.publicKey, session);
-        Verify(setupFile, policy, session, LicenseProtocol.RecoveryPurpose, target);
+        Verify(setupFile, policy, session, purpose, target);
     }
 
     /// <summary>Ghi nhật ký TRƯỚC rồi mới đổi mật khẩu: không có lần đặt lại nào mà không có dòng AUTH_RESET_BY_LICENSE.</summary>
-    private static void ApplyReset(string newPassword, LicenseProtocol.Session session, string target)
+    private static void ApplyReset(string newPassword, LicenseProtocol.Session session, string target, string purpose)
     {
         var state = Accounts.Read();
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
@@ -269,34 +275,42 @@ internal static class Program
         string request;
         using (var sha = SHA256.Create())
             request = BitConverter.ToString(sha.ComputeHash(Utf8.GetBytes(session.wire))).Replace("-", "").ToLowerInvariant().Substring(0, 12);
-        try { AuditLog.Append(AuditPath, "AUTH_RESET_BY_LICENSE", target, "request=" + request); }
+        try { AuditLog.Append(AuditPath, purpose == LicenseProtocol.InstallRecoveryPurpose ? "AUTH_RESET_BY_INSTALL_ADMIN" : "AUTH_RESET_BY_LICENSE", target, "request=" + request); }
         catch (Exception error) { throw new IOException("Không ghi được nhật ký nên chưa đổi mật khẩu. " + error.Message); }
         Accounts.ResetPassword(target, newPassword);
     }
 
     /// <summary>Quên mật khẩu: tạo yêu cầu HAK4 mới, chờ HAK cấp mã HAKA4 và file .haksetup, rồi cho đặt mật khẩu mới.</summary>
-    private static bool RecoverPassword(Policy policy, string typedName)
+    private static bool RecoverPassword(Policy policy, string typedName, string purpose)
     {
+        // Quản trị cài đặt: phải chứng minh là tài khoản Windows đang chạy ứng dụng TRƯỚC khi tạo yêu cầu (ngoài phê duyệt của HAK).
+        if (purpose == LicenseProtocol.InstallRecoveryPurpose)
+        {
+            string qaAnswer = policy.qa ? Environment.GetEnvironmentVariable("HAK_QA_INSTALL_AUTH") : null;
+            bool authenticated = qaAnswer == "allow" || (qaAnswer != "deny" && InstallAuth.Verify("account.recover"));
+            if (!authenticated) throw new UnauthorizedAccessException("Cần xác thực tài khoản Windows của quản trị cài đặt.");
+        }
         var state = Accounts.Read();
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
         // Chỉ khôi phục được MỘT tài khoản quản trị rõ ràng; không đổi mật khẩu/vai trò/chế độ của tài khoản khác.
         string target = Accounts.ResolveRecoveryTarget(typedName);
-        var session = LicenseProtocol.NewSession(LicenseProtocol.RecoveryPurpose, target);
+        var session = LicenseProtocol.NewSession(purpose, target);
         var info = new ActivationDialog.Info
         {
             Application = "Báo cáo ngày HAK", LicenseCode = Product, MachineCode = MachineIdentity.Fingerprint.Value
         };
         var options = new ActivationDialog.Options
         {
-            WindowTitle = "Khôi phục mật khẩu quản trị Báo cáo ngày HAK", Heading = "Quên mật khẩu quản trị",
+            WindowTitle = "Khôi phục mật khẩu quản trị Báo cáo ngày HAK",
+            Heading = purpose == LicenseProtocol.InstallRecoveryPurpose ? "Quản trị cài đặt đặt lại mật khẩu quản trị" : "Quên mật khẩu quản trị",
             Subtitle = "Gửi mã yêu cầu cho HAK. Có mã phản hồi và file thì làm tiếp để đặt mật khẩu mới."
         };
         bool approved = ActivationDialog.Run(info, session.wire,
-            () => { session = LicenseProtocol.NewSession(LicenseProtocol.RecoveryPurpose, target); return session.wire; },
+            () => { session = LicenseProtocol.NewSession(purpose, target); return session.wire; },
             text => LicenseProtocol.VerifyResponse(Regex.Replace(text, @"\s+", ""), policy.publicKey, session),
-            file => Verify(ReadLimited(file), policy, session, LicenseProtocol.RecoveryPurpose, target), options);
+            file => Verify(ReadLimited(file), policy, session, purpose, target), options);
         if (!approved) return false;
-        return AccountDialog.Credentials("Đặt mật khẩu mới", "Đặt mật khẩu", (user, password) => ApplyReset(password, session, target),
+        return AccountDialog.Credentials("Đặt mật khẩu mới", "Đặt mật khẩu", (user, password) => ApplyReset(password, session, target, purpose),
             true, null, target);
     }
 
