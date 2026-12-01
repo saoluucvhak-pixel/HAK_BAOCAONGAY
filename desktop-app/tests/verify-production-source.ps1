@@ -36,3 +36,5 @@ foreach ($command in @(@('check-other-machine-qa'), @('prepare-install-qa', 'x')
 }
 Write-Host "PASS: bộ cài production $Tag đã xác minh (hash khớp SHA256SUMS, không có lệnh QA)."
 "HAK_PROD_SOURCE_SHA256=$actual" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+$global:LASTEXITCODE = 0
+exit 0
