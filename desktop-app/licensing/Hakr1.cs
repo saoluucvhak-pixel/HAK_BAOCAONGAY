@@ -366,7 +366,7 @@ internal static class Hakr1
         if (username == null) throw Fail("ACCOUNT_MISSING", "Tài khoản đích của giao dịch dở dang không còn; giữ nguyên journal.");
         if (!accounts.HasCredential(username, journal.Credential)) accounts.ApplyCredential(username, journal.Credential);
         store.MarkConsumed(journal.Request);
-        TryAudit(auditPath, "RECOVERY_RESET_COMMITTED", username, "request=" + Fingerprint(journal.RequestHash));
+        if (journal.State == "COMMITTING") TryAudit(auditPath, "RECOVERY_RESET_COMMITTED", username, "request=" + Fingerprint(journal.RequestHash));   // COMMITTED: dòng này đã ghi trước khi mất điện
         store.DeleteJournal();
         return "rolled_forward";
     }
