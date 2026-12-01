@@ -96,10 +96,15 @@ try {
   await refused(page, newRequest(), /Mã số thuế không đúng định dạng/);
   await page.locator('#MST').fill(company.MST);
 
+  // App HAK nhưng ngoài danh mục: không ký; app trong danh mục (Xuất hàng) vẫn được cấp.
+  await refused(page, newRequest('com.hakgroup.quan-ly-kho'), /chưa nằm trong danh mục/);
+  const shipping = newRequest('com.hakgroup.xuathang');
+  assert.equal(openCompany(await issue(page, shipping), publicKey, shipping).TenCty, company.TenCty);
+
   // Mã yêu cầu không phải của HAK.
   await refused(page, newRequest('com.example.khac'), /không thuộc HAK/);
 
-  console.log('PASS: issuer chính thức (MoiApp) khôi phục khóa HAK, cấp HAK4→HAKA4 + .haksetup v4 mở được đúng máy, từ chối sai máy/bị sửa/thiếu thông tin/app ngoài HAK.');
+  console.log('PASS: issuer chính thức (MoiApp) khôi phục khóa HAK, cấp HAK4→HAKA4 + .haksetup v4 mở được đúng máy, từ chối sai máy/bị sửa/thiếu thông tin/app ngoài HAK hoặc ngoài danh mục.');
 } finally {
   await browser.close();
   await rm(temp, { recursive: true, force: true });

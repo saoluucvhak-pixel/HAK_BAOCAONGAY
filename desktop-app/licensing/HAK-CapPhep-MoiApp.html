@@ -125,6 +125,8 @@ const companyFields = ['TenCty', 'DiaChi', 'MST', 'SDT', 'DiaChiThuMua', 'MaHS',
 const profilesFormat = 'hak-company-profiles-v1';
 const setupFormat = 'haksetup-ed25519-v4';
 const reportingProduct = 'com.hakgroup.baocaongay';
+// Danh mục app được phép cấp phép (HAK Group V3.3 mục 07). Thêm app mới = thêm một dòng ở đây rồi phát hành lại công cụ này.
+const approvedProducts = new Set([reportingProduct, 'com.hakgroup.xuathang']);
 const vaultFormat = 'hak-ed25519-issuer-v1';
 const encoder = new TextEncoder();
 let issuerKey;
@@ -145,6 +147,8 @@ function parseRequest(wire) {
   const request = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(fromBase64Url(wire.slice(5))));
   if (!/^com\.hakgroup\.[a-z0-9][a-z0-9.-]{0,63}$/.test(request?.product))
     throw new Error('Mã ứng dụng không thuộc HAK.');
+  if (!approvedProducts.has(request.product))
+    throw new Error('Ứng dụng ' + request.product + ' chưa nằm trong danh mục được cấp phép. Không ký.');
   fromBase64Url(request.machine, 16);
   fromBase64Url(request.nonce, 16);
   fromBase64Url(request.key, 32);
