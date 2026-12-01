@@ -180,6 +180,8 @@ function sameKeys(object, keys) {
   return Object.keys(object).sort().join() === [...keys].sort().join();
 }
 function parseRecoveryRequest(wire) {
+  // HAKR1 chưa được chủ dự án phê duyệt (protocolApproved=false): issuer thường KHÔNG ký phản hồi khôi phục. Chỉ bật khi mở với ?recoveryDraft=test để kiểm thử bằng khóa giả lập.
+  if (new URLSearchParams(location.search).get('recoveryDraft') !== 'test') throw new Error('Khôi phục mật khẩu HAKR1 chưa được phê duyệt nên chưa cấp. Không ký.');
   if (!wire.startsWith('HAKR1Q.') || wire.length > 2048) throw new Error('Dán mã yêu cầu HAKR1Q trên máy cần khôi phục.');
   const canonical = new TextDecoder('utf-8', { fatal: true }).decode(fromBase64Url(wire.slice(7)));
   const request = parseCanonical(canonical);

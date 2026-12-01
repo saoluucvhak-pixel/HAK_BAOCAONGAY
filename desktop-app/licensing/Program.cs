@@ -41,7 +41,7 @@ internal static class Program
                 return EnrollInstall(policy);
             if (args.Length == 1 && args[0] == "login")
             {
-                RecoverInterruptedReset();
+                if (policy.qa) RecoverInterruptedReset();   // HAKR1 chưa được phê duyệt: chỉ chạy ở bản QA, không chạy trong production
                 var mode = Accounts.Read();
                 if (mode == null)
                 {
@@ -307,6 +307,9 @@ internal static class Program
     /// Install Admin dùng Windows Authentication nên không có đường khôi phục bằng HAKR1.</summary>
     private static bool RecoverPassword(Policy policy, string typedName)
     {
+        // HAKR1 chưa được chủ dự án phê duyệt (protocolApproved=false): production giữ đường khôi phục hiện hành của 2.6.1
+        // (xác nhận HAK4/HAKA4 như bản đang phát hành) cho đến khi có phê duyệt; chỉ bản dựng QA của CI mới chạy HAKR1.
+        if (!policy.qa) return RecoverPasswordLegacy(policy, typedName);
         const string purpose = Hakr1.PurposeCompany;
         var state = Accounts.Read();
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
@@ -337,6 +340,44 @@ internal static class Program
             var grant = Hakr1.VerifyGrant(grantText, policy.publicKey, purpose, env, Recovery, NowChecked());
             Hakr1.Apply(Recovery, Accounts, AuditPath, grant, password);
         }, true, null, target);
+    }
+
+    /// <summary>Đường khôi phục của 2.6.1 (giữ nguyên hành vi trong production): tạo yêu cầu HAK4, chờ mã HAKA4 + .haksetup, rồi đặt mật khẩu mới.</summary>
+    private static bool RecoverPasswordLegacy(Policy policy, string typedName)
+    {
+        var state = Accounts.Read();
+        if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
+        var session = LicenseProtocol.NewSession();
+        var info = new ActivationDialog.Info
+        {
+            Application = "Báo cáo ngày HAK", LicenseCode = Product, MachineCode = MachineIdentity.Fingerprint.Value
+        };
+        var options = new ActivationDialog.Options
+        {
+            WindowTitle = "Khôi phục mật khẩu quản trị Báo cáo ngày HAK", Heading = "Quên mật khẩu quản trị",
+            Subtitle = "Gửi mã yêu cầu cho HAK. Có mã phản hồi và file thì làm tiếp để đặt mật khẩu mới."
+        };
+        bool approved = ActivationDialog.Run(info, session.wire,
+            () => { session = LicenseProtocol.NewSession(); return session.wire; },
+            text => LicenseProtocol.VerifyResponse(Regex.Replace(text, @"\s+", ""), policy.publicKey, session),
+            file => Verify(ReadLimited(file), policy, session), options);
+        if (!approved) return false;
+        return AccountDialog.Credentials("Đặt mật khẩu mới", "Đặt mật khẩu", (user, password) => ApplyResetLegacy(password, session),
+            true, null, state.Username);
+    }
+
+    /// <summary>Ghi nhật ký TRƯỚC rồi mới đổi mật khẩu (như 2.6.1).</summary>
+    private static void ApplyResetLegacy(string newPassword, LicenseProtocol.Session session)
+    {
+        var state = Accounts.Read();
+        if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
+        AccountStore.CheckPassword(newPassword);
+        string request;
+        using (var sha = SHA256.Create())
+            request = BitConverter.ToString(sha.ComputeHash(Utf8.GetBytes(session.wire))).Replace("-", "").ToLowerInvariant().Substring(0, 12);
+        try { AuditLog.Append(AuditPath, "AUTH_RESET_BY_LICENSE", state.Username, "request=" + request); }
+        catch (Exception error) { throw new IOException("Không ghi được nhật ký nên chưa đổi mật khẩu. " + error.Message); }
+        Accounts.ResetPassword(newPassword);
     }
 
     /// <summary>In danh tính phiên (không có mật khẩu/hash). Không có danh tính thì in dòng trống.</summary>

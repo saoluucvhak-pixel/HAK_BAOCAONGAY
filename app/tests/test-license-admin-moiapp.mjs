@@ -71,7 +71,19 @@ const temp = await mkdtemp(path.join(tmpdir(), 'hak-moiapp-'));
 try {
   const context = await browser.newContext({ offline: true, acceptDownloads: true });
   const page = await context.newPage();
-  await page.goto(pathToFileURL(path.resolve(new URL(source).pathname)).href);
+  await page.goto(pathToFileURL(path.resolve(new URL(source).pathname)).href + '?recoveryDraft=test');
+
+  // Issuer mặc định (không cờ kiểm thử): HAKR1 chưa được phê duyệt nên mọi yêu cầu khôi phục bị từ chối, không ký.
+  {
+    const plain = await context.newPage();
+    await plain.goto(pathToFileURL(path.resolve(new URL(source).pathname)).href);
+    await plain.locator('#requestCode').fill('HAKR1Q.' + 'A'.repeat(40));
+    await plain.getByRole('button', { name: 'Tạo mã và file HAK', exact: true }).click();
+    await plain.waitForFunction(() => document.querySelector('#issueStatus').classList.contains('error'));
+    assert.match(await plain.locator('#issueStatus').textContent(), /chưa được phê duyệt/);
+    assert.equal(await plain.locator('#replyCode').inputValue(), '');
+    await plain.close();
+  }
 
   // Khóa: sai mật khẩu bị từ chối, đúng mật khẩu khôi phục và khóa công khai khớp khóa HAK.
   await page.locator('#issuerDetails > summary').click();
