@@ -6,22 +6,22 @@ Bộ cài này **chưa phát hành** (chưa gắn thẻ, chưa ký Authenticode,
 
 | Mục | Giá trị |
 |---|---|
-| Commit nguồn | `95b184d` (nhánh `claude/admiring-newton-5fwfib`); CI xanh cả 4 job. Mã sản phẩm giống `c5d0365`, commit sau đó chỉ đổi tài liệu |
+| Commit nguồn | `a2d75a8` (nhánh `claude/admiring-newton-5fwfib`); CI xanh cả 4 job |
 | CI trên commit này | `build-test`, `desktop-security-tests`, `desktop-windows-tests`, `desktop-upgrade-tests`: cả 4 xanh |
-| Lần dựng | GitHub Actions, workflow "Release installer", run `46653877617`, `publish = false` |
+| Lần dựng | GitHub Actions, workflow "Release installer", run `46674533509`, `publish = false` |
 | Tên file | `Báo cáo ngày Setup 2.7.0.exe` |
-| SHA-256 của file Setup | `d88e29ae083fb3b342c319687073da0b258b888ce86a434230f96d7073c59499` |
+| SHA-256 của file Setup | `f08b5b333a18c6b22fc3eac98e24eea60ed2aadb4a8cdacc3a8f3a474912a7ab` |
 | Ký số | **Chưa ký** (Authenticode: NotSigned). Windows/SmartScreen có thể cảnh báo |
 | Quét | Windows Defender trên runner: không phát hiện (`completed_no_detection`) |
 | Cờ bảo mật Electron | Đạt (`verify-fuses`) |
 | Nguồn gốc bản dựng | Có chứng thực nguồn gốc GitHub (build provenance) cho file Setup |
 
-Bản này gồm các sửa sau rà soát mã, **khôi phục mật khẩu HAKR1** (`company_admin`), xác thực Windows đã sửa tách tên tài khoản, và version 2.7.0. **Các bản dựng trước không dùng nữa:** 2.6.1 (SHA-256 bắt đầu `b1c6e99d…`, `a7f2a6ce…`) và 2.7.0 từ `5bdc3ab` (`9688024d…`, chưa có HAKR1).
+Bản này gồm các sửa sau rà soát mã, **khôi phục mật khẩu HAKR1** (chỉ `company_admin`; Install Admin dùng Windows Authentication nên không có đường HAKR1), xác thực Windows đã sửa tách tên tài khoản, và version 2.7.0. **Các bản dựng trước không dùng nữa:** 2.6.1 (SHA-256 bắt đầu `b1c6e99d…`, `a7f2a6ce…`) 2.7.0 từ `5bdc3ab` (`9688024d…`) và từ `95b184d` (`d88e29ae…`, còn `install_admin`).
 
 ## 2. Tải về
 
 1. Đăng nhập GitHub bằng tài khoản có quyền vào kho `saoluucvhak-pixel/HAK_BAOCAONGAY`.
-2. Mở: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/46653877617
+2. Mở: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/46674533509
 3. Cuối trang, mục **Artifacts**, tải `BaoCaoNgay-installer` (khoảng 243 MB). Artifact giữ đến 31/12/2026.
 4. Giải nén file zip vào một thư mục mới trống.
 
@@ -36,7 +36,7 @@ Mở PowerShell trong thư mục chứa file Setup:
 Get-FileHash -Algorithm SHA256 ".\Báo cáo ngày Setup 2.7.0.exe"
 ```
 
-Kết quả phải đúng `d88e29ae083fb3b342c319687073da0b258b888ce86a434230f96d7073c59499`. Sai thì **không cài**, báo lại.
+Kết quả phải đúng `f08b5b333a18c6b22fc3eac98e24eea60ed2aadb4a8cdacc3a8f3a474912a7ab`. Sai thì **không cài**, báo lại.
 
 ## 4. Kiểm tra khóa cấp phép trước khi cài (quan trọng)
 
@@ -62,7 +62,7 @@ Mỗi lần cài (kể cả cài lại sau khi gỡ) cần một mã yêu cầu 
 Làm theo `E2E_3_CONG_TY.md` (3 công ty, tài khoản và vai trò, sao lưu/khôi phục, giấy phép sắp hết hạn, đồng hồ, quên mật khẩu, gỡ và cài lại). Phần cần thử kỹ nhất vì chưa ai chạy trên máy thật:
 
 - Hộp thoại **mật khẩu Windows** (thêm công ty, đổi thư mục sao lưu, khôi phục). Phần tách tên `MAY\nguoidung` mới sửa, chưa thử với mật khẩu thật.
-- Hộp thoại chọn công ty, tạo công ty mới, quản lý người dùng, **khôi phục mật khẩu HAKR1 với `HAK-CapPhep-MoiApp.html`** (dán mã `HAKR1Q…`, nhận lại `HAKR1…` hoặc tệp `.hakr1`), và liên kết "Quản trị cài đặt: đặt lại mật khẩu quản trị" trên màn đăng nhập (mới, bố cục chưa ai xem).
+- Hộp thoại chọn công ty, tạo công ty mới, quản lý người dùng, **khôi phục mật khẩu HAKR1 với `HAK-CapPhep-MoiApp.html`** (dán mã `HAKR1Q…`, nhận lại `HAKR1…` hoặc tệp `.hakr1`).
 
 ## 7. Gửi lại kết quả
 
