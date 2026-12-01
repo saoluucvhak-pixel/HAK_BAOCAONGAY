@@ -6,22 +6,22 @@ Bộ cài này **chưa phát hành** (chưa gắn thẻ, chưa ký Authenticode,
 
 | Mục | Giá trị |
 |---|---|
-| Commit nguồn | `0407929bf0ea0e4ae13b26eee71f74f6f8d0a1c5` (nhánh `claude/admiring-newton-5fwfib`) |
+| Commit nguồn | `6f7a464` (CI xanh cả 4 job) (nhánh `claude/admiring-newton-5fwfib`) |
 | CI trên commit này | `build-test`, `desktop-security-tests`, `desktop-windows-tests`, `desktop-upgrade-tests`: cả 4 xanh |
-| Lần dựng | GitHub Actions, workflow "Release installer", run `46587545757`, `publish = false` |
+| Lần dựng | GitHub Actions, workflow "Release installer", run `46594706742`, `publish = false` |
 | Tên file | `Báo cáo ngày Setup 2.6.1.exe` |
-| SHA-256 của file Setup | `a7f2a6ce1819cfc9051d04d34104e43cd36a8631a03272cd1853be0b9a318878` |
+| SHA-256 của file Setup | `b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f` |
 | Ký số | **Chưa ký** (Authenticode: NotSigned). Windows/SmartScreen có thể cảnh báo |
 | Quét | Windows Defender trên runner: không phát hiện (`completed_no_detection`) |
 | Cờ bảo mật Electron | Đạt (`verify-fuses`) |
 | Nguồn gốc bản dựng | Có chứng thực nguồn gốc GitHub (build provenance) cho file Setup |
 
-Các sửa sau rà soát mã (xem `CHANGELOG.md`, mục "Sửa sau rà soát mã") đã nằm trong bản này.
+Các sửa sau rà soát mã và tính năng `INSTALL_ADMIN_RESET` (xem `CHANGELOG.md`) đã nằm trong bản này. Bản dựng trước (`0407929`, SHA-256 `a7f2a6ce…`) **không** có `INSTALL_ADMIN_RESET`: đừng dùng.
 
 ## 2. Tải về
 
 1. Đăng nhập GitHub bằng tài khoản có quyền vào kho `saoluucvhak-pixel/HAK_BAOCAONGAY`.
-2. Mở: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/46587545757
+2. Mở: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/46594706742
 3. Cuối trang, mục **Artifacts**, tải `BaoCaoNgay-installer` (khoảng 243 MB). Artifact giữ đến 31/12/2026.
 4. Giải nén file zip vào một thư mục mới trống.
 
@@ -36,7 +36,7 @@ Mở PowerShell trong thư mục chứa file Setup:
 Get-FileHash -Algorithm SHA256 ".\Báo cáo ngày Setup 2.6.1.exe"
 ```
 
-Kết quả phải đúng `a7f2a6ce1819cfc9051d04d34104e43cd36a8631a03272cd1853be0b9a318878`. Sai thì **không cài**, báo lại.
+Kết quả phải đúng `b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f`. Sai thì **không cài**, báo lại.
 
 ## 4. Kiểm tra khóa cấp phép trước khi cài (quan trọng)
 
@@ -62,7 +62,7 @@ Mỗi lần cài (kể cả cài lại sau khi gỡ) cần một mã yêu cầu 
 Làm theo `E2E_3_CONG_TY.md` (3 công ty, tài khoản và vai trò, sao lưu/khôi phục, giấy phép sắp hết hạn, đồng hồ, quên mật khẩu, gỡ và cài lại). Phần cần thử kỹ nhất vì chưa ai chạy trên máy thật:
 
 - Hộp thoại **mật khẩu Windows** (thêm công ty, đổi thư mục sao lưu, khôi phục). Phần tách tên `MAY\nguoidung` mới sửa, chưa thử với mật khẩu thật.
-- Hộp thoại chọn công ty, tạo công ty mới, quản lý người dùng, quên mật khẩu.
+- Hộp thoại chọn công ty, tạo công ty mới, quản lý người dùng, quên mật khẩu, và liên kết "Quản trị cài đặt: đặt lại mật khẩu quản trị" trên màn đăng nhập (mới, bố cục chưa ai xem).
 
 ## 7. Gửi lại kết quả
 
@@ -73,4 +73,4 @@ Làm theo `E2E_3_CONG_TY.md` (3 công ty, tài khoản và vai trò, sao lưu/kh
 - Chưa ký Authenticode; chưa phát hành chính thức.
 - `HAK-CapPhep-MoiApp.html` chưa thay `HAK-CapPhep.html` trong quy trình phát hành.
 - Chưa có thử tay các hộp thoại Windows, E2E 3 công ty, nâng cấp từ bản production liền trước.
-- Không có `INSTALL_ADMIN_RESET`; gỡ/đăng ký lại hồ sơ công ty chưa có nút trên giao diện.
+- Gỡ/đăng ký lại hồ sơ công ty chưa có nút trên giao diện.

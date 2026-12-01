@@ -171,3 +171,8 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - Recovery có purpose `COMPANY_ADMIN_RESET`: request có `purpose`, `id`, `createdAt`, `scope`; hạn 15 phút; một lần; issuer bắt nhập lại mật khẩu khóa và ghi sổ phát hành. Yêu cầu kích hoạt giữ định dạng cũ. `INSTALL_ADMIN_RESET` chưa làm.
 - Cài lại sau khi gỡ: cần phê duyệt mới (cổng cài đặt), dữ liệu và giấy phép cũ được giữ (CI xanh, bộ cài thật).
 - Ma trận: TC PASS 18 / PARTIAL 42 / NOT_RUN 7 / N/A 5; LC PASS 6 / PARTIAL 28 / NOT_RUN 9 / N/A 5.
+
+## INSTALL_ADMIN_RESET và bộ cài 2.6.1 (kết quả CI `6f7a464`)
+- `INSTALL_ADMIN_RESET`: quản trị cài đặt (xác thực Windows) đặt lại mật khẩu tài khoản quản trị, cần phê duyệt HAK; không dùng chéo với `COMPANY_ADMIN_RESET`; nhật ký riêng `AUTH_RESET_BY_INSTALL_ADMIN`. Hiểu theo mô tả của người dùng; hộp thoại thật chưa thử tay.
+- Bộ cài dựng từ `6f7a464`, run `46594706742`, SHA-256 `b1c6e99d6fc6206d99c28fef8e79a1de1b985b2213ed4d625cedaa3c5c99d29f`; chưa ký, chưa phát hành.
+- Ma trận: TC PASS 18 / PARTIAL 43 / NOT_RUN 7 / N/A 4; LC PASS 7 / PARTIAL 29 / NOT_RUN 9 / N/A 3.
