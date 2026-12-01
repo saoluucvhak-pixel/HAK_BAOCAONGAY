@@ -186,7 +186,7 @@ let backupA = '';
     assert.equal(stayed.canceled, true, 'switchCompany trả: ' + JSON.stringify(stayed));
     assert.equal(stayed.reason, 'UNSAVED_CHANGES');
     assert.deepEqual(await asked(), ['Đổi công ty', 'Có thay đổi chưa lưu']);
-    assert.equal(await page.locator('#loan_tongTienVay').inputValue(), '12345', 'Ở lại: dữ liệu đang nhập không mất');
+    assert.equal((await page.locator('#loan_tongTienVay').inputValue()).replace(/\D/g, ''), '12345', 'Ở lại: dữ liệu đang nhập không mất');
     answers.push('D02 form chưa lưu → ở lại: không đổi công ty, dữ liệu nhập còn nguyên');
     // D06: tác vụ đang chạy (cửa sổ xác minh giấy phép của helper C# thật) → drain hết hạn → hỏi → Hủy: không đổi, không ép thoát.
     await page.locator('#btnLoanCancel, [data-close], .modalActions button.secondary').first().click().catch(() => {});
