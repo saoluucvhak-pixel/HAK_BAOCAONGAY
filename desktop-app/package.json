@@ -61,6 +61,7 @@
       }
     },
     "nsis": {
+      "warningsAsErrors": true,
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,

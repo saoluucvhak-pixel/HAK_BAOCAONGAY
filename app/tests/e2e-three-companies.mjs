@@ -65,6 +65,7 @@ async function open(company) {
   const electron = await _electron.launch({ executablePath: exe, args: ['--hak-workspace=' + ids[company.key].id], env: baseEnv, timeout: 90_000 });
   const page = await electron.firstWindow();
   page.setDefaultTimeout(30_000);
+  await page.context().route('https://docs.google.com/**', (route) => route.abort('internetdisconnected'));
   await page.waitForLoadState('domcontentloaded');
   const info = await electron.evaluate(({ app }) => ({ userData: app.getPath('userData'), sessionData: app.getPath('sessionData') }));
   return { electron, page, info };
@@ -117,5 +118,46 @@ for (const key of ['B', 'C']) {
     assert.equal(await idb(page, 'get'), key);
   } finally { await electron.close(); }
 }
+// 3) Sao lưu/khôi phục chéo công ty trên Electron thật (TC-11/12/34): bản sao lưu của A bị chặn khi khôi phục vào B; vào đúng A thì được.
+async function backupTo(electron, page, destination) {
+  await page.locator('[data-target="cauhinh"]').click();
+  await electron.evaluate(({ BrowserWindow }, target) => {
+    globalThis.hakBackupComplete = new Promise((resolve) => {
+      BrowserWindow.getAllWindows()[0].webContents.session.prependOnceListener('will-download', (_event, item) => {
+        item.setSavePath(target);
+        item.once('done', (_event, status) => resolve(status));
+      });
+    });
+  }, destination);
+  await page.locator('#btnBackupData').click();
+  assert.equal(await electron.evaluate(() => Promise.race([globalThis.hakBackupComplete, new Promise((resolve) => setTimeout(() => resolve('timeout'), 30_000))])), 'completed');
+}
+const backupA = path.join(tmp, 'backup-A.json');
+{
+  const { electron, page } = await open(COMPANIES[0]);
+  try { await backupTo(electron, page, backupA); } finally { await electron.close(); }
+  const manifest = JSON.parse(readFileSync(backupA, 'utf8'));
+  assert(JSON.stringify(manifest).includes(ids.A.databaseId) || JSON.stringify(manifest).includes(COMPANIES[0].MST), 'bản sao lưu phải mang định danh công ty A');
+}
+{
+  const { electron, page } = await open(COMPANIES[1]);
+  try {
+    await page.locator('[data-target="cauhinh"]').click();
+    await electron.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }); });   // mọi hộp xác nhận: chọn Hủy
+    await page.locator('#btnRestoreDataInput').setInputFiles(backupA);
+    await page.waitForFunction(() => /Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
+    assert.doesNotMatch(await page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/);
+    assert.equal(await page.evaluate(() => localStorage.getItem('hak-e2e-owner')), 'B', 'khôi phục chéo bị chặn: dữ liệu B không đổi');
+  } finally { await electron.close(); }
+}
+{
+  const { electron, page } = await open(COMPANIES[0]);
+  try {
+    await page.locator('[data-target="cauhinh"]').click();
+    await page.locator('#btnRestoreDataInput').setInputFiles(backupA);
+    await page.waitForFunction(() => /Đã khôi phục|Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
+    assert.match(await page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/, 'khôi phục đúng công ty A phải được chấp nhận');
+  } finally { await electron.close(); }
+}
 rmSync(tmp, { recursive: true, force: true });
-console.log('PASS: E2E 3 công ty trên Electron thật (A→B→C→A, relaunch), userData/sessionData/giấy phép/Local Storage/IndexedDB riêng:\n- ' + seen.join('\n- '));
+console.log('PASS: E2E 3 công ty trên Electron thật (A→B→C→A, relaunch), userData/sessionData/giấy phép/Local Storage/IndexedDB riêng; sao lưu của A bị chặn ở B, khôi phục đúng A được:\n- ' + seen.join('\n- '));

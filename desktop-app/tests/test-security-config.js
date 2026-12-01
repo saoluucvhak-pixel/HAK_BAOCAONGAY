@@ -53,4 +53,10 @@ const users = [];
 assert.deepEqual(users.sort(), ['config/config.js', 'services/export/bank-forms.js', 'services/export/wo-form.js'], 'MST chủ chỉ xuất hiện ở cấu hình và biểu mẫu điền sẵn: ' + users.join(', '));
 const columns = read('app', 'src', 'constants', 'columns.js');
 assert(!/mst|mã số thuế|ma so thue/i.test(columns), 'cột dữ liệu phiếu cân không có MST nên không có gì để đối chiếu với MST chủ');
+// NSIS: cảnh báo của trình dựng bộ cài là lỗi (-WX); mọi tệp chạy ở main phải nằm trong gói (task-registry.js nằm trong "files").
+const builder = JSON.parse(read('desktop-app', 'package.json')).build;
+assert.equal(builder.nsis.warningsAsErrors, true, 'NSIS phải coi cảnh báo là lỗi');
+for (const name of ['main.js', 'preload.js', 'task-registry.js', 'journal.js', 'registry.js', 'workspaces.js', 'authz.js', 'audit.js']) {
+  assert(builder.files.includes(name), name + ' phải có trong gói đóng gói');
+}
 console.log('PASS: cấu hình bảo mật tĩnh — CSP cấm iframe/đối tượng/nguồn rộng, cửa sổ chính cô lập, gói sao lưu không chứa trạng thái bảo mật.');
