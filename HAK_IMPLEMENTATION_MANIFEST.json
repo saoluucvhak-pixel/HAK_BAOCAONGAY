@@ -65,8 +65,8 @@
     "capabilities": {
       "activation": "CÓ",
       "renewal": "CÓ: renewal.js (journal RENEW_LICENSE, hash giấy phép quyết định tiến/lùi); chưa kiểm trong Electron thật",
-      "recoveryCompany": "ĐÃ TÍCH HỢP HAKR1 company_admin (Hakr1.cs, issuer MoiApp); chờ ký duyệt đặc tả chính thức",
-      "recoveryInstall": "ĐÃ TÍCH HỢP HAKR1 install_admin (xác thực Windows + sidHash); chờ ký duyệt đặc tả chính thức"
+      "recoveryCompany": "HAKR1 company_admin chỉ chạy ở bản QA (policy.qa); production dùng đường khôi phục 2.6.1; chờ phê duyệt giao thức",
+      "recoveryInstall": "N/A: Install Admin dùng Windows Authentication; không có đường HAKR1 (đã gỡ install_admin/sidHash)"
     },
     "lockedFields": [
       "TenCty",
@@ -242,8 +242,8 @@
   },
   "progress": {
     "blockers": [
-      "Giao thức khôi phục HAKR1 chưa có phê duyệt riêng theo Recovery Master (wire, domain, trust, binding, TTL, migration, rollout)",
-      "install_admin xung đột Recovery Master §05/D13 (Windows Auth = N/A): chờ chủ dự án quyết định",
+      "Giao thức khôi phục HAKR1 chưa có phê duyệt riêng theo Recovery Master (wire, domain, trust, binding, TTL, migration, rollout); HAKR1 bị chặn khỏi production (helper policy.qa, issuer mặc định từ chối)",
+      "install_admin đã gỡ khỏi sản phẩm (Recovery Master §05/D13); RC-47 N/A có bằng chứng",
       "Nâng cấp từ production 2.6.1 và BC-30 cần giấy phép ký bằng khóa HAK thật (CI không có)",
       "Chưa thử tay hộp thoại Windows (CredUI) và E2E 3 công ty",
       "Issuer MoiApp chưa có bước xác minh quyền người yêu cầu (RC-52)"
@@ -254,7 +254,7 @@
       "Danh mục app của issuer: baocaongay, xuathang",
       "Chưa giao quyền merge/release/tag/ký số"
     ],
-    "nextAction": "Chủ dự án quyết định install_admin và các điểm lệch ở HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md mục 15; thử tay Windows theo E2E_3_CONG_TY.md"
+    "nextAction": "Chủ dự án duyệt giao thức khôi phục (V1.1 trong HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md) và phương án chuyển tiếp khỏi khôi phục HAKA4 của 2.6.1; thử tay Windows theo E2E_3_CONG_TY.md; nâng cấp từ production 2.6.1 cần giấy phép thật"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []
