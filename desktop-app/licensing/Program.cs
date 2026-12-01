@@ -80,7 +80,16 @@ internal static class Program
             }
             // Xác thực quản trị bản cài bằng tài khoản Windows (0 = đã xác thực, 1 = hủy/sai). Chỉ nhận mục đích trong danh sách cho phép.
             if (args.Length == 2 && args[0] == "install-auth")
+            {
+                // Chỉ bản dựng QA của CI (policy.qa không bao giờ bật ở bản phát hành): kịch bản tự động chọn kết quả thay cho hộp thoại Windows.
+                string qaAnswer = policy.qa ? Environment.GetEnvironmentVariable("HAK_QA_INSTALL_AUTH") : null;
+                if (qaAnswer == "allow" || qaAnswer == "deny")
+                {
+                    if (!InstallAuth.IsKnownPurpose(args[1])) throw new ArgumentException("Mục đích xác thực không hợp lệ.");
+                    return qaAnswer == "allow" ? 0 : 1;
+                }
                 return InstallAuth.Verify(args[1]) ? 0 : 1;
+            }
             if (args.Length == 2 && args[0] == "choose-workspace")
             {
                 var input = Json.Deserialize<WorkspaceDialogs.ChooseInput>(Utf8.GetString(ReadLimited(args[1], MaxFileBytes * 8)));

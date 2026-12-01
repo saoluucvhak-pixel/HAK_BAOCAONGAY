@@ -79,10 +79,12 @@ function verifyRun(executable, expected) {
   assert.equal(result.status, expected, 'Electron license verification: ' + (result.stderr || result.stdout));
 }
 
-async function openInstalled(offline, userProfile = profile) {
+// installAuth: kết quả xác thực quản trị bản cài mà bản dựng QA trả về thay cho hộp thoại mật khẩu Windows ('allow' hoặc 'deny').
+async function openInstalled(offline, userProfile = profile, installAuth = 'allow') {
   const electron = await _electron.launch({
     executablePath: await installedExecutable(),
     args: ['--user-data-dir=' + userProfile, '--host-resolver-rules=MAP docs.google.com ~NOTFOUND'],
+    env: { ...process.env, HAK_QA_INSTALL_AUTH: installAuth },
     timeout: 60_000
   });
   try {
@@ -254,8 +256,21 @@ try {
   await restored.page.locator('[data-rtab="khoanvay"]').click();
   await restored.page.waitForFunction(() => document.querySelector('#loanSummary').textContent.includes('0 khoản vay'));
   await restored.page.locator('[data-target="cauhinh"]').click();
+  // Bản sao lưu do bản 1.0.0 tạo không có manifest định danh: cổng khôi phục (preload → main) chỉ cho đi tiếp sau khi quản trị bản cài được xác thực
+  // (QA trả 'allow') VÀ người dùng bấm xác nhận rõ ràng. Hộp thoại gốc của Electron được thay bằng bản ghi để kiểm tra nội dung và chọn "Tôi chắc chắn".
+  await restored.electron.evaluate(({ dialog }) => {
+    globalThis.__hakDialogs = [];
+    dialog.showMessageBox = async (_window, options) => {
+      globalThis.__hakDialogs.push({ title: options.title, buttons: options.buttons, defaultId: options.defaultId });
+      return { response: 1 };
+    };
+  });
   await restored.page.locator('#btnRestoreDataInput').setInputFiles(oldBackup);
   await restored.page.waitForFunction(() => document.querySelector('#backupRestoreStatus').textContent.includes('Đã khôi phục'));
+  const confirmations = await restored.electron.evaluate(() => globalThis.__hakDialogs);
+  assert.equal(confirmations.length, 1, 'Bản sao lưu cũ phải được xác nhận rõ ràng đúng một lần.');
+  assert.deepEqual(confirmations[0].buttons, ['Hủy', 'Tôi chắc chắn, tiếp tục']);
+  assert.equal(confirmations[0].defaultId, 0, 'Mặc định của hộp xác nhận là Hủy.');
   const loanData = await saveBackup(restored.electron, restored.page, path.join(dir, 'after-restore.json'));
   assert.deepEqual(loanData.soDuDauSo, original.loans.soDuDauSo);
   const loanValues = (rows) => rows.map(({ ngayHachToan, ngayChungTu, tongTienVay }) => ({ ngayHachToan, ngayChungTu, tongTienVay }));
@@ -263,6 +278,24 @@ try {
   assert.deepEqual(await snapshot(restored.page), original.totals);
 } finally {
   await restored.electron.close();
+}
+
+console.log('Khôi phục bị chặn khi xác thực quản trị bản cài không thành công.');
+const refused = await openInstalled(false, profile, 'deny');
+try {
+  await refused.page.reload();
+  await waitForReport(refused.page, false);
+  await refused.page.locator('[data-target="cauhinh"]').click();
+  await refused.electron.evaluate(({ dialog }) => {
+    globalThis.__hakDialogs = [];
+    dialog.showMessageBox = async (_window, options) => { globalThis.__hakDialogs.push(options.title); return { response: 1 }; };
+  });
+  await refused.page.locator('#btnRestoreDataInput').setInputFiles(oldBackup);
+  await refused.page.waitForFunction(() => document.querySelector('#backupRestoreStatus').textContent.includes('Không khôi phục được'));
+  assert.doesNotMatch(await refused.page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/);
+  assert.deepEqual(await refused.electron.evaluate(() => globalThis.__hakDialogs), [], 'Bị từ chối trước khi hỏi xác nhận bản cũ.');
+} finally {
+  await refused.electron.close();
 }
 
 const licensePath = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay', 'license.haklic');
