@@ -38,4 +38,19 @@ assert(/storageService\.importAll\(/.test(restore), 'khôi phục đi qua storag
 // Tệp bảo mật nằm ngoài vùng dữ liệu trình duyệt: giấy phép/tài khoản/đồng hồ do trợ giúp C# quản lý, không có đường nào đưa chúng vào gói sao lưu.
 const backupFolder = read('desktop-app', 'backup-folder.js');
 assert(!/license\.haklic|account\.hakaccount|clock\.json/.test(backupFolder), 'thư mục sao lưu không đụng tệp giấy phép/tài khoản/đồng hồ');
+// ---- TC-45: MST của đơn vị chủ KHÔNG được dùng để lọc/đối chiếu dữ liệu phiếu cân (MST đối tác khác chủ vẫn hợp lệ) ----
+// Hiện chỉ dùng làm giá trị điền sẵn của biểu mẫu ngân hàng/WO (config.js, bank-forms.js, wo-form.js); cột dữ liệu không có MST.
+// Nếu sau này có mã dùng MST chủ ở nơi khác (ví dụ lọc hoặc kiểm phiếu cân), test này lỗi để phải xem lại theo V3.3 §07 (không áp MST chủ lên MST đối tác).
+const src = path.join(root, 'app', 'src');
+const users = [];
+(function walk(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (/\.js$/.test(entry.name) && !/pdf-fonts\.js$/.test(entry.name) && /maSoThue|\.MST\b|['"]MST['"]/.test(fs.readFileSync(full, 'utf8'))) users.push(path.relative(src, full).split(path.sep).join('/'));
+  }
+})(src);
+assert.deepEqual(users.sort(), ['config/config.js', 'services/export/bank-forms.js', 'services/export/wo-form.js'], 'MST chủ chỉ xuất hiện ở cấu hình và biểu mẫu điền sẵn: ' + users.join(', '));
+const columns = read('app', 'src', 'constants', 'columns.js');
+assert(!/mst|mã số thuế|ma so thue/i.test(columns), 'cột dữ liệu phiếu cân không có MST nên không có gì để đối chiếu với MST chủ');
 console.log('PASS: cấu hình bảo mật tĩnh — CSP cấm iframe/đối tượng/nguồn rộng, cửa sổ chính cô lập, gói sao lưu không chứa trạng thái bảo mật.');

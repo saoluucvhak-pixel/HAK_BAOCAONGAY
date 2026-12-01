@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readdir, readFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -330,4 +331,23 @@ try {
 } finally {
   await configured.electron.close();
 }
-console.log('PASS: NSIS từ chối phản hồi cũ cùng máy, nạp cấu hình đã ký, nâng cấp và khôi phục dữ liệu.');
+// §14: gỡ cài đặt chỉ gỡ chương trình, KHÔNG xóa dữ liệu người dùng và giấy phép (xóa dữ liệu là thao tác riêng có xác nhận, ngoài bộ cài).
+{
+  const userDataBefore = (await readdir(profile, { recursive: true })).sort();
+  assert(userDataBefore.length > 0, 'Thư mục dữ liệu người dùng phải có nội dung trước khi gỡ.');
+  const configBefore = await readFile(path.join(dir, 'company-file-profile', 'company-config.json'), 'utf8');
+  assert(existsSync(licensePath), 'Giấy phép phải có trước khi gỡ.');
+  const mainExe = await installedExecutable();
+  const uninstaller = (await readdir(installDir)).find((name) => /^uninstall.*\.exe$/i.test(name));
+  assert(uninstaller, 'Bộ cài phải tạo trình gỡ cài đặt.');
+  // _?= : chạy ngay trong thư mục cài và chờ xong (không tự sao chép ra thư mục tạm rồi thoát sớm).
+  const removal = spawnSync(path.join(installDir, uninstaller), ['/S', '_?=' + installDir], { timeout: 180_000, encoding: 'utf8' });
+  if (removal.error) throw removal.error;
+  assert.equal(removal.status, 0, 'Trình gỡ cài đặt phải thoát mã 0: ' + (removal.stderr || removal.stdout));
+  assert(!existsSync(mainExe), 'Tệp chạy chính phải bị gỡ.');
+  assert.deepEqual((await readdir(profile, { recursive: true })).sort(), userDataBefore, 'Gỡ cài đặt không được xóa hay đổi dữ liệu người dùng.');
+  assert.equal(await readFile(path.join(dir, 'company-file-profile', 'company-config.json'), 'utf8'), configBefore, 'Cấu hình công ty giữ nguyên.');
+  assert(existsSync(licensePath), 'Gỡ cài đặt không được xóa giấy phép.');
+  console.log('Gỡ cài đặt giữ nguyên dữ liệu người dùng và giấy phép.');
+}
+console.log('PASS: NSIS từ chối phản hồi cũ cùng máy, nạp cấu hình đã ký, nâng cấp, khôi phục dữ liệu và gỡ cài đặt giữ dữ liệu.');
