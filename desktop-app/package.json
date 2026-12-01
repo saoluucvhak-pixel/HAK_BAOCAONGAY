@@ -92,5 +92,8 @@
         "to": "BouncyCastle.Cryptography.dll"
       }
     ]
+  },
+  "overrides": {
+    "tar": "^8.0.4"
   }
 }
