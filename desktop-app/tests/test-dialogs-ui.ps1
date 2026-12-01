@@ -95,8 +95,8 @@ function Get-Edits($window) {
 function Get-ElementValue($element) {
     $pattern = $null
     if ($element.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { return $pattern.Current.Value }
-    if ($element.TryGetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern, [ref]$pattern)) { return $pattern.Current.Value }
-    ''
+    # Ô nhập WinForms (lớp EDIT) trả nội dung hiện tại qua thuộc tính Name.
+    $element.Current.Name
 }
 function Type-Into($control, [string]$text) {
     # Ô nhập WinForms hiện dưới dạng Pane và không nhận SetFocus của UI Automation: nhấp chuột vào giữa ô để lấy tiêu điểm.
