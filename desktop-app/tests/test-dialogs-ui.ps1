@@ -11,6 +11,9 @@ public static class HakMouse {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
   public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+  public static void Move(int x, int y) { SetCursorPos(x, y); }
+  public static void Down() { mouse_event(2, 0, 0, 0, UIntPtr.Zero); }
+  public static void Up() { mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
 }
 '@
 
@@ -49,7 +52,7 @@ function Get-Windows([int]$processId) {
     $list = $AE::RootElement.FindAll($TS::Children, $cond)
     @($list | ForEach-Object { $_ })
 }
-function Wait-Window($process, [string]$titleLike, [int]$seconds = 25) {
+function Wait-Window($process, [string]$titleLike, [int]$seconds = 25, [switch]$NoFail) {
     $deadline = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $deadline) {
         if ($process.HasExited) { Fail "Tiến trình thoát (mã $($process.ExitCode)) trước khi hiện cửa sổ '$titleLike'." $null }
@@ -57,6 +60,7 @@ function Wait-Window($process, [string]$titleLike, [int]$seconds = 25) {
         if ($found) { return $found }
         Start-Sleep -Milliseconds 300
     }
+    if ($NoFail) { return $null }
     Fail "Không thấy cửa sổ '$titleLike' sau $seconds giây." $process
 }
 function Find-Control($window, [string]$name, [string]$classLike) {
@@ -87,12 +91,22 @@ function Type-Into($control, [string]$text) {
     # Ô nhập WinForms hiện dưới dạng Pane và không nhận SetFocus của UI Automation: nhấp chuột vào giữa ô để lấy tiêu điểm.
     $rect = $control.Current.BoundingRectangle
     if ($rect.IsEmpty -or $rect.Width -le 0) { throw 'Ô nhập không có kích thước.' }
-    [HakMouse]::Click([int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2))
+    Mouse-Click ([int]($rect.X + $rect.Width / 2)) ([int]($rect.Y + $rect.Height / 2))
     Start-Sleep -Milliseconds 250
     [System.Windows.Forms.SendKeys]::SendWait('^a')
     [System.Windows.Forms.SendKeys]::SendWait('{DEL}')
     [System.Windows.Forms.SendKeys]::SendWait($text)
     Start-Sleep -Milliseconds 150
+}
+function Mouse-Click([int]$x, [int]$y) {
+    # Di chuyển trước, chờ, rồi nhấn/nhả có độ trễ: LinkLabel cần thấy chuột đi vào vùng liên kết trước khi nhấn.
+    [HakMouse]::Move($x, $y)
+    Start-Sleep -Milliseconds 200
+    [HakMouse]::Move($x + 1, $y)
+    Start-Sleep -Milliseconds 100
+    [HakMouse]::Down()
+    Start-Sleep -Milliseconds 120
+    [HakMouse]::Up()
 }
 function Click-Control($control, [switch]$Mouse) {
     $rect = $control.Current.BoundingRectangle
@@ -100,7 +114,7 @@ function Click-Control($control, [switch]$Mouse) {
     $pattern = $null
     # Liên kết mở hộp thoại phụ (modal): Invoke sẽ chờ hộp thoại đóng, nên dùng nhấp chuột thật.
     if (!$Mouse -and $control.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke(); return }
-    [HakMouse]::Click([int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2))
+    Mouse-Click ([int]($rect.X + 12)) ([int]($rect.Y + $rect.Height / 2))
 }
 function Start-Helper([string[]]$arguments, [string]$installAuth) {
     $info = New-Object System.Diagnostics.ProcessStartInfo
@@ -191,8 +205,15 @@ try {
         $process = Start-Helper @('login') $case.auth
         $window = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
         Type-Into (Get-Edits $window)[0] 'HAK'
-        Click-Control (Need-Control $window $case.link $null $process) -Mouse
-        $recovery = Wait-Window $process $case.title
+        $recovery = $null
+        foreach ($attempt in 1..3) {
+            # Nhấp liên kết có thể bị bỏ lỡ khi cửa sổ vừa lấy tiêu điểm: thử lại tối đa 3 lần, mỗi lần chờ 8 giây.
+            Click-Control (Need-Control $window $case.link $null $process) -Mouse
+            $recovery = Wait-Window $process $case.title 8 -NoFail
+            if ($recovery) { break }
+            Write-Host "Lần nhấp $attempt vào '$($case.link)' chưa mở cửa sổ khôi phục."
+        }
+        if (!$recovery) { Fail "Nhấp liên kết '$($case.link)' không mở cửa sổ khôi phục." $process }
         $wire = Read-RequestCode $recovery $process
         $request = Decode-Request $wire
         if ($request.purpose -ne $case.purpose) { Fail "Mục đích yêu cầu là '$($request.purpose)', cần '$($case.purpose)'." $process }
