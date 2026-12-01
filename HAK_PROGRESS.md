@@ -223,3 +223,7 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 ## Gỡ install_admin (theo Recovery Master §05/D13)
 - Mã sản phẩm, issuer MoiApp và test đã bỏ `install_admin`/`sidHash`; Install Admin dùng Windows Authentication → không reset bằng HAKR1 (TC-50/LC-19/LC-44/RC-47 = N/A, phải xác nhận bằng CI trên SHA mới). Bộ cài `d88e29ae…` còn chứa install_admin, sẽ dựng lại sau khi CI xanh.
 - Chưa kiểm C# cục bộ (không có dotnet); chờ CI.
+
+## Hồ sơ trình phê duyệt Recovery (chưa đổi wire sản phẩm)
+- Đã thêm: `HAK_RECOVERY_THREAT_MODEL.md`, `HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md`, `HAK_RECOVERY_COMPATIBILITY_MATRIX.md`.
+- CI `a2d75a8`: 4 job xanh. Còn thiếu: test RC-01–60 trên prototype V1.1 (chờ duyệt wire), test race (T10), giới hạn thử (Q7), bước xác minh người xin ở issuer (RC-52).
