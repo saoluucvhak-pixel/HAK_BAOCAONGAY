@@ -651,12 +651,22 @@ async function addCompanyFromPicker() {
   }
 }
 
+/** Mã thoát của trợ giúp khi đồng hồ máy bị lùi so với mốc đã xác minh (ClockGuard). */
+const CLOCK_ANOMALY_EXIT = 32;
+
 async function authorizeInstalledApp() {
   let verified;
   const checkOnly = process.argv.includes('--hak-check-license');
   try {
     verified = await runLicense('check');
   } catch (error) {
+    if (error.code === CLOCK_ANOMALY_EXIT) {
+      // Đồng hồ máy bị lùi (V3.3 §07): KHÔNG chuyển sang kích hoạt lại giấy phép (giấy phép vẫn hợp lệ). Báo rõ và dừng; hết khóa khi giờ đúng.
+      const text = error.stderr?.trim() || 'Đồng hồ máy đang chạy lùi. Hãy chỉnh lại ngày giờ Windows cho đúng rồi mở lại ứng dụng. (CLOCK_ANOMALY)';
+      if (checkOnly) { console.error(text); app.exit(CLOCK_ANOMALY_EXIT); return false; }
+      dialog.showErrorBox('Đồng hồ máy không đúng', text);
+      return false;
+    }
     if (checkOnly) {
       console.error(error.stderr?.trim() || error.message);
       app.exit(31);
@@ -666,6 +676,10 @@ async function authorizeInstalledApp() {
       await runLicense('enroll');
       verified = await runLicense('check');
     } catch (failure) {
+      if (failure.code === CLOCK_ANOMALY_EXIT) {
+        dialog.showErrorBox('Đồng hồ máy không đúng', failure.stderr?.trim() || 'Đồng hồ máy đang chạy lùi. (CLOCK_ANOMALY)');
+        return false;
+      }
       if (failure.code !== 1) {
         dialog.showErrorBox('Không mở được màn hình kích hoạt HAK', failure.stderr?.trim() || failure.message);
       }

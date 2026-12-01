@@ -6,6 +6,7 @@
   <ItemGroup>
     <Compile Include="../../licensing/AccountStore.cs" Link="AccountStore.cs" />
     <Compile Include="../../licensing/AuditLog.cs" Link="AuditLog.cs" />
+    <Compile Include="../../licensing/ClockGuard.cs" Link="ClockGuard.cs" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <Reference Include="System.Security" />
     <Reference Include="System.Web.Extensions" />

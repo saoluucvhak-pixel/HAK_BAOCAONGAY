@@ -22,6 +22,9 @@ internal static class Program
         if (!string.IsNullOrWhiteSpace(requested) && Path.IsPathRooted(requested)) return Path.GetFullPath(requested);
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HAK", "BaoCaoNgay");
     }
+    // Mốc đồng hồ CHUNG cho mọi hồ sơ công ty của bản cài (thư mục gốc, không phải thư mục từng công ty).
+    private static readonly string ClockRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HAK", "BaoCaoNgay");
+    private static readonly ClockGuard Clock = new ClockGuard(Path.Combine(ClockRoot, "license", "clock.json"), Path.Combine(ClockRoot, "clock-audit.log"));
     private static readonly string AuditPath = Path.Combine(Path.GetDirectoryName(LicensePath), "auth-audit.log");
     private static readonly AccountStore Accounts = new AccountStore(
         Path.Combine(Path.GetDirectoryName(LicensePath), "account.hakaccount"), AuditPath);
@@ -150,7 +153,14 @@ internal static class Program
 
             if (args.Length == 1 && args[0] == "check")
             {
-                WriteCompany(ReadLicense(policy, LicensePath));
+                var checkedLicense = ReadLicense(policy, LicensePath);
+                try { Clock.Check(); }
+                catch (ClockGuard.ClockAnomalyException anomaly)
+                {
+                    Console.Error.WriteLine(anomaly.Message);
+                    return 32; // mã riêng: ứng dụng báo lỗi đồng hồ, KHÔNG chuyển sang kích hoạt lại giấy phép
+                }
+                WriteCompany(checkedLicense);
                 return 0;
             }
 

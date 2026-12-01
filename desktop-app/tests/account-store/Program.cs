@@ -63,6 +63,7 @@ internal static class Program
             catch (InvalidDataException error) { Ensure(error.Message.Contains("Không đọc được tệp tài khoản"), "Corrupted state message is actionable"); }
             Console.WriteLine("PASS: setup mode, credentials, protected storage, authenticated disable, license password reset, audit log and corrupted state.");
             Version2Tests.Run();
+            ClockGuardTests.Run();
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }

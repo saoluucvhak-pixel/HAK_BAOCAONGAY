@@ -60,7 +60,7 @@
     "protocol": "HAK4/HAKA4/.haksetup haksetup-ed25519-v4 (LicenseProtocol.cs)",
     "issuerPublicFingerprint": "desktop-app/licensing/HAK-PublicKey.jwk (cần tính fingerprint)",
     "bindingPolicy": null,
-    "clockPolicy": null,
+    "clockPolicy": "licensing/ClockGuard.cs: %LOCALAPPDATA%\\\\HAK\\\\BaoCaoNgay\\\\license\\\\clock.json (DPAPI, chung mọi hồ sơ); lùi >10 phút → CLOCK_ANOMALY (mã thoát 32), tăng tối đa 14 ngày/lần; thiếu/hỏng → khởi tạo + audit",
     "capabilities": {
       "activation": "CÓ",
       "renewal": "CHƯA XÁC MINH",
@@ -234,13 +234,14 @@
       "C# (InstallAuth.cs, Program.cs) chưa biên dịch; cần PR để CI Windows chạy",
       "UserDialog/step-up/manage-users chưa thử tay trên Windows",
       "Khóa chỉ xem (readonly-guard) chưa chạy thật trong Electron; entry chưa bị hạn chế khôi phục/nhập hàng loạt từ file trong trình duyệt",
-      "Không build lại được web app ở môi trường phát triển: mạng chặn cdn.sheetjs.com và 3 phụ thuộc ở repo khác ngoài phạm vi"
+      "Không build lại được web app ở môi trường phát triển: mạng chặn cdn.sheetjs.com và 3 phụ thuộc ở repo khác ngoài phạm vi",
+      "Chưa kiểm đồng hồ/giấy phép hết hạn định kỳ trong phiên (TC-47)"
     ],
     "decisions": [
       "P0 ưu tiên: Registry v2 (chủ dự án)",
       "Install Admin = xác thực Windows (chủ dự án)"
     ],
-    "nextAction": "Thử tay trên Windows (hộp thoại, khóa chỉ xem, cổng khôi phục chọn file trong Electron thật); sau đó clock chung và journal cho gia hạn/move/restore"
+    "nextAction": "Xem CI (ClockGuardTests chạy lần đầu); thử tay trên Windows; sau đó journal cho gia hạn/move/restore và kiểm hết hạn trong phiên"
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []

@@ -58,6 +58,7 @@ let quits = 0;
 let newWorkspaceAnswer = null;
 let lastNewWorkspaceInput = null;
 let installAuthAnswer = true;
+let clockAnomaly = false;
 let accountIdentity = { userId: 'a'.repeat(32), username: 'HAK', role: 'admin' };
 let loginOutput = null; // ghi đè stdout của lệnh login (dùng thử danh tính hỏng)
 let stepUpAnswer = true;
@@ -103,6 +104,10 @@ Module._load = function (name) {
       commands.push({ command, id });
       switch (command) {
         case 'check':
+          if (clockAnomaly) {
+            callback(Object.assign(new Error('Command failed'), { code: 32, stderr: 'Đồng hồ máy đang chạy lùi so với lần kiểm tra trước. (CLOCK_ANOMALY)' }));
+            return;
+          }
           callback(null, { stdout: active ? encode(active) : '' });
           return;
         case 'login':
@@ -177,6 +182,17 @@ async function run() {
   assert.deepEqual(loaded, [], 'Hủy đăng nhập không được mở báo cáo');
   assert.equal(quits, 2);
   allowLogin = true;
+  // Đồng hồ máy bị lùi: báo lỗi đồng hồ, không mở báo cáo, không đòi kích hoạt lại giấy phép, không hỏi đăng nhập.
+  clockAnomaly = true;
+  showError = ''; commands.length = 0;
+  const quitsBeforeClock = quits;
+  await start();
+  assert.deepEqual(loaded, [], 'đồng hồ lùi: không mở báo cáo');
+  assert.match(showError, /CLOCK_ANOMALY/);
+  assert.equal(quits, quitsBeforeClock + 1);
+  assert.deepEqual(commands.map((step) => step.command), ['check'], 'không enroll, không login khi đồng hồ lùi');
+  clockAnomaly = false;
+  showError = '';
   await start();
   assert.equal(switches.lang, 'vi');
   assert.deepEqual(loaded, [report]);
