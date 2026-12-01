@@ -239,3 +239,10 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - NSIS `warningsAsErrors` tường minh; test-security-config kiểm.
 - Bộ cài thử 2.7.0: run `46695327505`, SHA-256 `827c228f548d2f96cf880657bc6639fb3cb985a0765dc91f73bf80bb82dc785c` (chưa ký, `publish=false`).
 - Còn BLOCKED/NOT_RUN: nâng cấp từ production 2.6.1 (BC-30, RC-59), thử tay CredUI/E2E, repair riêng, tác vụ nền ngoài IPC, nút Lưu tự động, giao thức khôi phục chưa duyệt, G5.
+
+## Đợt 3 sau chỉ đạo `11_ACCEPTANCE_EXECUTION` (mã `4f91cfe`, CI 4 job xanh)
+- Task drain đủ trạng thái: phiên DRAINING chặn thao tác mới, một yêu cầu đổi công ty tại một thời điểm, gate khi thoát, hỏi form chưa lưu cho cả hộp thoại của ứng dụng; E2E D02/D06 trên Electron thật; bảng D01–D12 trong `HAK_CONFORMANCE_REPORT.md`.
+- Nguồn production 2.6.1 được xác minh trong CI (hash khớp SHA256SUMS, không có lệnh QA); quy trình O01/W03 (mục 9 `HUONG_DAN_CAI_THU.md`) và công cụ `compare-backups.mjs`; bảng W01–W12 (`E2E_3_CONG_TY.md` §11).
+- Recovery: inventory M0 (path/line), cutover M1–M4 trong `HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md`; HAKR1 vẫn chặn khỏi production.
+- Sổ blocker B01–B08 (loại, người chịu trách nhiệm, bằng chứng, hành động, điều kiện đóng) trong `HAK_CONFORMANCE_REPORT.md`.
+- Bộ cài thử 2.7.0: run `46710122786`, SHA-256 `31d754644f16e5c560a68d799492f43e34cfe1c9b8c0a2d6aaa04043f0af9551` (chưa ký, `publish=false`).

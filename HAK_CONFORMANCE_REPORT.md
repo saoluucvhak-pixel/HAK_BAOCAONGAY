@@ -103,3 +103,34 @@ Trạng thái nêu theo bằng chứng thực; xem chi tiết từng dòng ở `
 | 8 | Giao thức khôi phục chính thức (HAKR1 V1.1), xác minh người xin ở issuer, giới hạn thử, test race | BLOCKED | Chờ phê duyệt; hồ sơ trình duyệt đã có |
 | 9 | Quét nhị phân artifact tìm khóa thử | P1 | PARTIAL: lệnh QA không có ở bản production (CI), chưa quét chuỗi |
 | 10 | Thử tay CredUI/Windows Auth, E2E 3 công ty, bộ cài ký số | — | Cần chủ dự án; ký số chưa có quyền |
+
+
+## Task drain D01–D12 (HAK_TASK_DRAIN_STANDARD) — trạng thái trên `4f91cfe`
+Cài đặt: `desktop-app/task-registry.js`, `main.js` (`guarded` ghi tác vụ, `authz.drain()/resume()`, `requestCompanySwitch`, gate `before-quit`), `preload.js` (form chưa lưu, kể cả lớp phủ hộp thoại của ứng dụng).
+
+| ID | Kịch bản | Trạng thái | Bằng chứng |
+|---|---|---|---|
+| D01 | Idle: đổi công ty bình thường | PASS | test-template-refresh; E2E A→B→C→A |
+| D02 | Form nhập dở: Lưu/Bỏ/Hủy | PARTIAL | Electron thật: gõ dở khoản vay → hỏi → "Ở lại" giữ nguyên dữ liệu (E2E); "Bỏ thay đổi" ở test-template-refresh. Không có nút "Lưu" tự động (app web không có lệnh lưu chung) |
+| D03 | Import đang ghi | PARTIAL | open-config (tác vụ thật qua helper C#) chặn đổi; "Chờ thêm" rồi mới đổi (test-template-refresh); chưa chạy import dữ liệu Sheets dài thật |
+| D04 | Backup/restore đang commit | NOT_RUN | Chưa có test commit đang chạy; journal settle chưa kiểm khi switch |
+| D05 | Hủy ở điểm an toàn (cooperative cancel) | PARTIAL | Hủy đổi công ty giữ phiên (resume); tác vụ không bị dừng giữa chừng. Chưa có tác vụ hỗ trợ cancel hợp tác |
+| D06 | Timeout | PASS | Electron thật: drain hết hạn → hỏi → Hủy: không đổi, không ép thoát; tác vụ giữ nguyên |
+| D07 | Callback cũ sau switch | PARTIAL | Phiên bị thu hồi khi relaunch (authz), ứng dụng mở lại tiến trình mới; chưa có test callback trễ |
+| D08 | Hai switch đồng thời | PASS | `SWITCH_IN_PROGRESS`; trong drain mọi thao tác mới bị `SESSION_DRAINING` (test-template-refresh, kiểm đột biến) |
+| D09 | Crash trước/sau commit | PARTIAL | Journal registry/renewal đã có test crash từng pha (test-journal, test-renewal); chưa gắn với switch |
+| D10 | Close lỗi | NOT_RUN | Relaunch/quit của Electron không báo lỗi đóng; chưa có fault injection |
+| D11 | Logout/expiry/update/quit | PARTIAL | Thoát có gate (before-quit, test-template-refresh); hết hạn khóa phiên (test-template-refresh); update không áp dụng |
+| D12 | A→B→C→A | PASS | `app/tests/e2e-three-companies.mjs` (Electron thật) |
+
+## Sổ blocker (HAK_BLOCKER_RESOLUTION) — mỗi blocker: loại, người chịu trách nhiệm, bằng chứng, hành động tiếp theo, điều kiện đóng
+| ID | Loại | Phụ thuộc bị chặn | Người chịu trách nhiệm | Bằng chứng đã có (SHA `4f91cfe`) | Hành động tiếp theo | Điều kiện đóng |
+|---|---|---|---|---|---|---|
+| B01 | ENVIRONMENT/POLICY | Nâng cấp production 2.6.1 → candidate (BC-30, RC-59, W03) | Chủ sở hữu (cấp license thử O01); Agent đã chuẩn bị | Nguồn production xác minh trong CI: release `installer-v2.6.1-27.1`, SHA-256 `6f9f21f8…727de` khớp `SHA256SUMS.txt`, chưa ký, bản production từ chối lệnh QA (mã 2); `verify-production-source.ps1`; quy trình mục 9 `HUONG_DAN_CAI_THU.md`; `compare-backups.mjs` | Chủ sở hữu cấp giấy phép thử cho yêu cầu HAK4 từ máy thử; người kiểm chạy mục 9 | `compare-backups` trả "GIỐNG NHAU" trên dữ liệu thử; dữ liệu/tài khoản/giấy phép giữ |
+| B02 | ENVIRONMENT | CredUI thật (W08), kiểm tay W01–W12 | Người kiểm Windows (O02) | Bảng W01–W12 với phần CI đã chứng minh (`E2E_3_CONG_TY.md` §11); `test-install-auth-credentials.ps1` | Người kiểm điền bảng W | Từng dòng PASS/FAIL có SHA/OS/hash |
+| B03 | TECHNICAL | E2E đa công ty | Agent | **Đã đóng một phần**: E01–E06, E10 (RC1) trên Electron thật; E07 gia hạn đúng MST (test-renewal, chưa Electron thật), E08 mất ổ/crash (test-registry/journal, chưa Electron thật), E09 hai tiến trình (khóa file) | Thêm E07–E09 trên Electron thật | E01–E10 đạt đúng SHA |
+| B04 | TECHNICAL | Task drain | Agent | Bảng D01–D12 ở trên | Hoàn thiện D04, D07, D09, D10 | D01–D12 đạt hoặc N/A có giải trình |
+| B05 | POLICY | Recovery HAKR1 production | Chủ sở hữu (O04) | `HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md` (M0 inventory, M1–M4), threat model, vectors, prototype; HAKR1 chặn khỏi production | Chủ sở hữu duyệt D01–D15 và cutover | Phiếu O04 ký từng quyết định; R0–R6 |
+| B06 | POLICY | Kiểm độc lập (KCS), G5 | Chủ repo chỉ định KCS (O06) | Review packet: ma trận, manifest, `docs/evidence/*`, bộ cài + hash | Chỉ định KCS | KCS ký đúng SHA |
+| B07 | POLICY | Phiên bản 2.7.0 trên nhánh (README: không tự bump) | Chủ sở hữu (O05) | package.json 2.7.0, production 2.6.1; installer upgrade chạy đúng với 2.7.0 | Quyết định giữ 2.7.0 hay đặt lại 2.6.1 + hậu tố metadata | Quyết định O05 |
+| B08 | ENVIRONMENT | Thiếu `gh release download` ngoài CI (proxy chặn artifact) | Agent | Mọi bước tải chạy trong CI; log là bằng chứng | — | — |

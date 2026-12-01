@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `1665f07` (CI 4 job xanh) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `4f91cfe` (CI 4 job xanh) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
@@ -24,7 +24,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | G5 | Quyền merge và kiểm tra main | NOT_RUN | Cần người kiểm độc lập và chủ repo phê duyệt đúng SHA; merge/tag/ký/phát hành là quyền riêng chưa được cấp. |
 
 ## Tổng kết số liệu
-- TC (72): PASS 18, PARTIAL 37, BLOCKED 8, NOT_RUN 4, N/A 5
+- TC (72): PASS 19, PARTIAL 36, BLOCKED 8, NOT_RUN 4, N/A 5
 - LC (48): PASS 4, PARTIAL 22, BLOCKED 8, NOT_RUN 9, N/A 5
 - BC (30): PARTIAL 26, BLOCKED 1, NOT_RUN 3
 - RC (60, Recovery — dùng chung bằng chứng, không đếm trùng): PARTIAL 37, BLOCKED 1, FAIL 1, NOT_RUN 18, N/A 3
@@ -49,8 +49,8 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-13 | Crash từng pha migration: Resume/rollback nhất quán | PARTIAL | Journal cho tạo/gỡ/đăng ký lại hồ sơ (test-journal). Migration registry v1→v2 idempotent nhưng không có journal riêng (giữ nguyên file v1). |
 | TC-14 | Crash từng pha renewal: Không mở trạng thái nửa commit | PASS | test-renewal.js: crash ở từng pha, giấy phép thật quyết định tiến/lùi, có đối chứng; CI Windows. |
 | TC-15 | Migration lặp lại: Không trùng hồ sơ/record | PASS | test-registry.js (migration v1 lặp, MST sai/trùng vào recovery), test-journal (replay). |
-| TC-16 | Switch khi backup/OCR/import/sync: Drain/hủy an toàn, không lẫn context | PARTIAL | `task-registry.js`: mỗi IPC handler đang chạy là một tác vụ; đổi công ty chờ drain (15 giây), hết hạn thì hỏi chờ tiếp/hủy, không ép dừng (test-task-registry, test-template-refresh qua main.js, CI `6cbca8c`). Chưa kiểm với backup/OCR/import/sync chạy thật dài; chưa có tác vụ nền ngoài IPC. |
-| TC-17 | Form chưa lưu: Lưu/Bỏ/Hủy đúng lựa chọn | PARTIAL | Preload theo dõi form/dialog chưa lưu (gõ thật, trừ ô lọc ngoài form); đổi công ty hỏi 'Ở lại để lưu' / 'Bỏ thay đổi' (test-preload-guard, test-template-refresh, kiểm đột biến). Không có nút 'Lưu' tự động vì ứng dụng web không có giao diện lưu chung; chưa thử tay. |
+| TC-16 | Switch khi backup/OCR/import/sync: Drain/hủy an toàn, không lẫn context | PARTIAL | Sổ tác vụ cho mọi IPC; đổi công ty chờ drain, hết hạn thì hỏi chờ/hủy, không ép dừng; Electron thật D06 với tác vụ helper thật (CI `4f91cfe`, `e2e-three-companies.mjs`); test-template-refresh (D03/D05/D06/D08/D11). Chưa D04 (backup/restore đang commit) và import Sheets dài thật. |
+| TC-17 | Form chưa lưu: Lưu/Bỏ/Hủy đúng lựa chọn | PARTIAL | Electron thật: gõ phím thật vào biểu mẫu khoản vay → đổi công ty hỏi, 'Ở lại' giữ dữ liệu đang nhập (CI `4f91cfe`); 'Bỏ thay đổi' ở test-template-refresh. Không có 'Lưu' tự động. |
 | TC-18 | Rút ổ dữ liệu ngoài: Khóa ghi; không tạo DB trắng | PARTIAL | Hồ sơ mất kết nối bị đánh dấu missing; main không tự tạo thư mục trắng (test-template-refresh, có đối chứng). Chưa thử rút ổ thật. |
 | TC-19 | Hết dung lượng khi backup/move/restore: Giữ nguồn và backup tốt | PARTIAL | Sao lưu không ghi đè, ghi tạm rồi đưa vào (writeNew), dọn file tạm. Chưa có test hết dung lượng. |
 | TC-20 | Path chồng lấn giữa hồ sơ: Từ chối; default backup cùng profile hợp lệ | PASS | registry.validateDir/checkBackupFolder dùng cho thư mục dữ liệu, sao lưu và xuất kiểm lâm; kiểm khi chọn và kiểm lại trước khi ghi (test-registry, test-backup-binding, test-forestry-export-folder), CI Windows. |
@@ -76,7 +76,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-40 | Sửa trường khóa bằng import/UI/IPC: Từ chối hoặc sync theo mode, audit | PARTIAL | Cấu hình công ty chỉ ghi từ giấy phép ở main, không có IPC ghi cấu hình (test-template-refresh). Chưa có audit LOCKED_FIELD_RESET. |
 | TC-41 | License optional rỗng/required thiếu: Optional mở khóa đúng; required kiểm tra policy | PARTIAL | Kiểm bắt buộc/tùy chọn ở main và C# (test-template-refresh). Chưa có ma trận đầy đủ. |
 | TC-42 | Downgrade schema không hỗ trợ: Chặn ghi, hướng dẫn recovery | PASS | Registry SCHEMA_INCOMPATIBLE, tài khoản phiên bản lạ, backup schema mới hơn (test-registry, AccountStoreTests, test-backup-binding). |
-| TC-43 | Worker timeout khi switch: Không ép thoát/không báo thành công | PARTIAL | Hết thời gian drain: không báo xong, trả danh sách tác vụ còn chạy, tác vụ không bị ép dừng; người dùng chọn chờ tiếp hoặc hủy đổi (test-task-registry, `6cbca8c`). Chưa thử worker thật bị treo. |
+| TC-43 | Worker timeout khi switch: Không ép thoát/không báo thành công | PASS | Electron thật: drain hết hạn → hỏi → Hủy; không báo thành công, không ép thoát, tác vụ không bị dừng (CI `4f91cfe`). |
 | TC-44 | Quản trị bản cài không có admin hồ sơ: Không truy cập nghiệp vụ công ty | PARTIAL | Xác thực bản cài (Windows) chỉ cấp phép thao tác cấp bản cài, không mở dữ liệu; chưa có danh tính Install Admin tách riêng. |
 | TC-45 | Khác MST đối tác trên phiếu cân: Nhập hợp lệ trong context; không nhầm owner binding | PARTIAL | Có test tĩnh (CI 7f099ae) chứng minh MST chủ không dùng để đối chiếu phiếu cân. Chưa có test nhập phiếu cân khác MST end-to-end. |
 | TC-46 | Backup auth/clock/license từ gói nghiệp vụ: Không ghi đè trạng thái bảo mật | PASS | test-security-config.js (CI Windows): khóa sao lưu của app không chứa giấy phép/tài khoản/đồng hồ/token; khôi phục chỉ ghi qua storageService.importAll; thư mục sao lưu không đụng tệp bảo mật. |
