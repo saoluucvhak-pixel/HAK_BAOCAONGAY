@@ -188,6 +188,43 @@ throwsCode(() => normalizeMst(401447476), 'INVALID_MST'); // kiểu số mất s
   }
 }
 
+// ---- TC-20/21: thư mục sao lưu do người dùng chọn ----
+{
+  const { reg } = fresh({ reserved: () => [{ id: 'default', dirs: [path.join(tmp, 'sys')] }] });
+  const a = reg.add({ mst: '0100000060', ten: 'A', dataDir: dir('bk') });
+  const b = reg.add({ mst: '0100000061', ten: 'B', dataDir: dir('bk') });
+  fs.mkdirSync(a.dataDir, { recursive: true }); fs.mkdirSync(b.dataDir, { recursive: true });
+  const own = path.join(a.dataDir, 'backups');
+  assert.equal(reg.checkBackupFolder(a.id, own, { persist: true }), own, '<dataDir>/backups mặc định của chính hồ sơ hợp lệ');
+  assert.equal(reg.snapshot().items.find((i) => i.id === a.id).backupDir, own, 'đã ghi vào hồ sơ');
+  throwsCode(() => reg.checkBackupFolder(a.id, a.dataDir), 'DATA_DIR_CONFLICT');                            // trùng thư mục dữ liệu
+  throwsCode(() => reg.checkBackupFolder(a.id, path.dirname(a.dataDir)), 'DATA_DIR_CONFLICT');              // chứa thư mục dữ liệu
+  throwsCode(() => reg.checkBackupFolder(a.id, path.join(a.dataDir, 'khac')), 'DATA_DIR_CONFLICT');         // nằm trong dữ liệu, ngoài mặc định
+  throwsCode(() => reg.checkBackupFolder(b.id, path.join(a.dataDir, 'backups')), 'DATA_DIR_CONFLICT');      // B chọn đúng thư mục sao lưu của A
+  throwsCode(() => reg.checkBackupFolder(b.id, path.join(a.dataDir, 'x')), 'DATA_DIR_CONFLICT');            // B chọn trong dữ liệu của A
+  throwsCode(() => reg.checkBackupFolder(b.id, path.join(tmp, 'sys', 'z')), 'DATA_DIR_CONFLICT');           // thư mục hệ thống/ứng dụng
+  throwsCode(() => reg.checkBackupFolder(b.id, 'tuong-doi'), 'PATH_INVALID');
+  throwsCode(() => reg.checkBackupFolder(b.id, b.dataDir + path.sep + '..' + path.sep + 'x'), 'PATH_INVALID');
+  throwsCode(() => reg.checkBackupFolder('khong-co', own), 'RECOVERY_REQUIRED');
+  const outside = path.join(tmp, 'ngoai-sao-luu' + ++n);
+  assert.equal(reg.checkBackupFolder(b.id, outside, { persist: true }), outside, 'thư mục riêng ngoài mọi hồ sơ hợp lệ');
+  throwsCode(() => reg.checkBackupFolder(a.id, outside), 'DATA_DIR_CONFLICT');                              // A không dùng chung với B
+  throwsCode(() => reg.checkBackupFolder(a.id, path.join(outside, 'con')), 'DATA_DIR_CONFLICT');
+  assert.equal(reg.snapshot().items.find((i) => i.id === b.id).backupDir, outside);
+  if (process.platform !== 'win32') {
+    const link = path.join(tmp, 'link-sao-luu' + ++n);
+    fs.mkdirSync(outside, { recursive: true });
+    fs.symlinkSync(outside, link);
+    throwsCode(() => reg.checkBackupFolder(a.id, link), 'PATH_INVALID');                                    // symlink/junction
+  } else {
+    assert.equal(typeof canonicalize('\\\\server\\share\\sao-luu', { allowUnc: true }), 'string', 'UNC được phép cho thư mục sao lưu');
+    throwsCode(() => canonicalize('\\\\server\\share\\x'), 'PATH_INVALID');                             // nhưng không cho dữ liệu
+  }
+  // Gỡ A: tombstone giữ đường dẫn sao lưu, B không được chọn trùng.
+  reg.remove(a.id, { confirmMst: '0100000060' });
+  throwsCode(() => reg.checkBackupFolder(b.id, own), 'DATA_DIR_CONFLICT');
+}
+
 // ---- CREATE_NEW: thư mục có file bị từ chối ----
 {
   const { reg } = fresh();

@@ -48,12 +48,12 @@ function isInside(child, parent) {
  * Đường dẫn chuẩn tắc: tuyệt đối, không '..', không UNC, không đi qua symlink/junction/reparse point.
  * Phần chưa tồn tại được nối vào tổ tiên gần nhất đã tồn tại (đã realpath).
  */
-function canonicalize(input) {
+function canonicalize(input, { allowUnc = false } = {}) {
   const invalid = (message) => new RegistryError('PATH_INVALID', message);
   if (typeof input !== 'string' || !input.trim() || input.includes('\0')) throw invalid('Đường dẫn không hợp lệ.');
   if (!path.isAbsolute(input)) throw invalid('Đường dẫn phải là đường dẫn tuyệt đối.');
   if (input.split(/[\\/]+/).includes('..')) throw invalid('Đường dẫn không được chứa "..".');
-  if (isWindows && /^[\\/]{2}/.test(input)) throw invalid('Chưa hỗ trợ thư mục mạng (UNC); hãy dùng ổ đĩa cục bộ.');
+  if (isWindows && !allowUnc && /^[\\/]{2}/.test(input)) throw invalid('Chưa hỗ trợ thư mục mạng (UNC); hãy dùng ổ đĩa cục bộ.');
   const absolute = path.resolve(input);
   const rest = [];
   let probe = absolute;
@@ -220,8 +220,8 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
   const copy = (value) => JSON.parse(JSON.stringify(value));
 
   /** Kiểm tra thư mục theo thao tác; trả đường dẫn chuẩn tắc. Không ghi dữ liệu. */
-  function validateDir(target, { operation = 'OPEN_EXISTING', ignoreId = '', state = null, forbid = [] } = {}) {
-    const dir = canonicalize(target);
+  function validateDir(target, { operation = 'OPEN_EXISTING', ignoreId = '', state = null, forbid = [], allowUnc = false } = {}) {
+    const dir = canonicalize(target, { allowUnc });
     if (path.dirname(dir) === dir) throw new RegistryError('DATA_DIR_CONFLICT', 'Không dùng được ổ đĩa gốc. Hãy chọn một thư mục con.');
     const claimed = [];
     const add = (owner, ...dirs) => { for (const d of dirs) if (typeof d === 'string' && d) claimed.push([owner, d]); };
@@ -245,14 +245,14 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
     return dir;
   }
 
-  function checkBackupDir(dataDir, backupDir, state, ignoreId) {
+  function checkBackupDir(dataDir, backupDir, state, ignoreId, allowUnc = false) {
     if (backupDir == null) return null;
-    const backup = canonicalize(backupDir);
+    const backup = canonicalize(backupDir, { allowUnc });
     const data = canonicalize(dataDir);
     if (fold(backup) === fold(data) || isInside(data, backup)) throw new RegistryError('DATA_DIR_CONFLICT', 'Thư mục sao lưu không được trùng hoặc chứa thư mục dữ liệu.');
     // Mặc định <dataDir>/backups thuộc cùng hồ sơ: hợp lệ. Mọi chồng lấn khác trong cùng hồ sơ bị từ chối.
     if (isInside(backup, data) && fold(backup) !== fold(path.join(data, 'backups'))) throw new RegistryError('DATA_DIR_CONFLICT', 'Thư mục sao lưu nằm trong thư mục dữ liệu ngoài vị trí mặc định.');
-    if (!isInside(backup, data)) validateDir(backup, { ignoreId, state });
+    if (!isInside(backup, data)) validateDir(backup, { ignoreId, state, allowUnc });
     return backup;
   }
 
@@ -377,6 +377,21 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
     },
 
     validateDir(target, options = {}) { return validateDir(target, options); },
+
+    /**
+     * Thư mục sao lưu do người dùng chọn cho hồ sơ `id` (TC-20/21): không trùng/chứa thư mục dữ liệu của chính hồ sơ (trừ <dataDir>/backups mặc định),
+     * không chồng lấn dữ liệu/sao lưu/giấy phép của hồ sơ khác hoặc tombstone, không đi qua symlink/junction. Cho phép đường UNC (sao lưu ra NAS).
+     * `persist`: ghi thư mục vào hồ sơ (backupDir) để các hồ sơ khác không chọn trùng.
+     */
+    checkBackupFolder(id, dir, { persist = false } = {}) {
+      return transact((state) => {
+        const item = state.items.find((candidate) => candidate.id === id);
+        if (!item) throw new RegistryError('RECOVERY_REQUIRED', 'Hồ sơ không có trong danh mục.');
+        const canonical = checkBackupDir(item.dataDir, dir, state, id, true);
+        if (persist) item.backupDir = canonical;
+        return canonical;
+      });
+    },
   };
   return api;
 }

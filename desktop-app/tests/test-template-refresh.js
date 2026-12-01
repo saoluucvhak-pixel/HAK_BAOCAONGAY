@@ -55,6 +55,8 @@ let navigation;
 let openWindow;
 let external = [];
 let quits = 0;
+const exits = [];
+const setPaths = {};
 let newWorkspaceAnswer = null;
 let lastNewWorkspaceInput = null;
 let installAuthAnswer = true;
@@ -79,7 +81,7 @@ const electron = {
   app: {
     isPackaged: true, requestSingleInstanceLock: () => true, getPath: () => tmp,
     whenReady: () => ({ then: (callback) => { ready = callback; } }),
-    on() {}, quit() { quits++; }, relaunch(options) { relaunched.push(options); },
+    on() {}, quit() { quits++; }, exit(code) { exits.push(code); }, setPath(name, value) { setPaths[name] = value; }, relaunch(options) { relaunched.push(options); },
     commandLine: { appendSwitch: (key, value) => { switches[key] = value; } }
   },
   BrowserWindow: Object.assign(function () {
@@ -190,6 +192,27 @@ async function start() {
 }
 
 async function run() {
+  // TC-18 (V3.3 §05): hồ sơ đã đăng ký nằm ở ổ chưa kết nối → KHÔNG tự tạo thư mục trắng thay chỗ dữ liệu thật.
+  {
+    const { createWorkspaces } = require('../workspaces');
+    const registryRoot = path.join(tmp, 'HAK', 'BaoCaoNgay');
+    const api = createWorkspaces({ rootDir: registryRoot, defaultDataDir: tmp, documentsDir: path.join(tmp, 'docs') });
+    const seed = path.join(tmp, 'seed.lic'); fs.writeFileSync(seed, 'X');
+    const gone = tmp + '-O-ngoai';
+    const made = api.create({ folder: gone, licenseFile: seed, company: { TenCty: 'Cty ngoài', MST: '0100000077' } });
+    assert.equal(made.ok, true, made.error);
+    api.confirmCreate(made.operationId);
+    fs.rmSync(gone, { recursive: true }); // rút ổ ngoài
+    assert.equal(api.list().items[0].missing, true, 'registry đánh dấu mất kết nối');
+    process.argv.push('--hak-new-workspace'); // đường duy nhất có thể chọn nhầm hồ sơ đang mất kết nối làm "chủ nhà"
+    try { await start(); } finally { process.argv.pop(); }
+    assert.equal(fs.existsSync(gone), false, 'không tự tạo thư mục trắng tại chỗ dữ liệu bị mất');
+    assert.equal(setPaths.userData, undefined, 'không chuyển userData sang thư mục đã mất');
+    assert.equal(api.registry.snapshot().items.length, 1, 'hồ sơ vẫn nằm trong danh mục, không bị xóa');
+    fs.rmSync(registryRoot, { recursive: true, force: true });
+    for (const key of Object.keys(setPaths)) delete setPaths[key];
+    quits = 0; showError = ''; exits.length = 0; commands.length = 0; notices.length = 0; relaunched.length = 0; installAuthAsked.length = 0; loaded = [];
+  }
   await start();
   assert.deepEqual(loaded, [], 'Ứng dụng cần cấu hình xác minh để mở');
   assert.match(showError, /Cần file cấu hình/);

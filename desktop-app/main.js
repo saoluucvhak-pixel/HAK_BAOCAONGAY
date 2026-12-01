@@ -108,9 +108,22 @@ if (app.isPackaged && !checkLicenseOnly) {
   if (!activeWorkspace) app.exit(0);
 }
 if (activeWorkspace && path.resolve(activeWorkspace.dataDir) !== path.resolve(app.getPath('userData'))) {
-  fs.mkdirSync(activeWorkspace.dataDir, { recursive: true });
-  app.setPath('userData', activeWorkspace.dataDir);
-  app.setPath('sessionData', activeWorkspace.dataDir);
+  if (!fs.existsSync(activeWorkspace.dataDir)) {
+    // Ổ/thư mục dữ liệu của hồ sơ đã đăng ký đang mất kết nối (V3.3 §05, TC-18): KHÔNG tự tạo thư mục trắng thay chỗ dữ liệu thật.
+    if (startWithNewWorkspace) {
+      // Chỉ đang thêm công ty mới: tiến trình này cần thư mục giấy phép của hồ sơ, không dùng dữ liệu của hồ sơ đó.
+      activeWorkspace = { ...activeWorkspace, dataDir: app.getPath('userData') };
+    } else {
+      dialog.showErrorBox('Không tìm thấy dữ liệu của công ty', 'Thư mục dữ liệu của công ty chưa kết nối hoặc đã bị di chuyển:\n' + activeWorkspace.dataDir +
+        '\n\nHãy cắm lại ổ đĩa hoặc đưa thư mục về đúng chỗ rồi mở lại ứng dụng. Ứng dụng không tạo dữ liệu trắng thay thế. (DATA_DIR_MISSING)');
+      app.exit(0);
+      activeWorkspace = null;
+    }
+  }
+  if (activeWorkspace && path.resolve(activeWorkspace.dataDir) !== path.resolve(app.getPath('userData'))) {
+    app.setPath('userData', activeWorkspace.dataDir);
+    app.setPath('sessionData', activeWorkspace.dataDir);
+  }
 }
 
 const TEMPLATE_HTML = path.join(__dirname, 'app', 'index.html');
@@ -279,6 +292,7 @@ function currentBackupIdentity() {
 }
 const backupFolder = createBackupFolder({
   dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData'), identity: currentBackupIdentity,
+  validateFolder: (dir, persist) => workspaces.registry.checkBackupFolder(activeWorkspace.id, dir, { persist: !!persist }),
   audit: (event) => audit.append({ ...event, companyId: activeWorkspace.id, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' }),
 });
 guarded('backup-folder-choose', 'config.paths', () => backupFolder.choose());

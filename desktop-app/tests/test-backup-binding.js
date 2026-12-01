@@ -204,6 +204,37 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
   const flaky = createBackupFolder({ dialog, getWindow: () => null, userDataDir: userData, identity: () => who, audit: () => { throw new Error('đĩa đầy'); } });
   assert.equal((await flaky.save({ name: 'BaoCaoNgay_Backup_2026-12-03.json', bytes: bytes('{"f":1}') })).ok, true);
 
+  // ---- Thư mục sao lưu: kiểm chồng lấn khi chọn, ghi nhớ, và kiểm LẠI trước khi ghi/đọc (TC-20/21) ----
+  {
+    const stateDir = path.join(tmp, 'userData-folder'); fs.mkdirSync(stateDir);
+    const good = path.join(tmp, 'Sao luu hop le'); fs.mkdirSync(good);
+    const other = path.join(tmp, 'Sao luu cua cong ty khac'); fs.mkdirSync(other);
+    let verdict = (dir) => { if (dir === other) { const e = new Error('x'); e.code = 'DATA_DIR_CONFLICT'; e.safeMessage = 'Thư mục này chồng lấn dữ liệu của công ty khác.'; throw e; } return dir; };
+    const calls = [];
+    const guarded = createBackupFolder({ dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [picks.shift()] }) }, getWindow: () => null, userDataDir: stateDir,
+      identity: () => who, audit: (event) => events.push(event), validateFolder: (dir, persist) => { calls.push([dir, !!persist]); return verdict(dir); } });
+    var picks = [other];
+    const refused = await guarded.choose();
+    assert.equal(refused.ok, false); assert.equal(refused.code, 'DATA_DIR_CONFLICT'); assert.match(refused.error, /chồng lấn/);
+    assert.equal(guarded.folder(), '', 'thư mục bị từ chối không được ghi nhớ');
+    picks = [good];
+    assert.deepEqual(await guarded.choose(), { ok: true, folder: good });
+    assert.deepEqual(calls.at(-1), [good, true], 'lúc chọn: kiểm và ghi vào hồ sơ');
+    const savedGood = await guarded.save({ name: NAME, bytes: bytes(BODY) });
+    assert.equal(savedGood.ok, true);
+    assert.deepEqual(calls.at(-1), [good, false], 'trước khi ghi: kiểm lại, không ghi hồ sơ');
+    assert.equal((await guarded.read(NAME)).ok, true);
+    assert.deepEqual(calls.at(-1), [good, false], 'trước khi đọc: kiểm lại');
+    // Thư mục đã lưu nay chồng lấn (bị thay bằng liên kết/trùng hồ sơ khác): cả ghi lẫn đọc bị từ chối, không ghi gì.
+    verdict = () => { const e = new Error('x'); e.code = 'PATH_INVALID'; e.safeMessage = 'Đường dẫn đi qua liên kết (symlink/junction), chưa được hỗ trợ.'; throw e; };
+    const filesBefore = fs.readdirSync(good).sort();
+    const blockedSave = await guarded.save({ name: NAME, bytes: bytes('{"x":1}') });
+    assert.equal(blockedSave.ok, false); assert.equal(blockedSave.code, 'PATH_INVALID'); assert.match(blockedSave.error, /chọn lại/);
+    assert.equal((await guarded.read(NAME)).code, 'PATH_INVALID');
+    assert.deepEqual(fs.readdirSync(good).sort(), filesBefore, 'không ghi gì khi thư mục không còn hợp lệ');
+    assert(events.some((e) => e.action === 'OPERATION_FAILED' && e.errorCode === 'PATH_INVALID'), 'có audit');
+  }
+
   // ---- main.js nối đúng định danh và audit ----
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   assert(main.includes('identity: currentBackupIdentity') && main.includes('audit: (event) => audit.append'), 'main truyền identity và audit cho thư mục sao lưu');

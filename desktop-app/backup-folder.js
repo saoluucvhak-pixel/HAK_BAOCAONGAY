@@ -35,7 +35,7 @@ function writeNew(destination, data) {
   } finally { fs.rmSync(temp, { force: true }); }
 }
 
-function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, audit = () => {} }) {
+function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, audit = () => {}, validateFolder = null }) {
   const stateFile = path.join(userDataDir, 'backup-folder.json');
 
   function folder() {
@@ -52,7 +52,13 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
       defaultPath: folder() || undefined,
     });
     if (!result || result.canceled || !result.filePaths?.length) return { ok: true, canceled: true };
-    const selected = path.resolve(result.filePaths[0]);
+    let selected = path.resolve(result.filePaths[0]);
+    if (validateFolder) {
+      // Không chọn thư mục chồng lấn dữ liệu của công ty khác / của chính công ty này (V3.3 §05, TC-20/21).
+      try { selected = validateFolder(selected, true); } catch (error) {
+        return { ok: false, code: error.code || 'DATA_DIR_CONFLICT', error: error.safeMessage || 'Không dùng được thư mục này. Hãy chọn thư mục khác.' };
+      }
+    }
     try {
       if (!fs.statSync(selected).isDirectory()) throw new Error('not a directory');
       fs.writeFileSync(stateFile, JSON.stringify({ folder: selected }), 'utf8');
@@ -60,6 +66,15 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
       return { ok: false, error: 'Không dùng được thư mục này. Hãy chọn thư mục khác.' };
     }
     return { ok: true, folder: selected };
+  }
+
+  /** Kiểm lại ngay trước khi ghi/đọc (giảm TOCTOU): thư mục có thể đã bị thay bằng liên kết hoặc nay trùng dữ liệu hồ sơ khác. */
+  function recheck(directory) {
+    if (!validateFolder) return { ok: true };
+    try { validateFolder(directory, false); return { ok: true }; } catch (error) {
+      note({ action: 'OPERATION_FAILED', result: 'BACKUP', errorCode: error.code || 'DATA_DIR_CONFLICT' });
+      return { ok: false, code: error.code || 'DATA_DIR_CONFLICT', error: (error.safeMessage || 'Thư mục sao lưu không còn hợp lệ.') + ' Hãy chọn lại thư mục sao lưu.' };
+    }
   }
 
   const note = (event) => { try { audit(event); } catch { /* audit không được làm hỏng sao lưu/khôi phục đã đúng */ } };
@@ -111,6 +126,8 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     if (bytes.length > MAX_BYTES) return { ok: false, error: 'File quá lớn (tối đa 100 MB).' };
     const directory = folder();
     if (!directory) return NO_FOLDER;
+    const stillValid = recheck(directory);
+    if (!stillValid.ok) return stillValid;
     const stem = name.slice(0, -'.json'.length);
     const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
     // Không bao giờ ghi đè: trùng tên thì thêm số.
@@ -221,6 +238,8 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     if (typeof name !== 'string' || !NAME.test(plain)) return { ok: false, error: 'Tên file sao lưu không hợp lệ.' };
     const directory = folder();
     if (!directory) return NO_FOLDER;
+    const stillValid = recheck(directory);
+    if (!stillValid.ok) return stillValid;
     const target = path.join(directory, name);
     if (path.dirname(target) !== directory) return { ok: false, error: 'Tên file không hợp lệ.' };
     try {
