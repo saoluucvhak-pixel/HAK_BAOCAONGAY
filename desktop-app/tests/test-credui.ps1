@@ -56,8 +56,18 @@ function Press($dialog, [string]$automationId) {
   Click-Element $button
 }
 function Type-Password($dialog, [string]$text) {
-  $box = $dialog.FindFirst($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
-  if (-not $box) { throw "Không thấy ô mật khẩu. Cây điều khiển:`n$(Dump-Tree $dialog | Out-String)" }
+  # Ô mật khẩu (XAML PasswordBox) có thể xuất hiện chậm hơn khung hộp thoại: thử lại tối đa 15 giây.
+  $box = $null
+  $deadline = (Get-Date).AddSeconds(15)
+  while (-not $box -and (Get-Date) -lt $deadline) {
+    foreach ($e in $dialog.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+      $c = $e.Current
+      if ($c.ControlType -eq [System.Windows.Automation.ControlType]::Edit -or $c.AutomationId -like 'PasswordField*' -or $c.ClassName -eq 'PasswordBox') { $box = $e; break }
+    }
+    if (-not $box) { Start-Sleep -Milliseconds 400 }
+  }
+  if (-not $box) { throw "Không thấy ô mật khẩu. Cây điều khiển:`
+$(Dump-Tree $dialog | Out-String)" }
   Click-Element $box
   Start-Sleep -Milliseconds 300
   if ($text) { [System.Windows.Forms.SendKeys]::SendWait($text) }
