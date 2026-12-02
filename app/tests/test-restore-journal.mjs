@@ -64,6 +64,20 @@ try {
     await new Promise((resolve, reject) => { const r = indexedDB.open(JOURNAL_DB_NAME, 1); r.onupgradeneeded = () => r.result.createObjectStore('journal'); r.onsuccess = () => { const tx = r.result.transaction('journal', 'readwrite'); tx.objectStore('journal').put('rac', 'current'); tx.oncomplete = () => { r.result.close(); resolve(); }; }; r.onerror = () => reject(r.error); });
     out.corrupt = (await recoverRestore({ rollback: async () => {} })).state;
     await wipe();
+    // 4) Hai khôi phục đồng thời trên cùng kho (hai cửa sổ/tab/tiến trình): chỉ một chạy; cái còn lại bị từ chối; phục hồi khi khởi động không hoàn nguyên giao dịch đang chạy.
+    {
+      let release; const gate = new Promise((resolve) => { release = resolve; });
+      const slow = make();
+      slow.steps.commit = async (staged) => { await gate; slow.store.value = staged; return 'ok'; };
+      const first = attempt(() => runRestore(slow.steps));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const second = await attempt(() => runRestore(make().steps));
+      const during = await recoverRestore(slow.steps);
+      release();
+      const done = await first;
+      out.concurrent = { secondCode: second.code, during: during.state + ':' + during.reason, firstOk: done.ok, value: slow.store.value, after: (await recoverRestore(slow.steps)).state };
+    }
+    await wipe();
     return out;
   });
   assert.deepEqual(result.stage, { ok: false, value: 'cu', recover: 'none' });
@@ -78,6 +92,7 @@ try {
   assert.deepEqual(result['crash-COMMITTED'], { crashed: true, afterCrash: 'moi', state: 'cleaned', finalValue: 'moi', again: 'none' });
   assert.deepEqual(result.rollbackFail, { code: 'RECOVERY_REQUIRED', stuck: 'recovery_required', blocked: 'RECOVERY_REQUIRED', healed: 'rolled_back', value: 'cu' });
   assert.equal(result.corrupt, 'recovery_required');
+  assert.deepEqual(result.concurrent, { secondCode: 'RESTORE_BUSY', during: 'recovery_required:restore-in-progress', firstOk: true, value: 'moi', after: 'none' }, 'hai khôi phục đồng thời');
   console.log('PASS: giao dịch khôi phục có nhật ký — lỗi từng pha, mất điện từng pha, rollback lỗi, nhật ký hỏng (IndexedDB thật).');
 } finally {
   await browser.close();

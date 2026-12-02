@@ -42,7 +42,7 @@ export class RestoreError extends Error {
  * Chạy một giao dịch khôi phục. `steps`: { stage(): dữ liệu đã kiểm tra, snapshot(): ảnh chụp trạng thái hiện tại, commit(staged), postcheck(staged), rollback(snapshot) }.
  * `at(phase)` chỉ để chèn lỗi khi kiểm thử. Trả về kết quả của commit; ném RestoreError{code} khi thất bại (trạng thái cũ đã được hoàn nguyên, hoặc code RECOVERY_REQUIRED).
  */
-export async function runRestore(steps, at = () => {}) {
+async function runRestoreUnlocked(steps, at = () => {}) {
   const pending = await readEntry().catch(() => undefined);
   if (pending) throw new RestoreError('RECOVERY_REQUIRED', 'Còn giao dịch khôi phục dở dang. Hãy mở lại ứng dụng để phục hồi trước khi khôi phục tiếp.');
   at('PRECHECK');
@@ -76,8 +76,23 @@ export async function runRestore(steps, at = () => {}) {
   }
 }
 
+const LOCK_NAME = 'hak-restore-transaction';
+/** Loại trừ lẫn nhau giữa các tiến trình/cửa sổ/tab cùng kho (Web Locks, khóa nhả khi tiến trình chết): hai khôi phục không bao giờ chạy cùng lúc. */
+export async function runRestore(steps, at = () => {}) {
+  if (typeof navigator === 'undefined' || !navigator.locks) return runRestoreUnlocked(steps, at);
+  return navigator.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
+    if (!lock) throw new RestoreError('RESTORE_BUSY', 'Đang có một khôi phục khác chạy trên kho dữ liệu này. Hãy chờ khôi phục đó xong rồi thử lại.');
+    return runRestoreUnlocked(steps, at);
+  });
+}
+
 /** Gọi khi khởi động, TRƯỚC khi app đọc dữ liệu. Trả { state: 'none' | 'rolled_back' | 'cleaned' | 'recovery_required' }. */
 export async function recoverRestore(steps) {
+  if (typeof navigator === 'undefined' || !navigator.locks) return recoverRestoreUnlocked(steps);
+  // Một khôi phục khác đang chạy (cửa sổ/tab khác): KHÔNG hoàn nguyên nhật ký đang được dùng.
+  return navigator.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => (lock ? recoverRestoreUnlocked(steps) : { state: 'recovery_required', reason: 'restore-in-progress' }));
+}
+async function recoverRestoreUnlocked(steps) {
   let entry;
   try { entry = await readEntry(); } catch { return { state: 'recovery_required', reason: 'journal-unreadable' }; }
   if (entry === undefined) return { state: 'none' };
