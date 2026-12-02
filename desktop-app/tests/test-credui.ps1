@@ -53,7 +53,9 @@ function Click-Element($element) {
 function Press($dialog, [string]$automationId) {
   $button = Child $dialog $automationId
   if (-not $button) { throw "Không thấy nút $automationId. Cây điều khiển:`n$(Dump-Tree $dialog | Out-String)" }
-  Click-Element $button
+  # Ưu tiên InvokePattern (không phụ thuộc vị trí chuột/cửa sổ khác che); chỉ khi không hỗ trợ mới nhấp chuột.
+  try { ([System.Windows.Automation.InvokePattern]$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke() }
+  catch { Click-Element $button }
 }
 function Type-Password($dialog, [string]$text) {
   # Ô mật khẩu (XAML PasswordBox) có thể xuất hiện chậm hơn khung hộp thoại: thử lại tối đa 15 giây.
@@ -68,7 +70,7 @@ function Type-Password($dialog, [string]$text) {
   }
   if (-not $box) { throw "Không thấy ô mật khẩu. Cây điều khiển:`
 $(Dump-Tree $dialog | Out-String)" }
-  Click-Element $box
+  try { $box.SetFocus() } catch { Click-Element $box }
   Start-Sleep -Milliseconds 300
   if ($text) { [System.Windows.Forms.SendKeys]::SendWait($text) }
 }
