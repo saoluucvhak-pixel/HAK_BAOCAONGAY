@@ -61,8 +61,17 @@ for (const company of COMPANIES) {
 assert.equal(new Set(Object.values(ids).map((entry) => entry.dataDir)).size, 3);
 
 // 2) A → B → C → A trên Electron thật.
+const step = (message) => console.log('[e2e ' + new Date().toISOString().slice(11, 19) + '] ' + message);
+// Đóng ứng dụng có hạn 60 giây: treo khi đóng (cổng before-quit chờ tác vụ/hộp thoại) phải báo rõ chứ không đợi hết thời gian của cả bước.
+async function closeApp(electron, label) {
+  step('đóng ' + label);
+  const outcome = await Promise.race([electron.close().then(() => 'closed'), new Promise((resolve) => setTimeout(() => resolve('timeout'), 60_000))]);
+  if (outcome === 'timeout') { spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' }); throw new Error('Ứng dụng không đóng được trong 60 giây (' + label + '): cổng before-quit đang chờ tác vụ hoặc hộp thoại.'); }
+}
 async function open(company) {
+  step('mở ' + company.key);
   const electron = await _electron.launch({ executablePath: exe, args: ['--hak-workspace=' + ids[company.key].id], env: baseEnv, timeout: 90_000 });
+  electron.process().stderr?.on('data', (chunk) => process.stdout.write('[main stderr] ' + chunk));
   const page = await electron.firstWindow();
   page.setDefaultTimeout(30_000);
   await page.context().route('https://docs.google.com/**', (route) => route.abort('internetdisconnected'));
@@ -108,7 +117,7 @@ for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
       assert.equal(stored, 'A', 'Quay lại A: IndexedDB còn nguyên');
     }
     seen.push(key + ' → userData ' + path.basename(info.userData));
-  } finally { await electron.close(); }
+  } finally { await closeApp(electron, 'cuối bước'); }
 }
 // Dữ liệu từng công ty vẫn ở đúng thư mục sau cả chuỗi chuyển đổi: B và C không bị ghi đè bởi A.
 for (const key of ['B', 'C']) {
@@ -116,7 +125,7 @@ for (const key of ['B', 'C']) {
   try {
     assert.equal(await page.evaluate(() => localStorage.getItem('hak-e2e-owner')), key, key + ': dữ liệu giữ nguyên sau chuỗi A→B→C→A');
     assert.equal(await idb(page, 'get'), key);
-  } finally { await electron.close(); }
+  } finally { await closeApp(electron, 'cuối bước'); }
 }
 // 3) Sao lưu/khôi phục chéo công ty trên Electron thật (TC-11/12/34): bản sao lưu của A bị chặn khi khôi phục vào B; vào đúng A thì được.
 // Thư mục sao lưu của A được đăng ký trong danh mục (như người dùng đã chọn); ứng dụng ghi file + manifest định danh vào đó.
@@ -134,7 +143,7 @@ let backupA = '';
     const found = text.match(/Đã lưu file sao lưu "([^"]+)"/);
     assert(found, 'sao lưu phải lưu vào thư mục sao lưu của A. Trang báo: ' + text.slice(0, 400));
     backupA = found[1];
-  } finally { await electron.close(); }
+  } finally { await closeApp(electron, 'cuối bước'); }
   assert(existsSync(backupA) && existsSync(backupA + '.manifest.json'), 'có file sao lưu và manifest định danh');
   const manifest = JSON.parse(readFileSync(backupA + '.manifest.json', 'utf8'));
   assert.equal(manifest.productId, 'com.hakgroup.baocaongay');
@@ -149,7 +158,7 @@ let backupA = '';
     await page.waitForFunction(() => /Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
     assert.doesNotMatch(await page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/);
     assert.equal(await page.evaluate(() => localStorage.getItem('hak-e2e-owner')), 'B', 'khôi phục chéo bị chặn: dữ liệu B không đổi');
-  } finally { await electron.close(); }
+  } finally { await closeApp(electron, 'cuối bước'); }
 }
 {
   const { electron, page } = await open(COMPANIES[0]);
@@ -158,7 +167,7 @@ let backupA = '';
     await page.locator('#btnRestoreDataInput').setInputFiles(backupA);
     await page.waitForFunction(() => /Đã khôi phục|Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
     assert.match(await page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/, 'khôi phục đúng công ty A phải được chấp nhận');
-  } finally { await electron.close(); }
+  } finally { await closeApp(electron, 'cuối bước'); }
 }
 // 4) Task drain trên Electron thật (HAK_TASK_DRAIN_STANDARD D02/D06): form nhập dở và tác vụ đang chạy chặn việc đổi công ty.
 {

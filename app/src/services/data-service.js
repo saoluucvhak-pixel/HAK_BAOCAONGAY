@@ -19,6 +19,7 @@ import { summarizeDuplicateKeys } from '../utils/data-integrity.js';
 import { runReport } from '../store/report-runtime.js';
 import { logger } from './logger.js';
 import { saveSheetText, loadSheetText } from './offline-cache.js';
+import { trackTask } from '../utils/track-task.js';
 
 /**
  * [SỬA 2026-09-23 — xử lý lỗi] Thời gian chờ tối đa cho 1 lần tải 1 Google Sheet. Trước đây
@@ -147,7 +148,8 @@ export function setStatus(text, kind, detail) {
   var dot = $('#statusDot'); dot.className = 'dot' + (kind ? ' ' + kind : '');
 }
 
-export async function loadAllData() {
+export function loadAllData(...args) { return trackTask('dong-bo-sheets', () => loadAllDataImpl(...args)); }
+async function loadAllDataImpl() {
   setStatus('Đang tải dữ liệu từ Google Sheet...', 'busy');
   $('#btnReload').disabled = true;
   // [SỬA 2026-09-23] HD_NCC/HOSOKEO vẫn KHÔNG bắt buộc (lỗi không chặn các báo cáo khác — giữ

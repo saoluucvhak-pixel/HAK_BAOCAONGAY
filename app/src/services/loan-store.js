@@ -243,6 +243,30 @@ export function restoreLoans(backup) {
   }, [STORE, SOPHU_STORE, META_STORE]);
 }
 
+/** Ảnh chụp NGUYÊN TRẠNG (mọi dòng của cả ba kho, không lọc schema) để hoàn nguyên giao dịch khôi phục. */
+export function snapshotLoanStores() {
+  return tx('readonly', (stores) => {
+    const out = { rows: [], soPhu: [], meta: [] };
+    const a = stores[STORE].getAll(), b = stores[SOPHU_STORE].getAll(), c = stores[META_STORE].getAll();
+    a.onsuccess = () => { out.rows = a.result || []; };
+    b.onsuccess = () => { out.soPhu = b.result || []; };
+    c.onsuccess = () => { out.meta = c.result || []; };
+    return () => out;
+  }, [STORE, SOPHU_STORE, META_STORE]);
+}
+
+/** Đặt lại đúng ảnh chụp từ snapshotLoanStores() trong MỘT giao dịch (xóa rồi ghi lại nguyên trạng). */
+export function restoreLoanStores(snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.rows) || !Array.isArray(snapshot.soPhu) || !Array.isArray(snapshot.meta)) return Promise.reject(new Error('Ảnh chụp kho khoản vay không hợp lệ.'));
+  return tx('readwrite', (stores) => {
+    stores[STORE].clear(); stores[SOPHU_STORE].clear(); stores[META_STORE].clear();
+    snapshot.rows.forEach((row) => stores[STORE].put(row));
+    snapshot.soPhu.forEach((row) => stores[SOPHU_STORE].put(row));
+    snapshot.meta.forEach((row) => stores[META_STORE].put(row));
+    return snapshot.rows.length;
+  }, [STORE, SOPHU_STORE, META_STORE]);
+}
+
 /** Khôi phục các khoản vay của một năm trong cùng giao dịch, giữ các khoản hiện có ngoài năm. */
 export function restoreLoansForYear(backup, year) {
   const rows = backup.rows;

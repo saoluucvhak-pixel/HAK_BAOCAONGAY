@@ -8,9 +8,14 @@ const FIELDS = [['TenCty', 'Tên công ty'], ['DiaChi', 'Địa chỉ'], ['SDT',
 const DATA_FOLDERS = ['Local Storage', 'IndexedDB'];
 
 const text = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
-const normalizeMst = (value) => String(value ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-// MST doanh nghiệp là 10 số; mã chi nhánh là 3 số đứng sau (0123456789-001). Cùng 10 số đầu là cùng pháp nhân.
-const mstRoot = (key) => key.slice(0, 10);
+const normalizeMst = (value) => String(value ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();   // chỉ để đặt tên thư mục; KHÔNG dùng để so sánh quyền sở hữu
+// MST đầy đủ theo ĐÚNG bộ chuẩn hóa của Registry V2 (nghiêm ngặt): 10 số, 13 số liền hoặc 10 số-3 số → chuẩn tắc "10" hoặc "10-3".
+// KHÔNG tự bỏ dấu cách/dấu chấm: MST sai định dạng là không hợp lệ (fail closed), kể cả khi cả cũ lẫn mới cùng sai. Trụ sở và chi nhánh là hai công ty dữ liệu khác nhau.
+const { normalizeMst: strictMst } = require('./registry');
+function fullMst(value) {
+  if (typeof value !== 'string') return null;
+  try { return strictMst(value.trim()); } catch { return null; }
+}
 
 function assess(previous, next) {
   const old = previous && typeof previous === 'object' ? previous : {};
@@ -19,17 +24,39 @@ function assess(previous, next) {
     kind: 'same', changes: [], oldMst: text(old.MST), newMst: text(next?.MST),
     oldName: text(old.TenCty), newName: text(next?.TenCty),
   };
-  const oldKey = normalizeMst(old.MST), newKey = normalizeMst(next?.MST);
-  if (oldKey !== newKey) {
-    if (!oldKey) result.kind = result.oldName && result.newName && result.oldName.toLowerCase() !== result.newName.toLowerCase() ? 'mst-changed' : 'mst-added';
-    else if (!newKey || mstRoot(oldKey) !== mstRoot(newKey)) result.kind = 'mst-changed';
-    else result.changes.push({ field: 'MST', label: 'Mã số thuế', old: result.oldMst, new: result.newMst }); // cùng pháp nhân, khác mã chi nhánh
+  const oldText = text(old.MST), newText = text(next?.MST);
+  const oldKey = fullMst(oldText), newKey = fullMst(newText);
+  if (oldText !== newText || (oldText && !oldKey) || (newText && !newKey)) {
+    if (!oldText) {
+      // Dữ liệu cũ chưa có MST: chỉ là gán MST (cần xác thực quản trị bản cài), không tự gán nếu tên công ty khác.
+      result.kind = result.oldName && result.newName && result.oldName.toLowerCase() !== result.newName.toLowerCase() ? 'mst-changed' : 'mst-added';
+      if (newText && !newKey) result.kind = 'mst-changed';
+    } else if (!newText || !oldKey || !newKey || oldKey !== newKey) result.kind = 'mst-changed';
   }
   for (const [field, label] of FIELDS) {
     if (text(old[field]) !== text(next?.[field])) result.changes.push({ field, label, old: text(old[field]), new: text(next?.[field]) });
   }
   if (result.kind === 'same' && result.changes.length) result.kind = 'details-changed';
   return result;
+}
+
+/**
+ * Preflight chỉ-đọc trước khi gán MST của giấy phép cho dữ liệu cũ chưa có MST (BC-R05). Xác thực Install Admin chỉ chứng minh QUYỀN thao tác, không chứng minh
+ * dữ liệu thuộc công ty nào, nên cần bằng chứng: tên công ty trùng VÀ ít nhất một thông tin định danh khác (địa chỉ hoặc số điện thoại) trùng với cấu hình cũ,
+ * và MST của giấy phép hợp lệ (nghiêm ngặt) và chưa bị hồ sơ khác trong danh mục giữ. Không đủ bằng chứng → không gán, giữ nguyên kho nguồn (recovery_required).
+ */
+function assessLegacyBinding(oldConfig, license, { registryItems = [], currentId = '' } = {}) {
+  const evidence = [], reasons = [];
+  const same = (a, b) => text(a) && text(a).toLowerCase() === text(b).toLowerCase();
+  const key = fullMst(text(license?.MST));
+  if (!key) reasons.push('MST trong giấy phép không hợp lệ.');
+  if (same(oldConfig?.TenCty, license?.TenCty)) evidence.push('Tên công ty trùng cấu hình cũ'); else reasons.push('Tên công ty không trùng cấu hình cũ.');
+  const extra = [['DiaChi', 'Địa chỉ'], ['SDT', 'Số điện thoại']].filter(([field]) => same(oldConfig?.[field], license?.[field])).map(([, label]) => label + ' trùng cấu hình cũ');
+  evidence.push(...extra);
+  if (!extra.length) reasons.push('Không có thông tin định danh thứ hai (địa chỉ/số điện thoại) trùng khớp.');
+  const holder = key && registryItems.find((item) => item && item.id !== currentId && fullMst(String(item.mst || '')) === key);
+  if (holder) reasons.push('MST này đã thuộc hồ sơ công ty khác trong danh mục.');
+  return { ok: !reasons.length, evidence, reasons, mst: key };
 }
 
 function describe(result) {
@@ -84,4 +111,4 @@ function splitOldData(userDataDir, { mst = '', now = new Date(), config = null, 
   return { ok: true, moved, folder };
 }
 
-module.exports = { assess, describe, splitOldData, normalizeMst };
+module.exports = { assess, describe, splitOldData, normalizeMst, fullMst, assessLegacyBinding };

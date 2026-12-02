@@ -1,0 +1,84 @@
+// Giao dịch khôi phục có nhật ký bền (src/services/restore-journal.js) trong Chromium thật với IndexedDB thật: chèn lỗi ở TỪNG pha, mô phỏng mất điện và kiểm tra lần mở sau.
+import assert from 'node:assert/strict';
+import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { launchChromium } from './browser-launcher.mjs';
+
+const source = readFileSync(new URL('../src/services/restore-journal.js', import.meta.url), 'utf8')
+  .replace(/export class/g, 'class').replace(/export async function/g, 'async function').replace(/export const/g, 'const');
+const dir = mkdtempSync(path.join(tmpdir(), 'hak-rj-'));
+const file = path.join(dir, 'p.html');
+writeFileSync(file, '<!doctype html><meta charset="utf-8"><body>t</body>');
+const browser = await launchChromium();
+try {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(pathToFileURL(file).href);
+  await page.addScriptTag({ content: source + '\nwindow.RJ = { runRestore, recoverRestore, RestoreError, JOURNAL_DB_NAME };' });
+  const result = await page.evaluate(async () => {
+    const { runRestore, recoverRestore, JOURNAL_DB_NAME } = window.RJ;
+    const wipe = () => new Promise((resolve) => { const r = indexedDB.deleteDatabase(JOURNAL_DB_NAME); r.onsuccess = r.onerror = r.onblocked = () => resolve(); });
+    const out = {};
+    // "Kho" giả: một giá trị cũ/mới; commit đổi sang mới; snapshot chụp giá trị hiện tại; rollback đặt lại.
+    const make = (opts = {}) => {
+      const store = { value: 'cu' };
+      return { store, steps: {
+        stage: async () => { if (opts.stageFail) throw new Error('hash sai'); return 'moi'; },
+        snapshot: async () => ({ value: store.value }),
+        commit: async (staged) => { if (opts.writeFail) { store.value = 'dang-do'; throw new Error('full disk'); } store.value = staged; return 'ok'; },
+        postcheck: async () => { if (opts.postFail) throw new Error('postcheck'); },
+        rollback: async (snap) => { if (opts.rollbackFail) throw new Error('rollback loi'); store.value = snap.value; },
+      } };
+    };
+    const attempt = async (fn) => { try { return { ok: true, value: await fn() }; } catch (error) { return { ok: false, code: error.code || '', message: error.message, crash: !!error.simulatedCrash }; } };
+    // 1) Lỗi nghiệp vụ: stage (trước mọi ghi), commit giữa chừng, postcheck → trạng thái cũ, không còn nhật ký.
+    for (const [name, opts] of [['stage', { stageFail: true }], ['write', { writeFail: true }], ['postcheck', { postFail: true }], ['ok', {}]]) {
+      await wipe();
+      const { store, steps } = make(opts);
+      const res = await attempt(() => runRestore(steps));
+      out[name] = { ok: res.ok, value: store.value, recover: (await recoverRestore(steps)).state };
+    }
+    // 2) Mất điện tại từng pha: lần mở sau phục hồi đúng.
+    for (const phase of ['PRECHECK', 'STAGED', 'SNAPSHOT', 'COMMITTING', 'COMMITTED_DATA', 'POSTCHECK', 'COMMITTED']) {
+      await wipe();
+      const { store, steps } = make();
+      const crash = await attempt(() => runRestore(steps, (at) => { if (at === phase) { const e = new Error('mat dien'); e.simulatedCrash = true; throw e; } }));
+      const afterCrash = store.value;
+      const recovery = await recoverRestore(steps);
+      const again = await recoverRestore(steps);
+      out['crash-' + phase] = { crashed: crash.crash, afterCrash, state: recovery.state, finalValue: store.value, again: again.state };
+    }
+    // 3) Rollback lỗi: giữ nhật ký (RECOVERY_REQUIRED), lần mở sau thử lại được; nhật ký hỏng thì RECOVERY_REQUIRED, không tạo kho trắng.
+    await wipe();
+    {
+      const { store, steps } = make({ writeFail: true, rollbackFail: true });
+      const res = await attempt(() => runRestore(steps));
+      const stuck = await recoverRestore(steps);
+      const blocked = await attempt(() => runRestore(make().steps));   // còn giao dịch dở: không cho khôi phục tiếp
+      const healed = await recoverRestore({ rollback: async (snap) => { store.value = snap.value; } });
+      out.rollbackFail = { code: res.code, stuck: stuck.state, blocked: blocked.code, healed: healed.state, value: store.value };
+    }
+    await wipe();
+    await new Promise((resolve, reject) => { const r = indexedDB.open(JOURNAL_DB_NAME, 1); r.onupgradeneeded = () => r.result.createObjectStore('journal'); r.onsuccess = () => { const tx = r.result.transaction('journal', 'readwrite'); tx.objectStore('journal').put('rac', 'current'); tx.oncomplete = () => { r.result.close(); resolve(); }; }; r.onerror = () => reject(r.error); });
+    out.corrupt = (await recoverRestore({ rollback: async () => {} })).state;
+    await wipe();
+    return out;
+  });
+  assert.deepEqual(result.stage, { ok: false, value: 'cu', recover: 'none' });
+  assert.deepEqual(result.write, { ok: false, value: 'cu', recover: 'none' });
+  assert.deepEqual(result.postcheck, { ok: false, value: 'cu', recover: 'none' });
+  assert.deepEqual(result.ok, { ok: true, value: 'moi', recover: 'none' });
+  // Trước SNAPSHOT chưa ghi nhật ký: không có gì để phục hồi, kho còn nguyên. Từ SNAPSHOT đến POSTCHECK: hoàn nguyên về cũ. Sau dấu COMMITTED: giữ mới.
+  for (const phase of ['PRECHECK', 'STAGED']) assert.deepEqual(result['crash-' + phase], { crashed: true, afterCrash: 'cu', state: 'none', finalValue: 'cu', again: 'none' }, phase);
+  assert.deepEqual(result['crash-SNAPSHOT'], { crashed: true, afterCrash: 'cu', state: 'rolled_back', finalValue: 'cu', again: 'none' });
+  assert.deepEqual(result['crash-COMMITTING'], { crashed: true, afterCrash: 'cu', state: 'rolled_back', finalValue: 'cu', again: 'none' });
+  for (const phase of ['COMMITTED_DATA', 'POSTCHECK']) assert.deepEqual(result['crash-' + phase], { crashed: true, afterCrash: 'moi', state: 'rolled_back', finalValue: 'cu', again: 'none' }, phase);
+  assert.deepEqual(result['crash-COMMITTED'], { crashed: true, afterCrash: 'moi', state: 'cleaned', finalValue: 'moi', again: 'none' });
+  assert.deepEqual(result.rollbackFail, { code: 'RECOVERY_REQUIRED', stuck: 'recovery_required', blocked: 'RECOVERY_REQUIRED', healed: 'rolled_back', value: 'cu' });
+  assert.equal(result.corrupt, 'recovery_required');
+  console.log('PASS: giao dịch khôi phục có nhật ký — lỗi từng pha, mất điện từng pha, rollback lỗi, nhật ký hỏng (IndexedDB thật).');
+} finally {
+  await browser.close();
+}

@@ -61,6 +61,7 @@ function Say-Texts($window, [string]$step) {
 }
 function Activate($setupProcess, [string]$label, [bool]$optional = $false) {
   $window = Find-Activation $(if ($optional) { 25 } else { 60 })
+  if ($window -and $script:forbidActivation) { throw "${label}: cập nhật thông thường không được hỏi cấp lại giấy phép." }
   if (-not $window -and $optional) { Write-Host "[$label] không yêu cầu kích hoạt lại (giữ giấy phép cũ)"; return }
   if (-not $window) { throw "${label}: không thấy cửa sổ kích hoạt HAK." }
   $request = $null
@@ -148,7 +149,8 @@ function Resolve-InstallDir() {
   }
   throw "Không xác định được thư mục cài đặt. Mục gỡ cài đặt: $($hits | ConvertTo-Json -Compress)"
 }
-function Install-Interactive([string]$label, [string]$file = $Installer, [bool]$optionalActivation = $false) {
+function Install-Interactive([string]$label, [string]$file = $Installer, [bool]$optionalActivation = $false, [bool]$forbidActivation = $false) {
+  $script:forbidActivation = $forbidActivation
   $script:perUserChosen = $false
   $setup = Start-Process -FilePath $file -ArgumentList "/D=$installDir" -PassThru
   Activate $setup $label $optionalActivation
@@ -174,9 +176,9 @@ try {
     if ($baseVersion -ne '2.6.1') { throw "Bản nền phải là 2.6.1, thấy '$baseVersion'." }
     if (-not (Test-Path (Join-Path $dataDir 'license.haklic'))) { throw 'Bản nền không có giấy phép.' }
     $marker = Join-Path $dataDir 'upgrade-marker.txt'; Set-Content $marker 'du-lieu-nguoi-dung-khong-duoc-mat' -Encoding UTF8
-    $before = @{}; Get-ChildItem $dataDir -Recurse -File | Where-Object { $_.Name -notmatch 'log|audit|license\.haklic|install-id|request|pending' } | ForEach-Object { $before[$_.FullName] = (Get-FileHash $_.FullName).Hash }
+    $before = @{}; Get-ChildItem $dataDir -Recurse -File | Where-Object { $_.Name -notmatch 'log|audit' } | ForEach-Object { $before[$_.FullName] = (Get-FileHash $_.FullName).Hash }
     Write-Host "[nâng cấp] $($before.Count) tệp dữ liệu trước nâng cấp"
-    Install-Interactive 'nâng cấp lên candidate' $Installer $true
+    Install-Interactive 'nâng cấp lên candidate' $Installer $true $true
     $newVersion = (Get-ItemProperty (Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | ForEach-Object { $_.PSPath } | Where-Object { (Get-ItemProperty $_).DisplayName -like 'Báo cáo ngày*' } | Select-Object -First 1)).DisplayVersion
     if ($newVersion -eq '2.6.1' -or -not $newVersion) { throw "Sau nâng cấp phiên bản phải mới hơn 2.6.1, thấy '$newVersion'." }
     foreach ($path in $before.Keys) {
@@ -185,7 +187,7 @@ try {
     }
     $up = Start-Process -FilePath (Main-Exe) -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
     if ($up.ExitCode -ne 0) { throw "Kiểm tra giấy phép sau nâng cấp trả mã $($up.ExitCode)." }
-    Write-Host "PASS: nâng cấp production-mode 2.6.1 -> $newVersion giữ nguyên $($before.Count) tệp dữ liệu và giấy phép hợp lệ"
+    Write-Host "PASS: nâng cấp production-mode 2.6.1 -> $newVersion giữ nguyên $($before.Count) tệp dữ liệu (kể cả giấy phép, không hỏi cấp lại)"
     $unBase = Get-ChildItem $installDir -Filter 'Uninstall*.exe' | Select-Object -First 1
     Start-Process -FilePath $unBase.FullName -ArgumentList '/S' -Wait | Out-Null; Start-Sleep -Seconds 3
     if (-not (Test-Path $marker)) { throw 'Gỡ cài đặt sau nâng cấp đã xóa dữ liệu người dùng.' }
@@ -218,11 +220,11 @@ try {
   if (-not (Test-Path (Join-Path $dataDir 'license.haklic'))) { throw 'Gỡ cài đặt đã xóa giấy phép.' }
   if ((Get-FileHash (Join-Path $dataDir 'license.haklic')).Hash -ne $licenseHash) { throw 'Giấy phép bị đổi sau khi gỡ cài đặt.' }
   Write-Host 'PASS: gỡ cài đặt xóa ứng dụng, giữ nguyên giấy phép và dữ liệu'
-  # 3) Cài lại cần phê duyệt mới (yêu cầu mới); sau đó giấy phép vẫn hợp lệ.
-  Install-Interactive 'cài lại'
+  # 3) Cài lại khi giấy phép còn hợp lệ: giữ nguyên (UX-01 §7), không hiện cửa sổ kích hoạt.
+  Install-Interactive 'cài lại' $Installer $true $true
   $check = Start-Process -FilePath (Main-Exe) -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
   if ($check.ExitCode -ne 0) { throw "Kiểm tra giấy phép sau cài lại trả mã $($check.ExitCode)." }
-  Write-Host 'PASS: cài lại cần phê duyệt mới và giấy phép hợp lệ'
+  Write-Host 'PASS: cài lại giữ giấy phép hợp lệ, không hỏi cấp lại'
   Write-Host 'PASS: bộ cài production-mode — cài mới, gỡ cài đặt giữ dữ liệu/giấy phép, cài lại (UI Automation, khóa thử).'
 } catch {
   Write-Host "LỖI: $($_.Exception.Message)"

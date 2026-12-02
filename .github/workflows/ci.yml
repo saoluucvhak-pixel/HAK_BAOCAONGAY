@@ -24,12 +24,23 @@ jobs:
       # config.html lưu bản base64 của dist: phải đồng bộ sau build để tránh phát hành mẫu cũ.
       - run: npm run build:config
       - run: cp dist/index.html ../desktop-app/app/index.html
+      - name: Keep the freshly built outputs (to sync committed build files)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-outputs
+          path: |
+            app/config.html
+            desktop-app/app/index.html
+          retention-days: 7
       - run: node scripts/verify-build.mjs --committed
       - run: npm run lint -- --max-warnings 0
       - run: npm test
       - run: npm run test:ui
       - run: node tests/test-license-admin.mjs
       - run: node tests/test-license-admin-moiapp.mjs
+      - run: node tests/test-renderer-task-guard.mjs
+      - run: node tests/test-restore-journal.mjs
       - run: npm audit --audit-level=high
       - name: Audit Electron and packaging dependencies
         working-directory: desktop-app
@@ -54,6 +65,7 @@ jobs:
       - run: node desktop-app/tests/test-multi-company.js
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
+      - run: node desktop-app/tests/test-registry-lock-processes.js
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
@@ -82,6 +94,7 @@ jobs:
       - run: node desktop-app/tests/test-multi-company.js
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
+      - run: node desktop-app/tests/test-registry-lock-processes.js
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
@@ -213,6 +226,13 @@ jobs:
       - name: Verify password recovery by license
         timeout-minutes: 4
         run: node desktop-app/tests/test-password-recovery.mjs
+      - name: Verify keep-license across several companies
+        run: node desktop-app/tests/test-keep-license.mjs
+      - name: Verify the official issuer HTML against the real C# recovery verifier (test key)
+        working-directory: app
+        run: |
+          npx playwright install chromium
+          node tests/windows-moiapp-recovery-csharp.mjs
       - name: Verify License Center V2.0 RC1 against the real C# verifier (test key)
         timeout-minutes: 6
         shell: pwsh

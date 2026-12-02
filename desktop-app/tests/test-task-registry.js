@@ -51,5 +51,19 @@ const { createTaskRegistry, decideSwitch } = require('../task-registry');
   assert.deepEqual(stay, { proceed: false, reason: 'UNSAVED_CHANGES' });
   const discard = await decideSwitch({ tasks: clean, isDirty: () => true, timeoutMs: 10, ask: async () => 'discard' });
   assert.deepEqual(discard, { proceed: true, discarded: true });
+  // Hủy tác vụ ĐỌC khi hết hạn chờ: tác vụ đọc kết thúc sau khi bị hủy → không cần hỏi; tác vụ ghi không bị ép → vẫn hỏi.
+  {
+    const reg = createTaskRegistry();
+    const endRead = reg.begin('trang:fetch');
+    let aborted = 0;
+    const verdict = await decideSwitch({ tasks: reg, isDirty: () => false, ask: async () => { throw new Error('không được hỏi'); }, timeoutMs: 20, abortGraceMs: 200,
+      abortReads: async () => { aborted++; setTimeout(endRead, 10); } });
+    assert.deepEqual(verdict, { proceed: true, discarded: false }); assert.equal(aborted, 1);
+    const reg2 = createTaskRegistry();
+    reg2.begin('trang:indexeddb');   // tác vụ ghi: không bị ép dừng
+    const asked2 = [];
+    const blocked = await decideSwitch({ tasks: reg2, isDirty: () => false, ask: async (q) => { asked2.push(q.kind); return 'cancel'; }, timeoutMs: 20, abortGraceMs: 30, abortReads: async () => {} });
+    assert.equal(blocked.proceed, false); assert.equal(blocked.reason, 'TASKS_RUNNING'); assert.deepEqual(asked2, ['tasks']);
+  }
   console.log('PASS: sổ tác vụ, drain có thời hạn không ép dừng, cổng đổi công ty (tác vụ nền, form chưa lưu, hủy/chờ/bỏ).');
 })().catch((error) => { console.error(error); process.exit(1); });

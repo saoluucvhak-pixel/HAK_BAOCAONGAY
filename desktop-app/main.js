@@ -1,5 +1,5 @@
 // The report is generated from the company profile accepted by the HAK verifier.
-const { app, BrowserWindow, Menu, shell, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Menu, shell, ipcMain, dialog, safeStorage } = require('electron');
 // [CHUẨN HAK — 2026-10-29] Ô chọn ngày (Từ ngày/Đến ngày) hiển thị dd/mm/yyyy như chuẩn HAK, bất kể
 // Windows đang để ngôn ngữ gì — ô <input type="date"> theo ngôn ngữ của Chromium. Chỉ đổi hiển thị;
 // giá trị bên trong vẫn là yyyy-mm-dd như trước.
@@ -7,7 +7,7 @@ app.commandLine.appendSwitch('lang', 'vi');
 const path = require('path');
 const fs = require('fs');
 const { validateUrl } = require('./app/source-validator.js');
-const { assess, describe, splitOldData } = require('./company-change');
+const { assess, describe, splitOldData, assessLegacyBinding } = require('./company-change');
 
 let mainWindow = null;
 let authorizedProfile = null;
@@ -92,7 +92,16 @@ function pickWorkspaceSync() {
   const host = hostWorkspace(items, lastId);
   const input = path.join(fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-ws-')), 'choose.json');
   try {
-    fs.writeFileSync(input, JSON.stringify({ items, lastId }), 'utf8');
+    // Trạng thái giấy phép của từng công ty để hiện ở màn chọn (chỉ metadata: ngày hết hạn, không đọc dữ liệu nghiệp vụ).
+    const shown = items.map((item) => {
+      if (item.missing) return item;
+      try {
+        const out = require('node:child_process').execFileSync(verifiedHelper(), ['expiry'], { env: workspaceEnv(item), encoding: 'utf8', windowsHide: true, timeout: 15000 });
+        const seconds = Number(String(out).trim());
+        return Number.isFinite(seconds) && seconds > 0 ? { ...item, licenseExpires: new Date(seconds * 1000).toISOString() } : { ...item, licenseExpires: '' };
+      } catch { return { ...item, licenseExpires: '' }; }   // chưa có giấy phép hợp lệ ở thư mục này
+    });
+    fs.writeFileSync(input, JSON.stringify({ items: shown, lastId }), 'utf8');
     const stdout = require('node:child_process').execFileSync(verifiedHelper(), ['choose-workspace', input],
       { env: workspaceEnv(host), encoding: 'utf8', windowsHide: false });
     const choice = b64Text(stdout);
@@ -270,6 +279,8 @@ ipcMain.on('hak-form-dirty', (event, dirty) => {
 
 // Khóa ghi dữ liệu cho vai trò chỉ xem (view) và cho phiên không xác định: preload hỏi đồng bộ trước khi trang chạy.
 const { installReadOnlyGuard, READ_ONLY_CONFIG } = require('./readonly-guard');
+const { installTaskGuard } = require('./renderer-task-guard');
+const TASK_GUARD_SOURCE = '(' + installTaskGuard.toString() + ')(window)';
 const READ_ONLY_GUARD_SOURCE = '(' + installReadOnlyGuard.toString() + ')(window, ' + JSON.stringify(READ_ONLY_CONFIG) + ')';
 ipcMain.on('hak-session-role', (event) => {
   const trusted = app.isPackaged && !!event?.senderFrame && isTrustedAppUrl(event.senderFrame.url);
@@ -277,7 +288,37 @@ ipcMain.on('hak-session-role', (event) => {
   const role = session && session.state === 'active' ? session.role : 'none';
   // Bản chạy thử (không đóng gói) không có phiên đăng nhập: không khóa. Bản đóng gói: chỉ admin/entry/single được ghi.
   const readOnly = app.isPackaged ? !(role === 'admin' || role === 'entry' || role === 'single') : false;
-  event.returnValue = { role, readOnly, guard: readOnly ? READ_ONLY_GUARD_SOURCE : '' };
+  event.returnValue = { role, readOnly, guard: readOnly ? READ_ONLY_GUARD_SOURCE : '', taskGuard: trusted ? TASK_GUARD_SOURCE : '' };
+});
+
+// Tác vụ bất đồng bộ của trang (fetch, ghi IndexedDB, Web Worker, tác vụ nghiệp vụ) đăng ký vào cùng sổ tác vụ để đổi công ty chờ chúng xong.
+// KHÔNG tự hết hạn: quá hạn chỉ đánh dấu QUÁ HẠN (vẫn chặn đổi công ty, người dùng chọn đợi tiếp hoặc hủy đổi). Chỉ kết thúc khi trang báo xong,
+// hoặc trang đã đóng/tải lại (tác vụ không còn tồn tại) — không ép dừng tác vụ đang ghi.
+const rendererTasks = new Map(); // `${webContentsId}:${id}` -> { end, overdue }
+function dropRendererTasks(contentsId) {
+  for (const [key, task] of [...rendererTasks]) if (key.startsWith(contentsId + ':')) { rendererTasks.delete(key); task.end(); }
+}
+const trustedTaskSender = (event) => app.isPackaged && !!event?.senderFrame && isTrustedAppUrl(event.senderFrame.url);
+ipcMain.on('hak-task-begin', (event, id, name) => {
+  if (!trustedTaskSender(event) || !Number.isInteger(id) || rendererTasks.size > 500) return;
+  const key = event.sender.id + ':' + id;
+  if (rendererTasks.has(key)) return;
+  const task = { overdue: false, end: () => {} };
+  task.end = tasks.begin('trang:' + String(name).slice(0, 30));
+  rendererTasks.set(key, task);
+});
+ipcMain.on('hak-task-overdue', (event, id) => {
+  const task = rendererTasks.get(event.sender.id + ':' + id);
+  if (task && !task.overdue) { task.overdue = true; try { audit.append({ action: 'TASK_OVERDUE', result: 'OK', companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ } }
+});
+ipcMain.on('hak-task-end', (event, id) => {
+  const key = event.sender.id + ':' + id;
+  const task = rendererTasks.get(key);
+  if (task) { rendererTasks.delete(key); task.end(); }
+});
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => { if (isMainFrame) dropRendererTasks(contents.id); });
+  contents.on('destroyed', () => dropRendererTasks(contents.id));
 });
 
 guarded('open-config', 'license.update', () => importCompanyFile());
@@ -309,9 +350,10 @@ function askSwitchQuestion(parent, subject) {
 async function drainThen(parent, subject, proceed, { checkDirty = true } = {}) {
   authz.drain();
   let verdict;
-  try { verdict = await decideSwitch({ tasks, isDirty: () => checkDirty && rendererFormDirty, timeoutMs: DRAIN_TIMEOUT_MS, ask: askSwitchQuestion(parent, subject) }); }
+  try { verdict = await decideSwitch({ tasks, isDirty: () => checkDirty && rendererFormDirty, timeoutMs: DRAIN_TIMEOUT_MS, ask: askSwitchQuestion(parent, subject),
+      abortReads: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('hak-task-abort'); }, abortGraceMs: Math.min(5000, DRAIN_TIMEOUT_MS) }); }
   catch (error) { authz.resume(); throw error; }
-  if (!verdict.proceed) { authz.resume(); return { ok: true, canceled: true, reason: verdict.reason }; }
+  if (!verdict.proceed) { authz.resume(); try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('hak-task-resume'); } catch { /* không đổi kết quả */ } return { ok: true, canceled: true, reason: verdict.reason }; }
   return proceed(verdict);
 }
 /** Đổi công ty an toàn: xác nhận, chặn việc mới, chờ tác vụ xong, hỏi nếu còn form chưa lưu, rồi mở lại ở màn chọn công ty. */
@@ -367,6 +409,10 @@ function currentBackupIdentity() {
 }
 const backupFolder = createBackupFolder({
   dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData'), identity: currentBackupIdentity,
+  installAuth: async () => (await authz.authorizeInstall('restore.untrusted-origin')).ok,
+  // Khóa nguồn gốc sao lưu được bảo vệ bằng DPAPI (safeStorage) khi có; không có thì lưu dạng rõ (giới hạn đã nêu: không chống người có toàn quyền hệ điều hành).
+  protect: (buf) => (safeStorage?.isEncryptionAvailable?.() ? safeStorage.encryptString(buf.toString('utf8')) : buf),
+  unprotect: (buf) => (/^[0-9a-f]{64}$/.test(buf.toString('utf8')) ? buf : Buffer.from(safeStorage.decryptString(buf), 'utf8')),
   validateFolder: (dir, persist) => workspaces.registry.checkBackupFolder(activeWorkspace.id, dir, { persist: !!persist }),
   audit: (event) => audit.append({ ...event, companyId: activeWorkspace.id, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' }),
 });
@@ -592,6 +638,22 @@ async function confirmCompanyChange(profile) {
   const result = assess(oldConfig, profile);
   const info = describe(result);
   if (!info) return { proceed: true };
+  if (result.kind === 'mst-added') {
+    // Dữ liệu cũ chưa rõ MST: gán MST của giấy phép là đổi chủ sở hữu. Phải có BẰNG CHỨNG nguồn (preflight chỉ-đọc), rồi mới xác thực quản trị bản cài.
+    let items = [];
+    try { items = workspaces.read().items; } catch { /* danh mục không đọc được: coi như không có bằng chứng loại trừ, vẫn cần các bằng chứng khác */ }
+    const preflight = assessLegacyBinding(oldConfig, profile, { registryItems: items, currentId: activeWorkspace.id });
+    if (!preflight.ok) {
+      try { audit.append({ action: 'LEGACY_MST_BIND_REFUSED', result: 'DENIED', errorCode: 'RECOVERY_REQUIRED', companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
+      showNotice({ type: 'warning', title: 'Chưa xác minh được dữ liệu cũ thuộc công ty nào', message: 'Chưa xác minh được dữ liệu cũ thuộc công ty nào',
+        detail: 'Dữ liệu hiện có chưa ghi mã số thuế và chưa đủ bằng chứng để gắn với giấy phép này:\n• ' + preflight.reasons.join('\n• ') +
+          '\n\nỨng dụng giữ nguyên dữ liệu cũ và không mở nó dưới giấy phép này. Hãy liên hệ HAK để xác minh (recovery_required).', buttons: ['Đã hiểu'], noLink: true });
+      return { proceed: false };
+    }
+    const bind = await authz.authorizeInstall('legacy.mst-bind');
+    if (!bind.ok) return { proceed: false };
+    try { audit.append({ action: 'LEGACY_MST_BIND_AUTHORIZED', result: 'OK', companyId: activeWorkspace.id, evidence: preflight.evidence.join('; ') }); } catch { /* không đổi kết quả */ }
+  }
   if (result.kind !== 'mst-changed') {
     // Chỉ để biết, không cần quyết định: không chặn việc mở app (hiện sau khi cửa sổ mở).
     showNotice({ type: 'info', title: info.title, message: info.title, detail: info.message, buttons: ['Đã hiểu'], noLink: true });

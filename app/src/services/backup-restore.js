@@ -20,10 +20,12 @@ import { refreshReport } from '../store/report-runtime.js';
 import { renderDMTables } from '../components/dm-tables.js';
 import { CONFIG } from '../config/config.js';
 import { isForestryHistoryEntry } from './forestry-history.js';
-import { exportLoans, restoreLoans, restoreLoansForYear } from './loan-store.js';
+import { exportLoans, restoreLoans, restoreLoansForYear, snapshotLoanStores, restoreLoanStores } from './loan-store.js';
+import { runRestore, recoverRestore, RestoreError } from './restore-journal.js';
 import { reloadOpening } from '../components/tienvay-summary.js';
 import { reloadLoans } from '../components/loan-editor.js';
 import { addBackupLog } from './backup-log.js';
+import { trackTask } from '../utils/track-task.js';
 
 const logChanged = () => document.dispatchEvent(new Event('backup-log:changed'));
 function note(entry) { addBackupLog(entry); logChanged(); }
@@ -65,7 +67,8 @@ function mergeYearlyHistory(backup) {
 }
 
 /** Xuất toàn bộ dữ liệu người dùng đã lưu ra 1 file JSON, tải xuống ngay. */
-export async function backupData() {
+export function backupData(...args) { return trackTask('sao-luu', () => backupDataImpl(...args)); }
+async function backupDataImpl() {
   var status = $('#backupRestoreStatus');
   try {
     var backup = storageService.exportAll();
@@ -112,7 +115,8 @@ export async function backupData() {
  * Đọc 1 file JSON đã xuất trước đó (bằng `backupData()`) và ghi đè lại dữ liệu đã lưu.
  * @param {File} file
  */
-export async function restoreData(file) {
+export function restoreData(file) { return trackTask('khoi-phuc', () => restoreDataImpl(file)); }
+async function restoreDataImpl(file) {
   var ok = await restoreDataCore(file);
   note({ type: 'restore', file: (file && file.name) || '', ok: ok.ok, detail: ok.ok ? ok.detail : ok.error });
   return ok.ok;
@@ -132,24 +136,38 @@ async function restoreDataCore(file) {
     }
     const yearly = Object.hasOwn(backup, 'year');
     if (yearly) backup.data.forestryHistory = mergeYearlyHistory(backup);
-    // Lưu bản gốc trước khi khôi phục để có thể hoàn nguyên localStorage nếu kho khoản vay lỗi.
-    var beforeRestore = storageService.snapshotRaw();
-    var result = storageService.importAll(backup);
-    if (!result.ok && result.invalid) throw new Error('File sao lưu có mục sai định dạng (' + result.invalid.join(', ') + '). Chưa thay đổi dữ liệu.');
-    if (!result.ok) throw new Error(result.rollbackFailed
-      ? 'Không thể ghi và hoàn nguyên dữ liệu. Cần kiểm tra bộ nhớ trình duyệt và bản sao lưu trước khi tiếp tục.'
-      : 'Không thể ghi dữ liệu khôi phục vào bộ nhớ (đầy dung lượng hoặc bị chặn). Dữ liệu cũ đã được giữ lại.');
-    pushUndoSnapshot(); // STATE vẫn là dữ liệu trước khi khôi phục; chỉ đẩy khi file đã được nhận (file bị từ chối không tạo bước hoàn tác thừa)
-    // File sao lưu cũ (trước 29/10/2026) không có "khoanVay" ⇒ GIỮ NGUYÊN khoản vay đang có, không xoá.
+    // Giao dịch có nhật ký bền: SNAPSHOT (ghi bền) → COMMIT → POSTCHECK → COMMITTED; lỗi/ngắt ở giữa thì hoàn nguyên đúng trạng thái cũ (restore-journal.js).
+    let result = null, n = 0;
+    await runRestore({
+      stage: async () => backup,   // đã kiểm tra cấu trúc ở trên, chưa ghi gì
+      snapshot: async () => ({ raw: storageService.snapshotRaw(), loans: await snapshotLoanStores().catch(() => null) }),   // không có IndexedDB: không có kho khoản vay để chụp
+      commit: async () => {
+        result = storageService.importAll(backup);
+        if (!result.ok && result.invalid) throw new Error('File sao lưu có mục sai định dạng (' + result.invalid.join(', ') + '). Chưa thay đổi dữ liệu.');
+        if (!result.ok) throw new Error(result.rollbackFailed
+          ? 'Không thể ghi và hoàn nguyên dữ liệu. Cần kiểm tra bộ nhớ trình duyệt và bản sao lưu trước khi tiếp tục.'
+          : 'Không thể ghi dữ liệu khôi phục vào bộ nhớ (đầy dung lượng hoặc bị chặn). Dữ liệu cũ đã được giữ lại.');
+        // File sao lưu cũ (trước 29/10/2026) không có "khoanVay" ⇒ GIỮ NGUYÊN khoản vay đang có, không xoá.
+        if (backup.khoanVay) {
+          try { n = yearly ? await restoreLoansForYear(backup.khoanVay, backup.year) : await restoreLoans(backup.khoanVay); }
+          catch (loanError) { throw new Error('Không thể khôi phục khoản vay: ' + loanError.message + ' Dữ liệu cũ được hoàn nguyên.'); }
+        }
+      },
+      postcheck: async () => {
+        if (!result || !Array.isArray(result.restoredKeys)) throw new Error('Kết quả khôi phục không hợp lệ.');
+        if (backup.khoanVay) {
+          const after = await exportLoans();   // kho khoản vay phải đọc lại được sau khi ghi
+          if (!after || !Array.isArray(after.rows)) throw new Error('Không đọc lại được kho khoản vay sau khôi phục.');
+        }
+      },
+      rollback: async (snapshot) => {
+        if (!storageService.restoreRaw(snapshot.raw)) throw new Error('Không hoàn nguyên được danh mục/cấu hình.');
+        if (snapshot.loans) await restoreLoanStores(snapshot.loans);
+      },
+    });
+    pushUndoSnapshot(); // STATE vẫn là dữ liệu trước khi khôi phục; chỉ đẩy khi giao dịch đã commit
     var loanNote = '';
     if (backup.khoanVay) {
-      var n;
-      try { n = yearly ? await restoreLoansForYear(backup.khoanVay, backup.year) : await restoreLoans(backup.khoanVay); }
-      catch (loanError) {
-        var rollback = storageService.restoreRaw(beforeRestore);
-        throw new Error('Không thể khôi phục khoản vay: ' + loanError.message +
-          (rollback ? ' Danh mục/cấu hình cũ đã được hoàn nguyên.' : ' CẢNH BÁO: không hoàn nguyên được đầy đủ danh mục/cấu hình.'));
-      }
       await reloadLoans();
       await reloadOpening();
       loanNote = ' Khoản vay: ' + displayDecimal(n, 3) + ' khoản.';
@@ -172,3 +190,12 @@ async function restoreDataCore(file) {
     return { ok: false, error: e.message };
   }
 }
+
+/** Khi khởi động, TRƯỚC khi app đọc dữ liệu: phục hồi giao dịch khôi phục dở dang (xem restore-journal.js). */
+export function recoverInterruptedRestore() {
+  return recoverRestore({ rollback: async (snapshot) => {
+    if (!storageService.restoreRaw(snapshot.raw)) throw new Error('Không hoàn nguyên được danh mục/cấu hình.');
+    if (snapshot.loans) await restoreLoanStores(snapshot.loans);
+  } });
+}
+export { RestoreError };

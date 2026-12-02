@@ -246,10 +246,23 @@ throwsCode(() => normalizeMst(401447476), 'INVALID_MST'); // kiểu số mất s
   fs.writeFileSync(lock, '1');
   throwsCode(() => reg.add({ mst: '0100000041', ten: 'M', dataDir: dir('m') }), 'DATA_LOCKED');
   assert.equal(fs.readFileSync(file, 'utf8'), before);
+  // BC-SEC03: giao dịch dài của tiến trình CÒN SỐNG không bị chiếm khóa dù quá 30 giây; chỉ khi tiến trình giữ khóa đã chết (hoặc quá 10 phút).
+  fs.writeFileSync(lock, process.pid + ':song');
   const old = new Date(Date.now() - 60000);
+  fs.utimesSync(lock, old, old);
+  throwsCode(() => reg.add({ mst: '0100000041', ten: 'M', dataDir: dir('m') }), 'DATA_LOCKED');
+  assert.equal(fs.readFileSync(lock, 'utf8'), process.pid + ':song', 'khóa của tiến trình còn sống giữ nguyên');
+  fs.writeFileSync(lock, '2147483646:da-chet');   // pid không tồn tại
   fs.utimesSync(lock, old, old);
   reg.add({ mst: '0100000041', ten: 'M', dataDir: dir('m') });
   assert.equal(fs.existsSync(lock), false, 'giải phóng khóa');
+  // Không có trần thời gian cứng (BC-R01): chủ khóa còn sống không bị chiếm dù khóa đã cũ hàng giờ.
+  fs.writeFileSync(lock, process.pid + ':song-lau');
+  const ancient = new Date(Date.now() - 3 * 3600 * 1000);
+  fs.utimesSync(lock, ancient, ancient);
+  throwsCode(() => reg.add({ mst: '0100000043', ten: 'Q', dataDir: dir('q') }), 'DATA_LOCKED');
+  assert.equal(fs.readFileSync(lock, 'utf8'), process.pid + ':song-lau');
+  fs.rmSync(lock);
   fs.writeFileSync(file + '.tmp-999-dead', '{dở dang'); // crash giữa chừng khi ghi temp
   assert.equal(reg.snapshot().items.length, 2, 'temp mồ côi không ảnh hưởng');
 }
@@ -263,7 +276,8 @@ throwsCode(() => normalizeMst(401447476), 'INVALID_MST'); // kiểu số mất s
     return [];
   } });
   lockPath = path.join(root, 'companies.json.lock');
-  reg.add({ mst: '0100000060', ten: 'P', dataDir: dir('p') });
+  throwsCode(() => reg.add({ mst: '0100000060', ten: 'P', dataDir: dir('p') }), 'LOCK_LOST');   // mất khóa: không được commit
+  assert.equal(fs.existsSync(path.join(root, 'companies.json')), false, 'không ghi danh mục khi đã mất khóa');
   assert.equal(fs.existsSync(lockPath), true, 'không xóa khóa của tiến trình khác');
   assert.equal(fs.readFileSync(lockPath, 'utf8'), '4242:tien-trinh-khac');
   fs.rmSync(lockPath);

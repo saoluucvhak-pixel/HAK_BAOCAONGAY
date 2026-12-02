@@ -13,6 +13,53 @@ const LKG_FILE = 'companies.json.lkg';
 const LOCK_FILE = 'companies.json.lock';
 const V1_FILE = 'workspaces.json';
 const LOCK_STALE_MS = 30000;
+
+/** Thời điểm khởi chạy (ms epoch) của tiến trình `pid` theo hệ điều hành; null = không xác định (khi đó KHÔNG được phá khóa). */
+function processStartMs(pid) {
+  try {
+    if (process.platform === 'linux') {
+      const stat = fs.readFileSync('/proc/' + pid + '/stat', 'utf8');
+      const ticks = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]);   // trường 22: starttime (ticks từ lúc khởi động máy)
+      const boot = Number(/^btime (\d+)/m.exec(fs.readFileSync('/proc/stat', 'utf8'))?.[1]);
+      return Number.isFinite(ticks) && Number.isFinite(boot) ? boot * 1000 + ticks * 10 : null;
+    }
+    if (process.platform === 'win32') {
+      const out = require('node:child_process').execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        '[DateTimeOffset]::new((Get-Process -Id ' + Number(pid) + ' -ErrorAction Stop).StartTime.ToUniversalTime()).ToUnixTimeMilliseconds()'],
+        { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+      const value = Number(String(out).trim());
+      return Number.isFinite(value) ? value : null;
+    }
+  } catch { /* không đọc được: không xác định */ }
+  return null;
+}
+const OWN_START_MS = Math.round(Date.now() - process.uptime() * 1000);
+const START_TOLERANCE_MS = 10000;
+const newToken = () => JSON.stringify({ pid: process.pid, start: OWN_START_MS, nonce: crypto.randomBytes(8).toString('hex') });
+function parseToken(text) {
+  try { const t = JSON.parse(text); if (Number.isInteger(t.pid) && t.pid > 0 && Number.isFinite(t.start) && typeof t.nonce === 'string') return t; } catch { /* định dạng cũ hoặc hỏng */ }
+  const legacy = /^(\d+):/.exec(String(text));
+  return legacy ? { pid: Number(legacy[1]), start: null, nonce: '' } : null;
+}
+
+/**
+ * Khóa chỉ bị coi là bỏ rơi khi QUÁ HẠN và chủ khóa đã chắc chắn không còn: tiến trình không tồn tại, hoặc pid đang do một tiến trình KHÁC
+ * (khởi chạy lệch thời điểm ghi trong khóa → pid bị tái sử dụng), hoặc nội dung khóa hỏng/rỗng (tiến trình chết giữa lúc tạo).
+ * Không có "trần thời gian cứng": giao dịch kéo dài của tiến trình còn sống không bao giờ bị chiếm; không xác định được thì giữ khóa.
+ */
+function isStaleLock(target, staleMs = LOCK_STALE_MS) {
+  const age = Date.now() - fs.statSync(target).mtimeMs;
+  if (age <= staleMs) return false;
+  let text = '';
+  try { text = fs.readFileSync(target, 'utf8'); } catch (error) { return error.code === 'ENOENT' ? false : false; }
+  const token = parseToken(text);
+  if (!token) return true;
+  try { process.kill(token.pid, 0); }
+  catch (error) { if (error.code !== 'EPERM') return true; }   // ESRCH: đã chết; EPERM: còn sống (khác người dùng)
+  if (token.start === null) return false;                       // khóa định dạng cũ, pid còn sống: không chứng minh được pid đã đổi chủ
+  const actual = processStartMs(token.pid);
+  return actual !== null && Math.abs(actual - token.start) > START_TOLERANCE_MS;
+}
 const LOCK_WAIT_MS = 3000;
 const isWindows = process.platform === 'win32';
 
@@ -139,15 +186,15 @@ function migrateV1(v1, productId, now) {
   return state;
 }
 
-function createRegistry({ rootDir, productId, reserved = () => [], now = () => new Date() }) {
+function createRegistry({ rootDir, productId, reserved = () => [], now = () => new Date(), lockStaleMs = LOCK_STALE_MS, lockWaitMs = LOCK_WAIT_MS }) {
   const file = path.join(rootDir, FILE), lkgFile = path.join(rootDir, LKG_FILE), lockFile = path.join(rootDir, LOCK_FILE), v1File = path.join(rootDir, V1_FILE);
   const stamp = () => now().toISOString();
 
   let heldToken = null;
   function acquire() {
     fs.mkdirSync(rootDir, { recursive: true });
-    const deadline = Date.now() + LOCK_WAIT_MS;
-    const token = process.pid + ':' + crypto.randomBytes(8).toString('hex');
+    const deadline = Date.now() + lockWaitMs;
+    const token = newToken();
     for (;;) {
       try {
         const fd = fs.openSync(lockFile, 'wx');
@@ -158,12 +205,12 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
       } catch (error) {
         if (error.code !== 'EEXIST') throw new RegistryError('DATA_LOCKED', 'Không tạo được khóa danh mục công ty.', { retryable: true });
         try {
-          if (Date.now() - fs.statSync(lockFile).mtimeMs > LOCK_STALE_MS) {
+          if (isStaleLock(lockFile, lockStaleMs)) {
             // Chiếm khóa cũ bằng đổi tên sang tên riêng (chỉ MỘT tiến trình đổi tên thành công), rồi kiểm lại: nếu đã lỡ lấy
             // phải khóa mới của tiến trình khác thì trả lại, không xóa.
-            const moved = lockFile + '.stale-' + token.replace(':', '-');
+            const moved = lockFile + '.stale-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
             fs.renameSync(lockFile, moved);
-            if (Date.now() - fs.statSync(moved).mtimeMs > LOCK_STALE_MS) { fs.rmSync(moved, { force: true }); continue; }
+            if (isStaleLock(moved, lockStaleMs)) { fs.rmSync(moved, { force: true }); continue; }
             try { fs.linkSync(moved, lockFile); } catch { /* khóa mới đã được tạo lại: giữ nguyên bản của họ */ }
             fs.rmSync(moved, { force: true });
           }
@@ -187,7 +234,15 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
 
   const parseFile = (target) => validateState(JSON.parse(fs.readFileSync(target, 'utf8')), productId);
 
+  /** Rào chắn (fencing): chỉ tiến trình CÒN GIỮ khóa mới được ghi; mất khóa thì dừng, không commit. */
+  function assertOwned() {
+    let current = null;
+    try { current = fs.readFileSync(lockFile, 'utf8'); } catch { /* khóa không còn */ }
+    if (!heldToken || current !== heldToken) throw new RegistryError('LOCK_LOST', 'Không còn giữ khóa danh mục công ty nên không ghi thay đổi. Hãy mở lại ứng dụng.', { retryable: true });
+  }
+
   function save(state) {
+    assertOwned();
     const text = JSON.stringify(state, null, 2);
     if (fs.existsSync(file)) {
       try { atomicWrite(lkgFile, JSON.stringify(parseFile(file), null, 2)); } catch { /* file hiện tại không tốt: giữ nguyên bản LKG cũ */ }
@@ -395,6 +450,9 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
       return true;
     },
 
+    /** Chạy `fn` trong khóa danh mục (dùng cho kiểm thử cạnh tranh nhiều tiến trình). */
+    runLocked(fn) { return transact(() => fn()); },
+
     validateDir(target, options = {}) { return validateDir(target, options); },
 
     /**
@@ -415,4 +473,4 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
   return api;
 }
 
-module.exports = { atomicWrite, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };
+module.exports = { isStaleLock, atomicWrite, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };

@@ -35,6 +35,7 @@
       "expiry-warning.js",
       "authz.js",
       "readonly-guard.js",
+      "renderer-task-guard.js",
       "audit.js",
       "preload.js",
       "app/**/*"

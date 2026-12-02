@@ -38,6 +38,12 @@ internal static class Program
             var policy = ReadPolicy();
             if (args.Length == 1 && args[0] == "enroll")
                 return Enroll(policy, LicensePath, false);
+            // Cập nhật/cài lại trên máy ĐÃ ĐĂNG KÝ: không hỏi cấp lại (UX-01 §7). Mỗi công ty có giấy phép riêng và được kiểm riêng khi mở, nên bộ cài không dùng một giấy phép
+            // mặc định để thay mặt mọi công ty: giữ nếu BẤT KỲ giấy phép nào (mặc định hoặc của một công ty trong danh mục) còn hợp lệ — một công ty hết hạn/hỏng
+            // không ép cả bản cài kích hoạt lại (công ty đó được gia hạn trong ứng dụng). Không nới verifier: kiểm tra vẫn đủ chữ ký/máy/bản cài/hạn.
+            // KHÔNG có giấy phép hợp lệ nào (kể cả khi danh mục còn công ty) → mã 1 → bộ cài chạy luồng kích hoạt đầy đủ.
+            if (args.Length == 1 && args[0] == "keep-license")
+                return KeepLicense(policy) ? 0 : 1;
             if (args.Length == 1 && args[0] == "enroll-install")
                 return EnrollInstall(policy);
             if (args.Length == 1 && args[0] == "login")
@@ -438,6 +444,36 @@ internal static class Program
     private static bool EnsureAccountMode()
     {
         return Accounts.Read() != null || AccountDialog.ChooseMode(Accounts);
+    }
+
+    private static bool KeepLicense(Policy policy)
+    {
+        var candidates = new List<string> { LicensePath };
+        try
+        {
+            string registryFile = Path.Combine(Path.GetDirectoryName(LicensePath), "companies.json");
+            if (File.Exists(registryFile) && new FileInfo(registryFile).Length <= (4 << 20))
+            {
+                var root = new JavaScriptSerializer { MaxJsonLength = 4 << 20 }.DeserializeObject(File.ReadAllText(registryFile, Utf8)) as Dictionary<string, object>;
+                var items = root != null && root.ContainsKey("items") ? root["items"] as System.Collections.IEnumerable : null;
+                if (items != null)
+                    foreach (var entry in items)
+                    {
+                        var item = entry as Dictionary<string, object>;
+                        if (item == null) continue;
+                        object dir;
+                        if (item.TryGetValue("licenseDir", out dir) && dir is string && Path.IsPathRooted((string)dir))
+                            candidates.Add(Path.Combine(Path.GetFullPath((string)dir), "license.haklic"));
+                    }
+            }
+        }
+        catch (Exception) { /* danh mục hỏng/không đọc được: chỉ còn giấy phép mặc định để quyết định */ }
+        foreach (var path in candidates)
+        {
+            try { ReadLicense(policy, path); return true; }
+            catch (Exception) { /* giấy phép này không hợp lệ: xét giấy phép khác */ }
+        }
+        return false;
     }
 
     private static int EnrollInstall(Policy policy)

@@ -17,6 +17,7 @@ internal static class WorkspaceDialogs
         public string dataDir { get; set; }
         public string lastOpened { get; set; }
         public bool missing { get; set; }
+        public string licenseExpires { get; set; }
     }
 
     public sealed class ChooseInput
@@ -52,6 +53,23 @@ internal static class WorkspaceDialogs
         DateTime when;
         if (!DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out when)) return "";
         return "Mở gần nhất " + when.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Trạng thái giấy phép hiển thị: còn hạn (kèm số ngày), sắp hết hạn, đã hết hạn hoặc chưa có giấy phép hợp lệ.</summary>
+    internal static string LicenseText(string iso, DateTime now, out bool warn)
+    {
+        warn = false;
+        DateTime expires;
+        if (string.IsNullOrEmpty(iso) || !DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out expires))
+        {
+            warn = true;
+            return "Chưa có giấy phép hợp lệ";
+        }
+        var days = (int)Math.Ceiling((expires.ToUniversalTime() - now.ToUniversalTime()).TotalDays);
+        var date = expires.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        if (days <= 0) { warn = true; return "Giấy phép đã hết hạn (" + date + ")"; }
+        warn = days <= 30;
+        return "Giấy phép đến " + date + " (còn " + days + " ngày)";
     }
 
     /// <summary>Trả về mã không gian được chọn, "NEW" nếu muốn thêm công ty mới, hoặc null nếu thoát.</summary>
@@ -95,6 +113,12 @@ internal static class WorkspaceDialogs
                 var opened = Opened(item.lastOpened);
                 if (opened.Length > 0) detail.Add(opened);
                 if (detail.Count > 0) card.Controls.Add(UiKit.Wrap(string.Join("  ·  ", detail.ToArray()), UiKit.Body, UiKit.Muted, 4));
+                if (!item.missing)
+                {
+                    bool warn;
+                    var text = LicenseText(item.licenseExpires, DateTime.UtcNow, out warn);
+                    card.Controls.Add(UiKit.Wrap(text, UiKit.Body, warn ? UiKit.Err : UiKit.Muted, 4));
+                }
                 card.Controls.Add(UiKit.Wrap(item.dataDir, UiKit.Body, UiKit.Muted, 6));
                 if (item.missing)
                     card.Controls.Add(UiKit.Wrap("Không tìm thấy thư mục này (ổ đĩa hoặc USB chưa cắm?). Cắm lại rồi mở lại ứng dụng.", UiKit.Body, UiKit.Err, 6));

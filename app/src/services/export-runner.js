@@ -4,6 +4,7 @@ import { getPendingReport } from '../store/report-runtime.js';
 import { setStatus } from './data-service.js';
 import { logger } from './logger.js';
 import { ensureExportLibs } from './export-libs.js';
+import { trackTask } from '../utils/track-task.js';
 
 let busy = false;
 
@@ -39,6 +40,10 @@ export async function savePdf(doc, filename) {
 
 /** Chạy một lượt xuất file và chờ báo cáo đang lập hoàn tất. */
 export function runExport(label, fn) {
+  const run = runExportImpl(label, fn);
+  return function (...args) { return trackTask('xuat-file', () => run.apply(this, args)); };
+}
+function runExportImpl(label, fn) {
   return async function (...args) {
     if (busy) return;
     busy = true;
