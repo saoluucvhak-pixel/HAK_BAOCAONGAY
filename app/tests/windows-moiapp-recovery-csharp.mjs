@@ -45,6 +45,9 @@ try {
   await page.locator('#recoveryChannel').selectOption('phone');
   await page.locator('#recoveryReason').fill('CI RC-57: người yêu cầu đã xác minh (kiểm thử)');
   await page.locator('#recoveryVerified').check();
+  // Khôi phục luôn bắt nhập lại mật khẩu khóa dù khóa đang mở: lần bấm đầu bị từ chối và hiện ô mật khẩu.
+  await page.locator('#recoveryIssue').click();
+  await page.waitForFunction(() => document.querySelector('#recoveryStatus').classList.contains('error'));
   await page.locator('#unlockIssuerPassword').fill(password);
   await Promise.all([page.waitForEvent('download'), page.locator('#recoveryIssue').click()]);
   const grant = (await page.locator('#recoveryReply').inputValue()).trim();
