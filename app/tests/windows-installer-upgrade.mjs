@@ -215,10 +215,21 @@ await stageApproval();
 const previousRequest = JSON.parse(await readFile(requestFile, 'utf8')).device;
 await copyFile(path.join(licenses, 'approved-upgrade.haksetup'), besideKit);
 install(candidate);
+// UX-01 §7: cập nhật thông thường GIỮ giấy phép đang hợp lệ, không đòi cấp lại (phản hồi cũ không cần dùng).
+const licensePath = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay', 'license.haklic');
+const keptLicense = await readFile(licensePath);
+install(candidate);
+assert.deepEqual(await readFile(licensePath), keptLicense, 'Cập nhật không được đổi giấy phép hợp lệ.');
+verifyRun(await installedExecutable(), 0);
+// Khi KHÔNG còn giấy phép hợp lệ thì cổng cài đặt áp dụng đầy đủ: phản hồi cũ không dùng lại được.
+await unlink(licensePath);
 install(candidate, 31);
 await stageApproval();
 assert.notEqual(JSON.parse(await readFile(requestFile, 'utf8')).device, previousRequest);
 install(candidate, 31); // The previous approval fails for the new request on the same machine.
+await stageApproval();
+await copyFile(path.join(licenses, 'approved-upgrade.haksetup'), besideKit);
+install(candidate); // phục hồi giấy phép hợp lệ bằng phê duyệt mới
 const registeredExe = await installedExecutable();
 verifyRun(registeredExe, 0);
 const verifier = path.join(installDir, 'resources', 'HAK-License-runtime.exe');
@@ -299,7 +310,6 @@ try {
   await refused.electron.close();
 }
 
-const licensePath = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay', 'license.haklic');
 verifyRun(registeredExe, 0);
 await unlink(licensePath);
 verifyRun(registeredExe, 31);
@@ -310,8 +320,11 @@ await stageApproval();
 await copyFile(path.join(licenses, 'approved.haksetup'), besideKit);
 install(candidate);
 verifyRun(await installedExecutable(), 0);
-await stageApproval();
-install(candidate, 31); // A previously accepted company file also fails for the next installation.
+{
+  const before = await readFile(licensePath);
+  install(candidate); // giấy phép đang hợp lệ: cập nhật giữ nguyên, không cần phê duyệt mới
+  assert.deepEqual(await readFile(licensePath), before, 'Cập nhật giữ nguyên giấy phép hợp lệ.');
+}
 const configured = await openInstalled(false, path.join(dir, 'company-file-profile'));
 const companyConfigPath = path.join(configured.appInfo.userData, 'company-config.json');
 try {
@@ -351,14 +364,13 @@ try {
   assert(existsSync(licensePath), 'Gỡ cài đặt không được xóa giấy phép.');
   console.log('Gỡ cài đặt giữ nguyên dữ liệu người dùng và giấy phép.');
   // Cài lại sau khi gỡ: mỗi lần cài vẫn cần phê duyệt mới (cổng cài đặt theo yêu cầu ngẫu nhiên), nhưng dữ liệu và giấy phép cũ được dùng lại.
-  install(candidate, 31); // Phê duyệt của lần cài trước không dùng lại được.
-  await stageApproval();
-  await copyFile(path.join(licenses, 'approved.haksetup'), besideKit);
-  install(candidate);
+  const licenseBeforeReinstall = await readFile(licensePath);
+  install(candidate); // giấy phép còn hợp lệ: cài lại giữ nguyên, không hỏi cấp lại
+  assert.deepEqual(await readFile(licensePath), licenseBeforeReinstall, 'Cài lại giữ nguyên giấy phép hợp lệ.');
   verifyRun(await installedExecutable(), 0);
   assert.equal(await readFile(companyConfigPath, 'utf8'), configBefore, 'Cài lại không được ghi đè cấu hình công ty đã có.');
   assert(existsSync(licensePath), 'Giấy phép còn sau khi cài lại.');
   for (const entry of userDataBefore) assert(existsSync(path.join(profile, entry)), 'Dữ liệu người dùng còn sau khi cài lại: ' + entry);
-  console.log('Cài lại sau khi gỡ: cần phê duyệt mới, dữ liệu và giấy phép cũ được giữ.');
+  console.log('Cài lại sau khi gỡ: giữ giấy phép hợp lệ, dữ liệu và cấu hình.');
 }
 console.log('PASS: NSIS từ chối phản hồi cũ cùng máy, nạp cấu hình đã ký, nâng cấp, khôi phục dữ liệu và gỡ cài đặt giữ dữ liệu.');

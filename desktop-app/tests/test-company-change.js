@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { assess, describe, splitOldData, normalizeMst } = require('../company-change.js');
+const { assess, describe, splitOldData, normalizeMst, fullMst } = require('../company-change.js');
 
 const A = { TenCty: 'Công ty A', MST: '0401234567', DiaChi: '1 Lê Lợi', SDT: '0905000111' };
 
@@ -17,8 +17,12 @@ assert.equal(assess(A, { ...A, MST: '0401-234 567' }).kind, 'same', 'MST khác d
 assert.equal(normalizeMst(' 0401.234.567-001 '), '0401234567001');
 assert.equal(normalizeMst('ab12'), 'AB12', 'không phân biệt hoa thường');
 const branch = assess(A, { ...A, MST: '0401234567-001' });
-assert.equal(branch.kind, 'details-changed', 'cùng 10 số đầu (chi nhánh) là cùng pháp nhân: chỉ báo thay đổi, không mời tách');
-assert.equal(branch.changes[0].field, 'MST');
+assert.equal(branch.kind, 'mst-changed', 'chi nhánh (khác MST đầy đủ) KHÔNG cùng chủ sở hữu dữ liệu với trụ sở: phải tạo hồ sơ riêng');
+assert.equal(assess({ ...A, MST: '0401234567001' }, { ...A, MST: '0401234567-001' }).kind, 'same', '13 số liền và dạng 10-3 là cùng MST đầy đủ');
+assert.equal(assess({ ...A, MST: '0401234567-001' }, { ...A, MST: '0401234567' }).kind, 'mst-changed', 'chi nhánh khác trụ sở theo cả hai chiều');
+assert.equal(assess({ ...A, MST: '0401234567-001' }, { ...A, MST: '0401234567-002' }).kind, 'mst-changed', 'hai chi nhánh khác nhau');
+assert.equal(assess(A, { ...A, MST: '04012345' }).kind, 'mst-changed', 'MST sai định dạng: fail closed');
+assert.equal(fullMst('0401 234 567-001'), '0401234567-001'); assert.equal(fullMst('0401234'), null);
 assert.equal(assess({ TenCty: 'Công ty A' }, { ...A, TenCty: 'Công ty B' }).kind, 'mst-changed', 'cũ chưa có MST nhưng tên công ty khác hẳn: cho tách');
 
 const other = assess(A, { ...A, TenCty: 'Công ty B', MST: '0309999999' });

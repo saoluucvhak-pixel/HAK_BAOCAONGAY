@@ -592,6 +592,11 @@ async function confirmCompanyChange(profile) {
   const result = assess(oldConfig, profile);
   const info = describe(result);
   if (!info) return { proceed: true };
+  if (result.kind === 'mst-added') {
+    // Dữ liệu cũ chưa rõ MST: gán MST của giấy phép vào dữ liệu là đổi chủ sở hữu → cần xác thực quản trị bản cài (không chỉ bấm xác nhận); hủy thì không mở.
+    const bind = await authz.authorizeInstall('legacy.mst-bind');
+    if (!bind.ok) return { proceed: false };
+  }
   if (result.kind !== 'mst-changed') {
     // Chỉ để biết, không cần quyết định: không chặn việc mở app (hiện sau khi cửa sổ mở).
     showNotice({ type: 'info', title: info.title, message: info.title, detail: info.message, buttons: ['Đã hiểu'], noLink: true });

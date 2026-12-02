@@ -168,7 +168,10 @@ const configBefore = JSON.parse(await readFile(path.join(before.appInfo.userData
 
 console.log('Cài đè candidate lên bản 2.6.1: giữ dữ liệu, tài khoản, giấy phép, cấu hình.');
 await stageApproval(candidate);
+const licenseFile = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay', 'license.haklic');
+const licenseBefore = await readFile(licenseFile);
 install(candidate);
+assert.deepEqual(await readFile(licenseFile), licenseBefore, 'UX-01 §7: nâng cấp thông thường giữ nguyên giấy phép hợp lệ, không cấp lại.');
 verifyRun(await installedExecutable(), 0);
 const after = await openInstalled(true);
 try {

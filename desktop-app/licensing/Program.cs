@@ -38,6 +38,13 @@ internal static class Program
             var policy = ReadPolicy();
             if (args.Length == 1 && args[0] == "enroll")
                 return Enroll(policy, LicensePath, false);
+            // Cập nhật/cài lại trên máy đã có giấy phép HỢP LỆ (đúng chữ ký, máy, bản cài, chưa hết hạn, đồng hồ đúng): giữ nguyên, không yêu cầu cấp lại.
+            // Không nới verifier: giấy phép hỏng/hết hạn/sai ràng buộc → mã 1 và bộ cài chuyển sang luồng kích hoạt/gia hạn.
+            if (args.Length == 1 && args[0] == "keep-license")
+            {
+                try { ReadLicense(policy, LicensePath); Clock.Check(); return 0; }
+                catch (Exception) { return 1; }
+            }
             if (args.Length == 1 && args[0] == "enroll-install")
                 return EnrollInstall(policy);
             if (args.Length == 1 && args[0] == "login")

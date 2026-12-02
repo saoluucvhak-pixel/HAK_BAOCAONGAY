@@ -9,8 +9,12 @@ const DATA_FOLDERS = ['Local Storage', 'IndexedDB'];
 
 const text = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 const normalizeMst = (value) => String(value ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-// MST doanh nghiệp là 10 số; mã chi nhánh là 3 số đứng sau (0123456789-001). Cùng 10 số đầu là cùng pháp nhân.
-const mstRoot = (key) => key.slice(0, 10);
+// MST đầy đủ (Registry V2): 10 số, 10 số-3 số hoặc 13 số liền → chuẩn tắc "10" hoặc "10-3". Trụ sở và chi nhánh là HAI công ty dữ liệu khác nhau:
+// không so 10 số đầu để cấp quyền sở hữu dữ liệu. MST sai định dạng coi là khác (fail closed).
+function fullMst(value) {
+  const match = /^(\d{10})(\d{3})?$/.exec(normalizeMst(value));
+  return match ? match[1] + (match[2] ? '-' + match[2] : '') : null;
+}
 
 function assess(previous, next) {
   const old = previous && typeof previous === 'object' ? previous : {};
@@ -19,12 +23,15 @@ function assess(previous, next) {
     kind: 'same', changes: [], oldMst: text(old.MST), newMst: text(next?.MST),
     oldName: text(old.TenCty), newName: text(next?.TenCty),
   };
-  const oldKey = normalizeMst(old.MST), newKey = normalizeMst(next?.MST);
-  if (oldKey !== newKey) {
-    if (!oldKey) result.kind = result.oldName && result.newName && result.oldName.toLowerCase() !== result.newName.toLowerCase() ? 'mst-changed' : 'mst-added';
-    else if (!newKey || mstRoot(oldKey) !== mstRoot(newKey)) result.kind = 'mst-changed';
-    else result.changes.push({ field: 'MST', label: 'Mã số thuế', old: result.oldMst, new: result.newMst }); // cùng pháp nhân, khác mã chi nhánh
+  const oldRaw = normalizeMst(old.MST), newRaw = normalizeMst(next?.MST);
+  if (oldRaw !== newRaw) {
+    const oldKey = fullMst(old.MST), newKey = fullMst(next?.MST);
+    if (!oldRaw) {
+      // Dữ liệu cũ chưa có MST: chỉ là gán MST (cần xác thực quản trị bản cài), không tự gán nếu tên công ty khác.
+      result.kind = result.oldName && result.newName && result.oldName.toLowerCase() !== result.newName.toLowerCase() ? 'mst-changed' : 'mst-added';
+    } else if (!newRaw || !oldKey || !newKey || oldKey !== newKey) result.kind = 'mst-changed';
   }
+  if (result.kind === 'same' && fullMst(old.MST) && fullMst(old.MST) === fullMst(next?.MST)) { /* cùng MST đầy đủ, khác cách viết */ }
   for (const [field, label] of FIELDS) {
     if (text(old[field]) !== text(next?.[field])) result.changes.push({ field, label, old: text(old[field]), new: text(next?.[field]) });
   }
@@ -84,4 +91,4 @@ function splitOldData(userDataDir, { mst = '', now = new Date(), config = null, 
   return { ok: true, moved, folder };
 }
 
-module.exports = { assess, describe, splitOldData, normalizeMst };
+module.exports = { assess, describe, splitOldData, normalizeMst, fullMst };
