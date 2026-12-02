@@ -2,7 +2,7 @@
   "product": "Báo cáo ngày HAK",
   "productId": "com.hakgroup.baocaongay",
   "appId": "com.hakgroup.baocaongay",
-  "targetVersion": "2.7.1 (đề xuất; chưa tăng phiên bản, chưa phát hành)",
+  "targetVersion": "2.7.1 (package.json đã tăng theo chỉ đạo của chủ sở hữu; chưa tag, chưa phát hành)",
   "currentProductionVersion": "2.7.0",
   "currentProductionTag": "installer-v2.7.0-44.1",
   "status": "PRODUCTION_2.7.0_RELEASED_UNSIGNED",

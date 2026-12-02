@@ -10,7 +10,7 @@
     "headSha": "d8c56a48574d76435ea39b8b0438855ce92de779 (main sau PR #40)",
     "pullRequest": "#35, #37, #38, #39, #40 đã gộp",
     "sourceVersion": "2.7.0",
-    "targetVersion": "2.7.1 (đề xuất, chưa phát hành)"
+    "targetVersion": "2.7.1 (package.json đã tăng theo chỉ đạo của chủ sở hữu; chưa tag, chưa phát hành)"
   },
   "permissions": {
     "commit": true,
