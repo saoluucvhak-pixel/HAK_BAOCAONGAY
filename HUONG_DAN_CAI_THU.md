@@ -6,22 +6,22 @@ Bộ cài này **chưa phát hành** (chưa gắn thẻ, chưa ký Authenticode,
 
 | Mục | Giá trị |
 |---|---|
-| Commit nguồn | `1014c6e` (nhánh `claude/admiring-newton-5fwfib`); CI xanh cả 4 job |
+| Commit nguồn | `61fa2a6` (nhánh `claude/admiring-newton-5fwfib`); CI xanh cả 4 job |
 | CI trên commit này | `build-test`, `desktop-security-tests`, `desktop-windows-tests`, `desktop-upgrade-tests`: cả 4 xanh |
-| Lần dựng | GitHub Actions, workflow "Release installer", run `46797585327`, `publish = false` |
+| Lần dựng | GitHub Actions, workflow "Release installer", run `46802140144`, `publish = false` |
 | Tên file | `Báo cáo ngày Setup 2.7.0.exe` |
-| SHA-256 của file Setup | `74f8633977d15e2d99ee298108ff21cc38b41b58353dd4f596f7eaa417ce40eb` |
+| SHA-256 của file Setup | `820dc8c0b27d6694c434476717ffefc60ff15e58c40818dc5d9ae80e53212f6f` |
 | Ký số | **Chưa ký** (Authenticode: NotSigned). Windows/SmartScreen có thể cảnh báo |
 | Quét | Windows Defender trên runner: không phát hiện (`completed_no_detection`) |
 | Cờ bảo mật Electron | Đạt (`verify-fuses`) |
 | Nguồn gốc bản dựng | Có chứng thực nguồn gốc GitHub (build provenance) cho file Setup |
 
-Bản này gồm các sửa sau rà soát mã, **HAKR1 bị chặn khỏi production** (chưa được phê duyệt): màn "Quên mật khẩu quản trị" dùng đường khôi phục của 2.6.1 (mã yêu cầu `HAK4…` → `HAKA4…` + `.haksetup`); Install Admin dùng Windows Authentication, không có đường khôi phục, xác thực Windows đã sửa tách tên tài khoản, và version 2.7.0. **Các bản dựng trước không dùng nữa:** 2.6.1 (SHA-256 bắt đầu `b1c6e99d…`, `a7f2a6ce…`) 2.7.0 từ `5bdc3ab`, `95b184d` (`d88e29ae…`) và `a2d75a8` (`f08b5b33…`) `05d41f4` (`d73327fa…`) `1665f07` (`827c228f…`) `4f91cfe` (`31d75464…`) `5ae4c82` (`efbc9262…`) `ead82ff` (`02b62606…`) và `9cdd843` (`659889b2…`).
+Bản này gồm các sửa sau rà soát mã, **HAKR1 bị chặn khỏi production** (chưa được phê duyệt): màn "Quên mật khẩu quản trị" dùng đường khôi phục của 2.6.1 (mã yêu cầu `HAK4…` → `HAKA4…` + `.haksetup`); Install Admin dùng Windows Authentication, không có đường khôi phục, xác thực Windows đã sửa tách tên tài khoản, và version 2.7.0. **Các bản dựng trước không dùng nữa:** 2.6.1 (SHA-256 bắt đầu `b1c6e99d…`, `a7f2a6ce…`) 2.7.0 từ `5bdc3ab`, `95b184d` (`d88e29ae…`) và `a2d75a8` (`f08b5b33…`) `05d41f4` (`d73327fa…`) `1665f07` (`827c228f…`) `4f91cfe` (`31d75464…`) `5ae4c82` (`efbc9262…`) `ead82ff` (`02b62606…`) `9cdd843` (`659889b2…`) và `1014c6e` (`74f86339…`).
 
 ## 2. Tải về
 
 1. Đăng nhập GitHub bằng tài khoản có quyền vào kho `saoluucvhak-pixel/HAK_BAOCAONGAY`.
-2. Mở: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/46797585327
+2. Mở: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/46802140144
 3. Cuối trang, mục **Artifacts**, tải `BaoCaoNgay-installer` (khoảng 243 MB). Artifact giữ đến 31/12/2026.
 4. Giải nén file zip vào một thư mục mới trống.
 
@@ -36,7 +36,7 @@ Mở PowerShell trong thư mục chứa file Setup:
 Get-FileHash -Algorithm SHA256 ".\Báo cáo ngày Setup 2.7.0.exe"
 ```
 
-Kết quả phải đúng `74f8633977d15e2d99ee298108ff21cc38b41b58353dd4f596f7eaa417ce40eb`. Sai thì **không cài**, báo lại.
+Kết quả phải đúng `820dc8c0b27d6694c434476717ffefc60ff15e58c40818dc5d9ae80e53212f6f`. Sai thì **không cài**, báo lại.
 
 ## 4. Kiểm tra khóa cấp phép trước khi cài (quan trọng)
 

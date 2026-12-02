@@ -269,3 +269,7 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - **O01/O02/O06:** chủ sở hữu yêu cầu tìm phương án phù hợp để kiểm được: nâng cấp từ nguồn production 2.6.1 bằng QA tương đương trên máy ảo CI (job `desktop-production-equivalent-upgrade`), hướng dẫn kiểm bằng máy ảo/Windows Sandbox (`HUONG_DAN_CAI_THU.md` mục 10), gói kiểm KCS (`HAK_CONFORMANCE_REPORT.md`). Luồng bộ cài production ký khóa thật và chỉ định KCS vẫn chờ chủ sở hữu.
 
 - Bộ cài thử 2.7.0 mới nhất: run `46797585327`, mã `1014c6e` (CI 5 job xanh), SHA-256 `74f8633977d15e2d99ee298108ff21cc38b41b58353dd4f596f7eaa417ce40eb` (chưa ký, `publish=false`).
+
+## Đợt 8: rà soát toàn app và sửa (mã `61fa2a6`, CI 5 job xanh)
+- Rà soát mã mức high: sửa 4 lỗi (khôi phục legacy nhiều quản trị, dirty tracker, thoát hỏi form khi hết cửa sổ, AddPending); 1 giữ theo thiết kế, 1 chưa sửa (rủi ro rất thấp). Bộ cài thử: run `46802140144`, SHA-256 `820dc8c0b27d6694c434476717ffefc60ff15e58c40818dc5d9ae80e53212f6f`.
+- Trạng thái chặn (không còn hỏi lại): O01 giấy phép thử production, O02 người kiểm Windows, O04 phê duyệt kích hoạt Recovery production, O06 KCS độc lập — ghi BLOCKED, không chặn các việc độc lập khác.
