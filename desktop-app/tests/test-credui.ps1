@@ -70,8 +70,8 @@ function Start-Helper() {
   [System.Diagnostics.Process]::Start($info)
 }
 function Finish($process, [int]$expected, [string]$label) {
-  if (-not $process.WaitForExit(30000)) { $process.Kill(); throw "$label: helper không thoát." }
-  if ($process.ExitCode -ne $expected) { throw "$label: mã thoát $($process.ExitCode), cần $expected." }
+  if (-not $process.WaitForExit(30000)) { $process.Kill(); throw "${label}: helper không thoát." }
+  if ($process.ExitCode -ne $expected) { throw "${label}: mã thoát $($process.ExitCode), cần $expected." }
   Write-Host "PASS: $label (mã thoát $expected)"
 }
 
