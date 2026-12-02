@@ -69,7 +69,7 @@ async function open(key, { user = '', password = '', installAuth = 'allow' } = {
   page.setDefaultTimeout(30_000);
   await page.context().route('https://docs.google.com/**', (route) => route.abort('internetdisconnected'));
   await page.waitForLoadState('domcontentloaded');
-  await electron.evaluate(({ dialog }) => { globalThis.__asked = []; dialog.showMessageBox = async (_w, options) => { globalThis.__asked.push(options.title); return { response: 1 }; }; });   // mọi hộp xác nhận: chọn nút thứ hai (Ở lại/Hủy)
+  await electron.evaluate(({ dialog }) => { globalThis.__asked = []; dialog.showMessageBox = async (_w, options) => { globalThis.__asked.push(options.title); return { response: 1 }; }; dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }); dialog.showSaveDialog = async () => ({ canceled: true }); });   // mọi hộp xác nhận: chọn nút thứ hai (Ở lại/Hủy)
   return { electron, page };
 }
 async function close(electron) {
@@ -104,7 +104,8 @@ const writeStorage = (page) => page.evaluate(async () => {
   const { electron, page } = await open('S', { installAuth: 'allow' });
   try {
     const picked = await page.evaluate(() => window.api.chooseBackupFolder());
-    assert.notEqual(picked && picked.error, 'Cần xác thực quản trị bản cài.', 'Single + Install Admin đúng: qua cổng xác thực');
+    assert.equal(picked.ok, true, 'Single + Install Admin đúng: qua cổng xác thực (hộp chọn thư mục được thay bằng Hủy): ' + JSON.stringify(picked));
+    assert.equal(picked.canceled, true);
   } finally { await close(electron); }
 }
 // 2) Account: ba vai trò đăng nhập thật.

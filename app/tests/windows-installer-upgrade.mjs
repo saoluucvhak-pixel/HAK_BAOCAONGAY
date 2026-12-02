@@ -338,7 +338,7 @@ try {
   assert.equal(config.HDNCC, '');
   assert.equal(config.XuatHang, 'https://docs.google.com/spreadsheets/d/hak-windows-qa-XuatHang/edit');
   assert(configured.page.url().endsWith('/report.html'));
-  await configured.page.waitForTimeout(3000);
+  await configured.page.waitForFunction(() => document.querySelector('[role="tab"]'), null, { timeout: 60_000 });   // giao diện đã khởi động xong (khởi động có bước phục hồi nhật ký khôi phục)
   console.log('[configured] ' + (await configured.page.evaluate(() => document.body.innerText.slice(0, 200).replace(/\s+/g, ' '))));
   await configured.page.locator('[data-target="cauhinh"]').click();
   await configured.page.getByRole('tab', { name: 'Thông tin công ty' }).click();
