@@ -102,7 +102,7 @@ Trạng thái nêu theo bằng chứng thực; xem chi tiết từng dòng ở `
 |---|---|---|---|
 | 1 | Tác vụ nền ngoài IPC và nút Lưu tự động khi đổi công ty (§12, TC-16/17/43) | P1 | Đã có drain cho IPC và hỏi form chưa lưu (PARTIAL) |
 | 2 | E2E Electron A→B→C→A đã có (`app/tests/e2e-three-companies.mjs`); còn thiếu kịch bản backup/restore chéo công ty và nghiệp vụ qua Electron | P1 | PARTIAL |
-| 3 | Nâng cấp từ bộ cài production 2.6.1 ký bằng khóa HAK thật (RC-59, W03) | P1 cho G3 | Phương án QA tương đương đã chạy xanh (`desktop-production-equivalent-upgrade`); luồng khóa thật cần giấy phép thử O01 |
+| 3 | Nâng cấp từ bộ cài production 2.7.0 với giấy phép HAK chính thức (RC-59, W03) | P1 cho G3 | Phương án QA tương đương đã chạy xanh (`desktop-production-equivalent-upgrade`); luồng khóa thật cần giấy phép thử O01 |
 | 4 | Repair, NSIS `-WX`, cài khi app đang ghi dữ liệu | P1 | NOT_RUN |
 | 5 | Restore theo giai đoạn staging/snapshot và test hết dung lượng | P1 | PARTIAL |
 | 6 | Khóa OS theo dữ liệu từng hồ sơ; junction/UNC/hoa-thường trên Windows thật | P1 | PARTIAL |

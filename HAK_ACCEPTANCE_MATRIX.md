@@ -255,7 +255,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Nhánh tích hợp: `main` | SHA mã (k
 | RC-56 | Issuer mới, verifier chưa hỗ trợ | Capability bị chặn | PASS | Vòng 4 (QA): issuer RC2 từ chối sản phẩm chưa có adapter (`windows-license-center-rc2-recovery.mjs`); verifier C# từ chối yêu cầu/phản hồi ngoài capability. |
 | RC-57 | E2E License Center ↔ app | Đạt bằng khóa test | PASS | Node (prototype cấp) → C# (helper thật) đạt; issuer MoiApp → bộ kiểm tra Node đạt. Chưa nạp phản hồi do MoiApp tạo vào C#. Vòng 3: HTML cấp phép chính thức → HAKRA1 → verifier C# thật bằng khóa thử, CI Windows. |
 | RC-58 | Production artifact | Không bypass hoặc khóa test | PARTIAL | Lệnh QA trả mã 2 ở bản production (CI). Chưa quét artifact tìm khóa thử. |
-| RC-59 | Nâng cấp từ bản production trước | Credential/license/dữ liệu giữ nguyên | BLOCKED | Cần bản production 2.6.1 và giấy phép ký bằng khóa HAK thật; CI không có. Cần giấy phép ký bằng khóa HAK chính thức cho máy thử (kích hoạt bộ cài production 2.7.0); CI không có khóa. Điều kiện đóng: chủ sở hữu cấp phê duyệt cho request của máy thử. |
+| RC-59 | Nâng cấp từ bản production trước | Credential/license/dữ liệu giữ nguyên | BLOCKED | Đã xác minh EXE production 2.7.0 và provenance GitHub. Chờ máy Windows thử đã kích hoạt bằng phản hồi HAK chính thức cho mã HAK4 của máy đó. Điều kiện đóng: nâng cấp lên đúng ứng viên 2.7.1, đối chiếu giấy phép, tài khoản, cấu hình và dữ liệu nghiệp vụ trước/sau. |
 | RC-60 | Kiểm thử hoàn chỉnh trên từng app | Bằng chứng đúng SHA | PARTIAL | Có bằng chứng đúng SHA cho Báo cáo ngày; các app khác ngoài phạm vi repo này. |
 
 ## Test nghiệp vụ riêng

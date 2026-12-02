@@ -8,10 +8,10 @@ Mã nguồn đối chiếu: nhánh `claude/acceptance-docs` (PR [#41](https://gi
 |---|---|
 | Release/tag | `installer-v2.7.0-44.1` (không draft, không prerelease) → commit `2715777a03c978ce644d3c7bd82a0412f8ecffa0` |
 | Tệp | `Bao.cao.ngay.Setup.2.7.0.exe`, 127.427.221 byte |
-| SHA-256 (digest của release) | `3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c` — khớp `BUILD_INFO.json` |
-| Chữ ký Authenticode | NotSigned (như `BUILD_INFO.json`) |
+| SHA-256 (digest của release) | `3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c` — đối chiếu EXE tải về, SHA256SUMS.txt và INSTALLER_SECURITY.json |
+| Chữ ký Authenticode | NotSigned (INSTALLER_SECURITY.json) |
 | Chính sách | `qa=false`, khóa công khai HAK chính thức (x=`aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E`), Recovery HAKR1 TẮT |
-Lưu ý phiên bản: `package.json` của nhánh vẫn là 2.7.0, trùng bản production. Không tự tăng phiên bản; số phiên bản của bộ cài ứng viên (đề xuất 2.7.1 trong `BUILD_INFO.json`) do chủ sở hữu quyết định trước khi dựng.
+Đã xác minh chứng thực GitHub SLSA của EXE 2.7.0 và ràng buộc workflow `release-installer.yml` cùng SHA nguồn ở trên. Candidate đã được đặt phiên bản 2.7.1 theo chỉ đạo ngày 03/12/2026.
 
 ## 2. Bộ cài ứng viên — hiện trạng
 - **Chưa dựng.** Bộ cài ứng viên đúng nguồn gốc phải dựng bằng workflow `release-installer.yml` (`workflow_dispatch`, `publish=false`, khóa công khai chính thức) trên SHA cuối. Môi trường của tác nhân không được phép gọi API kích hoạt workflow (proxy từ chối `actions/workflows/*/dispatches`), nên bước này cần chủ sở hữu hoặc tác nhân có quyền Actions.

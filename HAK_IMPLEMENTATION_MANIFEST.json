@@ -5,12 +5,13 @@
   "repository": {
     "url": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY",
     "baseBranch": "main",
-    "baseSha": "4f325235d16aa1427297f1dde9b67802e429d2a8 (production 2.7.0)",
+    "baseSha": "d8c56a48574d76435ea39b8b0438855ce92de779",
     "workBranch": "claude/acceptance-docs",
     "headSha": "d8c56a48574d76435ea39b8b0438855ce92de779 (main sau PR #40)",
-    "pullRequest": "#35, #37, #38, #39, #40 đã gộp",
+    "pullRequest": "#41",
     "sourceVersion": "2.7.0",
-    "targetVersion": "2.7.1 (package.json đã tăng theo chỉ đạo của chủ sở hữu; chưa tag, chưa phát hành)"
+    "targetVersion": "2.7.1",
+    "productionSha": "2715777a03c978ce644d3c7bd82a0412f8ecffa0"
   },
   "permissions": {
     "commit": true,
@@ -59,7 +60,7 @@
   },
   "license": {
     "protocol": "HAK4/HAKA4/.haksetup haksetup-ed25519-v4 (LicenseProtocol.cs)",
-    "issuerPublicFingerprint": "desktop-app/licensing/HAK-PublicKey.jwk (cần tính fingerprint)",
+    "issuerPublicFingerprint": "SHA-256 của JWK x (32 byte giải mã Base64URL): d30874bfa60984599b21222284e9b1a14bcd41146f947771531b99b3cf07b34a",
     "bindingPolicy": null,
     "clockPolicy": "licensing/ClockGuard.cs: %LOCALAPPDATA%\\\\HAK\\\\BaoCaoNgay\\\\license\\\\clock.json (DPAPI, chung mọi hồ sơ); lùi >10 phút → CLOCK_ANOMALY (mã thoát 32), tăng tối đa 14 ngày/lần; thiếu/hỏng → khởi tạo + audit",
     "capabilities": {
@@ -82,7 +83,7 @@
     "goldenFixtures": []
   },
   "auth": {
-    "installAdmin": "Xác thực tài khoản Windows hiện tại (licensing/InstallAuth.cs, lệnh install-auth); CHƯA biên dịch trên Windows CI",
+    "installAdmin": "Xác thực tài khoản Windows đang chạy ứng dụng. CI Windows biên dịch helper và kiểm CredUI với tài khoản thử.",
     "roles": [
       "admin",
       "entry",
@@ -140,7 +141,14 @@
   },
   "migration": {
     "supportedSources": [],
-    "previousProductionInstaller": null,
+    "previousProductionInstaller": {
+      "tag": "installer-v2.7.0-44.1",
+      "sourceSha": "2715777a03c978ce644d3c7bd82a0412f8ecffa0",
+      "bytes": 127427221,
+      "sha256": "3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c",
+      "provenance": "Đã xác minh chứng thực GitHub SLSA từ chính EXE, đúng workflow release-installer.yml và SHA nguồn.",
+      "authenticode": "NotSigned"
+    },
     "journal": "desktop-app/journal.js -> <root>/system/operations/<operationId>.json (+ .d/ bản chụp); CREATE/REMOVE/REATTACH_COMPANY, RENEW_LICENSE; recover() ở PREFLIGHT",
     "rollback": "rollbackCreate: chỉ xóa file allowlist có hash/databaseId khớp; fail closed RECOVERY_REQUIRED"
   },
@@ -155,7 +163,7 @@
       ".github/workflows/ci.yml",
       ".github/workflows/release-installer.yml"
     ],
-    "qaProductionSeparation": null
+    "qaProductionSeparation": "Candidate 2.7.1 dùng public key HAK chính thức, qa=false, recovery=false, không có biến QA. BUILD_INFO.json khai báo SHA nguồn và SHA-256 EXE."
   },
   "business": {
     "invariants": [],
@@ -236,6 +244,13 @@
         "job": "desktop-windows-tests",
         "result": "success",
         "note": "ClockGuardTests PASS trên Windows, helper build 0 error"
+      },
+      {
+        "sha": "ffdfe19cb696de43b37f5951f48d8791c9b0a5ca",
+        "runId": 46940842185,
+        "runAttempt": 1,
+        "result": "6/6 success",
+        "note": "Đường cơ sở trước loạt sửa chốt nghiệm thu. Mỗi SHA mới cần CI riêng."
       }
     ],
     "artifacts": []
