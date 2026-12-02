@@ -1,0 +1,130 @@
+# Cài bộ cài PRODUCTION-MODE (policy.qa=false, không có lệnh QA, khóa ghim là KHÓA THỬ của CI) bằng giao diện thật: cửa sổ kích hoạt HAK (nhập phản hồi + chọn tệp
+# .haksetup) rồi trình cài NSIS tương tác; kiểm giấy phép, mở được, gỡ cài đặt giữ dữ liệu/giấy phép, cài lại cần phê duyệt mới. Điều khiển bằng UI Automation.
+# Chỉ chạy trên runner CI: ./test-production-install.ps1 -Installer <Setup.exe> -IssuerPem <issuer-qa.pem>
+param([Parameter(Mandatory)][string]$Installer, [Parameter(Mandatory)][string]$IssuerPem)
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class ProdMouse {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(200); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(120); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+}
+'@
+$AE = [System.Windows.Automation.AutomationElement]; $TS = [System.Windows.Automation.TreeScope]; $PC = [System.Windows.Automation.PropertyCondition]
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$work = Join-Path $env:RUNNER_TEMP ('hak-prodinstall-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $work | Out-Null
+$installDir = Join-Path $work 'installed'
+$dataDir = Join-Path $env:LOCALAPPDATA 'HAK\BaoCaoNgay'
+function Dump-Tree($element, $depth = 0) {
+  $i = $element.Current
+  '{0}{1} [{2}] "{3}" id={4}' -f ('  ' * $depth), $i.ControlType.ProgrammaticName, $i.ClassName, $i.Name, $i.AutomationId
+  if ($depth -lt 5) { foreach ($c in $element.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) { Dump-Tree $c ($depth + 1) } }
+}
+function Tops([int[]]$pids) { @($AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $pids -contains $_.Current.ProcessId }) }
+function HelperPids() { @(Get-Process -Name HAK-License -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) }
+function Find-Activation([int]$seconds = 60) {
+  $deadline = (Get-Date).AddSeconds($seconds)
+  while ((Get-Date) -lt $deadline) {
+    foreach ($w in (Tops (HelperPids))) { if ($w.Current.Name -like '*Báo cáo ngày HAK') { return $w } }
+    Start-Sleep -Milliseconds 400
+  }
+  $null
+}
+function Edits($window) {
+  @($window.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' } | Sort-Object { $_.Current.BoundingRectangle.Top })
+}
+function Value($element) {
+  $pattern = $null
+  if ($element.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { return $pattern.Current.Value }
+  $element.Current.Name
+}
+function Click-Center($element) { $r = $element.Current.BoundingRectangle; [ProdMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
+function Find-Named($window, [string]$name) { $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name))) }
+function Activate($setupProcess, [string]$label) {
+  $window = Find-Activation 60
+  if (-not $window) { throw "${label}: không thấy cửa sổ kích hoạt HAK." }
+  $request = $null
+  foreach ($e in (Edits $window)) { $v = Value $e; if ($v -and $v.StartsWith('HAK4.')) { $request = $v.Trim(); break } }
+  if (-not $request) { throw "${label}: không đọc được mã yêu cầu HAK4. Cây điều khiển:`n$(Dump-Tree $window | Out-String)" }
+  $approval = Join-Path $work ('approval-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $approval | Out-Null
+  node (Join-Path $here 'make-approval.mjs') $IssuerPem $request $approval
+  if ($LASTEXITCODE) { throw "${label}: không tạo được phản hồi thử." }
+  $response = (Get-Content (Join-Path $approval 'response.txt') -Raw).Trim()
+  $box = (Edits $window | Where-Object { -not (Value $_).StartsWith('HAK4.') } | Select-Object -First 1)
+  if (-not $box) { throw "${label}: không thấy ô mã trả lời." }
+  Click-Center $box; Start-Sleep -Milliseconds 300
+  [System.Windows.Forms.SendKeys]::SendWait($response)
+  Start-Sleep -Milliseconds 300
+  $confirm = Find-Named $window 'Kiểm tra mã phản hồi'
+  if (-not $confirm) { throw "${label}: không thấy nút kiểm tra mã phản hồi. Cây:`n$(Dump-Tree $window | Out-String)" }
+  Click-Center $confirm; Start-Sleep -Seconds 2
+  $import = Find-Named $window 'Chọn file .haksetup…'
+  if (-not $import) { throw "${label}: không thấy nút chọn file." }
+  Click-Center $import; Start-Sleep -Seconds 2
+  # Hộp thoại mở file chuẩn của Windows: ô tên tệp đang giữ tiêu điểm.
+  [System.Windows.Forms.SendKeys]::SendWait((Join-Path $approval 'approved.haksetup').Replace('{', '{{}').Replace('}', '{}}'))
+  Start-Sleep -Milliseconds 400
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+}
+function Drive-Wizard($setupProcess, [int]$seconds = 120) {
+  # Trình cài NSIS tương tác: nút Next/Install/Finish là điều khiển có mã 1 (IDOK của NSIS); nhấn lần lượt tới khi tiến trình thoát.
+  $deadline = (Get-Date).AddSeconds($seconds)
+  while (-not $setupProcess.HasExited -and (Get-Date) -lt $deadline) {
+    foreach ($w in (Tops @($setupProcess.Id))) {
+      $button = $w.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, '1')))
+      if ($button -and $button.Current.IsEnabled) {
+        try { ([System.Windows.Automation.InvokePattern]$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke() } catch { Click-Center $button }
+      }
+    }
+    Start-Sleep -Milliseconds 1500
+  }
+  if (-not $setupProcess.HasExited) { throw "Trình cài không kết thúc sau $seconds giây. Cây:`n$((Tops @($setupProcess.Id) | ForEach-Object { Dump-Tree $_ }) | Out-String)" }
+}
+function Install-Interactive([string]$label) {
+  $setup = Start-Process -FilePath $Installer -ArgumentList "/D=$installDir" -PassThru
+  Activate $setup $label
+  Drive-Wizard $setup
+  if ($setup.ExitCode -ne 0) { throw "${label}: mã thoát của trình cài là $($setup.ExitCode)." }
+  Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($installDir) } | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+function Main-Exe() {
+  $exe = @(Get-ChildItem $installDir -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(uninstall|HAK-License)' })
+  if ($exe.Count -ne 1) { throw "Cần đúng một tệp chạy chính, thấy $($exe.Count)." }
+  $exe[0].FullName
+}
+
+try {
+  Remove-Item -Recurse -Force $dataDir -ErrorAction SilentlyContinue
+  # 1) Cài mới bằng giao diện thật (production-mode: không có lối tắt QA).
+  Install-Interactive 'cài mới'
+  $exe = Main-Exe
+  if (-not (Test-Path (Join-Path $dataDir 'license.haklic'))) { throw 'Không có giấy phép sau khi cài.' }
+  $check = Start-Process -FilePath $exe -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
+  if ($check.ExitCode -ne 0) { throw "Kiểm tra giấy phép sau cài mới trả mã $($check.ExitCode)." }
+  Write-Host 'PASS: cài mới production-mode bằng cửa sổ kích hoạt + trình cài thật; giấy phép hợp lệ'
+  $licenseHash = (Get-FileHash (Join-Path $dataDir 'license.haklic')).Hash
+  # 2) Gỡ cài đặt giữ dữ liệu và giấy phép.
+  $uninstaller = Get-ChildItem $installDir -Filter 'Uninstall*.exe' | Select-Object -First 1
+  if (-not $uninstaller) { throw 'Không thấy trình gỡ cài đặt.' }
+  $un = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru
+  Start-Sleep -Seconds 3
+  if ((Test-Path (Join-Path $installDir (Split-Path $exe -Leaf)))) { throw 'Ứng dụng vẫn còn sau khi gỡ cài đặt.' }
+  if (-not (Test-Path (Join-Path $dataDir 'license.haklic'))) { throw 'Gỡ cài đặt đã xóa giấy phép.' }
+  if ((Get-FileHash (Join-Path $dataDir 'license.haklic')).Hash -ne $licenseHash) { throw 'Giấy phép bị đổi sau khi gỡ cài đặt.' }
+  Write-Host 'PASS: gỡ cài đặt xóa ứng dụng, giữ nguyên giấy phép và dữ liệu'
+  # 3) Cài lại cần phê duyệt mới (yêu cầu mới); sau đó giấy phép vẫn hợp lệ.
+  Install-Interactive 'cài lại'
+  $check = Start-Process -FilePath (Main-Exe) -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
+  if ($check.ExitCode -ne 0) { throw "Kiểm tra giấy phép sau cài lại trả mã $($check.ExitCode)." }
+  Write-Host 'PASS: cài lại cần phê duyệt mới và giấy phép hợp lệ'
+  Write-Host 'PASS: bộ cài production-mode — cài mới, gỡ cài đặt giữ dữ liệu/giấy phép, cài lại (UI Automation, khóa thử).'
+} catch {
+  Write-Host "LỖI: $($_.Exception.Message)"
+  foreach ($w in (Tops (@(HelperPids) + @(Get-Process | Where-Object { $_.ProcessName -match 'Setup|Uninstall|báo|bao' } | ForEach-Object { $_.Id })))) { Write-Host (Dump-Tree $w | Out-String) }
+  throw
+} finally {
+  Get-Process -Name HAK-License -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+}

@@ -315,3 +315,52 @@ jobs:
       - name: Install the 2.6.1 source, create data, upgrade to the candidate and compare
         timeout-minutes: 12
         run: node app/tests/windows-production-equivalent-upgrade.mjs $env:HAK_QA_BASE $env:HAK_QA_NEW
+
+  desktop-production-mode-install:
+    # Bộ cài PRODUCTION-MODE (policy.qa=false, không lệnh QA; khóa ghim là khóa THỬ do CI sinh) cài bằng giao diện thật: cài mới, gỡ cài đặt, cài lại.
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop-app/package-lock.json
+      - name: Generate a disposable issuer test key (public key only goes into the build)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'hak-prodmode-key'
+          New-Item -ItemType Directory $dir | Out-Null
+          node -e "const c=require('node:crypto');const k=c.generateKeyPairSync('ed25519');require('node:fs').writeFileSync(process.argv[1]+'/issuer.pem',k.privateKey.export({format:'pem',type:'pkcs8'}));require('node:fs').writeFileSync(process.argv[1]+'/public.jwk',JSON.stringify(k.publicKey.export({format:'jwk'})))" $dir
+          "HAK_PRODMODE_PEM=$(Join-Path $dir 'issuer.pem')" >> $env:GITHUB_ENV
+          "HAK_LICENSE_PUBLIC_KEY=$(Get-Content (Join-Path $dir 'public.jwk') -Raw)" >> $env:GITHUB_ENV
+      - name: Build web template
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+          npm run build:config
+          Copy-Item dist/index.html ../desktop-app/app/index.html -Force
+          node scripts/verify-build.mjs
+      - name: Package the production-mode installer (QA policy off, test public key)
+        working-directory: desktop-app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm run dist -- --publish never
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $policy = Get-Content build/license-policy.json -Raw | ConvertFrom-Json
+          if ($policy.qa) { throw 'Bản dựng production-mode không được bật chính sách QA.' }
+          $new = @(Get-ChildItem release -Filter '*.exe')
+          if ($new.Count -ne 1) { throw 'Expected exactly one installer.' }
+          "HAK_PRODMODE_INSTALLER=$($new[0].FullName)" >> $env:GITHUB_ENV
+      - name: Install, uninstall and reinstall through the real interactive UI
+        timeout-minutes: 12
+        shell: pwsh
+        run: ./desktop-app/tests/test-production-install.ps1 -Installer $env:HAK_PRODMODE_INSTALLER -IssuerPem $env:HAK_PRODMODE_PEM
