@@ -81,7 +81,7 @@ const writeStorage = (page) => page.evaluate(async () => {
   const out = {};
   try { localStorage.setItem('baocaongay_dmdl', '[]'); out.local = 'ok'; } catch (error) { out.local = error.name; }
   try {
-    await new Promise((resolve, reject) => { const r = indexedDB.open('baocaongay-offline', 1); r.onupgradeneeded = () => { try { r.result.createObjectStore('x'); } catch { /* đã có */ } }; r.onsuccess = () => { try { const tx = r.result.transaction(r.result.objectStoreNames[0], 'readwrite'); tx.objectStore(r.result.objectStoreNames[0]).put(1, 'k'); tx.oncomplete = () => { r.result.close(); resolve(); }; tx.onerror = () => reject(tx.error); } catch (error) { reject(error); } }; r.onerror = () => reject(r.error); });
+    await new Promise((resolve, reject) => { const r = indexedDB.open('hak-roles-business', 1); r.onupgradeneeded = () => { try { r.result.createObjectStore('x'); } catch { /* đã có */ } }; r.onsuccess = () => { try { const tx = r.result.transaction(r.result.objectStoreNames[0], 'readwrite'); tx.objectStore(r.result.objectStoreNames[0]).put(1, 'k'); tx.oncomplete = () => { r.result.close(); resolve(); }; tx.onerror = () => reject(tx.error); } catch (error) { reject(error); } }; r.onerror = () => reject(r.error); });
     out.idb = 'ok';
   } catch (error) { out.idb = error.name; }
   return out;
