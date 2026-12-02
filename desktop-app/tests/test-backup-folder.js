@@ -81,5 +81,38 @@ const NAME = 'BaoCaoNgay_Backup_2026-11-29.json';
   assert(main.includes("require('./backup-folder')"), 'main.js nạp backup-folder');
   const files = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).build.files;
   assert(files.includes('backup-folder.js'), 'backup-folder.js nằm trong build.files');
+  // Chèn lỗi đĩa (đầy đĩa ENOSPC, lỗi I/O khi rút ổ EIO, mất quyền ghi EACCES) ở từng bước ghi: KHÔNG báo thành công giả, KHÔNG để lại file sao lưu dở dang
+  // hoặc file tạm, và các sao lưu đã có giữ nguyên.
+  {
+    const faultDir = path.join(tmp, 'Sao luu loi');
+    fs.mkdirSync(faultDir);
+    picks.push({ canceled: false, filePaths: [faultDir] });
+    const faulty = make();
+    assert.equal((await faulty.choose()).ok, true);
+    assert.equal((await faulty.save({ name: NAME, bytes: bytes('{"cu":1}') })).ok, true, 'có sẵn một sao lưu cũ');
+    const before = fs.readdirSync(faultDir).sort();
+    const contents = Object.fromEntries(before.map((name) => [name, fs.readFileSync(path.join(faultDir, name), 'utf8')]));
+    const FAULT_NAME = 'BaoCaoNgay_Backup_2026-11-30.json';
+    const inject = (method, code, only) => {
+      const original = fs[method];
+      fs[method] = function (...args) {
+        if (only && !only(args)) return original.apply(this, args);
+        const error = new Error(code + ': mô phỏng lỗi đĩa'); error.code = code; throw error;
+      };
+      return () => { fs[method] = original; };
+    };
+    const target = (index) => (args) => String(args[index]).includes('2026-11-30');
+    for (const [method, code, only] of [['writeSync', 'ENOSPC'], ['fsyncSync', 'EIO'], ['openSync', 'EACCES', target(0)], ['renameSync', 'EIO', target(1)]]) {
+      const restore = inject(method, code, only);
+      // linkSync lỗi không phải EEXIST ⇒ rơi vào đường đổi tên: ép linkSync lỗi để kiểm đường renameSync.
+      const restoreLink = method === 'renameSync' ? inject('linkSync', 'EPERM', target(1)) : () => {};
+      let result;
+      try { result = await faulty.save({ name: FAULT_NAME, bytes: bytes('{"x":1}') }); } catch (error) { result = { thrown: true, error }; } finally { restoreLink(); restore(); }
+      assert.ok(result.thrown || result.ok === false, method + '/' + code + ': không được báo lưu thành công khi đĩa lỗi: ' + JSON.stringify(result));
+      assert.deepEqual(fs.readdirSync(faultDir).sort(), before, method + '/' + code + ': không để lại file dở dang hoặc file tạm');
+      for (const name of before) assert.equal(fs.readFileSync(path.join(faultDir, name), 'utf8'), contents[name], method + '/' + code + ': sao lưu cũ giữ nguyên: ' + name);
+    }
+    assert.equal((await faulty.save({ name: FAULT_NAME, bytes: bytes('{"x":1}') })).ok, true, 'sau khi đĩa hết lỗi, lưu được bình thường');
+  }
   console.log('PASS: thư mục sao lưu — chọn, nhớ, lưu không ghi đè, đọc lại, từ chối tên/dữ liệu xấu, nối preload/main/build.');
 })().catch((error) => { console.error(error); process.exit(1); }).finally(() => fs.rmSync(tmp, { recursive: true, force: true }));

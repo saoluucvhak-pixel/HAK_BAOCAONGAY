@@ -376,6 +376,19 @@ try {
   assert(existsSync(licensePath), 'Giấy phép còn sau khi cài lại.');
   for (const entry of userDataBefore) assert(existsSync(path.join(profile, entry)), 'Dữ liệu người dùng còn sau khi cài lại: ' + entry);
   console.log('Cài lại sau khi gỡ: giữ giấy phép hợp lệ, dữ liệu và cấu hình.');
+  // Repair: cài lại CÙNG phiên bản lên bản cài bị hỏng (tệp chương trình bị cắt cụt/mất) khôi phục chương trình, giữ dữ liệu, cấu hình và giấy phép.
+  const asar = path.join(installDir, 'resources', 'app.asar');
+  assert(existsSync(asar), 'Bản cài có app.asar.');
+  const asarGood = await readFile(asar);
+  await writeFile(asar, asarGood.subarray(0, 512));   // hỏng: cắt cụt
+  const licenseBeforeRepair = await readFile(licensePath);
+  install(candidate);
+  assert.deepEqual(await readFile(asar), asarGood, 'Repair: app.asar được khôi phục đúng như bộ cài.');
+  verifyRun(await installedExecutable(), 0);
+  assert.deepEqual(await readFile(licensePath), licenseBeforeRepair, 'Repair giữ nguyên giấy phép.');
+  assert.equal(await readFile(companyConfigPath, 'utf8'), configBefore, 'Repair không ghi đè cấu hình công ty.');
+  for (const entry of userDataBefore) assert(existsSync(path.join(profile, entry)), 'Dữ liệu người dùng còn sau Repair: ' + entry);
+  console.log('Repair (cài lại cùng phiên bản lên bản cài hỏng): khôi phục chương trình, giữ dữ liệu/cấu hình/giấy phép.');
 }
 // TC-64: bộ cài KHÔNG chạy khi còn giao dịch dữ liệu chưa kết thúc; không xóa journal; khi xong thì cài được.
 {
