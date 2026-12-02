@@ -91,6 +91,8 @@ async function openInstalled(offline, userProfile = profile, installAuth = 'allo
   try {
     const page = await electron.firstWindow();
     page.setDefaultTimeout(30_000);
+    page.on('pageerror', (error) => console.log('[pageerror] ' + error.message));
+    page.on('console', (message) => { if (message.type() === 'error') console.log('[console.error] ' + message.text()); });
     await page.context().route('https://docs.google.com/**', (route) => {
       const body = sheets[route.request().url()];
       return offline || body === undefined ? route.abort('internetdisconnected')
@@ -336,6 +338,8 @@ try {
   assert.equal(config.HDNCC, '');
   assert.equal(config.XuatHang, 'https://docs.google.com/spreadsheets/d/hak-windows-qa-XuatHang/edit');
   assert(configured.page.url().endsWith('/report.html'));
+  await configured.page.waitForTimeout(3000);
+  console.log('[configured] ' + (await configured.page.evaluate(() => document.body.innerText.slice(0, 200).replace(/\s+/g, ' '))));
   await configured.page.locator('[data-target="cauhinh"]').click();
   await configured.page.getByRole('tab', { name: 'Thông tin công ty' }).click();
   const companyTab = configured.page.getByRole('tabpanel', { name: 'Thông tin công ty' });
