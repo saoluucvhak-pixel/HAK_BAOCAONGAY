@@ -266,3 +266,14 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 **PARTIAL.** Không gọi release-ready: HAKR1 chỉ bản QA (chưa duyệt, bị chặn khỏi production); Install Admin dùng Windows Authentication nên không có reset; chưa thử tay các hộp thoại Windows, chưa có E2E ≥3 công ty, chưa nâng cấp từ bản production liền trước, và các mục chưa khảo sát. Quyền merge/release/tag/sign chưa được giao; không phát hành.
 Rollback: gỡ nhánh này quay về hành vi cũ; file registry v1 (`workspaces.json`) và file tài khoản v1 (`.v1.bak`) được giữ nguyên (xem DATABASE_MIGRATION.md).
 Người/phạm vi cần quyết định: xác nhận danh mục app của issuer; phê duyệt giao thức khôi phục và phương án chuyển tiếp khỏi đường HAKA4 kích hoạt của 2.6.1; quyền merge/release (khi phát hành: chuyển workflow/README sang `HAK-CapPhep-MoiApp.html`, bỏ `HAK-CapPhep.html`); thử tay trên Windows; E2E ≥3 công ty.
+
+
+## Cập nhật hoàn thiện sau phát hành 2.7.0 (SHA mã `c3d94ac`, PR [#38](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/38); CI 6 job xanh trên SHA này)
+| Mục | Trạng thái | Bằng chứng |
+|---|---|---|
+| Nâng cấp production-mode từ nguồn 2.6.1 (khóa thử, `qa:false`), giao diện thật | PASS (CI) | `desktop-production-mode-install`: cài nền 2.6.1 → tạo dữ liệu → cài đè candidate → dữ liệu người dùng giữ nguyên từng byte, giấy phép hợp lệ sau phê duyệt lại → gỡ cài đặt giữ dữ liệu. Chưa chạy với khóa HAK chính thức (cần giấy phép do chủ sở hữu cấp). |
+| Tách QA/production | PASS (CI) | `test-qa-prod-separation.mjs` + bản đã cài từ chối mọi lệnh QA/HAKR1 (`test-production-install.ps1`). Không có khóa bí mật HAK trong kho/CI. |
+| Cờ kích hoạt Recovery production | PASS (mặc định tắt) | `policy.recovery` chỉ bật khi `HAK_RECOVERY_ENABLE=1` và có `HAK_RECOVERY_APPROVAL_REF`; xem `docs/HAK_RECOVERY_ACTIVATION_CHECKLIST.md`. Production vẫn dùng khôi phục 2.6.1; HAKR1 vẫn chưa được duyệt. |
+| HAKR1/HAKRA1: sai mã, hết hạn, sai phạm vi, dùng lại, mất điện, tương thích HAK4/HAKA4 | PASS (QA, CI) | `test-password-recovery.mjs` (helper thật), `test-recovery-protocol-draft.mjs` (vector, phạm vi tài khoản khác, miền chữ ký HAKA4 bị từ chối). |
+| Bộ cài 2.7.0 | Chưa ký (NotSigned) | `installer-v2.7.0-44.1`, SHA-256 `3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c`. |
+| KCS độc lập | NOT_RUN | Không có tác tử KCS độc lập; thay bằng code review và kiểm thử tự động bổ sung — không phải kết quả KCS độc lập. |
