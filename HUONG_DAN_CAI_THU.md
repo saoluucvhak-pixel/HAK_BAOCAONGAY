@@ -6,11 +6,11 @@ Bộ cài này **chưa phát hành** (chưa gắn thẻ, chưa ký Authenticode,
 
 | Mục | Giá trị |
 |---|---|
-| Commit nguồn | `61fa2a6` (nhánh `claude/admiring-newton-5fwfib`); CI xanh cả 4 job |
+| Commit nguồn | `f4d4354` (nhánh `claude/admiring-newton-5fwfib`); CI xanh cả 4 job |
 | CI trên commit này | `build-test`, `desktop-security-tests`, `desktop-windows-tests`, `desktop-upgrade-tests`: cả 4 xanh |
-| Lần dựng | GitHub Actions, workflow "Release installer", run `46802140144`, `publish = false` |
+| Lần dựng | GitHub Actions, workflow "Release installer", run `46810449434`, `publish = false` |
 | Tên file | `Báo cáo ngày Setup 2.7.0.exe` |
-| SHA-256 của file Setup | `820dc8c0b27d6694c434476717ffefc60ff15e58c40818dc5d9ae80e53212f6f` |
+| SHA-256 của file Setup | `19bdf91cd448fc55b97f9d042a04cc3e2bae6f21f3f3fad870101143522e0e1f` |
 | Ký số | **Chưa ký** (Authenticode: NotSigned). Windows/SmartScreen có thể cảnh báo |
 | Quét | Windows Defender trên runner: không phát hiện (`completed_no_detection`) |
 | Cờ bảo mật Electron | Đạt (`verify-fuses`) |
@@ -21,7 +21,7 @@ Bản này gồm các sửa sau rà soát mã, **HAKR1 bị chặn khỏi produc
 ## 2. Tải về
 
 1. Đăng nhập GitHub bằng tài khoản có quyền vào kho `saoluucvhak-pixel/HAK_BAOCAONGAY`.
-2. Mở: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/46802140144
+2. Mở: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/46810449434
 3. Cuối trang, mục **Artifacts**, tải `BaoCaoNgay-installer` (khoảng 243 MB). Artifact giữ đến 31/12/2026.
 4. Giải nén file zip vào một thư mục mới trống.
 
@@ -36,7 +36,7 @@ Mở PowerShell trong thư mục chứa file Setup:
 Get-FileHash -Algorithm SHA256 ".\Báo cáo ngày Setup 2.7.0.exe"
 ```
 
-Kết quả phải đúng `820dc8c0b27d6694c434476717ffefc60ff15e58c40818dc5d9ae80e53212f6f`. Sai thì **không cài**, báo lại.
+Kết quả phải đúng `19bdf91cd448fc55b97f9d042a04cc3e2bae6f21f3f3fad870101143522e0e1f`. Sai thì **không cài**, báo lại.
 
 ## 4. Kiểm tra khóa cấp phép trước khi cài (quan trọng)
 

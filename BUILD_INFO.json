@@ -9,8 +9,8 @@
   "note": "Bản dựng thử 2.7.0: chưa ký, chưa phát hành, chưa gắn tag. Dùng để cài thử và nghiệm thu; không gửi khách hàng.",
   "latestTestBuild": {
     "version": "2.7.0",
-    "commit": "61fa2a68ecfa5799440dc470c9f022e1407c449e",
-    "productCodeEquivalentTo": "61fa2a68ecfa5799440dc470c9f022e1407c449e",
+    "commit": "f4d43541b9d024e38a4fe6b55502017e0367fb97",
+    "productCodeEquivalentTo": "f4d43541b9d024e38a4fe6b55502017e0367fb97",
     "includes": [
       "HAKR1 company_admin chỉ ở bản QA; production dùng khôi phục 2.6.1; issuer mặc định từ chối HAKR1Q",
       "xác thực quản trị cài đặt đã sửa tách tên tài khoản (CheckLogon)",
@@ -24,10 +24,10 @@
       "sửa theo rà soát: khôi phục legacy dùng đúng tài khoản đích, dirty tracker chỉ tính hộp thoại, thoát không hỏi form khi hết cửa sổ"
     ],
     "workflow": "Release installer (publish=false)",
-    "runId": 46802140144,
+    "runId": 46810449434,
     "artifact": "BaoCaoNgay-installer",
     "installer": "Báo cáo ngày Setup 2.7.0.exe",
-    "sha256": "820dc8c0b27d6694c434476717ffefc60ff15e58c40818dc5d9ae80e53212f6f",
+    "sha256": "19bdf91cd448fc55b97f9d042a04cc3e2bae6f21f3f3fad870101143522e0e1f",
     "authenticode": "NotSigned",
     "defender": "completed_no_detection",
     "electronFuses": "passed",
@@ -37,7 +37,8 @@
       "desktop-security-tests": "success",
       "desktop-windows-tests": "success",
       "desktop-upgrade-tests": "success",
-      "desktop-production-equivalent-upgrade": "success"
+      "desktop-production-equivalent-upgrade": "success",
+      "desktop-production-mode-install": "success"
     },
     "supersedes": [
       {
