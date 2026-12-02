@@ -112,7 +112,8 @@ const writeStorage = (page) => page.evaluate(async () => {
 for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], ['nhaplieu', 'Nhap-lieu-pass-1', 'entry'], ['xemthoi', 'Xem-thoi-pass-1', 'view']]) {
   const { electron, page } = await open('M', { user, password });
   try {
-    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'account', role + ': chế độ account');
+    const modeResult = await page.evaluate(() => window.api.getAccountMode());
+    assert.equal(modeResult.mode, 'account', role + ': chế độ account. Kết quả: ' + JSON.stringify(modeResult));
     const writes = await writeStorage(page);
     if (role === 'view') { assert.equal(writes.local, 'NotAllowedError', 'View: khóa ghi localStorage'); assert.notEqual(writes.idb, 'ok', 'View: khóa ghi IndexedDB'); }
     else assert.equal(writes.local, 'ok', role + ': ghi được dữ liệu nghiệp vụ');
