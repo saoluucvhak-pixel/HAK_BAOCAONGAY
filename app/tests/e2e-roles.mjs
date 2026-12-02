@@ -164,6 +164,8 @@ for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], [
   const { electron, page } = await open('M', { user: 'quantri', password: 'Quan-tri-pass-1' });
   try {
     assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'account', 'trước reset: phiên admin hoạt động');
+    assert.deepEqual(await writeStorage(page), { local: 'ok', idb: 'ok' });
+    const original = await page.evaluate(() => localStorage.getItem('baocaongay_dmdl'));
     const recovery = { ...baseEnv, HAK_WORKSPACE_DIR: ids.M.licenseDir, HAK_COMPANY_ID: ids.M.id, HAK_DATABASE_ID: ids.M.databaseId, HAK_QA_COMPANY_MST: '0401000012' };
     const requestFile = path.join(tmp, 'revoke-request.txt'), grantFile = path.join(tmp, 'revoke-grant.txt');
     run(['prepare-reset-qa', requestFile, 'COMPANY_ADMIN'], recovery);
@@ -174,7 +176,12 @@ for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], [
     const after = await page.evaluate(() => window.api.getAccountMode());
     assert.equal(after.ok, false, 'sau reset: phiên cũ bị thu hồi, thao tác có quyền bị từ chối ở Main: ' + JSON.stringify(after));
     assert(denied(await page.evaluate(() => window.api.switchCompany())), 'sau reset: đổi công ty bằng phiên cũ cũng bị từ chối');
-    step('thu hồi phiên đang chạy đạt');
+    assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' }, 'renderer đang mở phải khóa ghi cả Local Storage và IndexedDB');
+    assert.equal(await page.evaluate(() => localStorage.getItem('baocaongay_dmdl')), original, 'bản ghi đã lưu trong phiên cũ giữ nguyên');
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' }, 'tải lại trang vẫn không cấp quyền ghi cho phiên đã thu hồi');
+    step('thu hồi phiên đang chạy và khóa ghi renderer đạt');
   } finally { await close(electron); }
 }
 {
@@ -200,6 +207,10 @@ for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], [
       blocked = (await writeStorage(page)).local === 'NotAllowedError';
     }
     assert.equal(blocked, true, 'sau khi hết hạn: ghi dữ liệu mới bị chặn (khóa chỉ xem)');
+    assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' });
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' }, 'tải lại trang không gỡ khóa ghi khi giấy phép hết hạn');
     assert.equal(await page.evaluate(() => localStorage.getItem('hak-roles-saved')), 'du-lieu-da-luu', 'dữ liệu đã lưu trước hạn được giữ nguyên, vẫn đọc được');
     assert((await electron.evaluate(() => globalThis.__asked)).some((title) => /Giấy phép không còn hợp lệ/.test(title)), 'hộp thoại hết hạn được hiển thị');
     const mode = await page.evaluate(() => window.api.getAccountMode());

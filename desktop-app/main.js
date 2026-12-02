@@ -286,25 +286,32 @@ const stepUpWithLogin = async () => {
 };
 /** Thu hồi phiên (V3.3 Nhóm A): sau khi mật khẩu của tài khoản đổi/đặt lại (hoặc tài khoản bị xóa/vô hiệu), phiên cũ — kể cả ở tiến trình khác — bị đóng tại trusted Main
  *  trước MỌI thao tác có quyền. Kiểm tra qua helper (không mở giao diện), gộp lời gọi đồng thời, tái dùng kết quả "còn hiệu lực" tối đa 1 giây. */
-let sessionCheckAt = 0;
-let sessionCheckInFlight = null;
-async function sessionStillValid() {
+let sessionCheck = null;
+async function sessionStillValid(sessionId) {
   if (!authIdentity || !authIdentity.epoch) return true;   // một người sử dụng / helper cũ không có dấu thế hệ
-  if (Date.now() - sessionCheckAt < 1000) return true;
-  if (!sessionCheckInFlight) {
+  if (sessionCheck?.sessionId === sessionId && Date.now() - sessionCheck.checkedAt < 1000) return true;
+  if (sessionCheck?.sessionId !== sessionId || !sessionCheck.pending) {
     const identity = authIdentity;
-    sessionCheckInFlight = runLicense('session-check', [identity.userId, identity.epoch])
-      .then(() => { sessionCheckAt = Date.now(); return true; }, (error) => (error && error.code === 1 ? false : true))   // chỉ mã 1 mới là thu hồi; lỗi chạy helper không tự đóng phiên
-      .finally(() => { sessionCheckInFlight = null; });
+    const check = { sessionId, checkedAt: 0, pending: null };
+    sessionCheck = check;
+    check.pending = runLicense('session-check', [identity.userId, identity.epoch])
+      .then(() => { check.checkedAt = Date.now(); return true; }, (error) => (error && error.code === 1 ? false : true))
+      .finally(() => { check.pending = null; });
   }
-  return sessionCheckInFlight;
+  return sessionCheck.pending;
 }
+
+async function checkSessionCredentials(sessionId, permission) {
+  if (!sessionId || await sessionStillValid(sessionId) || authSessionId !== sessionId) return;
+  try { audit.append({ action: 'SESSION_REVOKED', result: 'DENIED', errorCode: 'CREDENTIAL_CHANGED', permission, actorId: authIdentity ? authIdentity.userId : undefined, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
+  closeAuthSession('CREDENTIAL_CHANGED');
+  await lockRendererWrites('Mật khẩu hoặc trạng thái tài khoản đã thay đổi. Hãy mở lại ứng dụng để đăng nhập.');
+}
+
 const authorizeNow = async (permission) => {
-  if (authSessionId && !(await sessionStillValid())) {
-    try { audit.append({ action: 'SESSION_REVOKED', result: 'DENIED', errorCode: 'CREDENTIAL_CHANGED', permission, actorId: authIdentity ? authIdentity.userId : undefined, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
-    closeAuthSession('CREDENTIAL_CHANGED');
-  }
-  return authz.authorize(authSessionId, permission, { stepUp: stepUpWithLogin });
+  const sessionId = authSessionId;
+  await checkSessionCredentials(sessionId, permission);
+  return authz.authorize(sessionId, permission, { stepUp: stepUpWithLogin });
 };
 const closeAuthSession = (reason) => { authz.revoke(reason); authSessionId = null; authIdentity = null; };
 
@@ -783,7 +790,10 @@ function startSessionWatch() {
 }
 
 async function checkSessionLicense() {
-  if (!authSessionId) return;
+  const sessionId = authSessionId;
+  if (!sessionId) return;
+  await checkSessionCredentials(sessionId);
+  if (authSessionId !== sessionId) return;
   // Đồng hồ bất thường tự hết khi giờ đúng trở lại; hết hạn giấy phép chỉ hết khi gia hạn (tryUnlockSession gọi sau khi gia hạn).
   // Khóa do đồng hồ hoặc do lỗi đọc giấy phép tạm thời tự mở lại khi kiểm tra đạt; hết hạn thật vẫn khóa cho tới khi `check` đạt (sau gia hạn).
   if (sessionLocked) { await tryUnlockSession(); return; }
@@ -803,6 +813,13 @@ async function checkSessionLicense() {
   }
 }
 
+async function lockRendererWrites(message) {
+  try {
+    await mainWindow?.webContents.executeJavaScript('(' + installReadOnlyGuard.toString() + ')(window, ' +
+      JSON.stringify({ ...READ_ONLY_CONFIG, message }) + ')');
+  } catch { /* lần tải trang sau, preload sẽ nhận vai trò đã khóa */ }
+}
+
 async function lockSession(reason, detail) {
   if (sessionLocked) return;
   sessionLocked = true;
@@ -814,10 +831,7 @@ async function lockSession(reason, detail) {
   } catch { /* khóa vẫn có hiệu lực dù không ghi được nhật ký */ }
   const clock = reason === 'CLOCK_ANOMALY';
   const message = clock ? 'Đồng hồ máy đang chạy lùi.' : 'Giấy phép không còn hợp lệ.';
-  try {
-    await mainWindow?.webContents.executeJavaScript('(' + installReadOnlyGuard.toString() + ')(window, ' +
-      JSON.stringify({ ...READ_ONLY_CONFIG, message: message + ' Không thể thay đổi dữ liệu.' }) + ')');
-  } catch { /* trang đang tải lại: lần tải sau preload sẽ hỏi lại vai trò và nhận khóa */ }
+  await lockRendererWrites(message + ' Không thể thay đổi dữ liệu.');
   const buttons = clock ? ['Đóng ứng dụng', 'Ở lại (chỉ xem)'] : ['Gia hạn giấy phép', 'Đóng ứng dụng', 'Ở lại (chỉ xem)'];
   const answer = await dialog.showMessageBox(mainWindow || undefined, {
     type: 'warning', title: clock ? 'Đồng hồ máy không đúng' : 'Giấy phép không còn hợp lệ', message,
