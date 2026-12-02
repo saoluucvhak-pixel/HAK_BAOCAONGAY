@@ -262,3 +262,8 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 
 ## Đợt 7 (mã `bb6fc52`, CI 5 job xanh): nâng cấp từ nguồn production 2.6.1
 - Job mới `desktop-production-equivalent-upgrade`: dựng nguồn 2.6.1 (`3f14ccf`) QA cùng khóa thử với candidate, cài có giấy phép, tạo dữ liệu qua giao diện, cài đè candidate; số liệu, khoản vay và toàn bộ sao lưu GIỐNG NHAU. BC-30 BLOCKED → PARTIAL (QA tương đương); luồng bộ cài production ký khóa thật vẫn cần O01.
+
+## Quyết định của chủ sở hữu (ghi theo phiên làm việc 2026-12-02, chưa phải văn bản ký duyệt)
+- **O05 Phiên bản:** theo đề xuất — giữ 2.7.0 trên nhánh thử, không phát hành; số phiên bản phát hành do chủ sở hữu quyết định riêng khi phát hành.
+- **O04 Recovery:** chủ sở hữu xác nhận hiệu lực phản hồi **15 phút** (khớp thông số hiện hành: yêu cầu 24 giờ, phản hồi 15 phút, quyền đặt lại ≤5 phút). Việc kích hoạt production vẫn cần xác minh chính sách khóa, R0–R6, G0–G5 và quyền phát hành; chưa có phê duyệt kích hoạt production.
+- **O01/O02/O06:** chủ sở hữu yêu cầu tìm phương án phù hợp để kiểm được: nâng cấp từ nguồn production 2.6.1 bằng QA tương đương trên máy ảo CI (job `desktop-production-equivalent-upgrade`), hướng dẫn kiểm bằng máy ảo/Windows Sandbox (`HUONG_DAN_CAI_THU.md` mục 10), gói kiểm KCS (`HAK_CONFORMANCE_REPORT.md`). Luồng bộ cài production ký khóa thật và chỉ định KCS vẫn chờ chủ sở hữu.
