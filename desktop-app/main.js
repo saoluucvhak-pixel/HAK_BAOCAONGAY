@@ -92,7 +92,16 @@ function pickWorkspaceSync() {
   const host = hostWorkspace(items, lastId);
   const input = path.join(fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-ws-')), 'choose.json');
   try {
-    fs.writeFileSync(input, JSON.stringify({ items, lastId }), 'utf8');
+    // Trạng thái giấy phép của từng công ty để hiện ở màn chọn (chỉ metadata: ngày hết hạn, không đọc dữ liệu nghiệp vụ).
+    const shown = items.map((item) => {
+      if (item.missing) return item;
+      try {
+        const out = require('node:child_process').execFileSync(verifiedHelper(), ['expiry'], { env: workspaceEnv(item), encoding: 'utf8', windowsHide: true, timeout: 15000 });
+        const seconds = Number(String(out).trim());
+        return Number.isFinite(seconds) && seconds > 0 ? { ...item, licenseExpires: new Date(seconds * 1000).toISOString() } : { ...item, licenseExpires: '' };
+      } catch { return { ...item, licenseExpires: '' }; }   // chưa có giấy phép hợp lệ ở thư mục này
+    });
+    fs.writeFileSync(input, JSON.stringify({ items: shown, lastId }), 'utf8');
     const stdout = require('node:child_process').execFileSync(verifiedHelper(), ['choose-workspace', input],
       { env: workspaceEnv(host), encoding: 'utf8', windowsHide: false });
     const choice = b64Text(stdout);
