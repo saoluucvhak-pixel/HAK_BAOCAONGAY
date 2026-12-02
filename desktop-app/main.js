@@ -464,8 +464,11 @@ async function accountAction(event, action) {
       !event.senderFrame || !isTrustedAppUrl(event.senderFrame.url)) {
     return { ok: false, error: 'Nguồn yêu cầu không được phép.' };
   }
-  if (configuringAccount) return { ok: false, error: 'Đang mở cài đặt tài khoản.' };
-  configuringAccount = true;
+  // Chỉ thao tác ĐỔI chế độ (mở hộp thoại) mới loại trừ lẫn nhau; đọc chế độ (không hộp thoại) chạy song song được, tránh lỗi giả khi giao diện và trusted layer cùng hỏi.
+  if (action) {
+    if (configuringAccount) return { ok: false, error: 'Đang mở cài đặt tài khoản.' };
+    configuringAccount = true;
+  }
   try {
     const { stdout } = await (action
       ? runLicense('configure-account', [action])
@@ -478,7 +481,7 @@ async function accountAction(event, action) {
     if (action && error.code === 1 && !error.stderr?.trim()) return { ok: true, canceled: true };
     return { ok: false, error: error.stderr?.trim() || error.message };
   } finally {
-    configuringAccount = false;
+    if (action) configuringAccount = false;
   }
 }
 const publicAccountResult = ({ identity, ...rest }) => rest;
