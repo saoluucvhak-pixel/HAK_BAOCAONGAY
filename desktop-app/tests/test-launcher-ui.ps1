@@ -3,6 +3,14 @@
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class LauncherMouse {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(200); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(120); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+}
+'@
 $AE = [System.Windows.Automation.AutomationElement]; $TS = [System.Windows.Automation.TreeScope]; $PC = [System.Windows.Automation.PropertyCondition]
 $helper = Join-Path $PWD 'desktop-app/build/license-bin/HAK-License.exe'
 if (!(Test-Path $helper)) { throw "Không thấy $helper." }
@@ -38,12 +46,13 @@ try {
   # Tìm kiếm: gõ MST của công ty C → các công ty khác biến mất khỏi danh sách.
   $search = @($window.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' }) | Select-Object -First 1
   if (-not $search) { throw 'Không thấy ô tìm kiếm.' }
-  $valuePattern = $null
-  if (-not $search.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$valuePattern)) { throw 'Ô tìm kiếm không hỗ trợ ValuePattern.' }
-  $valuePattern.SetValue('0100000003'); Start-Sleep -Milliseconds 800
+  # Ô nhập WinForms nằm trong khung vẽ tay nên UIA không cho SetFocus/ValuePattern: bấm chuột thật vào ô rồi gõ phím thật như người dùng.
+  $rect = $search.Current.BoundingRectangle
+  [LauncherMouse]::Click([int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2)); Start-Sleep -Milliseconds 400
+  [System.Windows.Forms.SendKeys]::SendWait('0100000003'); Start-Sleep -Milliseconds 900
   $filtered = (& $texts) -join ' | '
   if ($filtered -notlike '*Công ty Cẩm Tú*' -or $filtered -like '*Công ty An Phát*' -or $filtered -like '*Công ty Bình Minh*') { throw "Tìm kiếm không lọc đúng. Có: $filtered" }
-  $valuePattern.SetValue(''); Start-Sleep -Milliseconds 800
+  [System.Windows.Forms.SendKeys]::SendWait('^a{BACKSPACE}'); Start-Sleep -Milliseconds 900
   if (((& $texts) -join ' | ') -notlike '*Công ty An Phát*') { throw 'Xóa từ khóa phải hiện lại đủ danh sách.' }
   # "Gỡ" áp dụng cho công ty đang chọn (chọn sẵn công ty gần nhất 'b', chưa tự mở): trả REMOVE:b rồi thoát mã 0.
   $remove = $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Gỡ')))
