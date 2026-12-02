@@ -43,6 +43,10 @@ function Value($element) {
 }
 function Click-Center($element) { $r = $element.Current.BoundingRectangle; [ProdMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
 function Find-Named($window, [string]$name) { $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name))) }
+function Say-Texts($window, [string]$step) {
+  $texts = @($window.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
+  Write-Host "[$step] chữ trên cửa sổ: $($texts -join ' | ')"
+}
 function Activate($setupProcess, [string]$label) {
   $window = Find-Activation 60
   if (-not $window) { throw "${label}: không thấy cửa sổ kích hoạt HAK." }
@@ -61,15 +65,19 @@ function Activate($setupProcess, [string]$label) {
   $confirm = Find-Named $window 'Kiểm tra mã phản hồi'
   if (-not $confirm) { throw "${label}: không thấy nút kiểm tra mã phản hồi. Cây:`n$(Dump-Tree $window | Out-String)" }
   Click-Center $confirm; Start-Sleep -Seconds 2
+  Say-Texts $window 'sau Kiểm tra mã phản hồi'
   $import = Find-Named $window 'Chọn file .haksetup…'
   if (-not $import) { throw "${label}: không thấy nút chọn file." }
-  Click-Center $import; Start-Sleep -Seconds 2
+  Click-Center $import; Start-Sleep -Seconds 3
+  Write-Host ('[hộp thoại mở file] các cửa sổ cấp trên: ' + ((Tops (HelperPids) | ForEach-Object { '"' + $_.Current.Name + '"' }) -join ', '))
   # Hộp thoại mở file chuẩn của Windows: ô tên tệp đang giữ tiêu điểm.
   [System.Windows.Forms.SendKeys]::SendWait((Join-Path $approval 'approved.haksetup').Replace('{', '{{}').Replace('}', '{}}'))
   Start-Sleep -Milliseconds 400
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  Start-Sleep -Seconds 3
+  if (-not $setupProcess.HasExited) { $w2 = Find-Activation 3; if ($w2) { Say-Texts $w2 'sau chọn file' } }
 }
-function Drive-Wizard($setupProcess, [int]$seconds = 120) {
+function Drive-Wizard($setupProcess, [int]$seconds = 60) {
   # Trình cài NSIS tương tác: nút Next/Install/Finish là điều khiển có mã 1 (IDOK của NSIS); nhấn lần lượt tới khi tiến trình thoát.
   $deadline = (Get-Date).AddSeconds($seconds)
   while (-not $setupProcess.HasExited -and (Get-Date) -lt $deadline) {
