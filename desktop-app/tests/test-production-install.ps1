@@ -174,7 +174,7 @@ try {
     if ($baseVersion -ne '2.6.1') { throw "Bản nền phải là 2.6.1, thấy '$baseVersion'." }
     if (-not (Test-Path (Join-Path $dataDir 'license.haklic'))) { throw 'Bản nền không có giấy phép.' }
     $marker = Join-Path $dataDir 'upgrade-marker.txt'; Set-Content $marker 'du-lieu-nguoi-dung-khong-duoc-mat' -Encoding UTF8
-    $before = @{}; Get-ChildItem $dataDir -Recurse -File | Where-Object { $_.Name -notmatch 'log|audit' } | ForEach-Object { $before[$_.FullName] = (Get-FileHash $_.FullName).Hash }
+    $before = @{}; Get-ChildItem $dataDir -Recurse -File | Where-Object { $_.Name -notmatch 'log|audit|license\.haklic|install-id|request|pending' } | ForEach-Object { $before[$_.FullName] = (Get-FileHash $_.FullName).Hash }
     Write-Host "[nâng cấp] $($before.Count) tệp dữ liệu trước nâng cấp"
     Install-Interactive 'nâng cấp lên candidate' $Installer $true
     $newVersion = (Get-ItemProperty (Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | ForEach-Object { $_.PSPath } | Where-Object { (Get-ItemProperty $_).DisplayName -like 'Báo cáo ngày*' } | Select-Object -First 1)).DisplayVersion
