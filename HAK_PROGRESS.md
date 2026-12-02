@@ -1,5 +1,16 @@
 # HAK_PROGRESS — Báo cáo ngày HAK (Chuẩn Group V3.3)
 
+## Trạng thái hiện hành (2026-12-02)
+- Production: **V2.7.0** (`installer-v2.7.0-44.1`, SHA-256 `3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c`, chưa ký Authenticode). Main: `d8c56a4` (PR #35, #37, #38, #39, #40 đã gộp). CI 6 job xanh trên head PR #40 (`9398a4a`).
+- Đã tích hợp sau 2.7.0 (CHƯA có trong bộ cài nào): cập nhật giữ giấy phép (`keep-license`, từng công ty), so sánh MST đầy đủ, preflight bằng chứng cho dữ liệu cũ chưa có MST, khóa Registry (không trần thời gian, pid + thời điểm khởi chạy, fencing), theo dõi tác vụ của trang (fetch/IndexedDB/Worker/nghiệp vụ; hủy tác vụ đọc khi đóng), Backup Manifest v2 (ký chuẩn tắc, khóa nguồn gốc DPAPI, xuất/nhập khóa mã hóa), giao dịch khôi phục có nhật ký bền, Launcher (hạn giấy phép, chế độ, tìm kiếm, gia hạn/gỡ/đăng ký lại), E2E Electron thật (3 công ty, vai trò Single/Admin/Entry/View), RC-57 (HTML cấp phép chính thức → verifier C#), cờ `policy.recovery` mặc định TẮT.
+- Ma trận 210 tiêu chí (SHA `d8c56a4`): PASS 38, PARTIAL 127, BLOCKED 2, NOT_RUN 30, N/A 13 — xem `HAK_ACCEPTANCE_MATRIX.md` (mỗi dòng chưa đạt có điều kiện đóng).
+- Blocker NGOÀI môi trường: nâng cấp từ bộ cài production 2.7.0 thật (cần phê duyệt ký bằng khóa HAK chính thức cho máy thử). KCS độc lập: không có.
+- Việc kế tiếp: E2E hết hạn giữa phiên; tác vụ IndexedDB/Worker/Excel khi đổi công ty trên Electron; Repair/cập nhật khi đang ghi/cài gián đoạn; tìm lại thư mục; đĩa đầy ở tầng hệ điều hành; đối chiếu Word và BC-30; dựng + nghiệm thu bộ cài ứng viên (2.7.1) từ SHA cuối rồi xin phép phát hành.
+- Không tự merge/tag/ký/phát hành ngoài quyền được cấp.
+
+---
+_Phần dưới là lịch sử các vòng trước; số liệu và SHA trong đó có thể đã lỗi thời. Trạng thái hiện hành là phần ngay trên._
+
 Cập nhật: 2026-11-30 · Repo saoluucvhak-pixel/HAK_BAOCAONGAY · base/head xác minh: `4e994de` (= origin/main) · nhánh làm việc `claude/admiring-newton-5fwfib` · PR: chưa có
 Quyền: chỉ khảo sát + build/test cục bộ. Commit/push/PR/merge/release **chưa được giao rõ** → chưa làm. Trạng thái: **PARTIAL** (G0 đang làm; Registry v2 đã triển khai, chưa nghiệm thu G1/G2/G3).
 

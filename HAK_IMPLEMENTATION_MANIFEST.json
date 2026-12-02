@@ -1,27 +1,27 @@
 {
   "schemaVersion": 1,
   "standardVersion": "3.3",
-  "status": "IN_PROGRESS_SURVEY",
+  "status": "IN_PROGRESS_ACCEPTANCE",
   "repository": {
     "url": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY",
     "baseBranch": "main",
-    "baseSha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
-    "workBranch": "claude/admiring-newton-5fwfib",
-    "headSha": "95b184d4de891358becc1a999f556da423f29b3b (mã sản phẩm = c5d0365)",
-    "pullRequest": null,
-    "sourceVersion": "2.6.1",
-    "targetVersion": "2.7.0 (đề xuất, chưa được chủ dự án duyệt; package.json đã nâng để dựng bộ cài thử, có thể hoàn nguyên)"
+    "baseSha": "4f325235d16aa1427297f1dde9b67802e429d2a8 (production 2.7.0)",
+    "workBranch": "claude/acceptance-docs",
+    "headSha": "d8c56a48574d76435ea39b8b0438855ce92de779 (main sau PR #40)",
+    "pullRequest": "#35, #37, #38, #39, #40 đã gộp",
+    "sourceVersion": "2.7.0",
+    "targetVersion": "2.7.1 (đề xuất, chưa phát hành)"
   },
   "permissions": {
     "commit": true,
     "push": true,
     "pullRequest": true,
-    "merge": false,
-    "release": false,
+    "merge": "cấp từng lần theo PR (#35, #37, #38, #39, #40 đã gộp theo quyền đó)",
+    "release": "từng lần theo yêu cầu của chủ sở hữu (2.7.0 đã phát hành); bản kế tiếp chưa có",
     "tag": false,
     "sign": false,
-    "production": false,
-    "note": "commit/push trên nhánh claude/admiring-newton-5fwfib và PR nháp #35 theo yêu cầu của người dùng trong phiên; chưa giao merge, release, tag, ký số, production"
+    "production": "không tự thay đổi cấu hình production; Recovery production TẮT",
+    "note": "Không tự mở rộng quyền merge/tag/ký/phát hành."
   },
   "identity": {
     "appName": "Báo cáo ngày HAK",
@@ -242,11 +242,10 @@
   },
   "progress": {
     "blockers": [
-      "Giao thức khôi phục HAKR1 chưa có phê duyệt riêng theo Recovery Master (wire, domain, trust, binding, TTL, migration, rollout); HAKR1 bị chặn khỏi production (helper policy.qa, issuer mặc định từ chối)",
-      "install_admin đã gỡ khỏi sản phẩm (Recovery Master §05/D13); RC-47 N/A có bằng chứng",
-      "Nâng cấp từ production 2.6.1 và BC-30 cần giấy phép ký bằng khóa HAK thật (CI không có)",
-      "Chưa thử tay hộp thoại Windows (CredUI) và E2E 3 công ty",
-      "Issuer MoiApp chưa có bước xác minh quyền người yêu cầu (RC-52)"
+      "Nâng cấp từ bộ cài production 2.7.0 thật (TC-66/RC-59): cần phê duyệt ký bằng khóa HAK chính thức cho máy thử, CI không có.",
+      "KCS độc lập: không có Agent KCS; chỉ có code review/test tự động bổ sung (không phải KCS độc lập).",
+      "Recovery production: TẮT; bật cần quyết định phát hành + cutover/rollback (docs/HAK_RECOVERY_ACTIVATION_CHECKLIST.md).",
+      "Chưa: E2E hết hạn giữa phiên, tác vụ IndexedDB/Worker/Excel đang chạy khi đổi công ty trên Electron, Repair/cập nhật khi đang ghi dữ liệu/cài gián đoạn, tìm lại thư mục, đĩa đầy ở tầng hệ điều hành, Word, BC-30 trước/sau từng dòng."
     ],
     "decisions": [
       "Issuer chính thức: HAK-CapPhep-MoiApp.html (chủ dự án chọn)",
@@ -254,7 +253,8 @@
       "Danh mục app của issuer: baocaongay, xuathang",
       "Chưa giao quyền merge/release/tag/ký số"
     ],
-    "nextAction": "Chủ dự án duyệt giao thức khôi phục (V1.1 trong HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md) và phương án chuyển tiếp khỏi khôi phục HAKA4 của 2.6.1; thử tay Windows theo E2E_3_CONG_TY.md; nâng cấp từ production 2.6.1 cần giấy phép thật"
+    "nextAction": "Chủ dự án duyệt giao thức khôi phục (V1.1 trong HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md) và phương án chuyển tiếp khỏi khôi phục HAKA4 của 2.6.1; thử tay Windows theo E2E_3_CONG_TY.md; nâng cấp từ production 2.6.1 cần giấy phép thật",
+    "summary": "Ma trận 210 tiêu chí tại SHA d8c56a4: PASS 38, PARTIAL 127, BLOCKED 2, NOT_RUN 30, N/A 13. Xem HAK_ACCEPTANCE_MATRIX.md."
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []
