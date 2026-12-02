@@ -23,11 +23,11 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Nhánh tích hợp: `main` | SHA mã (k
 | G4 | Full CI đúng SHA và không blocker | PARTIAL | CI 6 job xanh trên head PR #40; còn BLOCKED TC-66/RC-59 (ngoài môi trường) và nhiều dòng PARTIAL/NOT_RUN ghi rõ điều kiện đóng ở từng dòng. |
 | G5 | Quyền merge và kiểm tra main | NOT_RUN | Cần KCS độc lập (không có; chỉ có code review và test tự động bổ sung — không phải KCS độc lập) và quyền phát hành/ký riêng chưa được cấp. |
 
-## Tổng kết số liệu (cập nhật theo SHA `d8c56a4` — main sau PR #40)
-- TC (72): PASS 26, PARTIAL 37, BLOCKED 1, NOT_RUN 3, N/A 5
+## Tổng kết số liệu (cập nhật theo SHA mã `e5e3668`, CI 6/6 xanh; commit sau đó chỉ sửa tài liệu)
+- TC (72): PASS 27, PARTIAL 37, BLOCKED 1, NOT_RUN 2, N/A 5
 - LC (48): PASS 10, PARTIAL 24, NOT_RUN 9, N/A 5
-- BC (30): PARTIAL 27, NOT_RUN 3
-- RC (60, Recovery — dùng chung bằng chứng, không đếm trùng): PASS 2, PARTIAL 39, BLOCKED 1, NOT_RUN 15, N/A 3
+- BC (30): PASS 3, PARTIAL 27
+- RC (60, Recovery — dùng chung bằng chứng, không đếm trùng): PASS 9, PARTIAL 40, BLOCKED 1, NOT_RUN 7, N/A 3
 - Tổng 210 tiêu chí: PASS 49, PARTIAL 128, BLOCKED 2, NOT_RUN 18, N/A 13 (tại `5fa58ec`, CI 6/6 xanh; trước đó tại `d8c56a4`: PASS 38, PARTIAL 127, BLOCKED 2, NOT_RUN 30, N/A 13).
 - BLOCKED còn lại là blocker NGOÀI môi trường (cần phê duyệt ký bằng khóa HAK chính thức cho máy thử), không phải quyết định production hay lỗi kỹ thuật. Các dòng Recovery trước đây BLOCKED vì "chờ phê duyệt giao thức" nay được tách: bằng chứng kỹ thuật QA (khóa thử) ghi PASS/PARTIAL; việc BẬT Recovery ở production là quyết định phát hành riêng (đang TẮT).
 - APP: PARTIAL 1
