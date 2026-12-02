@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `61fa2a6` (CI 4 job xanh) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `3c01900` (CI 4 job xanh) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
@@ -63,7 +63,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-27 | Build NSIS -WX: Không lỗi/cảnh báo nếu dùng NSIS | NOT_RUN | Dùng electron-builder; chưa kiểm cờ cảnh báo NSIS. |
 | TC-28 | Silent install/argv/log: Không lộ credential, không bypass setup | PARTIAL | Mật khẩu không đi qua argv ở bản phát hành (lệnh QA chỉ có trong bản dựng CI); install-auth chỉ nhận mục đích trong danh sách. Chưa quét log bộ cài. |
 | TC-29 | Regression nghiệp vụ: Baseline và test mới đạt; tổng số liệu khớp | PASS | build-test: 60/60 test web (export golden, UI, báo cáo...), CI Windows/Ubuntu xanh trên SHA. |
-| TC-30 | Windows sạch: new/update/uninstall/reinstall: Dữ liệu giữ, license theo policy | PARTIAL | CI (7f099ae, bộ cài thật) cài mới + nâng cấp + gỡ cài đặt giữ nguyên dữ liệu và giấy phép. Chưa có cài lại sau gỡ (chính sách kích hoạt chờ quyết định). |
+| TC-30 | Windows sạch: new/update/uninstall/reinstall: Dữ liệu giữ, license theo policy | PARTIAL | Job `desktop-production-mode-install` (CI `3c01900`, `desktop-app/tests/test-production-install.ps1`): bộ cài PRODUCTION-MODE (policy.qa=false, không lệnh QA, khóa ghim là khóa thử của CI) cài mới bằng cửa sổ kích hoạt HAK + trình cài NSIS thật qua UI Automation, giấy phép hợp lệ; gỡ cài đặt xóa ứng dụng và giữ nguyên giấy phép/dữ liệu; cài lại cần phê duyệt mới. Chưa ký Authenticode. CI (7f099ae, bộ cài thật) cài mới + nâng cấp + gỡ cài đặt giữ nguyên dữ liệu và giấy phép. Chưa có cài lại sau gỡ (chính sách kích hoạt chờ quyết định). |
 | TC-31 | Launcher chưa auth, entry thao tác license: Từ chối mutation | PARTIAL | Thao tác license cần quyền + xác thực (authz). Màn chọn công ty (C#) chưa có xác thực riêng. |
 | TC-32 | Single và chuyển account mode: Step-up; không có đường bypass | PARTIAL | AccountStore (Enable/Disable cần xác thực) + authz step-up; hộp thoại đăng nhập và CredUI thật điều khiển bằng UI Automation (`test-dialogs-ui.ps1`, `test-credui.ps1`, CI `2645cfd`). Chưa thử tay. |
 | TC-33 | Reset mật khẩu A bằng recovery B: Từ chối; không đổi mode | BLOCKED | Yêu cầu khôi phục gắn scope = tài khoản đích và verifier C# so khớp scope. Chưa có test C# với hai tài khoản quản trị (CLI QA chỉ tạo yêu cầu cho một tài khoản). [HAKR1 chỉ chạy ở bản QA, chưa được phê duyệt; production dùng đường khôi phục 2.6.1. Bằng chứng QA/prototype ở trên; BLOCKED chờ phê duyệt giao thức.] |
