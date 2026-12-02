@@ -35,6 +35,9 @@ function isTrustedAppUrl(value) {
 
 // ---- Không gian dữ liệu theo công ty: phải chọn xong TRƯỚC khi tính mọi đường dẫn trong userData. ----
 const { createWorkspaces } = require('./workspaces');
+const { createTaskRegistry, decideSwitch } = require('./task-registry');
+const tasks = createTaskRegistry();
+let rendererFormDirty = false;
 const checkLicenseOnly = process.argv.includes('--hak-check-license');
 const workspaceRoot = path.join(process.env.LOCALAPPDATA || app.getPath('appData'), 'HAK', 'BaoCaoNgay');
 const workspaces = createWorkspaces({
@@ -58,7 +61,7 @@ function verifiedHelper() {
   }
   return helper;
 }
-const workspaceEnv = (workspace) => ({ ...process.env, HAK_WORKSPACE_DIR: workspace.licenseDir });
+const workspaceEnv = (workspace) => ({ ...process.env, HAK_WORKSPACE_DIR: workspace.licenseDir, HAK_COMPANY_ID: workspace.id, ...(workspace.databaseId ? { HAK_DATABASE_ID: workspace.databaseId } : {}) });
 const b64Text = (stdout) => Buffer.from(String(stdout).trim(), 'base64').toString('utf8');
 
 function hostWorkspace(items, lastId) {
@@ -67,7 +70,20 @@ function hostWorkspace(items, lastId) {
 
 /** Chọn không gian dữ liệu của lần mở này. null = người dùng thoát. */
 function pickWorkspaceSync() {
-  const { items, lastId } = workspaces.list();
+  // PREFLIGHT (V3.3 §06/§11): phục hồi giao dịch dở dang TRƯỚC khi đọc danh mục. Không phục hồi được → dừng, giữ nguyên dữ liệu.
+  const recovery = workspaces.recover();
+  if (!recovery.ok) {
+    dialog.showErrorBox('Cần phục hồi giao dịch dở dang', recovery.safeMessage + '\n\nMã lỗi: ' + recovery.code +
+      '\nDữ liệu công ty không bị thay đổi. Hãy liên hệ HAK để khôi phục, không xóa thư mục system/operations.');
+    return null;
+  }
+  const { items, lastId, error } = workspaces.list();
+  if (error) {
+    // Danh mục công ty hỏng/không đọc được: KHÔNG mở không gian mặc định (tránh tạo dữ liệu trắng hoặc lẫn công ty).
+    dialog.showErrorBox('Không mở được danh mục công ty', error.safeMessage + '\n\nMã lỗi: ' + error.code +
+      '\nDữ liệu công ty không bị thay đổi. Hãy liên hệ HAK để khôi phục, không xóa file companies.json.');
+    return null;
+  }
   if (process.argv.includes(NEW_WORKSPACE_ARG)) { startWithNewWorkspace = true; return hostWorkspace(items, lastId); }
   const wanted = (process.argv.find((arg) => arg.startsWith(WORKSPACE_ARG)) || '').slice(WORKSPACE_ARG.length);
   const requested = wanted && items.find((item) => item.id === wanted && !item.missing);
@@ -94,10 +110,33 @@ if (app.isPackaged && !checkLicenseOnly) {
   activeWorkspace = pickWorkspaceSync();
   if (!activeWorkspace) app.exit(0);
 }
+if (activeWorkspace && app.isPackaged && !checkLicenseOnly) {
+  // Binding kho vật lý: kho phải thuộc đúng công ty (databaseId, MST, sản phẩm) TRƯỚC khi Chromium mở Local Storage/IndexedDB của nó.
+  const bound = workspaces.verifyBinding(activeWorkspace);
+  if (!bound.ok) {
+    dialog.showErrorBox('Không mở được kho dữ liệu công ty', bound.safeMessage + '\n\nMã lỗi: ' + bound.code +
+      '\nDữ liệu không bị thay đổi. Hãy chọn đúng công ty hoặc liên hệ HAK để kiểm tra thư mục dữ liệu.');
+    app.exit(0);
+    activeWorkspace = null;
+  }
+}
 if (activeWorkspace && path.resolve(activeWorkspace.dataDir) !== path.resolve(app.getPath('userData'))) {
-  fs.mkdirSync(activeWorkspace.dataDir, { recursive: true });
-  app.setPath('userData', activeWorkspace.dataDir);
-  app.setPath('sessionData', activeWorkspace.dataDir);
+  if (!fs.existsSync(activeWorkspace.dataDir)) {
+    // Ổ/thư mục dữ liệu của hồ sơ đã đăng ký đang mất kết nối (V3.3 §05, TC-18): KHÔNG tự tạo thư mục trắng thay chỗ dữ liệu thật.
+    if (startWithNewWorkspace) {
+      // Chỉ đang thêm công ty mới: tiến trình này cần thư mục giấy phép của hồ sơ, không dùng dữ liệu của hồ sơ đó.
+      activeWorkspace = { ...activeWorkspace, dataDir: app.getPath('userData') };
+    } else {
+      dialog.showErrorBox('Không tìm thấy dữ liệu của công ty', 'Thư mục dữ liệu của công ty chưa kết nối hoặc đã bị di chuyển:\n' + activeWorkspace.dataDir +
+        '\n\nHãy cắm lại ổ đĩa hoặc đưa thư mục về đúng chỗ rồi mở lại ứng dụng. Ứng dụng không tạo dữ liệu trắng thay thế. (DATA_DIR_MISSING)');
+      app.exit(0);
+      activeWorkspace = null;
+    }
+  }
+  if (activeWorkspace && path.resolve(activeWorkspace.dataDir) !== path.resolve(app.getPath('userData'))) {
+    app.setPath('userData', activeWorkspace.dataDir);
+    app.setPath('sessionData', activeWorkspace.dataDir);
+  }
 }
 
 const TEMPLATE_HTML = path.join(__dirname, 'app', 'index.html');
@@ -151,44 +190,192 @@ function createWindow() {
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
-ipcMain.handle('open-config', (event) => {
-  if (!app.isPackaged || !event?.senderFrame || !isTrustedAppUrl(event.senderFrame.url)) {
-    return { ok: false, error: 'Nguồn yêu cầu không được phép.' };
+// ---- Phân quyền ở trusted layer (V3.3 §08–§09): vai trò do main gán khi mở phiên, renderer không gửi role. ----
+const { createAuthz } = require('./authz');
+const { createAudit } = require('./audit');
+const audit = createAudit({ dir: path.join(app.getPath('userData'), 'audit'), productId: 'com.hakgroup.baocaongay' });
+// Quản trị bản cài (Install Admin): xác thực bằng tài khoản Windows đang chạy app (lệnh install-auth của trợ giúp C#, V3.3 §08).
+// Không có cơ chế dự phòng/mật khẩu mặc định: hủy hoặc sai → từ chối.
+const installAudit = createAudit({ dir: path.join(workspaceRoot, 'system', 'audit'), productId: 'com.hakgroup.baocaongay' });
+const installAuthWithWindows = async ({ permission }) => {
+  try { await runLicense('install-auth', [permission]); return true; } catch { return false; }
+};
+const authz = createAuthz({ audit, installAudit, installAuth: installAuthWithWindows });
+let authSessionId = null;
+
+let loginIdentity = null; // danh tính do lệnh login của trợ giúp in ra: { userId, username, role }
+let authIdentity = null;  // danh tính của phiên đang mở (null ở chế độ một người sử dụng)
+const IDENTITY_ROLES = new Set(['admin', 'entry', 'view']);
+/** Đọc dòng JSON danh tính cuối cùng trong stdout của trợ giúp. Sai cấu trúc → null (không có phiên, mọi thao tác nhạy cảm bị từ chối). */
+function parseIdentity(text) {
+  const line = String(text || '').split(/\r?\n/).map((part) => part.trim()).filter(Boolean).pop();
+  if (!line) return null;
+  try {
+    const value = JSON.parse(line);
+    if (value && typeof value.userId === 'string' && /^[0-9a-f]{32}$/.test(value.userId) && IDENTITY_ROLES.has(value.role) && typeof value.username === 'string') {
+      return { userId: value.userId, username: value.username, role: value.role };
+    }
+  } catch { /* không phải danh tính */ }
+  return null;
+}
+/** Vai trò của phiên do trusted layer lấy từ kho tài khoản (không nhận từ renderer). Chế độ tài khoản mà không có danh tính hợp lệ → ném lỗi. */
+function startAuthSession(mode, identity) {
+  if (mode === 'account') {
+    if (!identity) throw new Error('Không xác định được tài khoản đăng nhập.');
+    authIdentity = identity;
+    authSessionId = authz.openSession({ mode, role: identity.role, actorId: identity.userId, companyId: activeWorkspace.id });
+  } else {
+    authIdentity = null;
+    authSessionId = authz.openSession({ mode, role: 'single', actorId: 'single', companyId: activeWorkspace.id });
   }
-  return importCompanyFile();
+}
+/** Mở phiên sau khi giấy phép + đăng nhập đã xác minh. Không xác định được chế độ → không có phiên → mọi thao tác bị từ chối. */
+async function openAuthSession() {
+  if (!app.isPackaged) return;
+  try {
+    const mode = (await runLicense('account-mode')).stdout.trim();
+    if (mode !== 'account' && mode !== 'direct') throw new Error('Chế độ tài khoản không hợp lệ.');
+    startAuthSession(mode, loginIdentity);
+    try { audit.append({ action: 'COMPANY_OPENED', result: 'OK', mode, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single', companyId: activeWorkspace.id }); } catch { /* không chặn mở app */ }
+  } catch (error) {
+    authSessionId = null;
+    dialog.showErrorBox('Không xác định được phiên đăng nhập', error.stderr?.trim() || error.message);
+  }
+}
+/** Xác thực lại ĐÚNG tài khoản của phiên hiện tại (step-up): trợ giúp chỉ chấp nhận tên + mật khẩu của chính userId đó. */
+const stepUpWithLogin = async () => {
+  if (!authIdentity) return false;
+  try { await runLicense('step-up', [authIdentity.userId]); return true; } catch { return false; }
+};
+const authorizeNow = (permission) => authz.authorize(authSessionId, permission, { stepUp: stepUpWithLogin });
+const closeAuthSession = (reason) => { authz.revoke(reason); authSessionId = null; authIdentity = null; };
+
+/** Bọc endpoint IPC: nguồn tin cậy → quyền (+step-up) → handler. `denied` giữ đúng kiểu giá trị trả về cũ của từng endpoint. */
+function guarded(channel, permission, handler, denied = (reason) => ({ ok: false, error: reason })) {
+  ipcMain.handle(channel, async (event, ...args) => {
+    if (!app.isPackaged || !event?.senderFrame || !isTrustedAppUrl(event.senderFrame.url)) {
+      try { audit.append({ action: 'PERMISSION_DENIED', result: 'DENIED', errorCode: 'UNTRUSTED_SENDER', permission }); } catch { /* không đổi kết quả */ }
+      return denied('Nguồn yêu cầu không được phép.');
+    }
+    const decision = await authorizeNow(permission);
+    if (!decision.ok) return denied(decision.safeMessage);
+    // Mỗi handler đang chạy là một tác vụ: đổi công ty chờ chúng xong (trừ chính yêu cầu đổi công ty).
+    const end = channel === 'switch-company' ? () => {} : tasks.begin(channel);
+    try { return await handler(event, ...args); } finally { end(); }
+  });
+}
+ipcMain.on('hak-form-dirty', (event, dirty) => {
+  if (app.isPackaged && event?.senderFrame && isTrustedAppUrl(event.senderFrame.url)) rendererFormDirty = dirty === true;
 });
 
-ipcMain.handle('switch-company', async (event) => {
-  if (!app.isPackaged || !event?.senderFrame || !isTrustedAppUrl(event.senderFrame.url)) {
-    return { ok: false, error: 'Nguồn yêu cầu không được phép.' };
-  }
-  const choice = await dialog.showMessageBox(mainWindow || undefined, {
-    type: 'question', title: 'Đổi công ty', message: 'Đóng công ty hiện tại và chọn công ty khác?',
-    detail: 'Ứng dụng sẽ mở lại ở màn hình chọn công ty. Dữ liệu của công ty hiện tại được giữ nguyên.',
-    buttons: ['Chọn công ty khác', 'Ở lại'], defaultId: 1, cancelId: 1, noLink: true,
-  });
-  if (choice.response !== 0) return { ok: true, canceled: true };
-  relaunchInto('');
-  return { ok: true };
+// Khóa ghi dữ liệu cho vai trò chỉ xem (view) và cho phiên không xác định: preload hỏi đồng bộ trước khi trang chạy.
+const { installReadOnlyGuard, READ_ONLY_CONFIG } = require('./readonly-guard');
+const READ_ONLY_GUARD_SOURCE = '(' + installReadOnlyGuard.toString() + ')(window, ' + JSON.stringify(READ_ONLY_CONFIG) + ')';
+ipcMain.on('hak-session-role', (event) => {
+  const trusted = app.isPackaged && !!event?.senderFrame && isTrustedAppUrl(event.senderFrame.url);
+  const session = trusted ? authz.current() : null;
+  const role = session && session.state === 'active' ? session.role : 'none';
+  // Bản chạy thử (không đóng gói) không có phiên đăng nhập: không khóa. Bản đóng gói: chỉ admin/entry/single được ghi.
+  const readOnly = app.isPackaged ? !(role === 'admin' || role === 'entry' || role === 'single') : false;
+  event.returnValue = { role, readOnly, guard: readOnly ? READ_ONLY_GUARD_SOURCE : '' };
 });
+
+guarded('open-config', 'license.update', () => importCompanyFile());
+
+// Thời gian chờ mỗi lần drain; có thể rút ngắn bằng biến môi trường (chỉ để kiểm thử), không kéo dài quá 60 giây.
+const DRAIN_TIMEOUT_MS = Math.min(60000, Math.max(1, Number(process.env.HAK_DRAIN_TIMEOUT_MS) || 15000));
+let switching = false; // chỉ một yêu cầu đổi công ty/đóng ứng dụng tại một thời điểm (D08)
+let allowQuit = false;
+/** Hộp thoại hỏi khi drain hết hạn hoặc còn form chưa lưu. */
+function askSwitchQuestion(parent, subject) {
+  return async ({ kind, active }) => {
+    if (kind === 'tasks') {
+      const answer = await dialog.showMessageBox(parent, {
+        type: 'warning', title: 'Còn tác vụ đang chạy', message: 'Chưa thể ' + subject + ' vì còn tác vụ đang chạy.',
+        detail: 'Đang chạy: ' + active.join(', ') + '.\nỨng dụng không ép dừng tác vụ. Chờ thêm hoặc hủy.',
+        buttons: ['Chờ thêm', 'Hủy'], defaultId: 0, cancelId: 1, noLink: true,
+      });
+      return answer.response === 0 ? 'wait' : 'cancel';
+    }
+    const answer = await dialog.showMessageBox(parent, {
+      type: 'warning', title: 'Có thay đổi chưa lưu', message: 'Biểu mẫu đang nhập chưa được lưu.',
+      detail: 'Ở lại để lưu hoặc bỏ thay đổi chưa lưu rồi ' + subject + '.',
+      buttons: ['Ở lại để lưu', 'Bỏ thay đổi và ' + subject], defaultId: 0, cancelId: 0, noLink: true,
+    });
+    return answer.response === 1 ? 'discard' : 'stay';
+  };
+}
+/** Chạy `proceed` sau khi drain: phiên chuyển DRAINING (không nhận thao tác mới), hủy thì phiên trở lại hoạt động. */
+async function drainThen(parent, subject, proceed, { checkDirty = true } = {}) {
+  authz.drain();
+  let verdict;
+  try { verdict = await decideSwitch({ tasks, isDirty: () => checkDirty && rendererFormDirty, timeoutMs: DRAIN_TIMEOUT_MS, ask: askSwitchQuestion(parent, subject) }); }
+  catch (error) { authz.resume(); throw error; }
+  if (!verdict.proceed) { authz.resume(); return { ok: true, canceled: true, reason: verdict.reason }; }
+  return proceed(verdict);
+}
+/** Đổi công ty an toàn: xác nhận, chặn việc mới, chờ tác vụ xong, hỏi nếu còn form chưa lưu, rồi mở lại ở màn chọn công ty. */
+async function requestCompanySwitch() {
+  if (switching) return { ok: true, canceled: true, reason: 'SWITCH_IN_PROGRESS' };
+  switching = true;
+  try {
+    const parent = mainWindow || undefined;
+    const confirmSwitch = await dialog.showMessageBox(parent, {
+      type: 'question', title: 'Đổi công ty', message: 'Đóng công ty hiện tại và chọn công ty khác?',
+      detail: 'Ứng dụng sẽ mở lại ở màn hình chọn công ty. Dữ liệu của công ty hiện tại được giữ nguyên.',
+      buttons: ['Chọn công ty khác', 'Ở lại'], defaultId: 1, cancelId: 1, noLink: true,
+    });
+    if (confirmSwitch.response !== 0) return { ok: true, canceled: true };
+    return await drainThen(parent, 'đổi công ty', (verdict) => {
+      try { audit.append({ action: 'COMPANY_SWITCH_REQUESTED', result: 'OK', discardedUnsaved: !!verdict.discarded, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
+      relaunchInto('');
+      return { ok: true };
+    });
+  } finally { switching = false; }
+}
+// Thoát ứng dụng (đóng cửa sổ, menu Thoát, cập nhật): cũng chờ tác vụ đang chạy; hết hạn thì hỏi, không ép dừng.
+app.on('before-quit', (event) => {
+  const hasWindow = !!mainWindow && !mainWindow.isDestroyed();
+  if (allowQuit || !app.isPackaged || (!tasks.count() && !(hasWindow && rendererFormDirty))) return;
+  event.preventDefault();
+  if (switching) return;
+  switching = true;
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  drainThen(parent, 'thoát', () => { allowQuit = true; app.quit(); return { ok: true }; }, { checkDirty: !!parent })
+    .then((result) => { if (result && result.canceled && BrowserWindow.getAllWindows().length === 0) createWindow(); }) // hủy thoát: không để ứng dụng chạy ngầm không cửa sổ
+    .catch(() => {}).finally(() => { switching = false; });
+});
+guarded('switch-company', 'company.switch', () => requestCompanySwitch());
 
 const { createForestryExport } = require('./forestry-export');
-const forestryExport = createForestryExport({ dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData') });
-function trustedSender(event) {
-  return app.isPackaged && !!event?.senderFrame && isTrustedAppUrl(event.senderFrame.url);
-}
-ipcMain.handle('forestry-export-choose', (event) => trustedSender(event)
-  ? forestryExport.choose() : { ok: false, error: 'Nguồn yêu cầu không được phép.' });
-ipcMain.handle('forestry-export-folder', (event) => trustedSender(event) ? forestryExport.folder() : '');
-ipcMain.handle('forestry-export-save', (event, payload) => trustedSender(event)
-  ? forestryExport.save(payload) : { ok: false, error: 'Nguồn yêu cầu không được phép.' });
+const forestryExport = createForestryExport({
+  dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData'),
+  validateFolder: (dir) => workspaces.registry.checkBackupFolder(activeWorkspace.id, dir, { persist: false }),
+});
+guarded('forestry-export-choose', 'report.export', () => forestryExport.choose());
+guarded('forestry-export-folder', 'report.export', () => forestryExport.folder(), () => '');
+guarded('forestry-export-save', 'report.export', (_event, payload) => forestryExport.save(payload));
 const { createBackupFolder } = require('./backup-folder');
-const backupFolder = createBackupFolder({ dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData') });
-const denied = { ok: false, error: 'Nguồn yêu cầu không được phép.' };
-ipcMain.handle('backup-folder-choose', (event) => trustedSender(event) ? backupFolder.choose() : denied);
-ipcMain.handle('backup-folder-get', (event) => trustedSender(event) ? backupFolder.folder() : '');
-ipcMain.handle('backup-folder-save', (event, payload) => trustedSender(event) ? backupFolder.save(payload) : denied);
-ipcMain.handle('backup-folder-read', (event, name) => trustedSender(event) ? backupFolder.read(name) : denied);
+/** Định danh công ty đang mở để gắn vào/đối chiếu với bản sao lưu: sản phẩm, hồ sơ, MST chuẩn hóa (từ giấy phép đã xác minh), databaseId. */
+function currentBackupIdentity() {
+  const { normalizeMst } = require('./registry');
+  let item = null;
+  try { item = workspaces.read().items.find((entry) => entry.id === activeWorkspace.id) || null; } catch { /* danh mục không đọc được: không có định danh */ }
+  let mst = '';
+  try { mst = normalizeMst(String(authorizedProfile?.MST ?? item?.mst ?? '')); } catch { mst = ''; }
+  return { productId: 'com.hakgroup.baocaongay', companyId: item?.id || activeWorkspace.id, name: String(authorizedProfile?.TenCty ?? item?.name ?? ''), mst, databaseId: item?.databaseId || '', appVersion: typeof app.getVersion === 'function' ? app.getVersion() : '' };
+}
+const backupFolder = createBackupFolder({
+  dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData'), identity: currentBackupIdentity,
+  validateFolder: (dir, persist) => workspaces.registry.checkBackupFolder(activeWorkspace.id, dir, { persist: !!persist }),
+  audit: (event) => audit.append({ ...event, companyId: activeWorkspace.id, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' }),
+});
+guarded('backup-folder-choose', 'config.paths', () => backupFolder.choose());
+guarded('backup-folder-get', 'report.view', () => backupFolder.folder(), () => '');
+guarded('backup-folder-save', 'backup.run', (_event, payload) => backupFolder.save(payload));
+guarded('backup-folder-read', 'data.restore', (_event, name) => backupFolder.read(name));
+// Ô "Khôi phục dữ liệu" chọn file trực tiếp trong trình duyệt: preload chặn sự kiện change rồi hỏi main đường dẫn thật của file có hợp lệ không.
+guarded('hak-verify-restore-file', 'data.restore', (_event, filePath) => backupFolder.verifyPicked(filePath));
 
 let configuringAccount = false;
 async function accountAction(event, action) {
@@ -202,9 +389,10 @@ async function accountAction(event, action) {
     const { stdout } = await (action
       ? runLicense('configure-account', [action])
       : runLicense('account-mode'));
-    const mode = stdout.trim();
+    const lines = stdout.trim().split(/\r?\n/);
+    const mode = lines[0].trim();
     if (mode !== 'account' && mode !== 'direct') throw new Error('Không đọc được chế độ tài khoản.');
-    return { ok: true, mode };
+    return { ok: true, mode, identity: parseIdentity(lines.slice(1).join('\n')) }; // identity chỉ dùng nội bộ, không trả về renderer
   } catch (error) {
     if (action && error.code === 1 && !error.stderr?.trim()) return { ok: true, canceled: true };
     return { ok: false, error: error.stderr?.trim() || error.message };
@@ -212,10 +400,14 @@ async function accountAction(event, action) {
     configuringAccount = false;
   }
 }
-ipcMain.handle('account-mode', (event) => accountAction(event));
-ipcMain.handle('configure-account', (event, action) => {
+const publicAccountResult = ({ identity, ...rest }) => rest;
+guarded('account-mode', 'report.view', async (event) => publicAccountResult(await accountAction(event)));
+guarded('configure-account', 'account.manage', async (event, action) => {
   if (action !== 'enable' && action !== 'disable') return { ok: false, error: 'Lựa chọn không hợp lệ.' };
-  return accountAction(event, action);
+  const result = await accountAction(event, action);
+  // Đổi chế độ tài khoản làm đổi vai trò: phiên cũ hết hiệu lực, phiên mới theo chế độ vừa được xác thực/tạo.
+  if (result.ok && !result.canceled && result.mode) { try { startAuthSession(result.mode, result.identity); } catch { closeAuthSession('MODE_CHANGED'); } }
+  return publicAccountResult(result);
 });
 
 function validateCompanyConfig(data) {
@@ -298,8 +490,9 @@ function buildMenu() {
         { label: 'Tải lại', accelerator: 'CmdOrCtrl+R', click: () => mainWindow && mainWindow.reload() },
         { type: 'separator' },
         ...(!app.isPackaged ? [{ label: 'Công cụ hỗ trợ (DevTools)', accelerator: 'CmdOrCtrl+Shift+I', click: () => mainWindow && mainWindow.webContents.toggleDevTools() }] : []),
-        ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: importCompanyFile }] : []),
-        ...(app.isPackaged ? [{ label: 'Chọn công ty khác…', click: () => relaunchInto('') }] : []),
+        ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: async () => { const decision = await authorizeNow('license.update'); if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; } importCompanyFile(); } }] : []),
+        ...(app.isPackaged ? [{ label: 'Quản lý người dùng…', click: manageUsers }] : []),
+        ...(app.isPackaged ? [{ label: 'Chọn công ty khác…', click: () => { requestCompanySwitch().catch((error) => dialog.showErrorBox('Không đổi được công ty', error.message)); } }] : []),
         { role: 'quit', label: 'Thoát' }
       ]
     },
@@ -332,7 +525,7 @@ function runLicense(command, args = [], workspace = activeWorkspace) {
   const helper = verifiedHelper();
   // Node's windowsHide also starts the child's first window hidden (SW_HIDE), so the
   // interactive WinForms dialogs must not use it or they wait invisibly for input.
-  const interactive = /^(enroll|login$|configure-account$|choose-workspace$|new-workspace$)/.test(command);
+  const interactive = /^(enroll|login$|step-up$|manage-users$|install-auth$|configure-account$|choose-workspace$|new-workspace$)/.test(command);
   return execLicense(helper, [command, ...args], { windowsHide: !interactive, timeout: interactive ? 0 : 45000, env: workspaceEnv(workspace) });
 }
 
@@ -366,14 +559,14 @@ function readSavedConfig() {
   } catch { return { _unreadable: true }; }
 }
 
-/** Hỏi người dùng bằng màn "Tạo dữ liệu công ty mới". Trả về thư mục đã chọn, 'KEEP' (dùng dữ liệu hiện tại) hoặc null (hủy). */
-async function askNewWorkspace(profile, result, allowKeep) {
+/** Hỏi người dùng bằng màn "Tạo dữ liệu công ty mới". Trả về thư mục đã chọn hoặc null (hủy). Không có lối "dùng dữ liệu hiện tại". */
+async function askNewWorkspace(profile, result, otherCompany) {
   const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-nw-'));
   const input = path.join(dir, 'new.json');
   try {
     fs.writeFileSync(input, JSON.stringify({
       name: profile.TenCty || '', mst: profile.MST || '', address: profile.DiaChi || '',
-      suggested: workspaces.suggestFolder(profile.TenCty, profile.MST), allowKeep: !!allowKeep,
+      suggested: workspaces.suggestFolder(profile.TenCty, profile.MST), otherCompany: !!otherCompany,
       current: result ? { name: result.oldName || '', mst: result.oldMst || '' } : null,
     }), 'utf8');
     // Lặp tới khi thư mục hợp lệ hoặc người dùng hủy: màn hình trả về đường dẫn, kiểm tra lại ở đây.
@@ -381,7 +574,6 @@ async function askNewWorkspace(profile, result, allowKeep) {
       let answer;
       try { answer = b64Text((await runLicense('new-workspace', [input])).stdout); }
       catch (error) { if (error.code === 1 && !error.stderr?.trim()) return null; throw error; }
-      if (answer === 'KEEP' && allowKeep) return 'KEEP';
       const checked = workspaces.checkFolder(answer);
       if (checked.ok) return checked.folder;
       await dialog.showMessageBox(mainWindow || undefined, { type: 'warning', title: 'Thư mục chưa dùng được', message: checked.error, buttons: ['Chọn lại'], noLink: true });
@@ -407,14 +599,149 @@ async function confirmCompanyChange(profile) {
   }
   const answer = await askNewWorkspace(profile, result, true);
   if (answer === null) return { proceed: false };
-  if (answer === 'KEEP') return { proceed: true };
   return { proceed: true, newFolder: answer, oldConfig };
 }
 
+// ---- Cảnh báo giấy phép sắp hết hạn (V3.3 §07.1): trước 30/15/7/3/1 ngày, tối đa một lần/ngày/hồ sơ ----
+const { createExpiryWarner } = require('./expiry-warning');
+async function warnIfExpiring() {
+  if (!app.isPackaged || process.argv.includes('--hak-check-license')) return;
+  try {
+    const expiresAt = Number(String((await runLicense('expiry')).stdout).trim());
+    const warner = createExpiryWarner({ file: path.join(app.getPath('userData'), 'expiry-warned.json') });
+    const decision = warner.check(expiresAt);
+    if (!decision.warn) return;
+    const until = new Date(expiresAt * 1000).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+    showNotice({
+      type: 'warning', title: 'Giấy phép sắp hết hạn', message: 'Giấy phép còn khoảng ' + decision.days + ' ngày (hết hạn ngày ' + until + ').',
+      detail: 'Liên hệ HAK để được cấp giấy phép mới. Sau khi nhận file, chọn menu "Đổi cấu hình công ty…" để gia hạn. Khi hết hạn, ứng dụng không cho thêm hoặc sửa dữ liệu.',
+      buttons: ['Đã hiểu'], noLink: true,
+    });
+    warner.record(decision.next);
+  } catch { /* cảnh báo là phụ: không chặn mở ứng dụng */ }
+}
+
+// ---- Kiểm tra giấy phép/đồng hồ định kỳ TRONG phiên (V3.3 §06, §07.1; TC-47) ----
+// Hết hạn hoặc đồng hồ bất thường giữa phiên: ngừng nhận ghi mới (khóa ghi ở trang + hạn chế quyền), chỉ còn gia hạn giấy phép và chọn công ty khác.
+// Không mở lại nghiệp vụ bằng giấy phép không hợp lệ. Lỗi tạm thời (không chạy được trợ giúp, quá hạn chờ) không khóa; kiểm lại ở lần sau.
+const SESSION_CHECK_MS = 5 * 60 * 1000;
+// Khóa ghi nhưng vẫn xem/in/xuất báo cáo được (đúng lời nhắc "chỉ xem" trong hộp thoại) và gia hạn/đổi công ty.
+const RENEWAL_PERMISSIONS = ['license.update', 'company.switch', 'report.view', 'report.export'];
+let sessionLocked = false;
+let lockReason = '';
+let sessionTimer = null;
+
+function startSessionWatch() {
+  if (!app.isPackaged || process.argv.includes('--hak-check-license')) return;
+  clearInterval(sessionTimer);
+  sessionTimer = setInterval(() => { checkSessionLicense(); }, SESSION_CHECK_MS);
+  if (sessionTimer && typeof sessionTimer.unref === 'function') sessionTimer.unref(); // không giữ tiến trình sống
+}
+
+async function checkSessionLicense() {
+  if (!authSessionId) return;
+  // Đồng hồ bất thường tự hết khi giờ đúng trở lại; hết hạn giấy phép chỉ hết khi gia hạn (tryUnlockSession gọi sau khi gia hạn).
+  // Khóa do đồng hồ hoặc do lỗi đọc giấy phép tạm thời tự mở lại khi kiểm tra đạt; hết hạn thật vẫn khóa cho tới khi `check` đạt (sau gia hạn).
+  if (sessionLocked) { await tryUnlockSession(); return; }
+  try { await runLicense('check'); return; } catch (first) {
+    let error = first;
+    let reason = '';
+    if (error.code === CLOCK_ANOMALY_EXIT) reason = 'CLOCK_ANOMALY';
+    else if (error.code === 1 && error.stderr?.trim()) {
+      // Một lần lỗi có thể là tệp giấy phép đang bị khóa (diệt virus/đồng bộ): kiểm lại một lần trước khi khóa phiên.
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      try { await runLicense('check'); return; } catch (again) {
+        if (again.code === CLOCK_ANOMALY_EXIT) reason = 'CLOCK_ANOMALY';
+        else if (again.code === 1 && again.stderr?.trim()) { reason = 'LICENSE_INVALID'; error = again; }
+      }
+    }
+    if (reason) await lockSession(reason, error.stderr?.trim() || '');
+  }
+}
+
+async function lockSession(reason, detail) {
+  if (sessionLocked) return;
+  sessionLocked = true;
+  lockReason = reason;
+  authz.restrict(RENEWAL_PERMISSIONS);
+  try {
+    audit.append({ action: 'SESSION_LOCKED', result: 'LOCKED', errorCode: reason, companyId: activeWorkspace.id,
+      role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' });
+  } catch { /* khóa vẫn có hiệu lực dù không ghi được nhật ký */ }
+  const clock = reason === 'CLOCK_ANOMALY';
+  const message = clock ? 'Đồng hồ máy đang chạy lùi.' : 'Giấy phép không còn hợp lệ.';
+  try {
+    await mainWindow?.webContents.executeJavaScript('(' + installReadOnlyGuard.toString() + ')(window, ' +
+      JSON.stringify({ ...READ_ONLY_CONFIG, message: message + ' Không thể thay đổi dữ liệu.' }) + ')');
+  } catch { /* trang đang tải lại: lần tải sau preload sẽ hỏi lại vai trò và nhận khóa */ }
+  const buttons = clock ? ['Đóng ứng dụng', 'Ở lại (chỉ xem)'] : ['Gia hạn giấy phép', 'Đóng ứng dụng', 'Ở lại (chỉ xem)'];
+  const answer = await dialog.showMessageBox(mainWindow || undefined, {
+    type: 'warning', title: clock ? 'Đồng hồ máy không đúng' : 'Giấy phép không còn hợp lệ', message,
+    detail: (detail ? detail + '\n\n' : '') + (clock
+      ? 'Hãy chỉnh lại ngày giờ Windows cho đúng rồi mở lại ứng dụng. Dữ liệu đã lưu được giữ nguyên; không thể thêm hoặc sửa dữ liệu lúc này.'
+      : 'Dữ liệu đã lưu được giữ nguyên. Chưa thể thêm hoặc sửa dữ liệu cho tới khi giấy phép được gia hạn.'),
+    buttons, defaultId: clock ? 1 : 2, cancelId: buttons.length - 1, noLink: true,
+  });
+  const chosen = buttons[answer?.response ?? buttons.length - 1];
+  if (chosen === 'Đóng ứng dụng') { app.quit(); return; }
+  if (chosen === 'Gia hạn giấy phép') {
+    const decision = await authorizeNow('license.update');
+    if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; }
+    await importCompanyFile();
+  }
+}
+
+/** Sau khi gia hạn thành công: kiểm lại giấy phép + đồng hồ; hợp lệ thì mở lại phiên (cùng danh tính) và tải lại trang để bỏ khóa ghi. */
+async function tryUnlockSession() {
+  if (!sessionLocked) return;
+  try { await runLicense('check'); } catch { return; } // vẫn chưa hợp lệ: giữ khóa
+  sessionLocked = false;
+  lockReason = '';
+  try { startAuthSession(authIdentity ? 'account' : 'direct', authIdentity); } catch { closeAuthSession('UNLOCK_FAILED'); return; }
+  try { audit.append({ action: 'SESSION_UNLOCKED', result: 'OK', companyId: activeWorkspace.id }); } catch { /* không chặn */ }
+  mainWindow?.webContents.reload();
+}
+
+/** Quản lý người dùng của công ty đang mở: chỉ admin (step-up), danh tính hiện hành được đọc lại sau khi đóng cửa sổ. */
+async function manageUsers() {
+  if (!authIdentity) {
+    dialog.showErrorBox('Quản lý người dùng', 'Chỉ dùng được khi đang đăng nhập bằng tài khoản. Bật đăng nhập trong Cấu hình → Cài đặt chung → Tài khoản đăng nhập.');
+    return;
+  }
+  const decision = await authorizeNow('account.manage');
+  if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; }
+  try {
+    const next = parseIdentity((await runLicense('manage-users', [authIdentity.userId])).stdout);
+    if (!next) {
+      // Tài khoản của chính người đang dùng đã bị xóa/vô hiệu: phiên hết hiệu lực, quay lại màn chọn công ty.
+      closeAuthSession('USER_REMOVED');
+      dialog.showMessageBoxSync(mainWindow || undefined, { type: 'info', message: 'Tài khoản của bạn đã bị đổi trạng thái.', detail: 'Ứng dụng sẽ mở lại để đăng nhập.', buttons: ['Mở lại'] });
+      relaunchInto('');
+      return;
+    }
+    if (next.role !== authIdentity.role) {
+      startAuthSession('account', next); // vai trò đổi: phiên mới với vai trò mới
+      mainWindow?.webContents.reload();  // preload hỏi lại vai trò để cài hoặc bỏ khóa chỉ xem (form chưa lưu sẽ mất)
+    }
+  } catch (error) {
+    if (error.code === 1 && !error.stderr?.trim()) return;
+    dialog.showErrorBox('Không mở được quản lý người dùng', error.stderr?.trim() || error.message);
+  }
+}
+
 function relaunchInto(id) {
+  closeAuthSession('RELAUNCH'); // phiên hết hiệu lực khi đổi công ty/khởi động lại (V3.3 §08)
   const keep = process.argv.slice(1).filter((arg) => !arg.startsWith(WORKSPACE_ARG) && arg !== NEW_WORKSPACE_ARG);
-  app.relaunch({ args: id ? keep.concat(WORKSPACE_ARG + id) : keep });
-  app.quit();
+  try {
+    app.relaunch({ args: id ? keep.concat(WORKSPACE_ARG + id) : keep });
+    allowQuit = true;
+    app.quit();
+  } catch (error) {
+    // D10: đóng/mở lại lỗi ⇒ fail closed: phiên đã thu hồi, KHÔNG mở công ty khác, hướng dẫn đóng và mở lại ứng dụng.
+    allowQuit = false;
+    try { installAudit.append({ action: 'COMPANY_SWITCH_FAILED', result: 'FAILED', errorCode: 'RELAUNCH_FAILED', companyId: activeWorkspace && activeWorkspace.id }); } catch { /* không đổi kết quả */ }
+    dialog.showErrorBox('Không đóng được công ty hiện tại', 'Ứng dụng không tự mở lại được.\n\nPhiên làm việc đã đóng và dữ liệu không bị thay đổi. Hãy đóng hẳn ứng dụng rồi mở lại. (RELAUNCH_FAILED)');
+  }
 }
 
 /** Tạo không gian dữ liệu cho công ty mới từ giấy phép đã xác minh, kiểm lại ở đó rồi mở lại app vào đó. */
@@ -427,9 +754,10 @@ async function createWorkspaceFor(profile, folder, licenseFile, oldConfig) {
     const checked = readVerifiedProfile((await runLicense('check', [], made.entry)).stdout);
     if (checked.TenCty !== profile.TenCty) throw new Error('Giấy phép trong thư mục mới không khớp.');
   } catch (error) {
-    fs.rmSync(path.join(folder, 'license.haklic'), { force: true });
+    workspaces.abortCreate(made.operationId); // hoàn tác đúng phần giao dịch đã tạo (hồ sơ, giấy phép, binding), không đụng file khác
     throw error;
   }
+  workspaces.confirmCreate(made.operationId);
   workspaces.setLast(made.entry.id);
   return made.entry;
 }
@@ -473,22 +801,55 @@ async function importCompanyFile() {
     const decision = await confirmCompanyChange(next);
     if (!decision.proceed) return { ok: true, canceled: true };
     if (decision.newFolder) {
+      // Tạo công ty mới là thao tác cấp bản cài (company.add): quản trị hồ sơ chỉ qua step-up mật khẩu hồ sơ thì chưa đủ.
+      const installAllowed = await authz.authorizeInstall('company.add');
+      if (!installAllowed.ok) {
+        dialog.showErrorBox('Không được phép', installAllowed.safeMessage || 'Cần xác thực tài khoản Windows để thêm công ty.');
+        return { ok: true, canceled: true };
+      }
       await createWorkspaceFor(next, decision.newFolder, path.join(activeWorkspace.licenseDir, 'license.haklic.pending-' + session), decision.oldConfig);
       dialog.showMessageBoxSync(mainWindow, { type: 'info', message: 'Đã tạo dữ liệu cho ' + next.TenCty + '.', detail: 'Dữ liệu lưu tại:\n' + decision.newFolder + '\n\nỨng dụng sẽ mở lại vào công ty này. Dữ liệu công ty cũ vẫn còn nguyên và chọn lại được khi mở app.', buttons: ['Mở lại'] });
       relaunchInto(workspaces.read().lastId);
       return { ok: true };
     }
-    applyProfile(next);
+    // Gia hạn/cập nhật giấy phép của hồ sơ đang mở: giao dịch có journal (V3.3 §07/§11). Journal ghi hash giấy phép cũ/mới/cấu hình cũ và chụp
+    // cấu hình cũ TRƯỚC khi đổi gì; crash giữa chừng thì lần mở sau để chính file giấy phép quyết định tiến hay lùi (workspaces.recover).
+    const entry = workspaces.read().items.find((item) => item.id === activeWorkspace.id);
+    if (!entry) throw new Error('Hồ sơ chưa có trong danh mục công ty nên chưa thể gia hạn. Hãy mở lại ứng dụng.');
+    const op = workspaces.renewal.begin({ companyId: entry.id, session });
+    let committed = false;
+    let settledByAbort = false;
     try {
-      await runLicense('commit-change', [session]);
+      workspaces.assertCompatible(activeWorkspace, next); // MST khác hồ sơ đang mở: từ chối TRƯỚC khi áp dụng/commit (V3.3 §07)
+      workspaces.renewal.advance(op, 'VERIFIED');
+      workspaces.renewal.advance(op, 'COMMITTING');
+      applyProfile(next);
+      try {
+        await runLicense('commit-change', [session]);
+      } catch (error) {
+        // Trợ giúp có thể đã thay giấy phép rồi mới lỗi/quá hạn chờ: để chính file giấy phép quyết định (journal), đừng đoán.
+        let outcome = '';
+        try { outcome = workspaces.renewal.abort(op); } catch { /* journal giữ nguyên để khôi phục ở lần mở sau */ }
+        settledByAbort = true;
+        if (outcome !== 'rolled_forward') {
+          try { applyProfile(authorizedProfile); }
+          catch { mainWindow?.close(); }
+          throw error;
+        }
+        // Giấy phép mới đã có hiệu lực: coi như gia hạn thành công, tiếp tục các bước sau commit.
+      }
+      committed = true;
+      if (!settledByAbort) workspaces.renewal.committed(op); // giấy phép mới đã có hiệu lực
     } catch (error) {
-      try { applyProfile(authorizedProfile); }
-      catch { mainWindow?.close(); }
+      if (!committed && !settledByAbort) { try { workspaces.renewal.abort(op); } catch { /* journal giữ nguyên để khôi phục ở lần mở sau */ } }
       throw error;
     }
     authorizedProfile = next;
     workspaces.remember(activeWorkspace, next);
     await mainWindow?.loadFile(REPORT_HTML);
+    if (!settledByAbort) { try { workspaces.renewal.finish(op); } catch { /* COMMITTED còn lại sẽ được dọn khi khởi động */ } }
+    try { audit.append({ action: 'COMPANY_UPDATED_BY_LICENSE', result: 'OK', operationId: op.operationId, companyId: activeWorkspace.id, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' }); } catch { /* không đảo ngược gia hạn đã commit */ }
+    await tryUnlockSession(); // đang bị khóa vì hết hạn: gia hạn thành công thì mở lại
     return { ok: true };
   } catch (error) {
     const message = error.stderr?.trim() || error.message;
@@ -519,12 +880,22 @@ async function addCompanyFromPicker() {
   }
 }
 
+/** Mã thoát của trợ giúp khi đồng hồ máy bị lùi so với mốc đã xác minh (ClockGuard). */
+const CLOCK_ANOMALY_EXIT = 32;
+
 async function authorizeInstalledApp() {
   let verified;
   const checkOnly = process.argv.includes('--hak-check-license');
   try {
     verified = await runLicense('check');
   } catch (error) {
+    if (error.code === CLOCK_ANOMALY_EXIT) {
+      // Đồng hồ máy bị lùi (V3.3 §07): KHÔNG chuyển sang kích hoạt lại giấy phép (giấy phép vẫn hợp lệ). Báo rõ và dừng; hết khóa khi giờ đúng.
+      const text = error.stderr?.trim() || 'Đồng hồ máy đang chạy lùi. Hãy chỉnh lại ngày giờ Windows cho đúng rồi mở lại ứng dụng. (CLOCK_ANOMALY)';
+      if (checkOnly) { console.error(text); app.exit(CLOCK_ANOMALY_EXIT); return false; }
+      dialog.showErrorBox('Đồng hồ máy không đúng', text);
+      return false;
+    }
     if (checkOnly) {
       console.error(error.stderr?.trim() || error.message);
       app.exit(31);
@@ -534,6 +905,10 @@ async function authorizeInstalledApp() {
       await runLicense('enroll');
       verified = await runLicense('check');
     } catch (failure) {
+      if (failure.code === CLOCK_ANOMALY_EXIT) {
+        dialog.showErrorBox('Đồng hồ máy không đúng', failure.stderr?.trim() || 'Đồng hồ máy đang chạy lùi. (CLOCK_ANOMALY)');
+        return false;
+      }
       if (failure.code !== 1) {
         dialog.showErrorBox('Không mở được màn hình kích hoạt HAK', failure.stderr?.trim() || failure.message);
       }
@@ -547,7 +922,7 @@ async function authorizeInstalledApp() {
       return false;
     }
     try {
-      await runLicense('login');
+      loginIdentity = parseIdentity((await runLicense('login')).stdout);
     } catch (error) {
       if (error.code !== 1 || error.stderr?.trim())
         dialog.showErrorBox('Không thể đăng nhập', error.stderr?.trim() || error.message);
@@ -558,12 +933,15 @@ async function authorizeInstalledApp() {
     if (decision.newFolder) {
       // Giấy phép trên máy đã là của công ty mới (cài lại cho công ty khác): chuyển sang không gian mới,
       // gỡ khỏi chỗ cũ để công ty cũ phải kích hoạt lại bằng giấy phép của chính nó.
+      const installAllowed = await authz.authorizeInstall('company.add');
+      if (!installAllowed.ok) return false;
       const current = path.join(activeWorkspace.licenseDir, 'license.haklic');
       const entry = await createWorkspaceFor(profile, decision.newFolder, current, decision.oldConfig);
       fs.rmSync(current, { force: true });
       relaunchInto(entry.id);
       return false;
     }
+    workspaces.assertCompatible(activeWorkspace, profile);
     applyProfile(profile);
     authorizedProfile = profile;
     workspaces.remember(activeWorkspace, profile);
@@ -580,15 +958,23 @@ async function authorizeInstalledApp() {
 
 async function startApp() {
   if (app.isPackaged && !process.argv.includes('--hak-check-license')) runPendingSplit(); // tự bắt mọi lỗi
-  if (startWithNewWorkspace) { await addCompanyFromPicker(); app.quit(); return; }
+  if (startWithNewWorkspace) {
+    // Thêm công ty là thao tác cấp bản cài: xác thực Windows trước khi hiện màn tạo (chưa có phiên hồ sơ).
+    const allowed = await authz.authorizeInstall('company.add');
+    if (!allowed.ok) { relaunchInto(''); return; }
+    await addCompanyFromPicker(); app.quit(); return;
+  }
   const authorized = app.isPackaged ? await authorizeInstalledApp() : true;
   if (!authorized) {
     app.quit();
     return;
   }
+  await openAuthSession();
+  startSessionWatch();
   buildMenu();
   createWindow();
   if (pendingNotice) { const notice = pendingNotice; pendingNotice = null; showNotice(notice); }
+  await warnIfExpiring();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

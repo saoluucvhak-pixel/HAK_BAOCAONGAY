@@ -53,7 +53,7 @@ internal static class AccountDialog
     }
 
     internal static bool Credentials(string title, string action, Action<string, string> apply,
-        bool create = false, IWin32Window owner = null, string lockedUser = null, Func<bool> forgot = null)
+        bool create = false, IWin32Window owner = null, string lockedUser = null, Func<string, bool> forgot = null)
     {
         Application.EnableVisualStyles();
         var confirm = UiKit.MakeButton(action, true, 170);
@@ -80,19 +80,19 @@ internal static class AccountDialog
                 card.Controls.Add(UiKit.Wrap("Nhập lại mật khẩu", UiKit.Bold, UiKit.Ink, 4));
                 card.Controls.Add(UiKit.Field(repeat));
             }
-            if (forgot != null)
+            Action<string, string, Func<string, bool>> addRecoveryLink = (text, accessibleName, handler) =>
             {
                 var link = new LinkLabel
                 {
-                    Text = "Quên mật khẩu quản trị?", AutoSize = true, Margin = new Padding(0, 0, 0, 0),
-                    AccessibleName = "Quên mật khẩu quản trị", LinkColor = UiKit.Primary, ActiveLinkColor = UiKit.PrimaryDark,
+                    Text = text, AutoSize = true, Margin = new Padding(0, 0, 0, 0),
+                    AccessibleName = accessibleName, LinkColor = UiKit.Primary, ActiveLinkColor = UiKit.PrimaryDark,
                     BackColor = Color.Transparent
                 };
                 link.LinkClicked += (sender, args) =>
                 {
                     try
                     {
-                        if (!forgot()) return;
+                        if (!handler(user.Text.Trim())) return;
                         MessageBox.Show(dialog, "Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.", dialog.Text,
                             MessageBoxButtons.OK, MessageBoxIcon.Information);
                         password.Clear();
@@ -102,7 +102,8 @@ internal static class AccountDialog
                     catch (Exception error) { banner.Say(error.Message, false); }
                 };
                 card.Controls.Add(link);
-            }
+            };
+            if (forgot != null) addRecoveryLink("Quên mật khẩu quản trị?", "Quên mật khẩu quản trị", forgot);
             card.Controls.Add(banner);
             shell.Stack.Controls.Add(card);
 

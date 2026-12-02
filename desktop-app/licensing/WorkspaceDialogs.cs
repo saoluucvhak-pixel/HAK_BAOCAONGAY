@@ -31,7 +31,7 @@ internal static class WorkspaceDialogs
         public string mst { get; set; }
         public string address { get; set; }
         public string suggested { get; set; }
-        public bool allowKeep { get; set; }
+        public bool otherCompany { get; set; }
         public Current current { get; set; }
     }
 
@@ -136,22 +136,21 @@ internal static class WorkspaceDialogs
     }
 
     /// <summary>
-    /// Màn "Tạo dữ liệu cho công ty trong giấy phép". Trả về true và choice = thư mục đã chọn, hoặc choice = "KEEP"
-    /// (dùng lại dữ liệu hiện tại, chỉ khi allowKeep). false = hủy.
+    /// Màn "Tạo dữ liệu cho công ty trong giấy phép". Trả về true và choice = thư mục đã chọn; false = hủy.
+    /// Không có đường dùng giấy phép của công ty khác trên dữ liệu hiện tại (V3.3 §07/§14: lệch MST chỉ tạo hồ sơ mới).
     /// </summary>
     internal static bool CreateNew(NewInput input, out string choice)
     {
         Application.EnableVisualStyles();
         string picked = null;
         var create = UiKit.MakeButton("Tạo dữ liệu mới", true, 156);
-        var keep = UiKit.MakeButton("Dùng dữ liệu hiện tại", false, 186);
         var cancel = UiKit.MakeButton("Hủy", false, 90);
         cancel.DialogResult = DialogResult.Cancel;
-        var buttons = input.allowKeep ? new[] { create, keep, cancel } : new[] { create, cancel };
+        var buttons = new[] { create, cancel };
         var shell = UiKit.Shell.Create("Dữ liệu công ty mới - Báo cáo ngày HAK",
-            input.allowKeep ? "Giấy phép này thuộc công ty khác" : "Tạo dữ liệu cho công ty mới",
-            input.allowKeep
-                ? "Giấy phép vừa nhập khác công ty của dữ liệu đang dùng. Nên tạo dữ liệu riêng để hai công ty không lẫn vào nhau."
+            input.otherCompany ? "Giấy phép này thuộc công ty khác" : "Tạo dữ liệu cho công ty mới",
+            input.otherCompany
+                ? "Giấy phép vừa nhập khác công ty của dữ liệu đang dùng. Cần tạo dữ liệu riêng để hai công ty không lẫn vào nhau; dữ liệu công ty cũ không bị đổi hay xóa."
                 : "Chọn nơi lưu dữ liệu của công ty này. Dữ liệu các công ty khác không bị đổi hay xóa.",
             632, buttons);
         using (shell.Form)
@@ -193,13 +192,6 @@ internal static class WorkspaceDialogs
             folderCard.Controls.Add(banner);
             shell.Stack.Controls.Add(folderCard);
 
-            if (input.allowKeep)
-            {
-                var note = UiKit.Card();
-                note.Controls.Add(UiKit.Wrap("\"Dùng dữ liệu hiện tại\" nghĩa là dữ liệu của công ty cũ sẽ chạy với giấy phép của công ty mới. Chỉ chọn khi đây thật sự là cùng một công ty.", UiKit.Body, UiKit.Muted, 0));
-                shell.Stack.Controls.Add(note);
-            }
-
             browse.Click += (sender, args) =>
             {
                 using (var picker = new FolderBrowserDialog { Description = "Chọn thư mục lưu dữ liệu công ty", ShowNewFolderButton = true })
@@ -224,11 +216,6 @@ internal static class WorkspaceDialogs
                     return;
                 }
                 picked = text;
-                shell.Form.DialogResult = DialogResult.OK;
-            };
-            keep.Click += (sender, args) =>
-            {
-                picked = "KEEP";
                 shell.Form.DialogResult = DialogResult.OK;
             };
             shell.Form.AcceptButton = create;

@@ -109,13 +109,22 @@ try {
   await page.click('[data-tools="nhapkeo"] [data-act="print"]');
   assert.match(await page.evaluate(() => window.printedText), /\(1\.234,50\)/);
 
+  // Toast tự biến mất sau 3,5 giây: ghi lại ngay khi xuất hiện để test không phụ thuộc tốc độ máy (tải PDF + pdftotext có thể lâu hơn 3,5 giây).
+  await page.evaluate(() => {
+    window.toastTexts = [];
+    new MutationObserver(() => {
+      for (const toast of document.querySelectorAll('.toast-success')) {
+        if (!window.toastTexts.includes(toast.textContent)) window.toastTexts.push(toast.textContent);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
   const [pdf] = await Promise.all([
     page.waitForEvent('download'), page.click('[data-tools="nhapkeo"] [data-act="pdf"]')
   ]);
   const pdfText = execFileSync('pdftotext', [await pdf.path(), '-'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   assert.match(pdfText, /\(1\.234,50\)/);
   assert.match(pdfText, /1\.234,567/);
-  await page.locator('.toast-success').filter({ hasText: 'Đã tạo file' }).last().waitFor();
+  await page.waitForFunction(() => window.toastTexts.some((text) => text.includes('Đã tạo file')));
 
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#dashCards .card'));

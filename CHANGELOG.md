@@ -1,0 +1,57 @@
+# CHANGELOG — Báo cáo ngày HAK (bản desktop)
+
+Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
+
+## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3 (đích: 2.7.0)
+
+Version package đã nâng lên 2.7.0 (chưa tag, chưa phát hành). Production hiện hành: 2.6.1.
+
+### Thêm (đợt này)
+- **Đổi công ty an toàn** (V3.3 §12): mỗi thao tác đang chạy ở main được ghi vào sổ tác vụ; "Chọn công ty khác…" chờ chúng xong (tối đa 15 giây mỗi lần), hết hạn thì hỏi *Chờ thêm* hoặc *Hủy đổi công ty* (không ép dừng); nếu còn biểu mẫu nhập dở (form/hộp thoại) thì hỏi *Ở lại để lưu* hoặc *Bỏ thay đổi và đổi công ty*.
+- **HAKR1 không chạy trong production**: bản phát hành dùng lại đường khôi phục mật khẩu của 2.6.1 (HAK4/HAKA4); HAKR1 chỉ còn ở bản QA của CI; issuer mặc định từ chối `HAKR1 (yêu cầu)`. `install_admin` đã gỡ.
+- NSIS: `warningsAsErrors` đặt tường minh.
+- **Khôi phục mật khẩu HAKR1** (`company_admin`; Install Admin dùng Windows Authentication nên không có đường HAKR1, theo Recovery Master §05/D13): yêu cầu `HAKR1 (yêu cầu)`, phản hồi `HAKR1` do issuer ký trong miền `hak-recovery-v1`, ràng buộc sản phẩm/thiết bị/bản cài/MST/databaseId/tài khoản (và SID Windows cho `install_admin`), hạn 15 phút do issuer ký, dùng một lần, mã hóa chuẩn tắc, journal chịu mất điện. Thay thiết kế tạm dùng trường `purpose` trong HAK4 (đã gỡ; HAK4/HAKA4/.haksetup trở về nguyên bản). Đặc tả: `HAK_RECOVERY_PROTOCOL_DRAFT_V1.0.md` — đã chọn theo đề xuất, chưa ký duyệt chính thức.
+
+### Sửa sau rà soát mã
+- **Thêm công ty qua nhập giấy phép** (menu "Đổi cấu hình công ty…", và khởi động với giấy phép của công ty khác) giờ cũng cần xác thực tài khoản Windows (`company.add`), như "Thêm công ty mới".
+- **Xác thực quản trị bản cài**: tách `MAY\\nguoidung` thành tên và domain trước khi gọi `LogonUser` (trước đây có thể từ chối mật khẩu Windows đúng). Chưa thử trên máy Windows tương tác thật.
+- **Sao lưu**: manifest mồ côi cùng tên không còn làm hỏng mọi lần sao lưu trong ngày; dùng tên kế tiếp.
+- **Kiểm tra giấy phép định kỳ**: lỗi đọc tạm thời được kiểm lại trước khi khóa phiên; khóa tự mở khi kiểm tra đạt; khóa "chỉ xem" vẫn xem, in và xuất báo cáo được.
+- **Gia hạn giấy phép**: nếu trợ giúp lỗi sau khi đã thay giấy phép, ứng dụng để file giấy phép quyết định và coi là đã gia hạn.
+- **Khôi phục sao lưu bằng chọn file**: kết quả xác minh của file cũ không còn áp cho file chọn sau.
+- **Thư mục sao lưu**: chỉ ghi vào danh mục công ty sau khi các bước kiểm tra/ghi trạng thái thành công.
+- **Khóa danh mục công ty**: mang mã riêng của tiến trình giữ khóa; chỉ nhả khóa của chính mình; chiếm khóa cũ bằng đổi tên.
+
+### Thêm
+- **Danh mục công ty v2** (`companies.json`): mã định danh dữ liệu (`databaseId`), tombstone khi gỡ hồ sơ, bản dự phòng last-known-good, ghi atomic, chuẩn hóa/chống trùng MST, chặn đường dẫn chồng lấn/symlink/UNC (cho dữ liệu).
+- **Journal giao dịch** cho tạo, gỡ, đăng ký lại hồ sơ và **gia hạn giấy phép**; tự khôi phục khi khởi động (tiến/lùi theo trạng thái thật của giấy phép), journal hỏng thì dừng an toàn.
+- **Phân quyền ở lớp tin cậy** (main process): ma trận quyền theo vai trò, mặc định từ chối, step-up, phiên bị thu hồi khi đổi công ty; **nhật ký audit** theo công ty và theo bản cài.
+- **Tài khoản nhiều người dùng** với vai trò Quản trị/Nhập liệu/Chỉ xem, băm mật khẩu scrypt, khóa tạm bền sau 5 lần sai, bảo vệ quản trị viên cuối cùng, quản lý người dùng (menu **Quản lý người dùng…**).
+- **Xác thực quản trị bản cài bằng tài khoản Windows** cho các thao tác cấp bản cài.
+- **Khóa chỉ xem** ở lớp lưu trữ cửa sổ báo cáo cho vai trò Chỉ xem.
+- **Sao lưu có manifest** (định danh công ty, SHA-256) và **khôi phục có kiểm tra** (sản phẩm, MST, databaseId, toàn vẹn, schema) cho cả khôi phục từ nhật ký và chọn file; kiểm tra chồng lấn thư mục sao lưu.
+- Thư mục xuất báo cáo kiểm lâm cũng được kiểm chồng lấn dữ liệu công ty (khi chọn và trước mỗi lần ghi).
+- **Mốc đồng hồ chung** phát hiện đồng hồ máy chạy lùi; **kiểm tra giấy phép/đồng hồ định kỳ 5 phút** trong phiên (hết hạn → ngừng ghi, chỉ còn gia hạn/chọn công ty).
+- **Cảnh báo giấy phép sắp hết hạn** (30/15/7/3/1 ngày, tối đa một lần mỗi ngày).
+- Tài liệu: HAK_PROGRESS.md, HAK_IMPLEMENTATION_MANIFEST.json, HAK_ACCEPTANCE_MATRIX.md, HAK_CONFORMANCE_REPORT.md, DATABASE_MIGRATION.md, USER_GUIDE.md.
+
+### Thay đổi hành vi
+- **Bỏ nút "Dùng dữ liệu hiện tại"** khi nhập giấy phép của công ty khác: chỉ còn tạo công ty mới hoặc Hủy. Giấy phép khác MST không áp được lên dữ liệu công ty đang mở (`MST_MISMATCH`).
+- Danh mục công ty hỏng: ứng dụng báo lỗi và thoát, không còn tự mở công ty mặc định.
+- Thao tác nhạy cảm ở chế độ một người sử dụng (đổi thư mục sao lưu, khôi phục, cập nhật giấy phép, quản lý tài khoản, thêm/gỡ công ty) yêu cầu xác thực Windows.
+- Thư mục dữ liệu của công ty mới không được nằm trong thư mục dữ liệu của công ty cũ.
+- Tên người dùng không phân biệt hoa/thường và chuẩn hóa Unicode; tắt đăng nhập giữ tài khoản cũ (không hoạt động), bật lại cần đúng mật khẩu quản trị cũ.
+- Bản sao lưu cũ không có manifest: khôi phục từ nhật ký bị từ chối; chọn file cần xác nhận rõ ràng.
+- Ô dữ liệu mất kết nối không còn được tạo thư mục trắng.
+
+### Sửa
+- Gia hạn giấy phép bị gián đoạn không còn để lại cấu hình công ty mới đi với giấy phép cũ hoặc file chờ mồ côi.
+- Khôi phục mật khẩu bằng giấy phép nhắm đúng một quản trị viên đích, chỉ đổi tài khoản đó.
+
+### Bảo mật
+- Phiên đăng nhập/vai trò do main process cấp, renderer không gửi được vai trò; audit không ghi mật khẩu, token hay nội dung giấy phép.
+
+### Đã biết / chưa làm
+- Khôi phục mật khẩu: đã làm theo HAKR1 (xem phía trên); chưa ký duyệt chính thức.
+- Chưa có drain tác vụ nền khi đổi công ty; chưa có journal di chuyển/restore (chức năng chưa tồn tại).
+- Chưa thử tay các hộp thoại mới trên Windows; chưa E2E ≥3 công ty.

@@ -1,10 +1,22 @@
 // Thư mục sao lưu của app desktop: chọn, nhớ, lưu file sao lưu và đọc lại để khôi phục từ nhật ký.
 // Không phụ thuộc Electron (nhận `dialog` từ main.js) để kiểm thử được riêng. Dữ liệu từ giao diện luôn bị kiểm tra lại ở đây.
+//
+// Định danh và toàn vẹn (HAK Group V3.3 §10): mỗi file sao lưu có file đi kèm "<tên>.manifest.json" (backupFormatVersion, productId,
+// companyId, mst, databaseId, appVersion, createdAt UTC, backupType, files[{path,size,sha256}]). File sao lưu giữ nguyên định dạng cũ nên
+// bản web và bản cũ vẫn đọc được. Khi khôi phục qua read(): khác sản phẩm/MST bị từ chối; cùng MST khác databaseId cần xác nhận thay thế;
+// manifest thiếu/hỏng/schema mới hơn, hash hoặc kích thước lệch → từ chối. Checksum chỉ phát hiện hỏng, không chứng minh nguồn gốc.
+// Không truyền `identity` thì không có manifest (chỉ dùng cho kiểm thử cũ; main.js luôn truyền).
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const MAX_BYTES = 100 * 1024 * 1024;
 const NAME = /^BaoCaoNgay_Backup_(?:Nam_\d{4}_)?\d{4}-\d{2}-\d{2}\.json$/;
+const MANIFEST_SUFFIX = '.manifest.json';
+const MANIFEST_MAX_BYTES = 64 * 1024;
+const FORMAT_VERSION = 1;
+const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+const fail = (code, error) => ({ ok: false, code, error });
 const NO_FOLDER = { ok: false, code: 'no-folder', error: 'Chưa chọn thư mục sao lưu.' };
 
 /** Ghi file mới, không ghi đè: ghi vào file tạm rồi đưa vào tên đích. Đĩa đầy/rút USB giữa chừng chỉ để lại file tạm (đã dọn), không để lại file sao lưu cắt cụt mang tên hợp lệ. */
@@ -23,7 +35,7 @@ function writeNew(destination, data) {
   } finally { fs.rmSync(temp, { force: true }); }
 }
 
-function createBackupFolder({ dialog, getWindow, userDataDir }) {
+function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, audit = () => {}, validateFolder = null }) {
   const stateFile = path.join(userDataDir, 'backup-folder.json');
 
   function folder() {
@@ -40,14 +52,83 @@ function createBackupFolder({ dialog, getWindow, userDataDir }) {
       defaultPath: folder() || undefined,
     });
     if (!result || result.canceled || !result.filePaths?.length) return { ok: true, canceled: true };
-    const selected = path.resolve(result.filePaths[0]);
+    let selected = path.resolve(result.filePaths[0]);
+    const rejected = (error) => ({ ok: false, code: error.code || 'DATA_DIR_CONFLICT', error: error.safeMessage || 'Không dùng được thư mục này. Hãy chọn thư mục khác.' });
+    if (validateFolder) {
+      // Không chọn thư mục chồng lấn dữ liệu của công ty khác / của chính công ty này (V3.3 §05, TC-20/21).
+      try { selected = validateFolder(selected, false); } catch (error) { return rejected(error); }
+    }
+    let previous = null;
+    try { previous = fs.readFileSync(stateFile, 'utf8'); } catch { /* chưa có lựa chọn trước */ }
     try {
       if (!fs.statSync(selected).isDirectory()) throw new Error('not a directory');
       fs.writeFileSync(stateFile, JSON.stringify({ folder: selected }), 'utf8');
     } catch {
       return { ok: false, error: 'Không dùng được thư mục này. Hãy chọn thư mục khác.' };
     }
+    if (validateFolder) {
+      // Ghi vào danh mục công ty SAU CÙNG: lỗi ở các bước trên không để lại thư mục sao lưu "ma" trong danh mục.
+      try { validateFolder(selected, true); } catch (error) {
+        try { if (previous === null) fs.rmSync(stateFile, { force: true }); else fs.writeFileSync(stateFile, previous, 'utf8'); } catch { /* giữ nguyên nếu không hoàn tác được */ }
+        return rejected(error);
+      }
+    }
     return { ok: true, folder: selected };
+  }
+
+  /** Kiểm lại ngay trước khi ghi/đọc (giảm TOCTOU): thư mục có thể đã bị thay bằng liên kết hoặc nay trùng dữ liệu hồ sơ khác. */
+  function recheck(directory) {
+    if (!validateFolder) return { ok: true };
+    try { validateFolder(directory, false); return { ok: true }; } catch (error) {
+      note({ action: 'OPERATION_FAILED', result: 'BACKUP', errorCode: error.code || 'DATA_DIR_CONFLICT' });
+      return { ok: false, code: error.code || 'DATA_DIR_CONFLICT', error: (error.safeMessage || 'Thư mục sao lưu không còn hợp lệ.') + ' Hãy chọn lại thư mục sao lưu.' };
+    }
+  }
+
+  const note = (event) => { try { audit(event); } catch { /* audit không được làm hỏng sao lưu/khôi phục đã đúng */ } };
+
+  /** Kiểm tra manifest đi kèm với dữ liệu thật và định danh công ty hiện tại. Trả { ok:true, replace } hoặc lỗi có mã chuẩn. */
+  function verify(target, name, data) {
+    const current = identity();
+    let manifestText;
+    try {
+      const info = fs.statSync(target + MANIFEST_SUFFIX);
+      if (!info.isFile() || info.size > MANIFEST_MAX_BYTES) return fail('BACKUP_INVALID', 'File thông tin đi kèm bản sao lưu không hợp lệ.');
+      manifestText = fs.readFileSync(target + MANIFEST_SUFFIX, 'utf8');
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        return fail('BACKUP_UNVERIFIED', 'Bản sao lưu này không có thông tin định danh công ty (tạo bởi bản cũ) nên không tự khôi phục được, ' +
+          'vì không thể bảo đảm nó thuộc công ty đang mở. Hãy liên hệ HAK nếu cần khôi phục.');
+      }
+      return fail('BACKUP_INVALID', 'Không đọc được file thông tin đi kèm bản sao lưu.');
+    }
+    let manifest;
+    try { manifest = JSON.parse(manifestText); } catch { return fail('BACKUP_INVALID', 'File thông tin đi kèm bản sao lưu bị hỏng.'); }
+    const isText = (value) => typeof value === 'string';
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || !Number.isInteger(manifest.backupFormatVersion)) {
+      return fail('BACKUP_INVALID', 'File thông tin đi kèm bản sao lưu không đúng định dạng.');
+    }
+    if (manifest.backupFormatVersion > FORMAT_VERSION) {
+      return fail('SCHEMA_INCOMPATIBLE', 'Bản sao lưu do phiên bản ứng dụng mới hơn tạo ra. Hãy cập nhật ứng dụng rồi thử lại.');
+    }
+    const entry = Array.isArray(manifest.files) && manifest.files.length === 1 ? manifest.files[0] : null;
+    if (manifest.backupFormatVersion < 1 || !isText(manifest.productId) || !isText(manifest.mst) || !isText(manifest.databaseId) || !entry ||
+        entry.path !== name || path.basename(String(entry.path)) !== entry.path || !Number.isInteger(entry.size) || !/^[0-9a-f]{64}$/.test(String(entry.sha256))) {
+      return fail('BACKUP_INVALID', 'File thông tin đi kèm bản sao lưu không đúng định dạng.');
+    }
+    if (manifest.productId !== current.productId) return fail('PRODUCT_MISMATCH', 'Bản sao lưu thuộc sản phẩm khác, không khôi phục vào ứng dụng này.');
+    if (!current.mst || !manifest.mst) return fail('BINDING_UNKNOWN', 'Không xác định được mã số thuế của bản sao lưu hoặc của công ty đang mở nên không thể đối chiếu.');
+    if (manifest.mst !== current.mst) {
+      return fail('MST_MISMATCH', 'Bản sao lưu thuộc công ty khác (MST ' + manifest.mst + '), không khôi phục vào công ty đang mở (MST ' + current.mst + ').');
+    }
+    if (data.length !== entry.size || sha256(data) !== entry.sha256) {
+      return fail('BACKUP_INVALID', 'Bản sao lưu đã bị thay đổi hoặc hỏng (kích thước/mã kiểm tra không khớp), không dùng để khôi phục.');
+    }
+    return { ok: true, replace: !current.databaseId || manifest.databaseId !== current.databaseId, manifest };
+  }
+
+  function existsEntry(target) {
+    try { fs.lstatSync(target); return true; } catch { return false; }
   }
 
   async function save(payload) {
@@ -57,14 +138,37 @@ function createBackupFolder({ dialog, getWindow, userDataDir }) {
     if (bytes.length > MAX_BYTES) return { ok: false, error: 'File quá lớn (tối đa 100 MB).' };
     const directory = folder();
     if (!directory) return NO_FOLDER;
+    const stillValid = recheck(directory);
+    if (!stillValid.ok) return stillValid;
     const stem = name.slice(0, -'.json'.length);
     const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
     // Không bao giờ ghi đè: trùng tên thì thêm số.
     for (let copy = 1; copy <= 999; copy++) {
       const destination = path.join(directory, stem + (copy > 1 ? ' (' + copy + ')' : '') + '.json');
       if (path.dirname(destination) !== directory) return { ok: false, error: 'Tên file không hợp lệ.' };
+      // Manifest mồ côi (đã xóa riêng file .json) sẽ làm ghi manifest mới thất bại: dùng tên kế tiếp thay vì xóa file vừa ghi.
+      if (identity && existsEntry(destination + MANIFEST_SUFFIX)) continue;
       try {
         writeNew(destination, data);
+        if (identity) {
+          // Backup không có manifest sẽ không khôi phục được: nếu ghi manifest lỗi thì không để lại file sao lưu "mồ côi".
+          try {
+            const current = identity();
+            const manifest = {
+              backupFormatVersion: FORMAT_VERSION, productId: current.productId, companyId: current.companyId, mst: current.mst,
+              databaseId: current.databaseId, appVersion: current.appVersion, createdAt: new Date().toISOString(),
+              backupType: /^BaoCaoNgay_Backup_Nam_/.test(name) ? 'yearly' : 'manual',
+              files: [{ path: path.basename(destination), size: data.length, sha256: sha256(data) }],
+            };
+            writeNew(destination + MANIFEST_SUFFIX, Buffer.from(JSON.stringify(manifest, null, 2), 'utf8'));
+          } catch (manifestError) {
+            // Chỉ xóa file sao lưu vừa ghi. writeNew không ghi đè nên manifest lỗi nghĩa là chưa có manifest của giao dịch này: không xóa đường dẫn đó.
+            try { fs.rmSync(destination, { force: true }); } catch { /* giữ nguyên nếu không xóa được; vẫn báo lỗi bên dưới */ }
+            note({ action: 'OPERATION_FAILED', result: 'BACKUP', errorCode: 'BACKUP_INVALID' });
+            return { ok: false, error: 'Không ghi được thông tin định danh của bản sao lưu: ' + manifestError.message };
+          }
+          note({ action: 'BACKUP_CREATED', result: 'OK' });
+        }
         return { ok: true, destination };
       } catch (error) {
         if (error.code === 'EEXIST') continue;
@@ -74,28 +178,101 @@ function createBackupFolder({ dialog, getWindow, userDataDir }) {
     return { ok: false, error: 'Có quá nhiều file trùng tên trong thư mục này.' };
   }
 
+  /**
+   * Cửa chung cho mọi đường khôi phục: xác minh manifest + định danh, rồi các bước xác nhận của người dùng. Ghi audit mọi kết quả.
+   * `legacyConfirm`: cho phép người dùng (đã được xác thực quyền khôi phục) xác nhận RÕ RÀNG một bản sao lưu cũ không có manifest
+   * thuộc công ty đang mở — chỉ dùng cho đường chủ động chọn file; không bao giờ tự nhận.
+   */
+  async function release(target, name, raw, legacyConfirm) {
+    const checked = verify(target, name, raw);
+    if (!checked.ok && !(legacyConfirm && checked.code === 'BACKUP_UNVERIFIED')) {
+      note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: checked.code });
+      return checked;
+    }
+    const current = identity();
+    if (!checked.ok) {
+      const answer = await dialog.showMessageBox(getWindow(), {
+        type: 'warning', title: 'Bản sao lưu cũ chưa xác minh được công ty',
+        message: 'File này không có thông tin định danh công ty (tạo bởi bản cũ).',
+        detail: 'Ứng dụng KHÔNG thể kiểm tra file thuộc công ty nào. Khôi phục sẽ ghi đè dữ liệu của công ty đang mở:\n' +
+          (current.name ? current.name : '(chưa có tên)') + (current.mst ? ' — MST ' + current.mst : '') + '\n\nChỉ tiếp tục nếu bạn chắc chắn file này là của đúng công ty này.',
+        buttons: ['Hủy', 'Tôi chắc chắn, tiếp tục'], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      if (!answer || answer.response !== 1) {
+        note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'OPERATION_CANCELLED' });
+        return fail('OPERATION_CANCELLED', 'Đã hủy khôi phục.');
+      }
+      note({ action: 'LEGACY_BACKUP_ACCEPTED', result: 'OK' });
+      return { ok: true, verified: false };
+    }
+    if (checked.replace) {
+      // Cùng MST nhưng khác dòng dữ liệu (databaseId): phải được xác nhận rõ là sẽ THAY THẾ dữ liệu hiện tại.
+      const answer = await dialog.showMessageBox(getWindow(), {
+        type: 'warning', title: 'Xác nhận thay thế dữ liệu', message: 'Bản sao lưu này thuộc cùng công ty nhưng là một bộ dữ liệu khác.',
+        detail: 'Khôi phục sẽ THAY THẾ dữ liệu đang có của công ty này bằng nội dung trong bản sao lưu. Dữ liệu hiện tại có thể mất nếu chưa được sao lưu.\n\nChỉ tiếp tục nếu bạn chắc chắn.',
+        buttons: ['Hủy', 'Thay thế dữ liệu'], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      if (!answer || answer.response !== 1) {
+        note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'OPERATION_CANCELLED' });
+        return fail('OPERATION_CANCELLED', 'Đã hủy khôi phục.');
+      }
+      note({ action: 'RESTORE_REPLACE_CONFIRMED', result: 'OK' });
+    }
+    note({ action: 'RESTORE_VERIFIED', result: 'OK' });
+    return { ok: true, verified: true };
+  }
+
+  /**
+   * File do người dùng CHỌN trực tiếp (ô "Khôi phục dữ liệu" trong trình duyệt): xác minh theo đường dẫn thật của file.
+   * Đường dẫn không xác định (file tạo bằng mã, không nằm trên đĩa) → từ chối. Manifest phải nằm cạnh file với đúng tên.
+   */
+  async function verifyPicked(filePath) {
+    if (!identity) return { ok: true };
+    if (typeof filePath !== 'string' || !filePath || !path.isAbsolute(filePath) || filePath.includes('\0')) {
+      note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'BACKUP_INVALID' });
+      return fail('BACKUP_INVALID', 'Không xác định được vị trí của file trên máy nên không thể xác minh. Hãy chọn file sao lưu lưu trên đĩa.');
+    }
+    let raw;
+    try {
+      const info = fs.statSync(filePath);
+      if (!info.isFile()) return fail('BACKUP_INVALID', 'Đây không phải file sao lưu.');
+      if (info.size > MAX_BYTES) return fail('BACKUP_INVALID', 'File quá lớn (tối đa 100 MB).');
+      raw = fs.readFileSync(filePath);
+      JSON.parse(raw.toString('utf8'));
+    } catch (error) {
+      if (error instanceof SyntaxError) return fail('BACKUP_INVALID', 'File sao lưu bị hỏng hoặc bị cắt cụt, không dùng để khôi phục.');
+      return fail('BACKUP_INVALID', 'Không đọc được file: ' + error.message);
+    }
+    return release(filePath, path.basename(filePath), raw, true);
+  }
+
   async function read(name) {
     // Tên có thể kèm số " (2)" do save() thêm vào.
     const plain = typeof name === 'string' ? name.replace(/ \(\d{1,3}\)\.json$/, '.json') : '';
     if (typeof name !== 'string' || !NAME.test(plain)) return { ok: false, error: 'Tên file sao lưu không hợp lệ.' };
     const directory = folder();
     if (!directory) return NO_FOLDER;
+    const stillValid = recheck(directory);
+    if (!stillValid.ok) return stillValid;
     const target = path.join(directory, name);
     if (path.dirname(target) !== directory) return { ok: false, error: 'Tên file không hợp lệ.' };
     try {
       const info = fs.statSync(target);
       if (!info.isFile()) return { ok: false, error: 'Đây không phải file sao lưu.' };
       if (info.size > MAX_BYTES) return { ok: false, error: 'File quá lớn (tối đa 100 MB).' };
-      const text = fs.readFileSync(target, 'utf8');
+      const raw = fs.readFileSync(target); // hash tính trên đúng byte của file, không qua chuỗi
+      const text = raw.toString('utf8');
       try { JSON.parse(text); } catch { return { ok: false, error: 'File sao lưu bị hỏng hoặc bị cắt cụt, không dùng để khôi phục.' }; }
-      return { ok: true, text };
+      if (!identity) return { ok: true, text };
+      const released = await release(target, name, raw, false);
+      return released.ok ? { ok: true, text, verified: true } : released;
     } catch (error) {
       if (error.code === 'ENOENT') return { ok: false, code: 'missing', error: 'Không thấy file trong thư mục sao lưu hiện tại.' };
       return { ok: false, error: 'Không đọc được file: ' + error.message };
     }
   }
 
-  return { choose, folder, save, read };
+  return { choose, folder, save, read, verifyPicked };
 }
 
 module.exports = { createBackupFolder };

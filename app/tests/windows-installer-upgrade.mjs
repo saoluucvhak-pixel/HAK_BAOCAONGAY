@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readdir, readFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -79,10 +80,12 @@ function verifyRun(executable, expected) {
   assert.equal(result.status, expected, 'Electron license verification: ' + (result.stderr || result.stdout));
 }
 
-async function openInstalled(offline, userProfile = profile) {
+// installAuth: kết quả xác thực quản trị bản cài mà bản dựng QA trả về thay cho hộp thoại mật khẩu Windows ('allow' hoặc 'deny').
+async function openInstalled(offline, userProfile = profile, installAuth = 'allow') {
   const electron = await _electron.launch({
     executablePath: await installedExecutable(),
     args: ['--user-data-dir=' + userProfile, '--host-resolver-rules=MAP docs.google.com ~NOTFOUND'],
+    env: { ...process.env, HAK_QA_INSTALL_AUTH: installAuth },
     timeout: 60_000
   });
   try {
@@ -254,8 +257,21 @@ try {
   await restored.page.locator('[data-rtab="khoanvay"]').click();
   await restored.page.waitForFunction(() => document.querySelector('#loanSummary').textContent.includes('0 khoản vay'));
   await restored.page.locator('[data-target="cauhinh"]').click();
+  // Bản sao lưu do bản 1.0.0 tạo không có manifest định danh: cổng khôi phục (preload → main) chỉ cho đi tiếp sau khi quản trị bản cài được xác thực
+  // (QA trả 'allow') VÀ người dùng bấm xác nhận rõ ràng. Hộp thoại gốc của Electron được thay bằng bản ghi để kiểm tra nội dung và chọn "Tôi chắc chắn".
+  await restored.electron.evaluate(({ dialog }) => {
+    globalThis.__hakDialogs = [];
+    dialog.showMessageBox = async (_window, options) => {
+      globalThis.__hakDialogs.push({ title: options.title, buttons: options.buttons, defaultId: options.defaultId });
+      return { response: 1 };
+    };
+  });
   await restored.page.locator('#btnRestoreDataInput').setInputFiles(oldBackup);
   await restored.page.waitForFunction(() => document.querySelector('#backupRestoreStatus').textContent.includes('Đã khôi phục'));
+  const confirmations = await restored.electron.evaluate(() => globalThis.__hakDialogs);
+  assert.equal(confirmations.length, 1, 'Bản sao lưu cũ phải được xác nhận rõ ràng đúng một lần.');
+  assert.deepEqual(confirmations[0].buttons, ['Hủy', 'Tôi chắc chắn, tiếp tục']);
+  assert.equal(confirmations[0].defaultId, 0, 'Mặc định của hộp xác nhận là Hủy.');
   const loanData = await saveBackup(restored.electron, restored.page, path.join(dir, 'after-restore.json'));
   assert.deepEqual(loanData.soDuDauSo, original.loans.soDuDauSo);
   const loanValues = (rows) => rows.map(({ ngayHachToan, ngayChungTu, tongTienVay }) => ({ ngayHachToan, ngayChungTu, tongTienVay }));
@@ -263,6 +279,24 @@ try {
   assert.deepEqual(await snapshot(restored.page), original.totals);
 } finally {
   await restored.electron.close();
+}
+
+console.log('Khôi phục bị chặn khi xác thực quản trị bản cài không thành công.');
+const refused = await openInstalled(false, profile, 'deny');
+try {
+  await refused.page.reload();
+  await waitForReport(refused.page, false);
+  await refused.page.locator('[data-target="cauhinh"]').click();
+  await refused.electron.evaluate(({ dialog }) => {
+    globalThis.__hakDialogs = [];
+    dialog.showMessageBox = async (_window, options) => { globalThis.__hakDialogs.push(options.title); return { response: 1 }; };
+  });
+  await refused.page.locator('#btnRestoreDataInput').setInputFiles(oldBackup);
+  await refused.page.waitForFunction(() => document.querySelector('#backupRestoreStatus').textContent.includes('Không khôi phục được'));
+  assert.doesNotMatch(await refused.page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/);
+  assert.deepEqual(await refused.electron.evaluate(() => globalThis.__hakDialogs), [], 'Bị từ chối trước khi hỏi xác nhận bản cũ.');
+} finally {
+  await refused.electron.close();
 }
 
 const licensePath = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay', 'license.haklic');
@@ -279,8 +313,9 @@ verifyRun(await installedExecutable(), 0);
 await stageApproval();
 install(candidate, 31); // A previously accepted company file also fails for the next installation.
 const configured = await openInstalled(false, path.join(dir, 'company-file-profile'));
+const companyConfigPath = path.join(configured.appInfo.userData, 'company-config.json');
 try {
-  const config = JSON.parse(await readFile(path.join(configured.appInfo.userData, 'company-config.json'), 'utf8'));
+  const config = JSON.parse(await readFile(companyConfigPath, 'utf8'));
   assert.equal(config.TenCty, 'Công ty HAK QA');
   assert.equal(config.DiaChi, 'Đắk Lắk');
   assert.equal(config.PhieuCan, Object.keys(sheets)[0]);
@@ -297,4 +332,33 @@ try {
 } finally {
   await configured.electron.close();
 }
-console.log('PASS: NSIS từ chối phản hồi cũ cùng máy, nạp cấu hình đã ký, nâng cấp và khôi phục dữ liệu.');
+// §14: gỡ cài đặt chỉ gỡ chương trình, KHÔNG xóa dữ liệu người dùng và giấy phép (xóa dữ liệu là thao tác riêng có xác nhận, ngoài bộ cài).
+{
+  const userDataBefore = (await readdir(profile, { recursive: true })).sort();
+  assert(userDataBefore.length > 0, 'Thư mục dữ liệu người dùng phải có nội dung trước khi gỡ.');
+  const configBefore = await readFile(companyConfigPath, 'utf8');
+  assert(existsSync(licensePath), 'Giấy phép phải có trước khi gỡ.');
+  const mainExe = await installedExecutable();
+  const uninstaller = (await readdir(installDir)).find((name) => /^uninstall.*\.exe$/i.test(name));
+  assert(uninstaller, 'Bộ cài phải tạo trình gỡ cài đặt.');
+  // _?= : chạy ngay trong thư mục cài và chờ xong (không tự sao chép ra thư mục tạm rồi thoát sớm).
+  const removal = spawnSync(path.join(installDir, uninstaller), ['/S', '_?=' + installDir], { timeout: 180_000, encoding: 'utf8' });
+  if (removal.error) throw removal.error;
+  assert.equal(removal.status, 0, 'Trình gỡ cài đặt phải thoát mã 0: ' + (removal.stderr || removal.stdout));
+  assert(!existsSync(mainExe), 'Tệp chạy chính phải bị gỡ.');
+  assert.deepEqual((await readdir(profile, { recursive: true })).sort(), userDataBefore, 'Gỡ cài đặt không được xóa hay đổi dữ liệu người dùng.');
+  assert.equal(await readFile(companyConfigPath, 'utf8'), configBefore, 'Cấu hình công ty giữ nguyên.');
+  assert(existsSync(licensePath), 'Gỡ cài đặt không được xóa giấy phép.');
+  console.log('Gỡ cài đặt giữ nguyên dữ liệu người dùng và giấy phép.');
+  // Cài lại sau khi gỡ: mỗi lần cài vẫn cần phê duyệt mới (cổng cài đặt theo yêu cầu ngẫu nhiên), nhưng dữ liệu và giấy phép cũ được dùng lại.
+  install(candidate, 31); // Phê duyệt của lần cài trước không dùng lại được.
+  await stageApproval();
+  await copyFile(path.join(licenses, 'approved.haksetup'), besideKit);
+  install(candidate);
+  verifyRun(await installedExecutable(), 0);
+  assert.equal(await readFile(companyConfigPath, 'utf8'), configBefore, 'Cài lại không được ghi đè cấu hình công ty đã có.');
+  assert(existsSync(licensePath), 'Giấy phép còn sau khi cài lại.');
+  for (const entry of userDataBefore) assert(existsSync(path.join(profile, entry)), 'Dữ liệu người dùng còn sau khi cài lại: ' + entry);
+  console.log('Cài lại sau khi gỡ: cần phê duyệt mới, dữ liệu và giấy phép cũ được giữ.');
+}
+console.log('PASS: NSIS từ chối phản hồi cũ cùng máy, nạp cấu hình đã ký, nâng cấp, khôi phục dữ liệu và gỡ cài đặt giữ dữ liệu.');

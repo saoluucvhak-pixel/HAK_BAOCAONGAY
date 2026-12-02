@@ -1,13 +1,18 @@
-// Danh mục "không gian dữ liệu" theo công ty: mỗi công ty một thư mục chứa dữ liệu người dùng và giấy phép.
+// Lớp tương thích cho main.js: danh mục "không gian dữ liệu" theo công ty trên Registry v2 (registry.js).
 // Không phụ thuộc Electron để kiểm thử riêng. Không bao giờ xóa dữ liệu.
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
+const { createRegistry, RegistryError, normalizeMst, canonicalize } = require('./registry');
+const { createJournal } = require('./journal');
+const { createRenewal } = require('./renewal');
 
-const REGISTRY = 'workspaces.json';
 const LICENSE_FILE = 'license.haklic';
 const DEFAULT_ID = 'default';
 
 const clean = (value, max = 200) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const PRODUCT_ID = 'com.hakgroup.baocaongay';
+const BINDING_FILE = 'hak-binding.json';
 const mstKey = (value) => String(value ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
 
 /** Tên thư mục an toàn trên Windows, vẫn đọc được tiếng Việt. */
@@ -17,65 +22,56 @@ function folderName(name, mst) {
   return parts.join('-') || 'Cong-ty-moi';
 }
 
-function sameDir(a, b) {
-  const x = path.resolve(a), y = path.resolve(b);
-  return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y;
-}
-
-function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '' }) {
-  const registryFile = path.join(rootDir, REGISTRY);
+function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase = () => {} }) {
   const legacy = () => ({ id: DEFAULT_ID, name: '', mst: '', dataDir: defaultDataDir, licenseDir: rootDir, lastOpened: '' });
+  const registry = createRegistry({
+    rootDir, productId: PRODUCT_ID,
+    reserved: () => [{ id: DEFAULT_ID, dirs: [defaultDataDir, rootDir] }],
+  });
+  const journal = createJournal({ rootDir });
+  const renewal = createRenewal({ journal, registry, onPhase });
+  const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  const toEntry = (item) => ({
+    id: item.id, name: item.ten, mst: item.mst || '', dataDir: item.dataDir, licenseDir: item.licenseDir, backupDir: item.backupDir || '',
+    databaseId: item.databaseId, lifecycle: item.lifecycle, lastOpened: item.lastUsedAt || '',
+  });
+  const failure = (error) => (error instanceof RegistryError
+    ? { ok: false, error: error.safeMessage, code: error.code }
+    : { ok: false, error: 'Không ghi được danh mục công ty: ' + error.message });
 
-  function read() {
-    try {
-      const value = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
-      const items = (Array.isArray(value.items) ? value.items : [])
-        .filter((item) => item && typeof item.id === 'string' && typeof item.dataDir === 'string' && path.isAbsolute(item.dataDir))
-        .map((item) => ({
-          id: item.id, name: clean(item.name), mst: clean(item.mst, 40), dataDir: item.dataDir,
-          licenseDir: typeof item.licenseDir === 'string' && path.isAbsolute(item.licenseDir) ? item.licenseDir : item.dataDir,
-          lastOpened: clean(item.lastOpened, 40),
-        }));
-      return { items, lastId: typeof value.lastId === 'string' ? value.lastId : '' };
-    } catch { return { items: [], lastId: '' }; }
-  }
-
-  function write(state) {
-    fs.mkdirSync(rootDir, { recursive: true });
-    const temp = registryFile + '.tmp-' + process.pid;
-    fs.writeFileSync(temp, JSON.stringify({ version: 1, ...state }, null, 2), 'utf8');
-    fs.renameSync(temp, registryFile);
-  }
-
-  /** Danh sách để hiện; máy chưa có danh mục thì có đúng một không gian mặc định (dữ liệu của bản cài cũ). */
+  /** Danh sách để hiện. Danh mục hỏng/không đọc được: KHÔNG rơi về mặc định (không tạo danh mục trắng), trả `error`. */
   function list() {
-    const state = read();
-    const items = state.items.length ? state.items : [legacy()];
+    let state;
+    try { state = registry.snapshot(); } catch (error) {
+      if (!(error instanceof RegistryError)) throw error;
+      return { lastId: '', items: [], error: { code: error.code, safeMessage: error.safeMessage, retryable: error.retryable } };
+    }
+    const items = state.items.length ? state.items.map(toEntry) : [legacy()];
     return {
-      lastId: state.lastId,
+      lastId: state.lastUsedId || '',
       items: items.map((item) => ({ ...item, missing: !fs.existsSync(item.dataDir) && item.id !== DEFAULT_ID })),
     };
   }
 
-  /** Ghi nhận không gian đang dùng sau khi giấy phép đã được xác minh (thêm mới hoặc cập nhật tên/MST/lần mở). */
-  function remember(entry, company = {}) {
-    const state = read();
-    const items = state.items.length ? state.items : [];
-    const now = new Date().toISOString();
-    const next = {
-      id: entry.id, name: clean(company.TenCty ?? entry.name), mst: clean(company.MST ?? entry.mst, 40),
-      dataDir: entry.dataDir, licenseDir: entry.licenseDir, lastOpened: now,
-    };
-    const at = items.findIndex((item) => item.id === entry.id);
-    if (at >= 0) items[at] = next; else items.push(next);
-    write({ items, lastId: next.id });
-    return next;
+  /** Dạng thô để main.js đọc lastId; ném RegistryError nếu danh mục không đọc được. */
+  function read() {
+    const state = registry.snapshot();
+    return { items: state.items.map(toEntry), lastId: state.lastUsedId || '' };
   }
 
-  function setLast(id) {
-    const state = read();
-    write({ items: state.items, lastId: id });
+  /** Ghi nhận không gian đang dùng sau khi giấy phép đã được xác minh (thêm mới hoặc cập nhật tên/MST/lần mở). */
+  function remember(entry, company = {}) {
+    return toEntry(registry.upsertKnown({
+      id: entry.id, ten: company.TenCty ?? entry.name, mst: company.MST ?? entry.mst, dataDir: entry.dataDir, licenseDir: entry.licenseDir,
+    }));
   }
+
+  /** Kiểm tra giấy phép/công ty có hợp lệ với hồ sơ đã đăng ký (MST_MISMATCH, DUPLICATE_MST) trước khi áp dụng. Ném RegistryError. */
+  function assertCompatible(entry, company = {}) {
+    registry.checkKnown({ id: entry.id, ten: company.TenCty ?? entry.name, mst: company.MST ?? entry.mst, dataDir: entry.dataDir, licenseDir: entry.licenseDir });
+  }
+
+  function setLast(id) { registry.setLastUsed(id); }
 
   function suggestFolder(name, mst) {
     return path.join(documentsDir || rootDir, 'HAK', 'BaoCaoNgay', folderName(name, mst));
@@ -83,38 +79,222 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '' }) {
 
   /** Kiểm tra thư mục do người dùng chọn cho công ty mới. Trả về { ok, folder } hoặc { ok:false, error }. */
   function checkFolder(folder) {
-    if (typeof folder !== 'string' || !folder.trim() || !path.isAbsolute(folder)) return { ok: false, error: 'Hãy chọn một thư mục hợp lệ.' };
-    const target = path.resolve(folder);
-    if (path.dirname(target) === target) return { ok: false, error: 'Không dùng được ổ đĩa gốc. Hãy chọn một thư mục con.' };
-    const known = read().items.concat([legacy()]);
-    if (known.some((item) => sameDir(item.dataDir, target) || sameDir(item.licenseDir, target))) {
-      return { ok: false, error: 'Thư mục này đang chứa dữ liệu của một công ty khác trong danh sách.' };
+    try { return { ok: true, folder: registry.validateDir(folder, { operation: 'CREATE_NEW' }) }; } catch (error) {
+      if (error instanceof RegistryError && error.code === 'PATH_INVALID') return { ok: false, error: 'Hãy chọn một thư mục hợp lệ. ' + error.safeMessage, code: error.code };
+      return failure(error);
     }
-    if (fs.existsSync(target)) {
-      if (!fs.statSync(target).isDirectory()) return { ok: false, error: 'Đường dẫn này là một file, không phải thư mục.' };
-      if (fs.readdirSync(target).length) return { ok: false, error: 'Thư mục này đã có file. Hãy chọn thư mục trống hoặc thư mục mới.' };
-    }
-    return { ok: true, folder: target };
   }
 
-  /** Tạo không gian mới: thư mục + giấy phép đã xác minh. `licenseFile` được chép sang (không xóa ở đây). */
+  /**
+   * Hoàn tác giao dịch tạo hồ sơ: chỉ xóa đúng những gì giao dịch này tạo ra (file trong allowlist có hash/định danh khớp,
+   * thư mục do giao dịch tạo nếu rỗng). Không khớp → giữ nguyên và RECOVERY_REQUIRED, không bao giờ xóa dữ liệu lạ.
+   */
+  function rollbackCreate(op) {
+    const { companyId, databaseId } = op.identity;
+    const dataDir = op.target.dataDir;
+    try {
+      const real = canonicalize(dataDir);
+      const others = registry.snapshot();
+      for (const other of [...others.items, ...others.removed]) {
+        if (other.id !== companyId && (real === other.dataDir || real.startsWith(other.dataDir + path.sep) || other.dataDir.startsWith(real + path.sep))) {
+          throw new RegistryError('DATA_DIR_CONFLICT', 'Thư mục giao dịch trùng hồ sơ khác.');
+        }
+      }
+      registry.discard(companyId, databaseId);
+      let clean = true;
+      const license = path.join(real, LICENSE_FILE), binding = path.join(real, BINDING_FILE);
+      if (fs.existsSync(license)) {
+        if (op.details.licenseSha256 && sha256(license) === op.details.licenseSha256) fs.rmSync(license, { force: true }); else clean = false;
+      }
+      if (fs.existsSync(binding)) {
+        let own = false;
+        try { own = JSON.parse(fs.readFileSync(binding, 'utf8')).databaseId === databaseId; } catch { /* không phải của giao dịch */ }
+        if (own) fs.rmSync(binding, { force: true }); else clean = false;
+      }
+      if (op.target.createdDir && fs.existsSync(real) && !fs.readdirSync(real).length) fs.rmdirSync(real);
+      if (!clean) { journal.close(op, 'RECOVERY_REQUIRED', 'Có file không phải của giao dịch trong thư mục dữ liệu; giữ nguyên.'); return 'recovery_required'; }
+      journal.close(op, 'FAILED', 'rolled_back');
+      return 'rolled_back';
+    } catch (error) {
+      journal.close(op, 'RECOVERY_REQUIRED', error.code || 'ROLLBACK_FAILED');
+      return 'recovery_required';
+    }
+  }
+
+  /** Tạo không gian mới theo giao dịch có journal. `licenseFile` được chép sang (không xóa ở đây). Trả { ok, entry, operationId }. */
   function create({ folder, licenseFile, company }) {
     const checked = checkFolder(folder);
     if (!checked.ok) return checked;
-    let created = false;
+    let op;
     try {
-      if (!fs.existsSync(checked.folder)) { fs.mkdirSync(checked.folder, { recursive: true }); created = true; }
+      const mst = normalizeMst(String(company?.MST ?? ''));
+      const snapshot = registry.snapshot();
+      if (snapshot.items.some((item) => item.mst === mst) || snapshot.removed.some((gone) => gone.mst === mst)) {
+        throw new RegistryError('DUPLICATE_MST', 'Mã số thuế ' + mst + ' đã có trong danh mục (hoặc đang chờ đăng ký lại).');
+      }
+      const companyId = 'co-' + crypto.randomUUID(), databaseId = crypto.randomUUID();
+      op = journal.begin('CREATE_COMPANY', {
+        identity: { companyId, databaseId, mst },
+        target: { dataDir: checked.folder, createdDir: !fs.existsSync(checked.folder), files: [LICENSE_FILE, BINDING_FILE] },
+        details: { licenseSha256: sha256(licenseFile) },
+      });
+      onPhase('PREPARED');
+      fs.mkdirSync(checked.folder, { recursive: true });
       fs.copyFileSync(licenseFile, path.join(checked.folder, LICENSE_FILE));
-      const id = 'ws-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-      const entry = remember({ id, name: '', mst: '', dataDir: checked.folder, licenseDir: checked.folder }, company);
-      return { ok: true, entry };
+      journal.advance(op, 'STAGED');
+      onPhase('STAGED');
+      fs.writeFileSync(path.join(checked.folder, BINDING_FILE), JSON.stringify({
+        format: 'hak-binding-v1', productId: PRODUCT_ID, mst, databaseId, schemaVersion: 1,
+      }, null, 2), 'utf8');
+      if (sha256(path.join(checked.folder, LICENSE_FILE)) !== op.details.licenseSha256) throw new RegistryError('DATA_CORRUPTED', 'Bản sao giấy phép không khớp.');
+      journal.advance(op, 'VERIFIED');
+      onPhase('VERIFIED');
+      journal.advance(op, 'COMMITTING');
+      onPhase('COMMITTING');
+      const entry = registry.add({ id: companyId, databaseId, mst, ten: company?.TenCty ?? '', dataDir: checked.folder, licenseDir: checked.folder, operation: 'OPEN_EXISTING' });
+      onPhase('REGISTRY_COMMITTED');
+      registry.setLastUsed(entry.id);
+      journal.advance(op, 'COMMITTED');
+      onPhase('COMMITTED');
+      return { ok: true, entry: toEntry(entry), operationId: op.operationId };
     } catch (error) {
-      try { fs.rmSync(path.join(checked.folder, LICENSE_FILE), { force: true }); if (created) fs.rmdirSync(checked.folder); } catch { /* giữ nguyên nếu dọn không được */ }
-      return { ok: false, error: 'Không tạo được thư mục dữ liệu: ' + error.message };
+      if (error && error.crash) throw error; // mô phỏng mất điện/crash trong test: không dọn, để recover() xử lý
+      if (op) rollbackCreate(op);
+      return failure(error);
     }
   }
 
-  return { list, remember, setLast, suggestFolder, checkFolder, create, read };
+  const findOp = (operationId) => journal.pending().ops.find((op) => op.operationId === operationId);
+
+  /** Người gọi đã xác minh giấy phép ở thư mục mới: đóng giao dịch (CLEANED). */
+  function confirmCreate(operationId) {
+    const op = findOp(operationId);
+    if (op && op.phase === 'COMMITTED') journal.advance(op, 'CLEANED');
+  }
+
+  /** Xác minh sau khi tạo thất bại: hoàn tác hồ sơ vừa tạo (không để lại tombstone, không chặn tạo lại cùng MST). */
+  function abortCreate(operationId) {
+    const op = findOp(operationId);
+    return op ? rollbackCreate(op) : 'not_found';
+  }
+
+  /** Gỡ khỏi danh mục (tombstone, không xóa dữ liệu) theo giao dịch. Quyền bản cài/admin hồ sơ do trusted layer kiểm trước. */
+  function removeCompany(id, { confirmMst } = {}) {
+    const item = registry.snapshot().items.find((candidate) => candidate.id === id);
+    if (!item) throw new RegistryError('RECOVERY_REQUIRED', 'Hồ sơ không có trong danh mục.');
+    const op = journal.begin('REMOVE_COMPANY', { identity: { companyId: id, databaseId: item.databaseId, mst: item.mst }, target: { dataDir: item.dataDir } });
+    try {
+      journal.advance(op, 'COMMITTING');
+      onPhase('COMMITTING');
+      registry.remove(id, { confirmMst, operationId: op.operationId });
+      onPhase('REGISTRY_COMMITTED');
+      journal.advance(op, 'COMMITTED');
+      journal.advance(op, 'CLEANED');
+    } catch (error) {
+      if (error && error.crash) throw error;
+      journal.close(op, 'FAILED', error.code || 'FAILED');
+      throw error;
+    }
+    return { operationId: op.operationId };
+  }
+
+  /** Đăng ký lại từ tombstone (đúng identity) theo giao dịch. */
+  function reattachCompany(id) {
+    const gone = registry.snapshot().removed.find((candidate) => candidate.id === id);
+    if (!gone) throw new RegistryError('RECOVERY_REQUIRED', 'Không có tombstone này.');
+    const op = journal.begin('REATTACH_COMPANY', { identity: { companyId: id, databaseId: gone.databaseId, mst: gone.mst }, target: { dataDir: gone.dataDir } });
+    try {
+      journal.advance(op, 'COMMITTING');
+      onPhase('COMMITTING');
+      const item = registry.reattach(id, { operationId: op.operationId });
+      onPhase('REGISTRY_COMMITTED');
+      journal.advance(op, 'COMMITTED');
+      journal.advance(op, 'CLEANED');
+      return toEntry(item);
+    } catch (error) {
+      if (error && error.crash) throw error;
+      journal.close(op, 'FAILED', error.code || 'FAILED');
+      throw error;
+    }
+  }
+
+  /**
+   * Khôi phục giao dịch dở dang (gọi ở PREFLIGHT, trước khi đọc danh mục để chọn công ty).
+   * Journal hỏng/không xử lý được → { ok:false, code:'RECOVERY_REQUIRED' } và app phải dừng (fail closed).
+   */
+  function recover() {
+    let pending;
+    try { pending = journal.pending(); } catch (error) { return { ok: false, code: error.code || 'RECOVERY_REQUIRED', safeMessage: error.safeMessage || 'Không đọc được journal giao dịch.' }; }
+    if (pending.corrupt.length) {
+      return { ok: false, code: 'RECOVERY_REQUIRED', safeMessage: 'Journal giao dịch bị hỏng (' + pending.corrupt.join(', ') + '). Dữ liệu được giữ nguyên.', corrupt: pending.corrupt };
+    }
+    const results = [];
+    for (const op of pending.ops) {
+      let outcome;
+      try {
+        const state = registry.snapshot();
+        const { companyId, databaseId } = op.identity;
+        if (op.type === 'CREATE_COMPANY') {
+          const entry = state.items.find((item) => item.id === companyId && item.databaseId === databaseId);
+          // Giao dịch từng bị đóng RECOVERY_REQUIRED: dùng pha cuối cùng trước đó để quyết định tiến/lùi.
+          const phase = op.phase === 'RECOVERY_REQUIRED' ? op.details.lastPhase : op.phase;
+          if (phase === 'COMMITTED' || (phase === 'COMMITTING' && entry)) {
+            // Đã commit registry: tiến tới (xác minh giấy phép sẽ làm lại khi mở hồ sơ).
+            if (op.phase === 'COMMITTING') journal.advance(op, 'COMMITTED');
+            if (op.phase === 'RECOVERY_REQUIRED') op.phase = 'COMMITTED';
+            journal.advance(op, 'CLEANED', { note: 'roll_forward' });
+            outcome = 'rolled_forward';
+          } else outcome = rollbackCreate(op);
+        } else if (op.type === 'REMOVE_COMPANY') {
+          const done = state.removed.some((gone) => gone.id === companyId && gone.operationId === op.operationId);
+          if (done) { if (op.phase !== 'COMMITTED') journal.advance(op, 'COMMITTED'); journal.advance(op, 'CLEANED', { note: 'roll_forward' }); outcome = 'rolled_forward'; }
+          else { journal.close(op, 'FAILED', 'not_applied'); outcome = 'rolled_back'; }
+        } else if (op.type === 'RENEW_LICENSE') {
+          outcome = renewal.recover(op); // giấy phép thật quyết định tiến hay lùi
+        } else if (op.type === 'REATTACH_COMPANY') {
+          const done = state.items.some((item) => item.id === companyId && item.reattachedBy === op.operationId);
+          if (done) { if (op.phase !== 'COMMITTED') journal.advance(op, 'COMMITTED'); journal.advance(op, 'CLEANED', { note: 'roll_forward' }); outcome = 'rolled_forward'; }
+          else { journal.close(op, 'FAILED', 'not_applied'); outcome = 'rolled_back'; }
+        }
+      } catch (error) {
+        if (error && error.crash) throw error;
+        try { journal.close(op, 'RECOVERY_REQUIRED', error.code || 'RECOVERY_FAILED'); } catch { /* giữ nguyên bằng chứng */ }
+        outcome = 'recovery_required';
+      }
+      results.push({ operationId: op.operationId, type: op.type, outcome });
+    }
+    const stuck = results.filter((entry) => entry.outcome === 'recovery_required');
+    if (stuck.length) return { ok: false, code: 'RECOVERY_REQUIRED', safeMessage: 'Có giao dịch dở dang chưa tự phục hồi được. Dữ liệu được giữ nguyên.', results };
+    return { ok: true, results };
+  }
+
+  /**
+   * Binding kho vật lý (Data Ownership): trước khi mở kho của hồ sơ, `hak-binding.json` trong thư mục dữ liệu phải khớp danh mục
+   * (sản phẩm, databaseId, MST). Sai/hỏng ⇒ không mở (fail closed, giữ nguyên dữ liệu). Chưa có file (hồ sơ legacy/đăng ký ngoài) ⇒
+   * 'unverified', vẫn mở nhưng được ghi nhận; hồ sơ mặc định (legacy) không có binding.
+   */
+  function verifyBinding(item) {
+    if (!item || item.id === DEFAULT_ID) return { ok: true, state: 'legacy' };
+    let text;
+    try { text = fs.readFileSync(path.join(item.dataDir, BINDING_FILE), 'utf8'); }
+    catch (error) {
+      if (error.code === 'ENOENT') return { ok: true, state: 'unverified' };
+      return { ok: false, code: 'BINDING_UNREADABLE', safeMessage: 'Không đọc được file định danh của kho dữ liệu công ty.' };
+    }
+    let binding;
+    try { binding = JSON.parse(text); } catch { return { ok: false, code: 'BINDING_INVALID', safeMessage: 'File định danh của kho dữ liệu công ty bị hỏng.' }; }
+    let boundMst = '', entryMst = '';
+    try { boundMst = normalizeMst(String(binding.mst ?? '')); entryMst = item.mst ? normalizeMst(String(item.mst)) : ''; } catch { return { ok: false, code: 'BINDING_INVALID', safeMessage: 'Mã số thuế trong file định danh không hợp lệ.' }; }
+    const valid = binding && typeof binding === 'object' && binding.format === 'hak-binding-v1' && binding.productId === PRODUCT_ID
+      && Number.isInteger(binding.schemaVersion) && binding.schemaVersion >= 1 && binding.schemaVersion <= 1;
+    if (!valid) return { ok: false, code: 'BINDING_INVALID', safeMessage: 'File định danh của kho dữ liệu công ty không hợp lệ hoặc thuộc phiên bản mới hơn.' };
+    if (binding.databaseId !== item.databaseId || boundMst !== entryMst) {
+      return { ok: false, code: 'BINDING_MISMATCH', safeMessage: 'Kho dữ liệu này không thuộc công ty đã chọn (sai mã định danh hoặc mã số thuế).' };
+    }
+    return { ok: true, state: 'verified' };
+  }
+
+  return { list, remember, assertCompatible, verifyBinding, setLast, recover, confirmCreate, abortCreate, removeCompany, reattachCompany, renewal, journal, suggestFolder, checkFolder, create, read, registry };
 }
 
-module.exports = { createWorkspaces, folderName, DEFAULT_ID, LICENSE_FILE };
+module.exports = { createWorkspaces, folderName, DEFAULT_ID, LICENSE_FILE, PRODUCT_ID, BINDING_FILE };

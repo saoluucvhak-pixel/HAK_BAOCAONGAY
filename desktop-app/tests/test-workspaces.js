@@ -59,9 +59,45 @@ state = ws.list();
 assert.equal(state.items.find((i) => i.name === 'Công ty B').missing, true);
 assert.equal(state.items.find((i) => i.id === 'default').missing, false);
 
-// File danh mục hỏng: coi như chưa có, không ném lỗi.
-fs.writeFileSync(path.join(root, 'workspaces.json'), '{hỏng');
-assert.equal(ws.list().items[0].id, 'default');
+// Binding kho vật lý (Data Ownership): kho phải khớp databaseId/MST/sản phẩm trước khi mở; sai thì fail closed.
+{
+  const dir = path.join(tmp, 'binding-company');
+  const lic2 = path.join(tmp, 'binding.lic'); fs.writeFileSync(lic2, 'L');
+  const made = ws.create({ folder: dir, licenseFile: lic2, company: { TenCty: 'Công ty Binding', MST: '0401999991' } });
+  assert.equal(made.ok, true, JSON.stringify(made));
+  ws.confirmCreate(made.operationId);
+  const entry = ws.list().items.find((item) => item.id === made.entry.id);
+  assert.equal(ws.verifyBinding(entry).state, 'verified', 'kho đúng định danh');
+  const file = path.join(dir, 'hak-binding.json');
+  const original = fs.readFileSync(file, 'utf8');
+  const tamper = (change) => { const b = JSON.parse(original); change(b); fs.writeFileSync(file, JSON.stringify(b)); return ws.verifyBinding(entry); };
+  assert.equal(tamper((b) => { b.databaseId = '00000000-0000-4000-8000-000000000000'; }).code, 'BINDING_MISMATCH', 'sai databaseId');
+  assert.equal(tamper((b) => { b.mst = '0401999992'; }).code, 'BINDING_MISMATCH', 'sai MST');
+  assert.equal(tamper((b) => { b.mst = 'xyz'; }).code, 'BINDING_INVALID', 'MST không hợp lệ');
+  assert.equal(tamper((b) => { b.productId = 'com.hakgroup.khac'; }).code, 'BINDING_INVALID', 'sai sản phẩm');
+  assert.equal(tamper((b) => { b.schemaVersion = 2; }).code, 'BINDING_INVALID', 'schema mới hơn');
+  fs.writeFileSync(file, '{hỏng');
+  assert.equal(ws.verifyBinding(entry).code, 'BINDING_INVALID', 'file hỏng');
+  fs.rmSync(file);
+  assert.equal(ws.verifyBinding(entry).state, 'unverified', 'chưa có file binding: chưa xác minh (vẫn mở, được ghi nhận)');
+  assert.equal(ws.verifyBinding({ id: 'default', dataDir: tmp }).state, 'legacy');
+  fs.writeFileSync(file, original);
+  assert.equal(ws.verifyBinding({ ...entry, mst: '0401999991-001' }).code, 'BINDING_MISMATCH', 'MST chi nhánh khác công ty mẹ');
+}
+
+// File danh mục hỏng (chuẩn V3.3 §05): có bản last-known-good thì phục hồi; KHÔNG rơi về "default" âm thầm.
+const registryFile = path.join(root, 'companies.json');
+fs.writeFileSync(registryFile, '{hỏng');
+state = ws.list();
+assert.equal(state.error, undefined, 'phục hồi được từ bản dự phòng');
+assert.deepEqual(state.items.map((i) => i.name), ['Công ty A', 'Công ty B', 'Công ty Binding']);
+// Hỏng cả hai: báo lỗi, giữ nguyên file hỏng làm bằng chứng, không tạo danh mục trắng.
+fs.writeFileSync(registryFile, '{hỏng');
+fs.writeFileSync(path.join(root, 'companies.json.lkg'), '{hỏng');
+state = ws.list();
+assert.equal(state.error.code, 'RECOVERY_REQUIRED');
+assert.equal(state.items.length, 0, 'không mở không gian mặc định khi danh mục hỏng');
+assert.equal(fs.readFileSync(registryFile, 'utf8'), '{hỏng');
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('OK test-workspaces');

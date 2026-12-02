@@ -1,6 +1,6 @@
 {
   "name": "baocaongay-desktop",
-  "version": "2.6.1",
+  "version": "2.7.0",
   "description": "Ứng dụng desktop Báo cáo ngày - HAK Group (chọn/đổi công ty ngay trong app)",
   "main": "main.js",
   "author": "HAK Group",
@@ -28,6 +28,14 @@
       "company-change.js",
       "backup-folder.js",
       "workspaces.js",
+      "registry.js",
+      "journal.js",
+      "task-registry.js",
+      "renewal.js",
+      "expiry-warning.js",
+      "authz.js",
+      "readonly-guard.js",
+      "audit.js",
       "preload.js",
       "app/**/*"
     ],
@@ -53,6 +61,7 @@
       }
     },
     "nsis": {
+      "warningsAsErrors": true,
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
@@ -83,5 +92,8 @@
         "to": "BouncyCastle.Cryptography.dll"
       }
     ]
+  },
+  "overrides": {
+    "tar": "^8.0.4"
   }
 }

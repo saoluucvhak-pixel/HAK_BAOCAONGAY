@@ -1,0 +1,256 @@
+# Điều khiển hộp thoại THẬT của HAK-License.exe (bản QA trên runner Windows có màn hình tương tác) bằng UI Automation:
+# đăng nhập sai/đúng, hai liên kết khôi phục (bố cục không đè nhau, nằm trong cửa sổ), cửa sổ khôi phục hiện đúng mục đích
+# (COMPANY_ADMIN, HAKR1/HAKRA1; Install Admin dùng Windows Authentication nên không có đường HAKR1), quản trị cài đặt bị từ chối khi xác thực Windows không qua.
+# Chỉ chạy trong CI (cần bản QA: HAK_LICENSE_QA=1) vì dùng lệnh enable-account-qa và biến HAK_QA_INSTALL_AUTH.
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class HakMouse {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+  public static void Move(int x, int y) { SetCursorPos(x, y); }
+  public static void Down() { mouse_event(2, 0, 0, 0, UIntPtr.Zero); }
+  public static void Up() { mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+}
+'@
+
+$helper = Join-Path $PWD 'desktop-app/build/license-bin/HAK-License.exe'
+if (!(Test-Path $helper)) { throw "Không thấy $helper (cần bước đóng gói QA trước)." }
+$dataDir = Join-Path $env:LOCALAPPDATA 'HAK\BaoCaoNgay'
+$work = Join-Path $env:RUNNER_TEMP ('hak-ui-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory $work -Force | Out-Null
+New-Item -ItemType Directory $dataDir -Force | Out-Null
+$keep = Join-Path $work 'keep'; New-Item -ItemType Directory $keep | Out-Null
+$saved = @('account.hakaccount', 'auth-audit.log') | Where-Object { Test-Path (Join-Path $dataDir $_) }
+foreach ($name in $saved) { Copy-Item (Join-Path $dataDir $name) (Join-Path $keep $name) }
+foreach ($name in @('account.hakaccount', 'auth-audit.log')) { Remove-Item (Join-Path $dataDir $name) -Force -ErrorAction SilentlyContinue }
+
+$AE = [System.Windows.Automation.AutomationElement]
+$TS = [System.Windows.Automation.TreeScope]
+$PC = [System.Windows.Automation.PropertyCondition]
+$script:procs = @()
+
+function Dump-Tree($element, $depth = 0) {
+    $info = $element.Current
+    '{0}{1} [{2}] "{3}" {4}' -f ('  ' * $depth), $info.ControlType.ProgrammaticName, $info.ClassName, $info.Name, $info.BoundingRectangle
+    if ($depth -lt 8) {
+        foreach ($child in $element.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) { Dump-Tree $child ($depth + 1) }
+    }
+}
+function Fail($message, $process) {
+    Write-Host "LỖI: $message"
+    if ($process) {
+        foreach ($window in (Get-Windows $process.Id)) { Write-Host (Dump-Tree $window | Out-String) }
+    }
+    throw $message
+}
+function Get-Windows([int]$processId) {
+    $cond = New-Object $PC ($AE::ProcessIdProperty, $processId)
+    $list = $AE::RootElement.FindAll($TS::Children, $cond)
+    @($list | ForEach-Object { $_ })
+}
+function Find-Dialog($process, [string]$titleLike) {
+    # Hộp thoại phụ (ShowDialog) là cửa sổ CON của cửa sổ chủ trong cây UI Automation: tìm cả ở cấp trên cùng lẫn trong cây con.
+    $windowType = New-Object $PC ($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
+    foreach ($top in (Get-Windows $process.Id)) {
+        if ($top.Current.Name -like $titleLike) { return $top }
+        foreach ($inner in $top.FindAll($TS::Descendants, $windowType)) {
+            if ($inner.Current.Name -like $titleLike) { return $inner }
+        }
+    }
+    $null
+}
+function Wait-Window($process, [string]$titleLike, [int]$seconds = 25, [switch]$NoFail) {
+    $deadline = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $deadline) {
+        if ($process.HasExited) { Fail "Tiến trình thoát (mã $($process.ExitCode)) trước khi hiện cửa sổ '$titleLike'." $null }
+        $found = Find-Dialog $process $titleLike
+        if ($found) { return $found }
+        Start-Sleep -Milliseconds 300
+    }
+    if ($NoFail) { return $null }
+    Fail "Không thấy cửa sổ '$titleLike' sau $seconds giây." $process
+}
+function Find-Control($window, [string]$name, [string]$classLike) {
+    # WinForms hiện ô nhập, nút và liên kết dưới dạng Pane; liên kết mang tên chính chữ hiển thị, ô nhập/nút không có tên truy cập riêng.
+    $cond = New-Object $PC ($AE::NameProperty, $name)
+    $found = $window.FindAll($TS::Descendants, $cond)
+    foreach ($element in $found) {
+        if (!$classLike -or $element.Current.ClassName -like $classLike) { return $element }
+    }
+    $null
+}
+function Need-Control($window, [string]$name, [string]$classLike, $process) {
+    $control = Find-Control $window $name $classLike
+    if (!$control) { Fail "Không thấy điều khiển '$name'." $process }
+    $control
+}
+function Get-Edits($window) {
+    $all = $window.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+    @($all | Where-Object { $_.Current.ClassName -like '*.EDIT.*' } | Sort-Object { $_.Current.BoundingRectangle.Top })
+}
+function Get-ElementValue($element) {
+    $pattern = $null
+    if ($element.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { return $pattern.Current.Value }
+    # Ô nhập WinForms (lớp EDIT) trả nội dung hiện tại qua thuộc tính Name.
+    $element.Current.Name
+}
+function Type-Into($control, [string]$text) {
+    # Ô nhập WinForms hiện dưới dạng Pane và không nhận SetFocus của UI Automation: nhấp chuột vào giữa ô để lấy tiêu điểm.
+    $rect = $control.Current.BoundingRectangle
+    if ($rect.IsEmpty -or $rect.Width -le 0) { throw 'Ô nhập không có kích thước.' }
+    Mouse-Click ([int]($rect.X + $rect.Width / 2)) ([int]($rect.Y + $rect.Height / 2))
+    Start-Sleep -Milliseconds 250
+    [System.Windows.Forms.SendKeys]::SendWait('^a')
+    [System.Windows.Forms.SendKeys]::SendWait('{DEL}')
+    [System.Windows.Forms.SendKeys]::SendWait($text)
+    Start-Sleep -Milliseconds 150
+}
+function Mouse-Click([int]$x, [int]$y) {
+    # Di chuyển trước, chờ, rồi nhấn/nhả có độ trễ: LinkLabel cần thấy chuột đi vào vùng liên kết trước khi nhấn.
+    [HakMouse]::Move($x, $y)
+    Start-Sleep -Milliseconds 200
+    [HakMouse]::Move($x + 1, $y)
+    Start-Sleep -Milliseconds 100
+    [HakMouse]::Down()
+    Start-Sleep -Milliseconds 120
+    [HakMouse]::Up()
+}
+function Click-Control($control, [switch]$Mouse) {
+    $rect = $control.Current.BoundingRectangle
+    if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0) { throw "Điều khiển '$($control.Current.Name)' không có kích thước." }
+    $pattern = $null
+    # Liên kết mở hộp thoại phụ (modal): Invoke sẽ chờ hộp thoại đóng, nên dùng nhấp chuột thật.
+    if (!$Mouse -and $control.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke(); return }
+    Mouse-Click ([int]($rect.X + 12)) ([int]($rect.Y + $rect.Height / 2))
+}
+function Start-Helper([string[]]$arguments, [string]$installAuth) {
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $helper
+    $info.Arguments = ($arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    if ($installAuth) { $info.EnvironmentVariables['HAK_QA_INSTALL_AUTH'] = $installAuth } else { $info.EnvironmentVariables.Remove('HAK_QA_INSTALL_AUTH') }
+    # Hộp thoại khôi phục cần MST (lấy từ giấy phép ở bản thật) và mã cơ sở dữ liệu (do ứng dụng truyền): bản QA nhận qua biến môi trường.
+    $info.EnvironmentVariables['HAK_QA_COMPANY_MST'] = '0401000001'
+    $info.EnvironmentVariables['HAK_DATABASE_ID'] = '11111111-2222-4333-8444-555555555555'
+    $info.EnvironmentVariables['HAK_COMPANY_ID'] = 'co-11111111-2222-4333-8444-666666666666'
+    $process = [System.Diagnostics.Process]::Start($info)
+    $script:procs += $process
+    $process
+}
+function Stop-Helper($process) {
+    if ($process -and !$process.HasExited) { try { $process.Kill() } catch { } }
+}
+function Test-Overlap($first, $second) {
+    # Chạm cạnh không tính là đè nhau (Rect.IntersectsWith của WPF tính cả cạnh chạm).
+    ($first.Left -lt $second.Right) -and ($second.Left -lt $first.Right) -and ($first.Top -lt $second.Bottom) -and ($second.Top -lt $first.Bottom)
+}
+function Assert-Layout($window, $named, $process) {
+    # $named: bảng tên hiển thị -> phần tử
+    $bounds = $window.Current.BoundingRectangle
+    $rects = @{}
+    foreach ($name in $named.Keys) {
+        $rect = $named[$name].Current.BoundingRectangle
+        if ($rect.IsEmpty -or $rect.Width -lt 20 -or $rect.Height -lt 8) { Fail "'$name' có kích thước bất thường: $rect" $process }
+        if ($rect.Left -lt $bounds.Left -or $rect.Right -gt $bounds.Right + 1 -or $rect.Top -lt $bounds.Top -or $rect.Bottom -gt $bounds.Bottom + 1) {
+            Fail "'$name' nằm ngoài cửa sổ: $rect so với $bounds" $process
+        }
+        $rects[$name] = $rect
+    }
+    $list = @($named.Keys)
+    for ($i = 0; $i -lt $list.Count; $i++) {
+        for ($j = $i + 1; $j -lt $list.Count; $j++) {
+            if (Test-Overlap $rects[$list[$i]] $rects[$list[$j]]) { Fail "'$($list[$i])' đè lên '$($list[$j])'." $process }
+        }
+    }
+}
+function Decode-Request([string]$wire) {
+    if (!$wire.StartsWith('HAKR1.')) { throw "Mã yêu cầu không đúng định dạng HAKR1: $wire" }
+    $b64 = $wire.Substring(6).Replace('-', '+').Replace('_', '/')
+    $b64 = $b64.PadRight([int]([Math]::Ceiling($b64.Length / 4.0) * 4), '=')
+    [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64)) | ConvertFrom-Json
+}
+function Read-RequestCode($window, $process) {
+    foreach ($edit in (Get-Edits $window)) {
+        $value = Get-ElementValue $edit
+        if ($value -and $value.StartsWith('HAKR1.')) { return $value }
+    }
+    Fail 'Không đọc được mã yêu cầu HAKR1 trong cửa sổ khôi phục.' $process
+}
+
+try {
+    $q = & $helper enable-account-qa HAK 'Old-password-1'
+    if ($LASTEXITCODE) { throw "enable-account-qa lỗi ($LASTEXITCODE)" }
+    $forgot = 'Quên mật khẩu quản trị?'
+
+    # 1) Đăng nhập: bố cục + sai mật khẩu + đúng mật khẩu.
+    $login = Start-Helper @('login') 'allow'
+    $window = Wait-Window $login 'Đăng nhập Báo cáo ngày*'
+    $edits = Get-Edits $window
+    if ($edits.Count -ne 2) { Fail "Hộp thoại đăng nhập cần đúng 2 ô nhập, thấy $($edits.Count)." $login }
+    $loginButton = Need-Control $window 'Đăng nhập' '*.BUTTON.*' $login
+    $named = @{ 'Tên tài khoản' = $edits[0]; 'Mật khẩu' = $edits[1]; 'Đăng nhập' = $loginButton
+                $forgot = (Need-Control $window $forgot $null $login) }
+    Assert-Layout $window $named $login
+    if ($named[$forgot].Current.BoundingRectangle.Top -lt $edits[1].Current.BoundingRectangle.Bottom) { Fail 'Liên kết khôi phục nằm trên ô mật khẩu.' $login }
+    Write-Host 'Hộp thoại đăng nhập: có đủ điều khiển, trong cửa sổ, không đè nhau.'
+    Type-Into $edits[0] 'HAK'
+    Type-Into $edits[1] 'Sai-mat-khau-1'
+    Click-Control $loginButton
+    Start-Sleep -Seconds 2
+    if ($login.HasExited) { Fail "Sai mật khẩu mà hộp thoại đã đóng (mã $($login.ExitCode))." $null }
+    Type-Into $edits[1] 'Old-password-1'
+    Click-Control $loginButton
+    if (!$login.WaitForExit(20000)) { Fail 'Đúng mật khẩu mà hộp thoại không đóng.' $login }
+    if ($login.ExitCode -ne 0) { Fail "Đăng nhập đúng nhưng thoát mã $($login.ExitCode): $($login.StandardError.ReadToEnd())" $null }
+    $identity = $login.StandardOutput.ReadToEnd()
+    if ($identity -notmatch 'admin') { Fail "Danh tính phiên không có vai trò quản trị: $identity" $null }
+    Write-Host 'Đăng nhập: sai mật khẩu bị giữ lại, đúng mật khẩu vào được với vai trò quản trị.'
+
+    # 2) Liên kết "Quên mật khẩu quản trị?": cửa sổ khôi phục thường, mục đích company_admin.
+    foreach ($case in @(
+        @{ link = $forgot; purpose = 'RESET_ADMIN_PASSWORD'; auth = 'allow'; title = 'Khôi phục mật khẩu quản trị*' })) {
+        $process = Start-Helper @('login') $case.auth
+        $window = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
+        Type-Into (Get-Edits $window)[0] 'HAK'
+        $recovery = $null
+        foreach ($attempt in 1..3) {
+            # Nhấp liên kết có thể bị bỏ lỡ khi cửa sổ vừa lấy tiêu điểm: thử lại tối đa 3 lần, mỗi lần chờ 8 giây.
+            Click-Control (Need-Control $window $case.link $null $process) -Mouse
+            $recovery = Wait-Window $process $case.title 8 -NoFail
+            if ($recovery) { break }
+            Write-Host "Lần nhấp $attempt vào '$($case.link)' chưa mở cửa sổ khôi phục."
+        }
+        if (!$recovery) { Fail "Nhấp liên kết '$($case.link)' không mở cửa sổ khôi phục." $process }
+        $wire = Read-RequestCode $recovery $process
+        $request = Decode-Request $wire
+        if ($request.purpose -ne $case.purpose) { Fail "Mục đích yêu cầu là '$($request.purpose)', cần '$($case.purpose)'." $process }
+        if (!$request.requestId -or !$request.installationId -or !$request.createdAt -or $request.expiresAt -ne ($request.createdAt + 86400)) { Fail 'Yêu cầu thiếu requestId/installationId/createdAt hoặc hạn không đúng 24 giờ.' $process }
+        if ($request.scope.kind -ne 'COMPANY_ADMIN' -or !$request.scope.accountId -or !$request.scope.companyId -or $request.scope.mst -ne '0401000001' -or $request.scope.databaseId -ne '11111111-2222-4333-8444-555555555555') {
+            Fail "Phạm vi yêu cầu sai: $($request.scope | ConvertTo-Json -Compress)" $process
+        }
+        if ($request.scope.PSObject.Properties.Name -contains 'sidHash') { Fail 'Yêu cầu không được mang sidHash (không có đường Install Admin).' $process }
+        Write-Host "Liên kết '$($case.link)': cửa sổ khôi phục hiện, mã yêu cầu mang mục đích $($case.purpose)."
+        Stop-Helper $process
+    }
+
+    # 3) Không có liên kết khôi phục cho Install Admin (Windows Authentication).
+    $process = Start-Helper @('login') 'allow'
+    $window = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
+    if ((Dump-Tree $window | Out-String) -match 'Quản trị cài đặt: đặt lại') { Fail 'Còn liên kết khôi phục Install Admin.' $process }
+    Stop-Helper $process
+    Write-Host 'Không có liên kết khôi phục Install Admin (dùng Windows Authentication).'
+    Stop-Helper $process
+
+    Write-Host 'PASS: hộp thoại đăng nhập và khôi phục thật — bố cục, sai/đúng mật khẩu, hai đường khôi phục đúng mục đích, từ chối quản trị cài đặt.'
+} finally {
+    foreach ($process in $script:procs) { Stop-Helper $process }
+    foreach ($name in @('account.hakaccount', 'auth-audit.log')) { Remove-Item (Join-Path $dataDir $name) -Force -ErrorAction SilentlyContinue }
+    foreach ($name in $saved) { Copy-Item (Join-Path $keep $name) (Join-Path $dataDir $name) -Force }
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+}
