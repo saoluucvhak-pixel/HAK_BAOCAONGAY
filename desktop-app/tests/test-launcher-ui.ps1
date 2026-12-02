@@ -56,8 +56,8 @@ try {
   if (((& $texts) -join ' | ') -notlike '*Công ty An Phát*') { throw 'Xóa từ khóa phải hiện lại đủ danh sách.' }
   # "Gỡ" áp dụng cho công ty đang chọn (chọn sẵn công ty gần nhất 'b', chưa tự mở): trả REMOVE:b rồi thoát mã 0.
   $remove = $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Gỡ')))
-  $pattern = $null
-  if ($remove.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke() } else { throw 'Nút Gỡ không bấm được.' }
+  $r = $remove.Current.BoundingRectangle   # nút vẽ tay không có InvokePattern: bấm chuột thật
+  [LauncherMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
   if (-not $process.WaitForExit(15000)) { throw 'Cửa sổ không đóng sau khi bấm Gỡ.' }
   $answer = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content $out -Raw).Trim()))
   if ($answer -ne 'REMOVE:b') { throw "Kết quả phải là REMOVE:b, nhận '$answer'." }
