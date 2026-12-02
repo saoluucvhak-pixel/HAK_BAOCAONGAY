@@ -42,7 +42,7 @@ import { loadPrecisionSettings } from './utils/hak-format.js';
 import { initDisplayFormat } from './utils/display-format.js';
 import { initOpeningBalance, initLuyKeMode, renderTienVayKpi, renderThttKpi } from './components/tienvay-summary.js';
 import { pushUndoSnapshot, undo, redo } from './store/app-state.js';
-import { backupData, restoreData } from './services/backup-restore.js';
+import { backupData, restoreData, recoverInterruptedRestore } from './services/backup-restore.js';
 import { loadTauAssignments } from './services/tau-assignment.js';
 import { runExport } from './services/export-runner.js';
 
@@ -426,6 +426,18 @@ function initEvents(){
 }
 
 function boot(){
+  // Phục hồi giao dịch khôi phục dữ liệu dở dang (mất điện/đóng app giữa chừng) TRƯỚC khi đọc dữ liệu; không phục hồi được thì dừng, không mở kho có thể sai lệch.
+  recoverInterruptedRestore().then(function (r) { return r; }, function () { return { state: 'recovery_required', reason: 'journal-unreadable' }; }).then(function (r) {
+    if (r.state === 'recovery_required' && r.reason !== 'journal-unreadable') {
+      document.body.innerHTML = '<div style="padding:32px;font:16px sans-serif;max-width:640px"><h2>Cần phục hồi dữ liệu</h2><p>Lần khôi phục dữ liệu trước bị gián đoạn và chưa hoàn nguyên được. Ứng dụng giữ nguyên dữ liệu và chưa mở để tránh sai lệch. Hãy liên hệ HAK để được hỗ trợ (RECOVERY_REQUIRED).</p></div>';
+      return;
+    }
+    bootCore();
+    if (r.state === 'rolled_back') notify('warning', 'Lần khôi phục dữ liệu trước bị gián đoạn nên dữ liệu đã được hoàn nguyên về trạng thái trước đó.');
+  });
+}
+
+function bootCore(){
   // [Logger] Cho phép đổi cấp độ log ngay từ console trình duyệt lúc hỗ trợ từ xa, không cần
   // sửa code (vd gõ: app.logger.setLevel('DEBUG')) — đúng như JSDoc của services/logger.js đã
   // mô tả từ đầu (trước đây "app" chưa thực sự được gán ra window, sửa nốt cho đúng lời hứa).
