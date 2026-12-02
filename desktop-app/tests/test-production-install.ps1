@@ -41,6 +41,11 @@ function Value($element) {
   if ($element.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { return $pattern.Current.Value }
   $element.Current.Name
 }
+function Press-Button($element) {
+  $pattern = $null
+  if ($element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke(); return }
+  Click-Center $element
+}
 function Click-Center($element) { $r = $element.Current.BoundingRectangle; [ProdMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
 function Find-Named($window, [string]$name) { $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name))) }
 function Say-Texts($window, [string]$step) {
@@ -61,14 +66,16 @@ function Activate($setupProcess, [string]$label) {
   if (-not $box) { throw "${label}: không thấy ô mã trả lời." }
   Click-Center $box; Start-Sleep -Milliseconds 300
   [System.Windows.Forms.SendKeys]::SendWait($response)
-  Start-Sleep -Milliseconds 300
+  Start-Sleep -Milliseconds 500
+  Write-Host ("[sau khi gõ] độ dài mã trả lời yêu cầu {0}, nội dung ô: {1} ký tự" -f $response.Length, ((Edits $window | ForEach-Object { (Value $_).Length }) -join '/'))
   $confirm = Find-Named $window 'Kiểm tra mã phản hồi'
   if (-not $confirm) { throw "${label}: không thấy nút kiểm tra mã phản hồi. Cây:`n$(Dump-Tree $window | Out-String)" }
-  Click-Center $confirm; Start-Sleep -Seconds 2
+  Press-Button $confirm; Start-Sleep -Seconds 2
   Say-Texts $window 'sau Kiểm tra mã phản hồi'
   $import = Find-Named $window 'Chọn file .haksetup…'
   if (-not $import) { throw "${label}: không thấy nút chọn file." }
-  Click-Center $import; Start-Sleep -Seconds 3
+  Click-Center $import
+  Start-Sleep -Seconds 3
   Write-Host ('[hộp thoại mở file] các cửa sổ cấp trên: ' + ((Tops (HelperPids) | ForEach-Object { '"' + $_.Current.Name + '"' }) -join ', '))
   # Hộp thoại mở file chuẩn của Windows: ô tên tệp đang giữ tiêu điểm.
   [System.Windows.Forms.SendKeys]::SendWait((Join-Path $approval 'approved.haksetup').Replace('{', '{{}').Replace('}', '{}}'))
