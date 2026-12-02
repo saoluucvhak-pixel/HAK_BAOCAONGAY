@@ -88,7 +88,12 @@ function Start-Helper() {
   [System.Diagnostics.Process]::Start($info)
 }
 function Finish($process, [int]$expected, [string]$label) {
-  if (-not $process.WaitForExit(30000)) { $process.Kill(); throw "${label}: helper không thoát." }
+  if (-not $process.WaitForExit(30000)) {
+    $now = Find-CredDialog 2
+    $dump = if ($now) { Dump-Tree $now | Out-String } else { '(không có hộp thoại CredUI)' }
+    foreach ($w in $AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) { $dump += "TOP [$($w.Current.ClassName)] `"$($w.Current.Name)`" pid=$($w.Current.ProcessId)`n" }
+    $process.Kill(); throw "${label}: helper không thoát. Trạng thái:`n$dump"
+  }
   if ($process.ExitCode -ne $expected) { throw "${label}: mã thoát $($process.ExitCode), cần $expected." }
   Write-Host "PASS: $label (mã thoát $expected)"
 }
