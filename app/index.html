@@ -374,6 +374,8 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
           <div data-desktop-only="backup" hidden>
             <p class="loanSourceNote" style="margin:8px 0 4px">Thư mục sao lưu: <strong id="backupFolderPath"></strong></p>
             <button class="btn small" id="btnChooseBackupFolder" type="button">📁 Chọn thư mục sao lưu</button>
+            <button class="btn small" id="btnExportBackupKey" type="button" title="Dùng khi chuyển dữ liệu công ty sang máy khác">🔑 Xuất khóa sao lưu</button>
+            <button class="btn small" id="btnImportBackupKey" type="button" title="Chỉ nhập được khi máy này chưa có khóa">🔑 Nhập khóa sao lưu</button>
           </div>
           <p id="backupRestoreStatus" role="status" aria-live="polite" style="color:#666;font-size:13px"></p>
         </div>

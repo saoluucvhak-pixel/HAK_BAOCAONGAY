@@ -426,6 +426,32 @@ const backupFolder = createBackupFolder({
   audit: (event) => audit.append({ ...event, companyId: activeWorkspace.id, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' }),
 });
 guarded('backup-folder-choose', 'config.paths', () => backupFolder.choose());
+// Di chuyển khóa nguồn gốc sao lưu giữa các máy: tệp mã hóa bằng mật khẩu, quyền như đổi thư mục/cấu hình (config.paths); không bao giờ thay khóa đang có.
+async function promptSecret(title, message) {
+  const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-ps-'));
+  try {
+    const file = path.join(dir, 'p.json');
+    fs.writeFileSync(file, JSON.stringify({ title, message, secret: true }), 'utf8');
+    try { return b64Text((await runLicense('prompt-text', [file])).stdout); }
+    catch (error) { if (error.code === 1 && !error.stderr?.trim()) return null; throw error; }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+guarded('backup-key-export', 'config.paths', async () => {
+  const chosen = await dialog.showSaveDialog(mainWindow || undefined, { title: 'Lưu khóa nguồn gốc sao lưu', defaultPath: 'HAK-KhoaSaoLuu.hakbackupkey', filters: [{ name: 'Khóa sao lưu HAK', extensions: ['hakbackupkey'] }] });
+  if (chosen.canceled || !chosen.filePath) return { ok: true, canceled: true };
+  const password = await promptSecret('Mật khẩu bảo vệ khóa', 'Đặt mật khẩu (ít nhất 12 ký tự) để mã hóa tệp khóa. Giữ mật khẩu này an toàn: cần nó để nhập khóa trên máy khác.');
+  if (password === null) return { ok: true, canceled: true };
+  const again = await promptSecret('Nhập lại mật khẩu', 'Nhập lại mật khẩu vừa đặt.');
+  if (again !== password) return { ok: false, error: 'Hai mật khẩu không khớp.' };
+  return backupFolder.exportKey(chosen.filePath, password);
+});
+guarded('backup-key-import', 'config.paths', async () => {
+  const chosen = await dialog.showOpenDialog(mainWindow || undefined, { title: 'Chọn tệp khóa nguồn gốc sao lưu', properties: ['openFile'], filters: [{ name: 'Khóa sao lưu HAK', extensions: ['hakbackupkey'] }] });
+  if (chosen.canceled || !chosen.filePaths?.length) return { ok: true, canceled: true };
+  const password = await promptSecret('Mật khẩu của tệp khóa', 'Nhập mật khẩu đã đặt khi xuất khóa.');
+  if (password === null) return { ok: true, canceled: true };
+  return backupFolder.importKey(chosen.filePaths[0], password);
+});
 guarded('backup-folder-get', 'report.view', () => backupFolder.folder(), () => '');
 guarded('backup-folder-save', 'backup.run', (_event, payload) => backupFolder.save(payload));
 guarded('backup-folder-read', 'data.restore', (_event, name) => backupFolder.read(name));

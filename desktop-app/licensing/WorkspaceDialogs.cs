@@ -246,6 +246,7 @@ internal static class WorkspaceDialogs
     {
         public string title { get; set; }
         public string message { get; set; }
+        public bool secret { get; set; }
     }
 
     /// <summary>Hộp nhập một dòng chữ (gõ lại mã số thuế để xác nhận gỡ công ty). Trả chữ đã nhập hoặc null nếu hủy.</summary>
@@ -259,7 +260,7 @@ internal static class WorkspaceDialogs
         string result = null;
         using (shell.Form)
         {
-            var box = new TextBox { AccessibleName = "Nội dung xác nhận" };
+            var box = new TextBox { AccessibleName = "Nội dung xác nhận", UseSystemPasswordChar = input.secret };
             shell.Stack.Controls.Add(UiKit.Field(box));
             ok.Click += (sender, args) => { result = box.Text; shell.Form.DialogResult = DialogResult.OK; };
             shell.Form.AcceptButton = ok;

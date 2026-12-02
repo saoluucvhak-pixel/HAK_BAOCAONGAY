@@ -75,6 +75,16 @@ export function initBackupLog() {
       if (result && !result.ok && status) status.textContent = result.error;
       await showFolder();
     });
+    // Di chuyển khóa nguồn gốc sao lưu sang máy khác (tệp mã hóa bằng mật khẩu); nhập chỉ khi máy này chưa có khóa.
+    for (const [id, method, done] of [['#btnExportBackupKey', 'exportBackupKey', 'Đã lưu tệp khóa sao lưu (mã hóa bằng mật khẩu).'], ['#btnImportBackupKey', 'importBackupKey', 'Đã nhập khóa sao lưu.']]) {
+      $(id)?.addEventListener('click', async () => {
+        const status = $('#backupRestoreStatus');
+        try {
+          const result = await api()[method]();
+          if (status && result && !result.canceled) status.textContent = result.ok ? done : (result.error || 'Không thực hiện được.');
+        } catch (error) { if (status) status.textContent = 'Không thực hiện được: ' + error.message; }
+      });
+    }
   }
   $('#btnClearBackupLog')?.addEventListener('click', () => {
     const btn = $('#btnClearBackupLog');
