@@ -134,3 +134,14 @@ Cài đặt: `desktop-app/task-registry.js`, `main.js` (`guarded` ghi tác vụ,
 | B06 | POLICY | Kiểm độc lập (KCS), G5 | Chủ repo chỉ định KCS (O06) | Review packet: ma trận, manifest, `docs/evidence/*`, bộ cài + hash | Chỉ định KCS | KCS ký đúng SHA |
 | B07 | POLICY | Phiên bản 2.7.0 trên nhánh (README: không tự bump) | Chủ sở hữu (O05) | package.json 2.7.0, production 2.6.1; installer upgrade chạy đúng với 2.7.0 | Quyết định giữ 2.7.0 hay đặt lại 2.6.1 + hậu tố metadata | Quyết định O05 |
 | B08 | ENVIRONMENT | Thiếu `gh release download` ngoài CI (proxy chặn artifact) | Agent | Mọi bước tải chạy trong CI; log là bằng chứng | — | — |
+
+
+## Gói kiểm cho KCS độc lập (HAK_INDEPENDENT_REVIEW_STANDARD)
+KCS lấy bản sạch đúng SHA (SHA mã và bộ cài: `BUILD_INFO.json`; ma trận: `HAK_ACCEPTANCE_MATRIX.md`). Không dựa vào lời khẳng định của Staff:
+1. **Diff và phụ thuộc:** `git diff 4e994de...<SHA>` (base `main` = `4e994de`); danh sách tệp kèm blob SHA: `docs/evidence/SOURCE_INVENTORY.json`; 35 PR: `docs/evidence/PR_RECONCILIATION.json`. Phụ thuộc đổi: `cross-spawn` (lockfile) và `overrides.tar` (desktop-app).
+2. **CI đúng SHA:** `gh api repos/saoluucvhak-pixel/HAK_BAOCAONGAY/commits/<SHA>/check-runs --jq '.check_runs[]|[.name,.conclusion,.id]'` — năm job: `build-test`, `desktop-security-tests`, `desktop-windows-tests`, `desktop-upgrade-tests`, `desktop-production-equivalent-upgrade`. Xem log từng test (PASS ghi nguyên văn). KCS có thể chạy lại bằng cách đẩy SHA lên nhánh của mình hoặc "Re-run all jobs".
+3. **Chạy lại tại máy KCS (Linux/Windows có Node 22):** `cd app && npm ci && npm test`; `cd desktop-app && for f in tests/test-*.js; do node $f; done`; `node tests/test-recovery-protocol-draft.mjs`; `node tests/test-compare-backups.mjs`. Phần C#/Windows/Electron chỉ chạy trên runner Windows (CI) hoặc máy Windows.
+4. **Kiểm đột biến (bắt buộc cho các sửa trọng yếu):** bỏ `authz.drain()`, `verifyBinding`, hoặc `if (!policy.qa) return RecoverPasswordLegacy` trong mã rồi chạy test liên quan: test phải đỏ.
+5. **Bộ cài:** so SHA-256 với `BUILD_INFO.json`; artifact `BaoCaoNgay-installer` ở run ghi trong `BUILD_INFO.json` (cần quyền tải artifact); quét: bản production không có lệnh QA (`verify-production-source.ps1`, bước biên dịch production trong `desktop-windows-tests`).
+6. **Kiểm tay:** W01–W12 (`E2E_3_CONG_TY.md` §11), nâng cấp bằng bộ cài production thật (mục 9 `HUONG_DAN_CAI_THU.md`); máy ảo: mục 10.
+7. **Quy tắc:** ghi review ID, người kiểm, SHA, từng ca expected/actual, phát hiện P0/P1/P2; thiếu máy/quyền ghi BLOCKED, không tự duyệt. SHA đổi thì rà lại diff và chạy lại gate bị ảnh hưởng.

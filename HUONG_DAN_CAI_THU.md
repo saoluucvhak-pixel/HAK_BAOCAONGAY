@@ -92,3 +92,11 @@ Làm theo `E2E_3_CONG_TY.md` (3 công ty, tài khoản và vai trò, sao lưu/kh
 | 7 | Người kiểm | Gỡ cài đặt (giữ dữ liệu), cài lại bộ cài thử; dữ liệu và giấy phép còn | Ảnh |
 
 Khác biệt không giải trình = **FAIL**. Thiếu giấy phép thử hoặc máy cô lập = **BLOCKED** chỉ cho luồng này (QA bằng khóa thử vẫn chạy ở CI). Không đưa `truoc.json`, `sau.json`, mã yêu cầu hay giấy phép lên GitHub.
+
+## 10. Cách kiểm khi không có máy Windows riêng (máy ảo / Windows Sandbox)
+
+Người kiểm không cần máy thật. Dùng một trong các cách (chọn cách có sẵn):
+1. **Windows Sandbox** (Windows 10/11 Pro/Enterprise: bật tính năng "Windows Sandbox"): môi trường dùng một lần, tự xóa khi đóng. Chép bộ cài thử và thư mục `HAK_BAOCAONGAY` vào Sandbox, kiểm hash (mục 3), cài và làm theo bảng W01–W12 (`E2E_3_CONG_TY.md` §11). Đóng Sandbox là sạch dữ liệu.
+2. **Máy ảo Hyper-V/VirtualBox/VMware** với Windows 10/11 sạch, chụp snapshot trước khi cài (để quay lại khi cần cài lại từ đầu).
+3. **Máy ảo trên đám mây** (Windows 11) tạo tạm rồi xóa.
+Ghi chú: tài khoản Windows của máy ảo cần có mật khẩu (xác thực quản trị bản cài dùng mật khẩu này; không gửi mật khẩu cho ai). CI đã chạy tự động mọi thứ có thể (cài mới, nâng cấp từ nguồn 2.6.1, gỡ/cài lại, E2E 3 công ty, CredUI, khôi phục QA); người kiểm chỉ cần xem bằng mắt các mục "Còn lại cho người kiểm" ở bảng W và thử với giấy phép được cấp.
