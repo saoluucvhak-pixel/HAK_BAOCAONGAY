@@ -250,3 +250,8 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 ## Đợt 4 (mã `5ae4c82`, CI 4 job xanh): Data Ownership
 - `workspaces.verifyBinding` + kiểm ở `main.js` trước khi mở kho: `hak-binding.json` phải khớp registry (sản phẩm, databaseId, MST), sai/hỏng ⇒ không mở (kiểm đột biến). Ma trận/manifest: `HAK_DATA_OWNERSHIP_MATRIX.md`, `HAK_DATA_OWNERSHIP_MANIFEST.json` (OWN-09 hồ sơ legacy `unverified` ghi DEFERRED chờ duyệt).
 - Bộ cài thử 2.7.0: run `46712435086`, SHA-256 `efbc926224661980d4deab14e19c04fef059f07d8e5bd1c396094bd367ed4ed6` (chưa ký, `publish=false`).
+
+## Đợt 5 (mã `ead82ff`, CI 4 job xanh): Recovery V1.0 và CredUI
+- Recovery V1.0 (HAKR1 yêu cầu / HAKRA1 phản hồi / RESET_ADMIN_PASSWORD; 24h/15p/5p/60s; journal 6 pha; audit RECOVERY_*; issuer có tab xác minh người yêu cầu + sổ bền): chỉ QA, production dùng khôi phục 2.6.1. Đặc tả: `HAK_RECOVERY_PROTOCOL_SPEC_V1.0.md`; vector: `HAK_RECOVERY_TEST_VECTORS.json`.
+- CredUI thật điều khiển bằng UI Automation (`test-credui.ps1`), tar 8.0.4 (npm audit), drain D10.
+- Bộ cài thử 2.7.0: run `46782622272`, SHA-256 `02b62606130aea6d68e3b99718ede3972738b299617f3f7b194fa0cb4747a451` (chưa ký, `publish=false`).

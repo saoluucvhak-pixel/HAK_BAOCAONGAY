@@ -10,7 +10,7 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 | Chữ ký | Chưa ký Authenticode (`NotSigned`); Windows Defender trên runner: không phát hiện |
 | Cờ Electron | Đạt (`verify-fuses`) |
 | Nguồn gốc bản dựng | Có chứng thực build provenance cho file Setup |
-| Bộ cài đã dựng để thử | **2.7.0, HAKR1 chặn khỏi production** từ `5ae4c82`, run `46712435086`, SHA-256 `efbc926224661980d4deab14e19c04fef059f07d8e5bd1c396094bd367ed4ed6`; CI xanh cả 4 job trên commit này. Xem `BUILD_INFO.json`. Bản `5bdc3ab` (`9688024d…`) không còn dùng |
+| Bộ cài đã dựng để thử | **2.7.0, HAKR1 chặn khỏi production** từ `ead82ff`, run `46782622272`, SHA-256 `02b62606130aea6d68e3b99718ede3972738b299617f3f7b194fa0cb4747a451`; CI xanh cả 4 job trên commit này. Xem `BUILD_INFO.json`. Bản `5bdc3ab` (`9688024d…`) không còn dùng |
 
 ## 2. Kiểm thử đã chạy trên Windows (job `desktop-upgrade-tests`, `desktop-windows-tests`)
 
@@ -27,7 +27,8 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 | 9 | **Khôi phục mật khẩu HAKR1 (chỉ bản QA, giao thức chưa duyệt)** qua helper QA thật: vector chéo Node↔C# (mã hóa chuẩn tắc, chữ ký miền `hak-recovery-v1`); từ chối khóa lạ, payload bị sửa, phản hồi trống, mã HAKA4 dán nhầm, dùng chéo mục đích, sai MST, sai cơ sở dữ liệu, sai bản cài, yêu cầu bị thay, hết hạn, mật khẩu quá ngắn; đặt lại hợp lệ `company_admin`; yêu cầu `install_admin` bị từ chối; dùng lại bị từ chối; **mất điện tại 4 điểm** (`after-journal`, `after-committing`, `after-account`, `after-consume`) nhất quán sau khi khởi động lại | Đạt (CI `c5d0365`) | `test-password-recovery.mjs` |
 | 10 | **Hộp thoại đăng nhập thật:** đủ điều khiển, nằm trong cửa sổ, không đè nhau; sai mật khẩu giữ lại, đúng mật khẩu thoát mã 0 với vai trò quản trị | Đạt | `test-dialogs-ui.ps1` (UI Automation) |
 | 11 | **(Bản QA)** Liên kết khôi phục mở đúng cửa sổ; mã yêu cầu `HAKR1 (yêu cầu)` mang `company_admin`; không có liên kết Install Admin, có `request`, `install`, `createdAt`, `scope` (tài khoản, MST, cơ sở dữ liệu) | Đạt (CI `c5d0365`) | như trên |
-| 12 | Không có liên kết khôi phục Install Admin (Windows Authentication) | Đạt | như trên |
+| 12 | Không có liên kết khôi phục Install Admin (Windows Authentication) | Đạt |
+| 12b | **Hộp thoại CredUI (Windows Security) thật**, điều khiển bằng UI Automation: đúng mật khẩu → 0; Hủy → 1; sai rồi Hủy → 1; sai nhiều lần → 1; sai một lần rồi đúng → 0 | Đạt (CI `ead82ff`) | `test-credui.ps1` | như trên |
 | 13 | **Xác thực quản trị cài đặt với tài khoản Windows thật** (tài khoản cục bộ tạm, chạy dưới chính tài khoản đó): chấp nhận `MAY\tên`, `tên`, `tên` + domain máy, `.\tên`; từ chối sai mật khẩu, mật khẩu trống, tên không tồn tại, đúng mật khẩu nhưng là tài khoản khác | Đạt | `test-install-auth-credentials.ps1` |
 | 15 | **License Center V2.0 RC1 ↔ verifier C# thật** với khóa giả lập: kích hoạt hợp lệ chấp nhận; sai máy, sai khóa, file bị sửa bị từ chối; RC1 từ chối ngày quá khứ, sản phẩm ngoài danh mục, `HAKR1 (yêu cầu)` | Đạt (CI `34132c6` trở đi) | `test-license-center-rc1.mjs` |
 | 16 | **Production không chạy HAKR1:** helper production dùng `RecoverPasswordLegacy`; issuer mặc định từ chối `HAKR1 (yêu cầu)` (`?recoveryDraft=test` chỉ để kiểm thử) | Đạt: biên dịch production + test issuer (CI `05d41f4`); không có test giao diện cho đường khôi phục 2.6.1 trong production | `test-license-admin-moiapp.mjs`, bước biên dịch helper |
@@ -37,7 +38,7 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 
 | Mục | Tình trạng | Lý do |
 |---|---|---|
-| Hộp thoại CredUI mật khẩu Windows hiện ra thật và nhập tay | NOT_RUN | Runner không có người nhập; test #13 kiểm đường xác thực sau CredUI nhưng không mô phỏng cửa sổ CredUI |
+| Hộp thoại CredUI: nhập tay bằng người thật | NOT_RUN | CredUI đã được điều khiển tự động (dòng 12b); còn thiếu thử tay với bàn phím/UX thật |
 | Nâng cấp từ bản production liền trước 2.6.1 (`installer-v2.6.1-27.1`) | **BLOCKED** | Bản đó đòi giấy phép ký bằng khóa HAK thật; không có trong CI. Chỉ có nâng cấp từ 1.0.0 (không có cổng giấy phép) |
 | Kiểm chứng số liệu nghiệp vụ trước/sau nâng cấp trên cùng dữ liệu (BC-30) | BLOCKED | Như trên |
 | Nhiều công ty trong Electron thật (BC-02, 03, 27) | NOT_RUN | Chưa có test mở hai hồ sơ |

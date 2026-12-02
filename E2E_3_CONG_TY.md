@@ -164,7 +164,7 @@ Chỉ người kiểm Windows điền cột "Người kiểm". Bản dựng/hash
 | W05 | Lưu/Bỏ/Hủy, tác vụ đang chạy | E2E D02/D06 (form nhập dở, tác vụ đang chạy), `test-template-refresh.js` | Thử Lưu/Bỏ/Hủy với dữ liệu thật của ứng dụng | |
 | W06 | Vai trò, quyền cấm, đăng xuất | `test-authz.js`, UI Automation hộp thoại đăng nhập | Thử từng vai trò trên giao diện | |
 | W07 | Install Admin/step-up | `test-install-auth-credentials.ps1` (tài khoản Windows tạm thật) | — | |
-| W08 | Hộp thoại CredUI | Đường xác thực sau CredUI (tài khoản thật) | Nhập mật khẩu trong CredUI thật: đúng, sai, trống, hủy, tài khoản khác | |
+| W08 | Hộp thoại CredUI | CredUI thật điều khiển tự động (`test-credui.ps1`): đúng, sai, Hủy, nhiều lần sai, sai rồi đúng; đường xác thực với tài khoản Windows thật | Thử tay bàn phím/UX thật và "More choices"/tài khoản khác | |
 | W09 | Sao lưu/khôi phục đúng hồ sơ | E2E: sao lưu A chặn ở B, khôi phục A được | Rút ổ/đầy đĩa | |
 | W10 | Xuất báo cáo, đường dẫn Unicode | Golden export (`build-test`) | Mở file xuất, so mẫu in | |
 | W11 | Gỡ/cài lại/sửa | Gỡ giữ dữ liệu và giấy phép, cài lại cần phê duyệt mới | Cài đè cùng phiên bản (sửa) trên máy thật | |
