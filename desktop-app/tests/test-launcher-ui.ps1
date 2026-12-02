@@ -36,7 +36,7 @@ try {
     if (-not $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name)))) { throw "Thiếu nút '$name'." }
   }
   # Tìm kiếm: gõ MST của công ty C → các công ty khác biến mất khỏi danh sách.
-  $search = $window.FindFirst($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
+  $search = @($window.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' }) | Select-Object -First 1
   if (-not $search) { throw 'Không thấy ô tìm kiếm.' }
   $search.SetFocus(); Start-Sleep -Milliseconds 300
   [System.Windows.Forms.SendKeys]::SendWait('0100000003'); Start-Sleep -Milliseconds 800
