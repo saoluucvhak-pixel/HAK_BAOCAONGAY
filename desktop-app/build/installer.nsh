@@ -13,6 +13,18 @@ hakGuardBlocked:
   SetErrorLevel 33
   Quit
 hakGuardOkay:
+  ; Hàng rào Setup↔APP: giữ system\setup.lock suốt lúc cập nhật (Setup thứ hai bị từ chối; APP không mở/ghi khi lock còn sống). Hết hiệu lực khi Setup kết thúc hoặc bị dừng.
+  System::Call 'kernel32::GetCurrentProcessId() i .r2'
+  nsExec::ExecToStack /TIMEOUT=30000 '"$PLUGINSDIR\HAK-License.exe" setup-fence acquire $2'
+  Pop $0
+  Pop $1
+  StrCmp $0 "0" hakFenceOkay
+  IfSilent hakFenceBlocked
+  MessageBox MB_OK|MB_ICONSTOP "Co mot Setup khac dang cap nhat ung dung. Hay doi Setup do xong."
+hakFenceBlocked:
+  SetErrorLevel 34
+  Quit
+hakFenceOkay:
   ; Cập nhật thông thường: giữ giấy phép đang hợp lệ (không hỏi lại). Hỏng/hết hạn/sai ràng buộc thì rơi xuống luồng kích hoạt bên dưới.
   nsExec::ExecToStack /TIMEOUT=30000 '"$PLUGINSDIR\HAK-License.exe" keep-license'
   Pop $0
@@ -37,4 +49,12 @@ hakLicenseFailed:
   SetErrorLevel 31
   Quit
 hakLicenseOkay:
+!macroend
+
+!macro customInstall
+  ; Hết cập nhật: nhả hàng rào để APP mở lại được.
+  System::Call 'kernel32::GetCurrentProcessId() i .r2'
+  nsExec::ExecToStack /TIMEOUT=30000 '"$PLUGINSDIR\HAK-License.exe" setup-fence release $2'
+  Pop $0
+  Pop $1
 !macroend

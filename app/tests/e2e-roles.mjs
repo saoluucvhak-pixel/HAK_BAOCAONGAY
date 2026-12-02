@@ -108,6 +108,31 @@ const writeStorage = (page) => page.evaluate(async () => {
     assert.equal(picked.canceled, true);
   } finally { await close(electron); }
 }
+// 1b) Hàng rào Setup↔APP (TC-64) trên Electron thật: lock của Setup còn sống ⇒ APP không mở (mã 34) và không đổi dữ liệu; APP đang chạy gặp lock ⇒ tự đóng bình thường; lock hết hiệu lực ⇒ mở lại được.
+{
+  const { processStartMs } = require(path.join(root, 'registry.js'));
+  const lockFile = path.join(rootDir, 'system', 'setup.lock');
+  mkdirSync(path.dirname(lockFile), { recursive: true });
+  const fakeSetup = spawnSync(process.execPath, ['-e', ''], {});   // đảm bảo node chạy được
+  assert.equal(fakeSetup.status, 0);
+  const { spawn } = await import('node:child_process');
+  const holder = spawn(process.execPath, ['-e', 'setTimeout(()=>{},120000)'], { stdio: 'ignore' });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  writeFileSync(lockFile, JSON.stringify({ pid: holder.pid, startMs: processStartMs(holder.pid) }));
+  const dataBefore = readFileSync(path.join(docs, 'S', 'company-config.json'), 'utf8');
+  const blocked = spawnSync(exe, ['--hak-workspace=' + ids.S.id], { env: baseEnv, timeout: 45_000, encoding: 'utf8' });
+  assert.equal(blocked.status, 34, 'APP không mở khi Setup đang cập nhật (mã 34): ' + blocked.status + blocked.stderr);
+  assert.equal(readFileSync(path.join(docs, 'S', 'company-config.json'), 'utf8'), dataBefore, 'APP bị chặn không đổi dữ liệu');
+  rmSync(lockFile);
+  const { electron } = await open('S', { installAuth: 'allow' });
+  try {
+    const exited = new Promise((resolve) => electron.process().once('exit', (code) => resolve(code)));
+    writeFileSync(lockFile, JSON.stringify({ pid: holder.pid, startMs: processStartMs(holder.pid) }));
+    const code = await Promise.race([exited, new Promise((resolve) => setTimeout(() => resolve('timeout'), 40_000))]);
+    assert.notEqual(code, 'timeout', 'APP đang chạy phải tự đóng khi Setup giành hàng rào');
+  } finally { rmSync(lockFile, { force: true }); holder.kill('SIGKILL'); spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' }); }
+  step('hàng rào Setup đạt');
+}
 // 2) Account: ba vai trò đăng nhập thật.
 for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], ['nhaplieu', 'Nhap-lieu-pass-1', 'entry'], ['xemthoi', 'Xem-thoi-pass-1', 'view']]) {
   const { electron, page } = await open('M', { user, password });

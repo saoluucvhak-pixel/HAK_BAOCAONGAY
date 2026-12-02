@@ -48,6 +48,17 @@ const tasks = createTaskRegistry({ onBusyChange: setBusyMarker });
 let rendererFormDirty = false;
 const checkLicenseOnly = process.argv.includes('--hak-check-license');
 const workspaceRoot = path.join(process.env.LOCALAPPDATA || app.getPath('appData'), 'HAK', 'BaoCaoNgay');
+// Hàng rào Setup↔APP (TC-64): khi Setup đang cập nhật (system/setup.lock do Setup giữ, tiến trình còn sống đúng thời điểm khởi chạy) APP không mở và không ghi gì; đang chạy thì đóng bình thường
+// (drain) khi lock xuất hiện. Setup bị dừng cưỡng chế hoặc pid đổi chủ ⇒ lock hết hiệu lực.
+const setupFenceLive = () => require('./setup-fence').isLive(workspaceRoot);
+if (app.isPackaged && !process.argv.includes('--hak-check-license') && setupFenceLive()) {
+  app.whenReady().then(() => {
+    dialog.showMessageBox({ type: 'info', title: 'Đang cập nhật', message: 'Bộ cài đang cập nhật Báo cáo ngày.', detail: 'Hãy đợi bộ cài xong rồi mở lại ứng dụng. Dữ liệu không bị thay đổi.', buttons: ['Đã hiểu'], noLink: true }).finally(() => app.exit(34));
+    setTimeout(() => app.exit(34), 6000);   // không chặn vô hạn (kể cả khi chạy tự động không có người bấm)
+  });
+  return;   // không nạp phần còn lại: không đọc/ghi dữ liệu khi Setup đang cập nhật
+}
+
 const workspaces = createWorkspaces({
   rootDir: workspaceRoot, defaultDataDir: app.getPath('userData'), documentsDir: app.getPath('documents'),
 });
@@ -122,7 +133,7 @@ function pickWorkspaceSync() {
       { env: workspaceEnv(host), encoding: 'utf8', windowsHide: false });
     const choice = b64Text(stdout);
     if (choice === 'NEW') { startWithNewWorkspace = true; return host; }
-    if (choice === 'REMOVED' || /^(RENEW|REMOVE):/.test(choice)) { launcherAction = choice; return host; }
+    if (choice === 'REMOVED' || /^(RENEW|REMOVE|RELINK):/.test(choice)) { launcherAction = choice; return host; }
     return items.find((item) => item.id === choice && !item.missing) || null;
   } catch (error) {
     if (error.status === 1) return null; // người dùng bấm Thoát
@@ -676,6 +687,7 @@ async function askNewWorkspace(profile, result, otherCompany) {
 
 /** So giấy phép với thông tin công ty cũ trên máy. Trả về { proceed, newFolder } — proceed=false là người dùng hủy; newFolder = tạo không gian dữ liệu mới ở đó. */
 async function confirmCompanyChange(profile) {
+  let legacyBind = null;   // có giá trị khi dữ liệu legacy chưa có MST được phép gắn (đã qua bằng chứng + Install Admin)
   let oldConfig = readSavedConfig();
   if (oldConfig && oldConfig._unreadable) {
     showNotice({ type: 'warning', title: 'Không đọc được thông tin công ty cũ', message: 'Không đọc được thông tin công ty cũ',
@@ -700,11 +712,12 @@ async function confirmCompanyChange(profile) {
     const bind = await authz.authorizeInstall('legacy.mst-bind');
     if (!bind.ok) return { proceed: false };
     try { audit.append({ action: 'LEGACY_MST_BIND_AUTHORIZED', result: 'OK', companyId: activeWorkspace.id, evidence: preflight.evidence.join('; ') }); } catch { /* không đổi kết quả */ }
+    legacyBind = { evidence: preflight.evidence.join('; ') };
   }
   if (result.kind !== 'mst-changed') {
     // Chỉ để biết, không cần quyết định: không chặn việc mở app (hiện sau khi cửa sổ mở).
     showNotice({ type: 'info', title: info.title, message: info.title, detail: info.message, buttons: ['Đã hiểu'], noLink: true });
-    return { proceed: true };
+    return { proceed: true, legacyBind };
   }
   const answer = await askNewWorkspace(profile, result, true);
   if (answer === null) return { proceed: false };
@@ -1051,9 +1064,17 @@ async function authorizeInstalledApp() {
       return false;
     }
     workspaces.assertCompatible(activeWorkspace, profile);
-    applyProfile(profile);
-    authorizedProfile = profile;
-    workspaces.remember(activeWorkspace, profile);
+    // Gắn MST cho dữ liệu legacy là giao dịch có journal: chụp cấu hình cũ trước khi đổi; lỗi thì hoàn nguyên, ngắt giữa chừng thì lần mở sau phục hồi (workspaces.recover).
+    const bindOp = decision.legacyBind ? workspaces.beginLegacyBind({ companyId: activeWorkspace.id, mst: profile.MST, dataDir: activeWorkspace.dataDir, evidence: decision.legacyBind.evidence }) : null;
+    try {
+      applyProfile(profile);
+      authorizedProfile = profile;
+      workspaces.remember(activeWorkspace, profile);
+      if (bindOp) workspaces.finishLegacyBind(bindOp);
+    } catch (error) {
+      if (bindOp) { try { workspaces.abortLegacyBind(bindOp); } catch { /* journal giữ nguyên để phục hồi lần mở sau */ } }
+      throw error;
+    }
     return true;
   } catch (error) {
     if (checkOnly) {
@@ -1122,6 +1143,16 @@ async function runLauncherAction(action) {
       }
       try { audit.append({ action: 'COMPANY_REREGISTERED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
       await report('Đã đăng ký lại công ty', 'Công ty "' + entry.name + '" đã quay lại danh sách sau khi kiểm tra đúng mã số thuế, mã dữ liệu và thư mục.');
+    } else if (kind === 'RELINK') {
+      if (!item) throw new Error('Không thấy công ty này trong danh mục.');
+      const allowed = await authz.authorizeInstall('config.paths');
+      if (!allowed.ok) { relaunchInto(''); return; }
+      const picked = await dialog.showOpenDialog({ title: 'Chọn thư mục dữ liệu mới của "' + item.ten + '"', properties: ['openDirectory'] });
+      if (picked.canceled || !picked.filePaths?.length) { relaunchInto(''); return; }
+      // Chỉ chấp nhận thư mục có file định danh khớp đúng sản phẩm, mã dữ liệu và MST của công ty; không khớp thì giữ nguyên danh mục.
+      const entry = workspaces.relinkCompany(id, picked.filePaths[0]);
+      try { audit.append({ action: 'COMPANY_RELINKED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
+      await report('Đã tìm lại thư mục dữ liệu', 'Công ty "' + entry.name + '" dùng thư mục:\n' + entry.dataDir);
     } else if (kind === 'RENEW') {
       if (!item) throw new Error('Không thấy công ty này trong danh mục.');
       const allowed = await authz.authorizeInstall('license.update');
@@ -1169,6 +1200,7 @@ async function startApp() {
   }
   await openAuthSession();
   startSessionWatch();
+  if (app.isPackaged) { const fenceTimer = setInterval(() => { if (setupFenceLive()) { clearInterval(fenceTimer); app.quit(); } }, 1500); fenceTimer.unref?.(); }
   buildMenu();
   createWindow();
   if (pendingNotice) { const notice = pendingNotice; pendingNotice = null; showNotice(notice); }

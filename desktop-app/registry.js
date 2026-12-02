@@ -441,6 +441,25 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
       });
     },
 
+    /**
+     * Tìm lại thư mục dữ liệu đã bị di chuyển: đổi dataDir của hồ sơ sang thư mục mới (đã qua kiểm tra chồng lấn/đường dẫn). Giữ nguyên MST, databaseId, giấy phép, tài khoản.
+     * Nếu thư mục giấy phép trùng thư mục dữ liệu cũ thì đi theo thư mục mới. Việc chứng minh thư mục mới đúng là dữ liệu của hồ sơ (binding) do lớp workspaces kiểm TRƯỚC khi gọi.
+     */
+    relink(id, newDir, { operationId = uuid() } = {}) {
+      return transact((state) => {
+        const item = state.items.find((candidate) => candidate.id === id);
+        if (!item) throw new RegistryError('RECOVERY_REQUIRED', 'Hồ sơ không có trong danh mục.', { operationId });
+        const dir = validateDir(newDir, { operation: 'OPEN_EXISTING', ignoreId: id, state });
+        if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new RegistryError('PATH_INVALID', 'Thư mục mới không tồn tại.', { operationId });
+        const licenseFollowsData = fold(item.licenseDir) === fold(item.dataDir);
+        item.dataDir = dir;
+        if (licenseFollowsData) item.licenseDir = dir;
+        item.bindingState = 'unverified';
+        item.relinkedBy = operationId;
+        return copy(item);
+      });
+    },
+
     /** Kiểm tra lại ngay trước ghi/move/restore (giảm TOCTOU). Ném PATH_INVALID/DATA_DIR_CONFLICT nếu đường dẫn đã đổi bản chất. */
     revalidate(id) {
       const state = api.snapshot();
@@ -473,4 +492,4 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
   return api;
 }
 
-module.exports = { isStaleLock, atomicWrite, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };
+module.exports = { processStartMs, isStaleLock, atomicWrite, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };

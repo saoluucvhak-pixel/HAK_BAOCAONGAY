@@ -388,7 +388,19 @@ try {
   assert.equal(await readFile(pending, 'utf8'), JSON.stringify({ phase: 'COMMITTING' }), 'bộ cài không xóa/sửa journal chưa kết thúc');
   assert.deepEqual(await readFile(licensePath), licenseBefore, 'bộ cài bị chặn không đổi giấy phép');
   await unlink(pending);
+  // Setup khác đang giữ hàng rào: Setup này bị chặn, không đụng dữ liệu; chủ bị dừng cưỡng chế thì không chặn mãi.
+  const { spawn } = await import('node:child_process');
+  const other = spawn(process.execPath, ['-e', 'setTimeout(()=>{},120000)'], { stdio: 'ignore' });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const fenceFile = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay', 'system', 'setup.lock');
+  const start = spawnSync(process.execPath, ['-e', "const {processStartMs}=require(process.argv[1]);console.log(processStartMs(Number(process.argv[2])))", path.join(process.cwd(), 'desktop-app', 'registry.js'), String(other.pid)], { encoding: 'utf8' });
+  await writeFile(fenceFile, JSON.stringify({ pid: other.pid, startMs: Number(start.stdout.trim()) }));
+  install(candidate, 33);
+  assert.deepEqual(await readFile(licensePath), licenseBefore, 'Setup bị chặn bởi hàng rào không đổi giấy phép');
+  other.kill('SIGKILL');
+  await new Promise((resolve) => other.once('exit', resolve));
   install(candidate);
+  assert.equal(existsSync(fenceFile), false, 'Setup xong đã nhả hàng rào');
   console.log('Cổng cài đặt: bị chặn khi còn giao dịch dữ liệu, cài lại được khi đã xong.');
 }
 console.log('PASS: NSIS từ chối phản hồi cũ cùng máy, nạp cấu hình đã ký, nâng cấp, khôi phục dữ liệu và gỡ cài đặt giữ dữ liệu.');

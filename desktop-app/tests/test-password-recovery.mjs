@@ -237,6 +237,9 @@ try {
     const digest = () => createHash('sha256').update(readFileSync(marker)).update(existsSync(path.join(dataDir, 'license.haklic')) ? readFileSync(path.join(dataDir, 'license.haklic')) : '').digest('hex');
     const dataBefore = digest();
     const modeBefore = ok(['account-mode'], 'chế độ trước reset').stdout.trim();
+    ok(['add-user-qa', 'phu', 'Phu-pass-1-xx', 'entry'], 'tạo tài khoản khác');
+    for (let n = 0; n < 5; n++) fails(['login-qa', 'phu', 'sai-' + n], 'tài khoản khác bị khóa tạm lần ' + (n + 1));
+    fails(['login-qa', 'phu', 'Phu-pass-1-xx'], 'tài khoản khác đang bị khóa tạm');
     for (let n = 0; n < 5; n++) fails(['login-qa', 'HAK', 'sai-mat-khau-' + n], 'đăng nhập sai lần ' + (n + 1));
     fails(['login-qa', 'HAK', current], 'RC-45: tài khoản bị khóa tạm kể cả khi đúng mật khẩu');
     const wire = prepare();
@@ -244,6 +247,7 @@ try {
     writeFileSync(file, grantFor(wire));
     ok(['accept-reset-qa', file, 'Lockout-pass-4', KIND], 'RC-45: đặt lại khi đang bị khóa tạm');
     ok(['login-qa', 'HAK', 'Lockout-pass-4'], 'RC-45: sau reset đăng nhập được (khóa tạm được xóa)');
+    fails(['login-qa', 'phu', 'Phu-pass-1-xx'], 'Bảo toàn lockout của tài khoản KHÁC: reset tài khoản đích không mở khóa tài khoản khác');
     assert.equal(ok(['account-mode'], 'chế độ sau reset').stdout.trim(), modeBefore, 'RC-48: không đổi chế độ tài khoản');
     assert.equal(modeBefore, 'account');
     assert.equal(digest(), dataBefore, 'RC-50: dữ liệu công ty và giấy phép không đổi sau reset');

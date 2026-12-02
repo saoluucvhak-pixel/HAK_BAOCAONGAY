@@ -87,7 +87,7 @@ internal static class WorkspaceDialogs
         return q.Length == 0 || (haystack ?? "").IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0;
     }
 
-    /// <summary>Trả về: mã công ty để mở; "NEW" (thêm công ty); "RENEW:id" (gia hạn); "REMOVE:id" (gỡ); "REMOVED" (xem công ty đã gỡ); null = thoát.</summary>
+    /// <summary>Trả về: mã công ty để mở; "NEW" (thêm công ty); "RENEW:id" (gia hạn); "REMOVE:id" (gỡ); "RELINK:id" (tìm lại thư mục); "REMOVED" (xem công ty đã gỡ); null = thoát.</summary>
     internal static string Choose(ChooseInput input)
     {
         Application.EnableVisualStyles();
@@ -96,10 +96,11 @@ internal static class WorkspaceDialogs
         var renew = UiKit.MakeButton("Gia hạn", false, 78);
         var remove = UiKit.MakeButton("Gỡ", false, 56);
         var removed = UiKit.MakeButton("Đã gỡ…", false, 82);
+        var relink = UiKit.MakeButton("Tìm lại…", false, 92);
         var exit = UiKit.MakeButton("Thoát", false, 76);
         exit.DialogResult = DialogResult.Cancel;
         var shell = UiKit.Shell.Create("Chọn công ty - Báo cáo ngày HAK", "Chọn công ty",
-            "Mỗi công ty có dữ liệu và giấy phép riêng, lưu ở thư mục riêng. Chọn công ty cần mở.", 632, open, add, renew, remove, removed, exit);
+            "Mỗi công ty có dữ liệu và giấy phép riêng, lưu ở thư mục riêng. Chọn công ty cần mở.", 700, open, add, renew, remove, removed, relink, exit);
         string selected = null;
         string result = null;
         var rows = new List<UiKit.RoundedCard>();
@@ -120,6 +121,7 @@ internal static class WorkspaceDialogs
                 }
                 open.Enabled = !missingFlags[index];
                 renew.Enabled = !missingFlags[index];
+                relink.Enabled = missingFlags[index];   // chỉ công ty bị mất thư mục dữ liệu mới cần tìm lại
                 remove.Enabled = true;
             };
             Action<int> openNow = index => { pick(index); if (open.Enabled) open.PerformClick(); };
@@ -169,7 +171,7 @@ internal static class WorkspaceDialogs
             {
                 for (int i = 0; i < rows.Count; i++) rows[i].Visible = Matches(haystacks[i], search.Text);
             };
-            open.Enabled = false; renew.Enabled = false; remove.Enabled = false;
+            open.Enabled = false; renew.Enabled = false; relink.Enabled = false; remove.Enabled = false;
             // Chọn sẵn công ty gần nhất (hoặc công ty đầu tiên dùng được) nhưng KHÔNG tự mở.
             if (preferred < 0) preferred = firstReady;
             if (preferred >= 0) pick(preferred);
@@ -182,6 +184,7 @@ internal static class WorkspaceDialogs
             add.Click += (sender, args) => { result = "NEW"; shell.Form.DialogResult = DialogResult.OK; };
             renew.Click += (sender, args) => { if (selected == null) return; result = "RENEW:" + selected; shell.Form.DialogResult = DialogResult.OK; };
             remove.Click += (sender, args) => { if (selected == null) return; result = "REMOVE:" + selected; shell.Form.DialogResult = DialogResult.OK; };
+            relink.Click += (sender, args) => { if (selected == null) return; result = "RELINK:" + selected; shell.Form.DialogResult = DialogResult.OK; };
             removed.Click += (sender, args) => { result = "REMOVED"; shell.Form.DialogResult = DialogResult.OK; };
             shell.Form.AcceptButton = open;
             shell.Form.CancelButton = exit;

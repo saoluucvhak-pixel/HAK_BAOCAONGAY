@@ -40,7 +40,7 @@ try {
   foreach ($expected in @('Công ty An Phát', 'MST 0100000002', 'Giấy phép đến', 'còn 10 ngày', 'một người sử dụng', 'đăng nhập tài khoản', 'Không tìm thấy thư mục này')) {
     if ($all -notlike "*$expected*") { throw "Thiếu chữ '$expected'. Có: $all" }
   }
-  foreach ($name in @('Mở dữ liệu', 'Thêm công ty…', 'Gia hạn', 'Gỡ', 'Đã gỡ…', 'Thoát')) {
+  foreach ($name in @('Mở dữ liệu', 'Thêm công ty…', 'Gia hạn', 'Gỡ', 'Đã gỡ…', 'Tìm lại…', 'Thoát')) {
     if (-not $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name)))) { throw "Thiếu nút '$name'." }
   }
   # Tìm kiếm: gõ MST của công ty C → các công ty khác biến mất khỏi danh sách.

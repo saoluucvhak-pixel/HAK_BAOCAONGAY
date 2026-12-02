@@ -9,7 +9,7 @@ const { RegistryError, atomicWrite } = require('./registry');
 
 const PHASES = ['PREPARED', 'STAGED', 'VERIFIED', 'COMMITTING', 'COMMITTED', 'CLEANED'];
 const TERMINAL = new Set(['CLEANED', 'FAILED']);
-const TYPES = new Set(['CREATE_COMPANY', 'REMOVE_COMPANY', 'REATTACH_COMPANY', 'RENEW_LICENSE']);
+const TYPES = new Set(['CREATE_COMPANY', 'REMOVE_COMPANY', 'REATTACH_COMPANY', 'RENEW_LICENSE', 'RELINK_COMPANY', 'BIND_LEGACY_MST']);
 const MAX_BYTES = 64 * 1024;
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

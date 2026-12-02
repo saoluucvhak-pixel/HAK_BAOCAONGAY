@@ -29,6 +29,7 @@
       "backup-folder.js",
       "workspaces.js",
       "registry.js",
+      "setup-fence.js",
       "journal.js",
       "task-registry.js",
       "renewal.js",

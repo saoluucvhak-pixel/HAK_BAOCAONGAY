@@ -23,7 +23,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'journal.js'), path.join(appDir, 'journal.js'));
-for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renderer-task-guard.js', 'renewal.js', 'expiry-warning.js', 'task-registry.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
+for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renderer-task-guard.js', 'renewal.js', 'expiry-warning.js', 'task-registry.js', 'setup-fence.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);
@@ -458,8 +458,9 @@ async function run() {
   }
 
   // Kiểm tra giấy phép/đồng hồ định kỳ TRONG phiên (V3.3 §06/§07.1, TC-47).
-  assert.equal(intervals.length, 1, 'có bộ kiểm tra định kỳ trong phiên');
+  assert.equal(intervals.length, 2, 'bộ kiểm tra định kỳ trong phiên + bộ theo dõi hàng rào Setup');
   assert.equal(intervals[0].ms, 5 * 60 * 1000);
+  assert.equal(intervals[1].ms, 1500, 'theo dõi hàng rào Setup mỗi 1,5 giây');
   // Lỗi giấy phép có thông báo được kiểm lại một lần sau 2 giây (tệp có thể đang bị khóa tạm) trước khi khóa phiên.
   const tick = async () => { intervals[0].fn(); await new Promise((resolve) => setTimeout(resolve, checkFailure && checkFailure.code === 1 && checkFailure.stderr ? 2400 : 60)); };
   const writeDenied = async () => { const r = await handlers['backup-folder-save'](trusted, {}); return r.ok === false && /Giấy phép không còn hợp lệ/.test(r.error || ''); };

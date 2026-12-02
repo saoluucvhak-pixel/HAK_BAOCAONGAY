@@ -218,6 +218,59 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
     }
   }
 
+  /** Tìm lại thư mục dữ liệu bị di chuyển: CHỈ khi thư mục mới có file định danh (hak-binding.json) khớp đúng sản phẩm, databaseId và MST của hồ sơ; giao dịch có journal. */
+  function relinkCompany(id, newFolder) {
+    const item = registry.snapshot().items.find((candidate) => candidate.id === id);
+    if (!item) throw new RegistryError('RECOVERY_REQUIRED', 'Hồ sơ không có trong danh mục.');
+    const bound = verifyBinding({ ...item, dataDir: newFolder });
+    if (!bound.ok) throw new RegistryError(bound.code || 'BINDING_INVALID', bound.safeMessage);
+    if (bound.state !== 'verified') throw new RegistryError('BINDING_UNVERIFIED', 'Thư mục này chưa chứng minh được là dữ liệu của công ty (thiếu file định danh). Không dùng để tìm lại.');
+    const op = journal.begin('RELINK_COMPANY', { identity: { companyId: id, databaseId: item.databaseId, mst: item.mst }, target: { from: item.dataDir, to: String(newFolder) } });
+    try {
+      journal.advance(op, 'COMMITTING');
+      onPhase('COMMITTING');
+      const updated = registry.relink(id, newFolder, { operationId: op.operationId });
+      onPhase('REGISTRY_COMMITTED');
+      journal.advance(op, 'COMMITTED');
+      journal.advance(op, 'CLEANED');
+      return toEntry(updated);
+    } catch (error) {
+      if (error && error.crash) throw error;
+      journal.close(op, 'FAILED', error.code || 'FAILED');
+      throw error;
+    }
+  }
+
+  /**
+   * Gắn MST của giấy phép cho dữ liệu legacy chưa có MST (đã qua bằng chứng + Install Admin): giao dịch có journal, chụp cấu hình cũ TRƯỚC khi đổi; lỗi/ngắt giữa chừng thì
+   * lần mở sau hoàn nguyên đúng cấu hình cũ (hoặc hoàn tất nếu registry đã ghi MST).
+   */
+  function beginLegacyBind({ companyId, databaseId = '', mst, dataDir, evidence = '' }) {
+    const op = journal.begin('BIND_LEGACY_MST', { identity: { companyId, databaseId, mst }, target: { dataDir }, details: { evidence: String(evidence).slice(0, 400) } });
+    const config = path.join(dataDir, 'company-config.json');
+    const files = journal.filesDir(op);
+    fs.mkdirSync(files, { recursive: true });
+    if (fs.existsSync(config)) fs.copyFileSync(config, path.join(files, 'company-config.json'));
+    journal.advance(op, 'STAGED');
+    journal.advance(op, 'VERIFIED');
+    journal.advance(op, 'COMMITTING');
+    return op;
+  }
+  function finishLegacyBind(op) {
+    journal.advance(op, 'COMMITTED');
+    journal.advance(op, 'CLEANED');
+    journal.clearFiles(op);
+  }
+  function abortLegacyBind(op) {
+    restoreLegacyConfig(op, op.target.dataDir);
+    journal.close(op, 'FAILED', 'aborted');
+  }
+  function restoreLegacyConfig(op, dataDir) {
+    const snapshot = path.join(journal.filesDir(op), 'company-config.json');
+    const config = path.join(dataDir, 'company-config.json');
+    if (fs.existsSync(snapshot)) fs.copyFileSync(snapshot, config); else fs.rmSync(config, { force: true });
+  }
+
   /**
    * Khôi phục giao dịch dở dang (gọi ở PREFLIGHT, trước khi đọc danh mục để chọn công ty).
    * Journal hỏng/không xử lý được → { ok:false, code:'RECOVERY_REQUIRED' } và app phải dừng (fail closed).
@@ -251,6 +304,17 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
           else { journal.close(op, 'FAILED', 'not_applied'); outcome = 'rolled_back'; }
         } else if (op.type === 'RENEW_LICENSE') {
           outcome = renewal.recover(op); // giấy phép thật quyết định tiến hay lùi
+        } else if (op.type === 'RELINK_COMPANY') {
+          const done = state.items.some((item) => item.id === companyId && item.relinkedBy === op.operationId);
+          if (done) { if (op.phase !== 'COMMITTED') journal.advance(op, 'COMMITTED'); journal.advance(op, 'CLEANED', { note: 'roll_forward' }); outcome = 'rolled_forward'; }
+          else { journal.close(op, 'FAILED', 'not_applied'); outcome = 'rolled_back'; }
+        } else if (op.type === 'BIND_LEGACY_MST') {
+          // Đường dẫn lấy từ danh mục (đáng tin) hoặc thư mục dữ liệu mặc định, KHÔNG từ journal.
+          const item = state.items.find((candidate) => candidate.id === companyId);
+          const dataDir = item ? item.dataDir : defaultDataDir;
+          const bound = item && item.mst === normalizeMst(String(op.identity.mst));
+          if (bound) { if (op.phase !== 'COMMITTED') journal.advance(op, 'COMMITTED'); journal.advance(op, 'CLEANED', { note: 'roll_forward' }); journal.clearFiles(op); outcome = 'rolled_forward'; }
+          else { restoreLegacyConfig(op, dataDir); journal.close(op, 'FAILED', 'not_applied'); outcome = 'rolled_back'; }
         } else if (op.type === 'REATTACH_COMPANY') {
           const done = state.items.some((item) => item.id === companyId && item.reattachedBy === op.operationId);
           if (done) { if (op.phase !== 'COMMITTED') journal.advance(op, 'COMMITTED'); journal.advance(op, 'CLEANED', { note: 'roll_forward' }); outcome = 'rolled_forward'; }
@@ -294,7 +358,7 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
     return { ok: true, state: 'verified' };
   }
 
-  return { list, remember, assertCompatible, verifyBinding, setLast, recover, confirmCreate, abortCreate, removeCompany, reattachCompany, renewal, journal, suggestFolder, checkFolder, create, read, registry };
+  return { list, remember, assertCompatible, verifyBinding, setLast, recover, confirmCreate, abortCreate, removeCompany, reattachCompany, relinkCompany, beginLegacyBind, finishLegacyBind, abortLegacyBind, renewal, journal, suggestFolder, checkFolder, create, read, registry };
 }
 
 module.exports = { createWorkspaces, folderName, DEFAULT_ID, LICENSE_FILE, PRODUCT_ID, BINDING_FILE };
