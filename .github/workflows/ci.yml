@@ -242,3 +242,76 @@ jobs:
             Remove-Item "Cert:\CurrentUser\My\$env:HAK_QA_CERT_THUMBPRINT" -ErrorAction SilentlyContinue
 
           }
+
+  desktop-production-equivalent-upgrade:
+    # Nâng cấp từ NGUỒN production 2.6.1 (commit 3f14ccf, dựng QA bằng khóa thử, cùng khóa với candidate) lên candidate. KHÔNG phải bộ cài production đã ký
+    # bằng khóa HAK thật (việc đó cần giấy phép do chủ sở hữu cấp: phiếu O01); đây là phương án QA tương đương theo HAK_PRODUCTION_UPGRADE_PROTOCOL §3.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 3f14ccf13f48c3012b91488568130e9061a0ea47
+          path: base
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop-app/package-lock.json
+            base/app/package-lock.json
+            base/desktop-app/package-lock.json
+      - name: Prepare the temporary test directory
+        run: |
+          $fixtureDir = Join-Path $env:RUNNER_TEMP 'hak-license-qa'
+          New-Item -ItemType Directory $fixtureDir | Out-Null
+          "HAK_LICENSE_QA=1" >> $env:GITHUB_ENV
+          "HAK_QA_LICENSE_DIR=$fixtureDir" >> $env:GITHUB_ENV
+      - name: Build the 2.6.1 source as a QA installer (generates the test key)
+        working-directory: base
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          Push-Location app
+          npm ci
+          npm run build
+          npm run build:config
+          Copy-Item dist/index.html ../desktop-app/app/index.html -Force
+          Pop-Location
+          Push-Location desktop-app
+          npm ci
+          npm run dist -- --publish never --config.electronFuses.enableNodeCliInspectArguments=true
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          $base = @(Get-ChildItem desktop-app/release -Filter '*.exe')
+          if ($base.Count -ne 1) { throw 'Expected exactly one base installer.' }
+          $dest = Join-Path $env:RUNNER_TEMP 'hak-base-installer'
+          New-Item -ItemType Directory $dest | Out-Null
+          Copy-Item $base[0].FullName $dest
+          "HAK_QA_BASE=$(Join-Path $dest $base[0].Name)" >> $env:GITHUB_ENV
+      - name: Build the candidate as a QA installer (same test key)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          HAK_QA_REUSE_KEY: "1"
+        run: |
+          Push-Location app
+          npm ci
+          npm run build
+          npm run build:config
+          Copy-Item dist/index.html ../desktop-app/app/index.html -Force
+          Pop-Location
+          Push-Location desktop-app
+          npm ci
+          npm run dist -- --publish never --config.electronFuses.enableNodeCliInspectArguments=true
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          $new = @(Get-ChildItem desktop-app/release -Filter '*.exe')
+          if ($new.Count -ne 1) { throw 'Expected exactly one candidate installer.' }
+          "HAK_QA_NEW=$($new[0].FullName)" >> $env:GITHUB_ENV
+      - name: Install the 2.6.1 source, create data, upgrade to the candidate and compare
+        timeout-minutes: 12
+        run: node app/tests/windows-production-equivalent-upgrade.mjs $env:HAK_QA_BASE $env:HAK_QA_NEW
