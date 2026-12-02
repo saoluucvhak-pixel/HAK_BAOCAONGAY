@@ -99,6 +99,8 @@ contextBridge.exposeInMainWorld('api', {
   forestryExportFolder: () => ipcRenderer.invoke('forestry-export-folder'),
   saveForestryExport: (payload) => ipcRenderer.invoke('forestry-export-save', payload),
   chooseBackupFolder: () => ipcRenderer.invoke('backup-folder-choose'),
+  exportBackupKey: () => ipcRenderer.invoke('backup-key-export'),
+  importBackupKey: () => ipcRenderer.invoke('backup-key-import'),
   backupFolder: () => ipcRenderer.invoke('backup-folder-get'),
   saveBackupFile: (payload) => ipcRenderer.invoke('backup-folder-save', payload),
   readBackupFile: (name) => ipcRenderer.invoke('backup-folder-read', name)

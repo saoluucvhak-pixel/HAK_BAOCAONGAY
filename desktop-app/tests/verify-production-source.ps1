@@ -1,7 +1,7 @@
 # Xác minh bộ cài ỨNG DỤNG production liền trước (HAK_PRODUCTION_UPGRADE_PROTOCOL §1, §6): tải từ release ứng dụng (không dùng tag issuer quan-tri-*),
 # đối chiếu SHA-256 với SHA256SUMS.txt của chính release, kiểm trạng thái chữ ký, giải nén và chứng minh bản production KHÔNG có lệnh QA.
 # Chạy trên runner Windows của CI: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.6.1-27.1
-param([Parameter(Mandatory = $true)][string]$Tag)
+param([Parameter(Mandatory = $true)][string]$Tag, [string]$ExpectedSha256 = '', [switch]$NoExport)
 $ErrorActionPreference = 'Stop'
 if ($Tag -like 'quan-tri-*') { throw 'Không dùng release của issuer (quan-tri-*) làm bộ cài ứng dụng.' }
 $dir = Join-Path $env:RUNNER_TEMP ('hak-prod-' + $Tag)
@@ -15,6 +15,7 @@ $sums = Get-Content (Join-Path $dir 'SHA256SUMS.txt')
 Write-Host "release=$Tag file=$($exe[0].Name) size=$($exe[0].Length) sha256=$actual"
 Write-Host "SHA256SUMS.txt: $($sums -join ' | ')"
 if (-not ($sums -match $actual)) { throw 'SHA-256 của bộ cài không khớp SHA256SUMS.txt của release.' }
+if ($ExpectedSha256 -and $actual -ne $ExpectedSha256.ToLowerInvariant()) { throw "SHA-256 của bộ cài ($actual) khác giá trị đã công bố trong hồ sơ nghiệm thu ($ExpectedSha256)." }
 Write-Host "INSTALLER_SECURITY.json: $((Get-Content (Join-Path $dir 'INSTALLER_SECURITY.json') -Raw) -replace '\s+',' ')"
 Write-Host "Authenticode: $((Get-AuthenticodeSignature $exe[0].FullName).Status)"
 Write-Host "ProductVersion: $($exe[0].VersionInfo.ProductVersion) FileDescription: $($exe[0].VersionInfo.FileDescription)"
@@ -35,6 +36,6 @@ foreach ($command in @(@('check-other-machine-qa'), @('prepare-install-qa', 'x')
   if ($LASTEXITCODE -eq 0) { throw "Bản production chấp nhận lệnh QA $($command[0])." }
 }
 Write-Host "PASS: bộ cài production $Tag đã xác minh (hash khớp SHA256SUMS, không có lệnh QA)."
-"HAK_PROD_SOURCE_SHA256=$actual" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+if (-not $NoExport) { "HAK_PROD_SOURCE_SHA256=$actual" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV }
 $global:LASTEXITCODE = 0
 exit 0

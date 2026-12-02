@@ -60,6 +60,13 @@ internal static class Program
                 }
                 if (!mode.Enabled) return 0;
                 AccountStore.Identity who = null;
+                // Chỉ bản dựng QA của CI (policy.qa không bao giờ bật ở bản phát hành): E2E Electron đăng nhập bằng biến môi trường thay cho hộp thoại, vẫn qua Authenticate thật.
+                string qaUser = policy.qa ? Environment.GetEnvironmentVariable("HAK_QA_LOGIN_USER") : null;
+                if (!string.IsNullOrEmpty(qaUser))
+                {
+                    WriteIdentity(Accounts.Authenticate(qaUser, Environment.GetEnvironmentVariable("HAK_QA_LOGIN_PASSWORD") ?? ""));
+                    return 0;
+                }
                 bool loggedIn = AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập",
                     (user, password) => { who = Accounts.Authenticate(user, password); },
                     false, null, null, typed => RecoverPassword(policy, typed));
@@ -110,6 +117,47 @@ internal static class Program
                 string chosen = WorkspaceDialogs.Choose(input);
                 if (chosen == null) return 1;
                 Console.WriteLine(Convert.ToBase64String(Utf8.GetBytes(chosen)));
+                return 0;
+            }
+            if (args.Length == 2 && args[0] == "choose-removed")
+            {
+                var input = Json.Deserialize<WorkspaceDialogs.ChooseInput>(Utf8.GetString(ReadLimited(args[1], MaxFileBytes * 8)));
+                string chosen = WorkspaceDialogs.ChooseRemoved(input);
+                if (chosen == null) return 1;
+                Console.WriteLine(Convert.ToBase64String(Utf8.GetBytes(chosen)));
+                return 0;
+            }
+            if (args.Length == 2 && args[0] == "prompt-text")
+            {
+                var input = Json.Deserialize<WorkspaceDialogs.PromptInput>(Utf8.GetString(ReadLimited(args[1])));
+                string typed = WorkspaceDialogs.Prompt(input);
+                if (typed == null) return 1;
+                Console.WriteLine(Convert.ToBase64String(Utf8.GetBytes(typed)));
+                return 0;
+            }
+            // Trạng thái giấy phép và chế độ sử dụng của NHIỀU công ty trong MỘT lần chạy (Launcher không gọi helper lần lượt từng hồ sơ). Chỉ metadata.
+            if (args.Length == 2 && args[0] == "license-status")
+            {
+                var input = Json.Deserialize<StatusInput>(Utf8.GetString(ReadLimited(args[1], MaxFileBytes * 8)));
+                var output = new List<StatusItem>();
+                foreach (var item in input.items ?? new List<StatusRequest>())
+                {
+                    var status = new StatusItem { id = item.id, expires = 0, mode = "" };
+                    try
+                    {
+                        string dir = Path.GetFullPath(item.licenseDir);
+                        try { status.expires = ReadLicense(policy, Path.Combine(dir, "license.haklic")).expiresAt; } catch (Exception) { status.expires = 0; }
+                        try
+                        {
+                            var accountState = new AccountStore(Path.Combine(dir, "account.hakaccount"), Path.Combine(dir, "auth-audit.log")).Read();
+                            status.mode = accountState == null ? "" : (accountState.Enabled ? "account" : "single");
+                        }
+                        catch (Exception) { status.mode = ""; }
+                    }
+                    catch (Exception) { /* thư mục không dùng được: trạng thái trống */ }
+                    output.Add(status);
+                }
+                Console.WriteLine(Convert.ToBase64String(Utf8.GetBytes(Json.Serialize(output))));
                 return 0;
             }
             if (args.Length == 2 && args[0] == "new-workspace")
@@ -221,6 +269,11 @@ internal static class Program
             if (policy.qa && args.Length == 3 && args[0] == "enable-account-qa")
             {
                 Accounts.Enable(args[1], args[2]);
+                return 0;
+            }
+            if (policy.qa && args.Length == 4 && args[0] == "add-user-qa")
+            {
+                Accounts.AddUser(args[1], args[2], args[3]);
                 return 0;
             }
             if (policy.qa && args.Length == 3 && args[0] == "login-qa")
@@ -641,6 +694,9 @@ internal static class Program
         public LicenseProtocol.Session session { get; set; }
         public string authorization { get; set; }
     }
+    public sealed class StatusRequest { public string id { get; set; } public string licenseDir { get; set; } }
+    public sealed class StatusInput { public List<StatusRequest> items { get; set; } }
+    public sealed class StatusItem { public string id { get; set; } public long expires { get; set; } public string mode { get; set; } }
     public sealed class Policy { public string publicKey { get; set; } public bool qa { get; set; } public bool recovery { get; set; } }
     public sealed class Company
     {

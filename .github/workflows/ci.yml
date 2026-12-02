@@ -66,6 +66,7 @@ jobs:
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-registry-lock-processes.js
+      - run: node desktop-app/tests/test-trusted-surface.js
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
@@ -95,6 +96,7 @@ jobs:
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-registry-lock-processes.js
+      - run: node desktop-app/tests/test-trusted-surface.js
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
@@ -214,6 +216,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.6.1-27.1
+      - name: Verify the production 2.7.0 installer source (hash, no QA commands)
+        timeout-minutes: 8
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.7.0-44.1 -ExpectedSha256 3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c -NoExport
       - name: Install both versions and verify upgrade and restore
         timeout-minutes: 8
         run: |
@@ -223,6 +231,9 @@ jobs:
       - name: E2E three companies on the real Electron app (A to B to C to A)
         timeout-minutes: 8
         run: node app/tests/e2e-three-companies.mjs
+      - name: E2E roles on the real Electron app (Single, Admin, Entry, View)
+        timeout-minutes: 8
+        run: node app/tests/e2e-roles.mjs
       - name: Verify password recovery by license
         timeout-minutes: 4
         run: node desktop-app/tests/test-password-recovery.mjs
@@ -247,6 +258,9 @@ jobs:
         timeout-minutes: 4
         shell: pwsh
         run: ./desktop-app/tests/test-dialogs-ui.ps1
+      - name: Drive the real company chooser (Launcher) with UI Automation
+        shell: pwsh
+        run: ./desktop-app/tests/test-launcher-ui.ps1
       - name: Verify install-admin Windows authentication with real local accounts
         timeout-minutes: 4
         shell: pwsh

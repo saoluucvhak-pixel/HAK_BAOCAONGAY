@@ -176,6 +176,45 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     try { fs.lstatSync(target); return true; } catch { return false; }
   }
 
+  /**
+   * Di chuyển khóa nguồn gốc giữa các máy (BC-R06): xuất ra tệp MÃ HÓA bằng mật khẩu (scrypt + AES-256-GCM), ghi không ghi đè. Nhập chỉ khi máy này CHƯA có khóa
+   * (không bao giờ thay khóa đang có hay khóa hỏng); giải mã sai mật khẩu/tệp bị sửa thì từ chối. Quyền thực hiện do main kiểm (config.paths).
+   */
+  function exportKey(destination, password) {
+    if (typeof password !== 'string' || password.length < 12) return fail('INVALID_PASSWORD', 'Mật khẩu bảo vệ khóa cần ít nhất 12 ký tự.');
+    const current = readKey();
+    if (current.state !== 'ok') return fail('KEY_UNAVAILABLE', 'Kho dữ liệu này chưa có khóa nguồn gốc hợp lệ để xuất.');
+    const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', crypto.scryptSync(password, salt, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }), iv);
+    cipher.setAAD(Buffer.from(current.keyId));
+    const data = Buffer.concat([cipher.update(Buffer.from(JSON.stringify({ keyId: current.keyId, key: current.key }), 'utf8')), cipher.final()]);
+    const envelope = { format: 'hak-backup-provenance-key-v1', keyId: current.keyId, salt: salt.toString('base64'), iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: data.toString('base64') };
+    try { writeNew(destination, Buffer.from(JSON.stringify(envelope), 'utf8')); }
+    catch (error) { return fail('WRITE_FAILED', error.code === 'EEXIST' ? 'Tệp đích đã tồn tại, không ghi đè.' : 'Không ghi được tệp khóa: ' + error.message); }
+    note({ action: 'BACKUP_KEY_EXPORTED', result: 'OK' });
+    return { ok: true, keyId: current.keyId };
+  }
+  function importKey(source, password) {
+    if (readKey().state !== 'missing') return fail('KEY_EXISTS', 'Kho dữ liệu này đã có khóa nguồn gốc nên không nhập khóa khác (không thay khóa đang có).');
+    let envelope;
+    try { envelope = JSON.parse(fs.readFileSync(source, 'utf8')); } catch { return fail('KEY_INVALID', 'Tệp khóa không đọc được hoặc hỏng.'); }
+    try {
+      if (envelope.format !== 'hak-backup-provenance-key-v1' || !/^[0-9a-f]{32}$/.test(String(envelope.keyId))) throw new Error('format');
+      const decipher = crypto.createDecipheriv('aes-256-gcm', crypto.scryptSync(String(password), Buffer.from(envelope.salt, 'base64'), 32, { N: 1 << 15, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }), Buffer.from(envelope.iv, 'base64'));
+      decipher.setAAD(Buffer.from(envelope.keyId));
+      decipher.setAuthTag(Buffer.from(envelope.tag, 'base64'));
+      const plain = JSON.parse(Buffer.concat([decipher.update(Buffer.from(envelope.data, 'base64')), decipher.final()]).toString('utf8'));
+      if (plain.keyId !== envelope.keyId || !/^[0-9a-f]{64}$/.test(String(plain.key))) throw new Error('content');
+      fs.mkdirSync(userDataDir, { recursive: true });
+      writeNew(keyFile, Buffer.from(JSON.stringify({ v: 2, keyId: plain.keyId, key: protect(Buffer.from(plain.key, 'utf8')).toString('base64') }), 'utf8'));
+    } catch (error) {
+      if (error.code === 'EEXIST') return fail('KEY_EXISTS', 'Kho dữ liệu này vừa có khóa nguồn gốc nên không nhập khóa khác.');
+      return fail('KEY_INVALID', 'Mật khẩu sai hoặc tệp khóa đã bị sửa.');
+    }
+    note({ action: 'BACKUP_KEY_IMPORTED', result: 'OK' });
+    return { ok: true, keyId: envelope.keyId };
+  }
+
   async function save(payload) {
     const { name, bytes } = payload && typeof payload === 'object' ? payload : {};
     if (typeof name !== 'string' || !NAME.test(name)) return { ok: false, error: 'Tên file sao lưu không hợp lệ.' };
@@ -340,7 +379,7 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     }
   }
 
-  return { choose, folder, save, read, verifyPicked };
+  return { choose, folder, save, read, verifyPicked, exportKey, importKey };
 }
 
 module.exports = { createBackupFolder };

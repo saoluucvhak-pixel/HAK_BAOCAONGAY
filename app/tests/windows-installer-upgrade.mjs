@@ -84,13 +84,15 @@ function verifyRun(executable, expected) {
 async function openInstalled(offline, userProfile = profile, installAuth = 'allow') {
   const electron = await _electron.launch({
     executablePath: await installedExecutable(),
-    args: ['--user-data-dir=' + userProfile, '--host-resolver-rules=MAP docs.google.com ~NOTFOUND'],
+    args: ['--hak-workspace=last', '--user-data-dir=' + userProfile, '--host-resolver-rules=MAP docs.google.com ~NOTFOUND'],
     env: { ...process.env, HAK_QA_INSTALL_AUTH: installAuth },
     timeout: 60_000
   });
   try {
     const page = await electron.firstWindow();
     page.setDefaultTimeout(30_000);
+    page.on('pageerror', (error) => console.log('[pageerror] ' + error.message));
+    page.on('console', (message) => { if (message.type() === 'error') console.log('[console.error] ' + message.text()); });
     await page.context().route('https://docs.google.com/**', (route) => {
       const body = sheets[route.request().url()];
       return offline || body === undefined ? route.abort('internetdisconnected')
@@ -336,6 +338,8 @@ try {
   assert.equal(config.HDNCC, '');
   assert.equal(config.XuatHang, 'https://docs.google.com/spreadsheets/d/hak-windows-qa-XuatHang/edit');
   assert(configured.page.url().endsWith('/report.html'));
+  await configured.page.waitForFunction(() => document.querySelector('[role="tab"]'), null, { timeout: 60_000 });   // giao diện đã khởi động xong (khởi động có bước phục hồi nhật ký khôi phục)
+  console.log('[configured] ' + (await configured.page.evaluate(() => document.body.innerText.slice(0, 200).replace(/\s+/g, ' '))));
   await configured.page.locator('[data-target="cauhinh"]').click();
   await configured.page.getByRole('tab', { name: 'Thông tin công ty' }).click();
   const companyTab = configured.page.getByRole('tabpanel', { name: 'Thông tin công ty' });

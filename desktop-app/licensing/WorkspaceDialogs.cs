@@ -18,6 +18,7 @@ internal static class WorkspaceDialogs
         public string lastOpened { get; set; }
         public bool missing { get; set; }
         public string licenseExpires { get; set; }
+        public string mode { get; set; }
     }
 
     public sealed class ChooseInput
@@ -72,18 +73,132 @@ internal static class WorkspaceDialogs
         return "Giấy phép đến " + date + " (còn " + days + " ngày)";
     }
 
-    /// <summary>Trả về mã không gian được chọn, "NEW" nếu muốn thêm công ty mới, hoặc null nếu thoát.</summary>
+    internal static string ModeText(string mode)
+    {
+        if (mode == "account") return "đăng nhập tài khoản";
+        if (mode == "single") return "một người sử dụng";
+        return "chưa thiết lập chế độ";
+    }
+
+    /// <summary>Khớp tìm kiếm không phân biệt hoa thường; rỗng khớp tất cả.</summary>
+    internal static bool Matches(string haystack, string query)
+    {
+        var q = (query ?? "").Trim();
+        return q.Length == 0 || (haystack ?? "").IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0;
+    }
+
+    /// <summary>Trả về: mã công ty để mở; "NEW" (thêm công ty); "RENEW:id" (gia hạn); "REMOVE:id" (gỡ); "REMOVED" (xem công ty đã gỡ); null = thoát.</summary>
     internal static string Choose(ChooseInput input)
     {
         Application.EnableVisualStyles();
-        var open = UiKit.MakeButton("Mở dữ liệu", true, 130);
-        var add = UiKit.MakeButton("Thêm công ty mới…", false, 170);
-        var exit = UiKit.MakeButton("Thoát", false, 100);
+        var open = UiKit.MakeButton("Mở dữ liệu", true, 112);
+        var add = UiKit.MakeButton("Thêm công ty…", false, 130);
+        var renew = UiKit.MakeButton("Gia hạn", false, 78);
+        var remove = UiKit.MakeButton("Gỡ", false, 56);
+        var removed = UiKit.MakeButton("Đã gỡ…", false, 82);
+        var exit = UiKit.MakeButton("Thoát", false, 76);
         exit.DialogResult = DialogResult.Cancel;
         var shell = UiKit.Shell.Create("Chọn công ty - Báo cáo ngày HAK", "Chọn công ty",
-            "Mỗi công ty có dữ liệu và giấy phép riêng, lưu ở thư mục riêng. Chọn công ty cần mở.", 632, open, add, exit);
+            "Mỗi công ty có dữ liệu và giấy phép riêng, lưu ở thư mục riêng. Chọn công ty cần mở.", 632, open, add, renew, remove, removed, exit);
         string selected = null;
         string result = null;
+        var rows = new List<UiKit.RoundedCard>();
+        var ids = new List<string>();
+        var missingFlags = new List<bool>();
+        var haystacks = new List<string>();
+        using (shell.Form)
+        {
+            var search = new TextBox { AccessibleName = "Tìm công ty" };
+            shell.Stack.Controls.Add(UiKit.Field(search));
+            Action<int> pick = index =>
+            {
+                selected = ids[index];
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    if (i == index) rows[i].Mark(UiKit.PrimarySoft, UiKit.Primary);
+                    else rows[i].Mark(Color.White, UiKit.Line);
+                }
+                open.Enabled = !missingFlags[index];
+                renew.Enabled = !missingFlags[index];
+                remove.Enabled = true;
+            };
+            Action<int> openNow = index => { pick(index); if (open.Enabled) open.PerformClick(); };
+            int firstReady = -1, preferred = -1;
+            foreach (var item in input.items)
+            {
+                var index = rows.Count;
+                var card = UiKit.Card();
+                card.Margin = new Padding(0, 0, 0, 10);
+                card.Padding = new Padding(UiKit.Pad, 12, UiKit.Pad, 6);
+                card.Cursor = Cursors.Hand;
+                card.Controls.Add(UiKit.Wrap(Title(item), UiKit.Heading, item.missing ? UiKit.Muted : UiKit.Ink, 4));
+                var detail = new List<string>();
+                if (!string.IsNullOrWhiteSpace(item.mst)) detail.Add("MST " + item.mst);
+                var opened = Opened(item.lastOpened);
+                if (opened.Length > 0) detail.Add(opened);
+                if (detail.Count > 0) card.Controls.Add(UiKit.Wrap(string.Join("  ·  ", detail.ToArray()), UiKit.Body, UiKit.Muted, 4));
+                if (!item.missing)
+                {
+                    bool warn;
+                    var text = LicenseText(item.licenseExpires, DateTime.UtcNow, out warn);
+                    card.Controls.Add(UiKit.Wrap(text + "  ·  " + ModeText(item.mode), UiKit.Body, warn ? UiKit.Err : UiKit.Muted, 4));
+                }
+                card.Controls.Add(UiKit.Wrap(item.dataDir, UiKit.Body, UiKit.Muted, 6));
+                if (item.missing)
+                    card.Controls.Add(UiKit.Wrap("Không tìm thấy thư mục này (ổ đĩa hoặc USB chưa cắm?). Cắm lại rồi mở lại ứng dụng.", UiKit.Body, UiKit.Err, 6));
+                shell.Stack.Controls.Add(card);
+                rows.Add(card);
+                ids.Add(item.id);
+                missingFlags.Add(item.missing);
+                haystacks.Add(Title(item) + " " + item.mst + " " + item.dataDir);
+                if (!item.missing)
+                {
+                    if (firstReady < 0) firstReady = index;
+                    if (item.id == input.lastId) preferred = index;
+                }
+                Action<Control> hook = null;
+                hook = control =>
+                {
+                    control.Click += (sender, args) => pick(index);
+                    control.DoubleClick += (sender, args) => openNow(index);
+                    foreach (Control child in control.Controls) hook(child);
+                };
+                hook(card);
+            }
+            search.TextChanged += (sender, args) =>
+            {
+                for (int i = 0; i < rows.Count; i++) rows[i].Visible = Matches(haystacks[i], search.Text);
+            };
+            open.Enabled = false; renew.Enabled = false; remove.Enabled = false;
+            // Chọn sẵn công ty gần nhất (hoặc công ty đầu tiên dùng được) nhưng KHÔNG tự mở.
+            if (preferred < 0) preferred = firstReady;
+            if (preferred >= 0) pick(preferred);
+            open.Click += (sender, args) =>
+            {
+                if (selected == null || !open.Enabled) return;
+                result = selected;
+                shell.Form.DialogResult = DialogResult.OK;
+            };
+            add.Click += (sender, args) => { result = "NEW"; shell.Form.DialogResult = DialogResult.OK; };
+            renew.Click += (sender, args) => { if (selected == null) return; result = "RENEW:" + selected; shell.Form.DialogResult = DialogResult.OK; };
+            remove.Click += (sender, args) => { if (selected == null) return; result = "REMOVE:" + selected; shell.Form.DialogResult = DialogResult.OK; };
+            removed.Click += (sender, args) => { result = "REMOVED"; shell.Form.DialogResult = DialogResult.OK; };
+            shell.Form.AcceptButton = open;
+            shell.Form.CancelButton = exit;
+            return shell.Form.ShowDialog() == DialogResult.OK ? result : null;
+        }
+    }
+
+    /// <summary>Danh sách công ty đã gỡ (tombstone): chọn một công ty để đăng ký lại. Trả "REREGISTER:id" hoặc null (quay lại).</summary>
+    internal static string ChooseRemoved(ChooseInput input)
+    {
+        Application.EnableVisualStyles();
+        var back = UiKit.MakeButton("Quay lại", false, 110);
+        back.DialogResult = DialogResult.Cancel;
+        var again = UiKit.MakeButton("Đăng ký lại", true, 130);
+        var shell = UiKit.Shell.Create("Công ty đã gỡ - Báo cáo ngày HAK", "Công ty đã gỡ",
+            "Công ty đã gỡ vẫn còn nguyên dữ liệu. Đăng ký lại sẽ kiểm tra đúng mã số thuế, mã dữ liệu và thư mục trước khi mở.", 632, again, back);
+        string selected = null, result = null;
         var rows = new List<UiKit.RoundedCard>();
         var ids = new List<string>();
         using (shell.Form)
@@ -96,65 +211,61 @@ internal static class WorkspaceDialogs
                     if (i == index) rows[i].Mark(UiKit.PrimarySoft, UiKit.Primary);
                     else rows[i].Mark(Color.White, UiKit.Line);
                 }
-                open.Enabled = true;
+                again.Enabled = true;
             };
-            Action<int> openNow = index => { pick(index); open.PerformClick(); };
-            int firstReady = -1, preferred = -1;
+            if (input.items.Count == 0) shell.Stack.Controls.Add(UiKit.Wrap("Chưa có công ty nào bị gỡ.", UiKit.Body, UiKit.Muted, 8));
             foreach (var item in input.items)
             {
                 var index = rows.Count;
                 var card = UiKit.Card();
                 card.Margin = new Padding(0, 0, 0, 10);
                 card.Padding = new Padding(UiKit.Pad, 12, UiKit.Pad, 6);
-                card.Cursor = item.missing ? Cursors.Default : Cursors.Hand;
-                card.Controls.Add(UiKit.Wrap(Title(item), UiKit.Heading, item.missing ? UiKit.Muted : UiKit.Ink, 4));
-                var detail = new List<string>();
-                if (!string.IsNullOrWhiteSpace(item.mst)) detail.Add("MST " + item.mst);
-                var opened = Opened(item.lastOpened);
-                if (opened.Length > 0) detail.Add(opened);
-                if (detail.Count > 0) card.Controls.Add(UiKit.Wrap(string.Join("  ·  ", detail.ToArray()), UiKit.Body, UiKit.Muted, 4));
-                if (!item.missing)
-                {
-                    bool warn;
-                    var text = LicenseText(item.licenseExpires, DateTime.UtcNow, out warn);
-                    card.Controls.Add(UiKit.Wrap(text, UiKit.Body, warn ? UiKit.Err : UiKit.Muted, 4));
-                }
+                card.Cursor = Cursors.Hand;
+                card.Controls.Add(UiKit.Wrap(Title(item), UiKit.Heading, UiKit.Ink, 4));
+                if (!string.IsNullOrWhiteSpace(item.mst)) card.Controls.Add(UiKit.Wrap("MST " + item.mst, UiKit.Body, UiKit.Muted, 4));
                 card.Controls.Add(UiKit.Wrap(item.dataDir, UiKit.Body, UiKit.Muted, 6));
-                if (item.missing)
-                    card.Controls.Add(UiKit.Wrap("Không tìm thấy thư mục này (ổ đĩa hoặc USB chưa cắm?). Cắm lại rồi mở lại ứng dụng.", UiKit.Body, UiKit.Err, 6));
                 shell.Stack.Controls.Add(card);
                 rows.Add(card);
                 ids.Add(item.id);
-                if (!item.missing)
+                Action<Control> hook = null;
+                hook = control =>
                 {
-                    if (firstReady < 0) firstReady = index;
-                    if (item.id == input.lastId) preferred = index;
-                    Action<Control> hook = null;
-                    hook = control =>
-                    {
-                        control.Click += (sender, args) => pick(index);
-                        control.DoubleClick += (sender, args) => openNow(index);
-                        foreach (Control child in control.Controls) hook(child);
-                    };
-                    hook(card);
-                }
+                    control.Click += (sender, args) => pick(index);
+                    foreach (Control child in control.Controls) hook(child);
+                };
+                hook(card);
             }
-            open.Enabled = false;
-            if (preferred < 0) preferred = firstReady;
-            if (preferred >= 0) pick(preferred);
-            open.Click += (sender, args) =>
-            {
-                if (selected == null) return;
-                result = selected;
-                shell.Form.DialogResult = DialogResult.OK;
-            };
-            add.Click += (sender, args) =>
-            {
-                result = "NEW";
-                shell.Form.DialogResult = DialogResult.OK;
-            };
-            shell.Form.AcceptButton = open;
-            shell.Form.CancelButton = exit;
+            again.Enabled = false;
+            again.Click += (sender, args) => { if (selected == null) return; result = "REREGISTER:" + selected; shell.Form.DialogResult = DialogResult.OK; };
+            shell.Form.CancelButton = back;
+            return shell.Form.ShowDialog() == DialogResult.OK ? result : null;
+        }
+    }
+
+    public sealed class PromptInput
+    {
+        public string title { get; set; }
+        public string message { get; set; }
+        public bool secret { get; set; }
+    }
+
+    /// <summary>Hộp nhập một dòng chữ (gõ lại mã số thuế để xác nhận gỡ công ty). Trả chữ đã nhập hoặc null nếu hủy.</summary>
+    internal static string Prompt(PromptInput input)
+    {
+        Application.EnableVisualStyles();
+        var ok = UiKit.MakeButton("Xác nhận", true, 120);
+        var cancel = UiKit.MakeButton("Hủy", false, 100);
+        cancel.DialogResult = DialogResult.Cancel;
+        var shell = UiKit.Shell.Create(input.title ?? "Xác nhận", input.title ?? "Xác nhận", input.message ?? "", 560, ok, cancel);
+        string result = null;
+        using (shell.Form)
+        {
+            var box = new TextBox { AccessibleName = "Nội dung xác nhận", UseSystemPasswordChar = input.secret };
+            shell.Stack.Controls.Add(UiKit.Field(box));
+            ok.Click += (sender, args) => { result = box.Text; shell.Form.DialogResult = DialogResult.OK; };
+            shell.Form.AcceptButton = ok;
+            shell.Form.CancelButton = cancel;
+            shell.Form.Shown += (sender, args) => box.Focus();
             return shell.Form.ShowDialog() == DialogResult.OK ? result : null;
         }
     }

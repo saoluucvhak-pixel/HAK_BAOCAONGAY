@@ -341,6 +341,33 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
       assert.equal(refused.ok, false); assert.match(refused.error, /BACKUP_KEY_UNAVAILABLE/);
       assert.equal(fs.readFileSync(keyFile, 'utf8'), brokenText, 'không thay khóa hỏng âm thầm');
       assert.equal(fs.readdirSync(dir2).length, before);
+      // Di chuyển khóa sang máy khác: xuất mã hóa, nhập chỉ khi chưa có khóa; sau khi nhập, bản sao lưu của máy cũ có nguồn gốc xác minh được.
+      fs.writeFileSync(keyFile, JSON.stringify(saved));   // phục hồi khóa tốt (sau thử nghiệm khóa hỏng)
+      const exported = path.join(dir2, 'khoa.hakbackupkey');
+      assert.equal(protectedApi.exportKey(exported, 'ngan').code, 'INVALID_PASSWORD');
+      const out = protectedApi.exportKey(exported, 'Mat-khau-dai-12');
+      assert.equal(out.ok, true);
+      assert.doesNotMatch(fs.readFileSync(exported, 'utf8'), new RegExp(JSON.parse(fs.readFileSync(keyFile, 'utf8')).key.slice(0, 20)), 'tệp khóa không chứa khóa dạng rõ');
+      assert.equal(protectedApi.exportKey(exported, 'Mat-khau-dai-12').code, 'WRITE_FAILED', 'không ghi đè tệp đích');
+      const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'hak-key2-'));
+      const other = createBackupFolder({ dialog, getWindow: () => null, userDataDir: dir3, identity: () => who, audit: () => {}, protect, unprotect, installAuth: async () => false });
+      await other.choose();
+      assert.equal(other.importKey(exported, 'sai-mat-khau-12').code, 'KEY_INVALID', 'sai mật khẩu');
+      const tamperedKey = JSON.parse(fs.readFileSync(exported, 'utf8')); tamperedKey.data = (tamperedKey.data[0] === 'A' ? 'B' : 'A') + tamperedKey.data.slice(1);
+      fs.writeFileSync(path.join(dir2, 'sua.hakbackupkey'), JSON.stringify(tamperedKey));
+      assert.equal(other.importKey(path.join(dir2, 'sua.hakbackupkey'), 'Mat-khau-dai-12').code, 'KEY_INVALID', 'tệp bị sửa');
+      assert.equal(fs.existsSync(path.join(dir3, 'backup-provenance.key')), false, 'nhập lỗi không để lại khóa');
+      assert.equal(other.importKey(exported, 'Mat-khau-dai-12').ok, true);
+      assert.equal(other.importKey(exported, 'Mat-khau-dai-12').code, 'KEY_EXISTS', 'đã có khóa thì không nhập/thay');
+      assert.equal(JSON.parse(fs.readFileSync(path.join(dir3, 'backup-provenance.key'), 'utf8')).keyId, saved.keyId);
+      // Bản sao lưu do máy cũ ký: máy mới đọc được như nguồn gốc xác minh (không cần Install Admin).
+      const moved = path.join(chosen, 'BaoCaoNgay_Backup_2026-12-03.json');
+      const made = await protectedApi.save({ name: 'BaoCaoNgay_Backup_2026-12-03.json', bytes: bytes('{"m":1}') });
+      for (const f of [made.destination, made.destination + '.manifest.json']) fs.copyFileSync(f, path.join(path.dirname(moved), path.basename(f)));
+      authAsked.length = 0;
+      assert.equal((await other.read(path.basename(made.destination))).ok, true, 'khóa đã nhập → nguồn gốc xác minh được');
+      assert.deepEqual(authAsked, []);
+      fs.rmSync(dir3, { recursive: true, force: true });
       fs.rmSync(dir2, { recursive: true, force: true });
     }
   }

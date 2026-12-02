@@ -26,6 +26,8 @@ for (const m of prog.matchAll(/args\[0\] == "([a-z-]+-qa)"/g)) {
   const line = prog.split('\n').find((l) => l.includes(`"${m[1]}"`));
   assert.match(line, /policy\.qa/, `Lệnh ${m[1]} phải nằm sau cổng policy.qa`);
 }
+assert.match(prog, /string qaUser = policy\.qa \? Environment\.GetEnvironmentVariable\("HAK_QA_LOGIN_USER"\) : null;/, 'đăng nhập bằng biến môi trường chỉ ở bản QA');
+assert.equal((prog.match(/HAK_QA_LOGIN_USER/g) || []).length, 1, 'biến đăng nhập QA chỉ đọc một lần, sau cổng policy.qa');
 assert.match(prog, /if \(policy\.qa \|\| policy\.recovery\) RecoverInterruptedReset\(\)/);
 assert.match(prog, /if \(!policy\.qa && !policy\.recovery\) return RecoverPasswordLegacy/);
 assert.match(prog, /RecoverPasswordLegacy/);
