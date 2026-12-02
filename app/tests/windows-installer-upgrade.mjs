@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, readdir, readFile, unlink } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -376,5 +376,19 @@ try {
   assert(existsSync(licensePath), 'Giấy phép còn sau khi cài lại.');
   for (const entry of userDataBefore) assert(existsSync(path.join(profile, entry)), 'Dữ liệu người dùng còn sau khi cài lại: ' + entry);
   console.log('Cài lại sau khi gỡ: giữ giấy phép hợp lệ, dữ liệu và cấu hình.');
+}
+// TC-64: bộ cài KHÔNG chạy khi còn giao dịch dữ liệu chưa kết thúc; không xóa journal; khi xong thì cài được.
+{
+  const operations = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay', 'system', 'operations');
+  await mkdir(operations, { recursive: true });
+  const pending = path.join(operations, 'tc64-pending.json');
+  await writeFile(pending, JSON.stringify({ phase: 'COMMITTING' }));
+  const licenseBefore = await readFile(licensePath);
+  install(candidate, 33);
+  assert.equal(await readFile(pending, 'utf8'), JSON.stringify({ phase: 'COMMITTING' }), 'bộ cài không xóa/sửa journal chưa kết thúc');
+  assert.deepEqual(await readFile(licensePath), licenseBefore, 'bộ cài bị chặn không đổi giấy phép');
+  await unlink(pending);
+  install(candidate);
+  console.log('Cổng cài đặt: bị chặn khi còn giao dịch dữ liệu, cài lại được khi đã xong.');
 }
 console.log('PASS: NSIS từ chối phản hồi cũ cùng máy, nạp cấu hình đã ký, nâng cấp, khôi phục dữ liệu và gỡ cài đặt giữ dữ liệu.');

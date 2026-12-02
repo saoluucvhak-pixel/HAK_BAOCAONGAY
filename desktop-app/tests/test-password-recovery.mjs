@@ -205,6 +205,51 @@ try {
     const committed = lines('RECOVERY_RESET_COMMITTED').filter((line) => line.endsWith('request=' + fingerprintOf(wire)));
     assert.equal(committed.length, 1, point + ': đúng một dòng hoàn tất cho yêu cầu này');
   }
+  // ---- RC-37/38/39: lỗi ghi journal, hết dung lượng, journal hỏng → fail closed, credential giữ nguyên, không xóa journal ----
+  {
+    const journalPath = path.join(dataDir, 'recovery-journal.hak');
+    const wire = prepare();
+    const file = path.join(work, 'g-journal.txt');
+    writeFileSync(file, grantFor(wire));
+    // Journal hỏng (không giải mã được): từ chối bắt đầu giao dịch, giữ nguyên bằng chứng, mật khẩu không đổi.
+    writeFileSync(journalPath, 'journal-hong-khong-giai-ma-duoc');
+    assert.notEqual(run(['accept-reset-qa', file, 'Journal-pass-1', KIND]).status, 0, 'RC-39: journal hỏng phải chặn khôi phục');
+    assert.notEqual(run(['recover-reset-qa']).status, 0, 'RC-39: phục hồi không được coi journal hỏng là "không có"');
+    assert.equal(readFileSync(journalPath, 'utf8'), 'journal-hong-khong-giai-ma-duoc', 'không xóa/sửa journal hỏng');
+    ok(['login-qa', 'HAK', current], 'RC-39: mật khẩu cũ giữ nguyên');
+    rmSync(journalPath, { force: true });
+    // Không ghi được journal (đường dẫn bị chiếm bởi thư mục — mô phỏng lỗi ghi/đầy ổ): từ chối, không đổi credential, không ghi RESET_AUTHORIZED.
+    mkdirSync(journalPath);
+    const before = lines('RECOVERY_RESET_AUTHORIZED').length;
+    assert.notEqual(run(['accept-reset-qa', file, 'Journal-pass-2', KIND]).status, 0, 'RC-37/38: không ghi được journal phải từ chối');
+    rmSync(journalPath, { recursive: true, force: true });
+    ok(['login-qa', 'HAK', current], 'RC-37/38: mật khẩu cũ giữ nguyên');
+    assert.equal(lines('RECOVERY_RESET_AUTHORIZED').length, before, 'RC-37/38: không ghi nhận đặt lại');
+    // Hết lỗi: cùng phản hồi (chưa tiêu thụ, còn hạn) khôi phục được.
+    ok(['accept-reset-qa', file, 'Journal-pass-3', KIND], 'sau khi hết lỗi ghi, khôi phục thành công');
+    ok(['login-qa', 'HAK', 'Journal-pass-3'], 'mật khẩu mới có hiệu lực');
+    current = 'Journal-pass-3';
+  }
+  // ---- RC-45/48/50: lockout, giữ chế độ tài khoản và dữ liệu nghiệp vụ/giấy phép nguyên vẹn ----
+  {
+    const marker = path.join(dataDir, 'rc-marker-company.json');
+    writeFileSync(marker, '{"TenCty":"Du lieu nghiep vu khong duoc doi"}');
+    const digest = () => createHash('sha256').update(readFileSync(marker)).update(existsSync(path.join(dataDir, 'license.haklic')) ? readFileSync(path.join(dataDir, 'license.haklic')) : '').digest('hex');
+    const dataBefore = digest();
+    const modeBefore = ok(['account-mode'], 'chế độ trước reset').stdout.trim();
+    for (let n = 0; n < 5; n++) fails(['login-qa', 'HAK', 'sai-mat-khau-' + n], 'đăng nhập sai lần ' + (n + 1));
+    fails(['login-qa', 'HAK', current], 'RC-45: tài khoản bị khóa tạm kể cả khi đúng mật khẩu');
+    const wire = prepare();
+    const file = path.join(work, 'g-lockout.txt');
+    writeFileSync(file, grantFor(wire));
+    ok(['accept-reset-qa', file, 'Lockout-pass-4', KIND], 'RC-45: đặt lại khi đang bị khóa tạm');
+    ok(['login-qa', 'HAK', 'Lockout-pass-4'], 'RC-45: sau reset đăng nhập được (khóa tạm được xóa)');
+    assert.equal(ok(['account-mode'], 'chế độ sau reset').stdout.trim(), modeBefore, 'RC-48: không đổi chế độ tài khoản');
+    assert.equal(modeBefore, 'account');
+    assert.equal(digest(), dataBefore, 'RC-50: dữ liệu công ty và giấy phép không đổi sau reset');
+    current = 'Lockout-pass-4';
+    rmSync(marker, { force: true });
+  }
   console.log('PASS: khôi phục Recovery V1.0 (HAKR1/HAKRA1, QA) — COMPANY_ADMIN, INSTALL_ADMIN bị từ chối, chữ ký/miền/phạm vi/MST/cơ sở dữ liệu/công ty/bản cài, hết hạn 24h/15p/5p, thay yêu cầu, dùng một lần, mất điện ở 6 pha, vector chéo Node↔C#.');
 } finally {
   for (const name of stateFiles) rmSync(path.join(dataDir, name), { force: true });

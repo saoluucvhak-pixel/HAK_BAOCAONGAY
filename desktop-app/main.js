@@ -36,7 +36,15 @@ function isTrustedAppUrl(value) {
 // ---- Không gian dữ liệu theo công ty: phải chọn xong TRƯỚC khi tính mọi đường dẫn trong userData. ----
 const { createWorkspaces } = require('./workspaces');
 const { createTaskRegistry, decideSwitch } = require('./task-registry');
-const tasks = createTaskRegistry();
+// Dấu "đang ghi dữ liệu" cho bộ cài (TC-64): có tác vụ đang chạy thì ghi system/app-busy.json {pid}; hết tác vụ/thoát thì xóa. Bộ cài (install-guard) từ chối chạy khi tiến trình trong dấu còn sống.
+function setBusyMarker(busy) {
+  const file = path.join(workspaceRoot, 'system', 'app-busy.json');
+  try {
+    if (busy) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ pid: process.pid, since: new Date().toISOString() })); }
+    else fs.rmSync(file, { force: true });
+  } catch { /* không ghi được dấu: không ảnh hưởng tác vụ (bộ cài vẫn kiểm journal và khóa) */ }
+}
+const tasks = createTaskRegistry({ onBusyChange: setBusyMarker });
 let rendererFormDirty = false;
 const checkLicenseOnly = process.argv.includes('--hak-check-license');
 const workspaceRoot = path.join(process.env.LOCALAPPDATA || app.getPath('appData'), 'HAK', 'BaoCaoNgay');
@@ -325,6 +333,7 @@ ipcMain.on('hak-task-end', (event, id) => {
   const task = rendererTasks.get(key);
   if (task) { rendererTasks.delete(key); task.end(); }
 });
+app.on('will-quit', () => setBusyMarker(false));
 app.on('web-contents-created', (_event, contents) => {
   contents.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => { if (isMainFrame) dropRendererTasks(contents.id); });
   contents.on('destroyed', () => dropRendererTasks(contents.id));

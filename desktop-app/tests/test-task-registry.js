@@ -51,6 +51,18 @@ const { createTaskRegistry, decideSwitch } = require('../task-registry');
   assert.deepEqual(stay, { proceed: false, reason: 'UNSAVED_CHANGES' });
   const discard = await decideSwitch({ tasks: clean, isDirty: () => true, timeoutMs: 10, ask: async () => 'discard' });
   assert.deepEqual(discard, { proceed: true, discarded: true });
+  // Dấu bận cho bộ cài: chỉ báo ở chuyển trạng thái rảnh↔bận.
+  {
+    const events = [];
+    const reg = createTaskRegistry({ onBusyChange: (busy) => events.push(busy) });
+    const endA = reg.begin('a'), endB = reg.begin('b');
+    endA(); endA();
+    assert.deepEqual(events, [true], 'còn tác vụ b: vẫn bận');
+    endB();
+    assert.deepEqual(events, [true, false]);
+    const throwing = createTaskRegistry({ onBusyChange: () => { throw new Error('lỗi phụ'); } });
+    throwing.begin('x')();   // lỗi của dấu bận không làm hỏng tác vụ
+  }
   // Hủy tác vụ ĐỌC khi hết hạn chờ: tác vụ đọc kết thúc sau khi bị hủy → không cần hỏi; tác vụ ghi không bị ép → vẫn hỏi.
   {
     const reg = createTaskRegistry();

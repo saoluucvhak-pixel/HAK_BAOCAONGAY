@@ -239,6 +239,8 @@ jobs:
         run: node desktop-app/tests/test-password-recovery.mjs
       - name: Verify keep-license across several companies
         run: node desktop-app/tests/test-keep-license.mjs
+      - name: Verify the install guard (TC-64)
+        run: node desktop-app/tests/test-install-guard.mjs
       - name: Verify the official issuer HTML against the real C# recovery verifier (test key)
         working-directory: app
         run: |

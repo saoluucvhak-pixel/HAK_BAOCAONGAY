@@ -42,6 +42,15 @@ internal static class Program
             // mặc định để thay mặt mọi công ty: giữ nếu BẤT KỲ giấy phép nào (mặc định hoặc của một công ty trong danh mục) còn hợp lệ — một công ty hết hạn/hỏng
             // không ép cả bản cài kích hoạt lại (công ty đó được gia hạn trong ứng dụng). Không nới verifier: kiểm tra vẫn đủ chữ ký/máy/bản cài/hạn.
             // KHÔNG có giấy phép hợp lệ nào (kể cả khi danh mục còn công ty) → mã 1 → bộ cài chạy luồng kích hoạt đầy đủ.
+            // Cổng cài đặt (TC-64): bộ cài KHÔNG chạy khi ứng dụng/giao dịch đang ghi dữ liệu. Chặn (mã 33) nếu: còn journal giao dịch chưa kết thúc hoặc không đọc được, khóa danh mục do
+            // tiến trình còn sống giữ, hoặc ứng dụng đang báo bận (đang có tác vụ ghi). Không ép đóng tiến trình, không xóa journal/dữ liệu.
+            if (args.Length == 1 && args[0] == "install-guard")
+            {
+                string reason = InstallGuardReason(Path.GetDirectoryName(LicensePath));
+                if (reason == null) return 0;
+                Console.Error.WriteLine(reason);
+                return 33;
+            }
             if (args.Length == 1 && args[0] == "keep-license")
                 return KeepLicense(policy) ? 0 : 1;
             if (args.Length == 1 && args[0] == "enroll-install")
@@ -504,6 +513,50 @@ internal static class Program
     private static bool EnsureAccountMode()
     {
         return Accounts.Read() != null || AccountDialog.ChooseMode(Accounts);
+    }
+
+    private static bool ProcessAlive(int pid)
+    {
+        try { using (var process = System.Diagnostics.Process.GetProcessById(pid)) return !process.HasExited; }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>null = an toàn để cài; ngược lại là lý do chặn. Mọi trạng thái không đọc được đều chặn (fail closed).</summary>
+    private static string InstallGuardReason(string root)
+    {
+        var serializer = new JavaScriptSerializer { MaxJsonLength = 1 << 20 };
+        try
+        {
+            string operations = Path.Combine(root, "system", "operations");
+            if (Directory.Exists(operations))
+                foreach (var file in Directory.GetFiles(operations, "*.json"))
+                {
+                    var op = serializer.DeserializeObject(File.ReadAllText(file, Utf8)) as Dictionary<string, object>;
+                    object phase;
+                    if (op == null || !op.TryGetValue("phase", out phase) || !(phase is string))
+                        return "Có giao dịch dữ liệu không đọc được (" + Path.GetFileName(file) + "). Hãy mở ứng dụng để phục hồi trước khi cài.";
+                    if ((string)phase != "CLEANED" && (string)phase != "FAILED")
+                        return "Còn giao dịch dữ liệu chưa kết thúc. Hãy mở và đóng ứng dụng bình thường để hoàn tất trước khi cài.";
+                }
+            string lockFile = Path.Combine(root, "companies.json.lock");
+            if (File.Exists(lockFile))
+            {
+                var token = serializer.DeserializeObject(File.ReadAllText(lockFile, Utf8)) as Dictionary<string, object>;
+                object pid;
+                if (token != null && token.TryGetValue("pid", out pid) && ProcessAlive(Convert.ToInt32(pid)))
+                    return "Ứng dụng đang cập nhật danh mục công ty. Hãy đợi xong rồi cài.";
+            }
+            string busy = Path.Combine(root, "system", "app-busy.json");
+            if (File.Exists(busy))
+            {
+                var marker = serializer.DeserializeObject(File.ReadAllText(busy, Utf8)) as Dictionary<string, object>;
+                object pid;
+                if (marker != null && marker.TryGetValue("pid", out pid) && ProcessAlive(Convert.ToInt32(pid)))
+                    return "Ứng dụng đang ghi dữ liệu (sao lưu, khôi phục, nhập hoặc đồng bộ). Hãy đợi xong và đóng ứng dụng bình thường rồi cài.";
+            }
+        }
+        catch (Exception error) { return "Không kiểm tra được trạng thái dữ liệu nên không cài (" + error.Message + ")."; }
+        return null;
     }
 
     private static bool KeepLicense(Policy policy)
