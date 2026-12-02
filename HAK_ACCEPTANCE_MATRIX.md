@@ -277,3 +277,16 @@ Người/phạm vi cần quyết định: xác nhận danh mục app của issue
 | HAKR1/HAKRA1: sai mã, hết hạn, sai phạm vi, dùng lại, mất điện, tương thích HAK4/HAKA4 | PASS (QA, CI) | `test-password-recovery.mjs` (helper thật), `test-recovery-protocol-draft.mjs` (vector, phạm vi tài khoản khác, miền chữ ký HAKA4 bị từ chối). |
 | Bộ cài 2.7.0 | Chưa ký (NotSigned) | `installer-v2.7.0-44.1`, SHA-256 `3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c`. |
 | KCS độc lập | NOT_RUN | Không có tác tử KCS độc lập; thay bằng code review và kiểm thử tự động bổ sung — không phải kết quả KCS độc lập. |
+
+## Cập nhật UX-01 / bảo mật (nhánh `claude/ux01-fixes`, PR [#39](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/39); phát hành 2.7.0 không đổi)
+| Mục | Trạng thái | Bằng chứng / giới hạn |
+|---|---|---|
+| BC-UX03 cập nhật giữ giấy phép | PASS (CI Windows, QA key) | Lệnh `keep-license` + `installer.nsh`; `windows-installer-upgrade.mjs`, `windows-production-equivalent-upgrade.mjs`, `test-production-install.ps1` kiểm hash `license.haklic` không đổi khi cập nhật/cài lại, và cổng kích hoạt đầy đủ khi không còn giấy phép hợp lệ. Chưa chạy nâng cấp từ bộ cài production 2.7.0 thật (khóa HAK chính thức). |
+| BC-SEC01 MST trụ sở ≠ chi nhánh | PASS (unit) | `company-change.js` so sánh MST đầy đủ, MST sai định dạng fail closed; `test-company-change.js`. |
+| BC-SEC02 dữ liệu legacy chưa có MST | PARTIAL | Gán MST (`mst-added`) cần Install Admin (`legacy.mst-bind`). Chưa có preflight provenance đầy đủ/migration journal riêng. |
+| BC-SEC03 khóa Registry | PASS (unit) | Không chiếm khóa của tiến trình còn sống (pid liveness, trần 10 phút); `test-registry.js`. Chưa có test hai tiến trình thật cạnh tranh. |
+| BC-UX07 task drain ngoài IPC | PASS (Chromium thật) / PARTIAL | `renderer-task-guard.js` theo dõi fetch, ghi IndexedDB, Web Worker; `app/tests/test-renderer-task-guard.mjs`. Chưa E2E Electron thật với tác vụ đang chạy; xuất file/OCR chưa theo dõi riêng. |
+| BC-DATA01 Backup Manifest v2 | PARTIAL | HMAC provenance theo khóa của kho; bản ngoài kho hoặc bản cũ không manifest cần Install Admin; `test-backup-binding.js`. Chưa gồm danh sách phạm vi dữ liệu nhiều tệp. |
+| BC-DATA02 restore staging/rollback | NOT_RUN | Chưa rà/bổ sung giao dịch PRECHECK→…→ROLLBACK ở lần này. |
+| BC-UX04/05/06/08, BC-SEC04/05, BC-LC*, BC-BIZ01, BC-UI01 | NOT_RUN ở lần này | Chưa rà soát/bổ sung trong đợt này; giữ trạng thái cũ ở các mục trên. |
+| Merge PR 39 | Chưa | Hành động merge bị từ chối theo cơ chế phân quyền; cần chủ dự án cấp quyền gộp mới. |
