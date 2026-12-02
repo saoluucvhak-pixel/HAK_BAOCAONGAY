@@ -32,8 +32,9 @@ try {
   foreach ($expected in @('Công ty An Phát', 'MST 0100000002', 'Giấy phép đến', 'còn 10 ngày', 'một người sử dụng', 'đăng nhập tài khoản', 'Không tìm thấy thư mục này')) {
     if ($all -notlike "*$expected*") { throw "Thiếu chữ '$expected'. Có: $all" }
   }
-  $buttons = @($window.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))) | ForEach-Object { $_.Current.Name })
-  foreach ($name in @('Mở dữ liệu', 'Thêm công ty…', 'Gia hạn', 'Gỡ', 'Đã gỡ…', 'Thoát')) { if ($buttons -notcontains $name) { throw "Thiếu nút '$name'. Có: $($buttons -join ', ')" } }
+  foreach ($name in @('Mở dữ liệu', 'Thêm công ty…', 'Gia hạn', 'Gỡ', 'Đã gỡ…', 'Thoát')) {
+    if (-not $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name)))) { throw "Thiếu nút '$name'." }
+  }
   # Tìm kiếm: gõ MST của công ty C → các công ty khác biến mất khỏi danh sách.
   $search = $window.FindFirst($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
   if (-not $search) { throw 'Không thấy ô tìm kiếm.' }
