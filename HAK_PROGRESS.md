@@ -255,3 +255,7 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 - Recovery V1.0 (HAKR1 yêu cầu / HAKRA1 phản hồi / RESET_ADMIN_PASSWORD; 24h/15p/5p/60s; journal 6 pha; audit RECOVERY_*; issuer có tab xác minh người yêu cầu + sổ bền): chỉ QA, production dùng khôi phục 2.6.1. Đặc tả: `HAK_RECOVERY_PROTOCOL_SPEC_V1.0.md`; vector: `HAK_RECOVERY_TEST_VECTORS.json`.
 - CredUI thật điều khiển bằng UI Automation (`test-credui.ps1`), tar 8.0.4 (npm audit), drain D10.
 - Bộ cài thử 2.7.0: run `46782622272`, SHA-256 `02b62606130aea6d68e3b99718ede3972738b299617f3f7b194fa0cb4747a451` (chưa ký, `publish=false`).
+
+## Đợt 6 (mã `9cdd843`, CI 4 job xanh)
+- Recovery: khóa yêu cầu sau 5 lần xác minh sai (Q7, QA); ma trận RC cập nhật theo bằng chứng (RC: 41 PARTIAL, 15 NOT_RUN, 1 BLOCKED, 3 N/A); threat model T13.
+- Bộ cài thử 2.7.0: run `46793536599`, SHA-256 `659889b24a45462be96c38ec2738fcc6e60d4c5821fc945a56ec30d76643ed9a` (chưa ký, `publish=false`).

@@ -9,8 +9,8 @@
   "note": "Bản dựng thử 2.7.0: chưa ký, chưa phát hành, chưa gắn tag. Dùng để cài thử và nghiệm thu; không gửi khách hàng.",
   "latestTestBuild": {
     "version": "2.7.0",
-    "commit": "ead82ff2b95f48393fc61de5a51dab5268489473",
-    "productCodeEquivalentTo": "ead82ff2b95f48393fc61de5a51dab5268489473",
+    "commit": "9cdd8435fffac2fcc449a79aa5111c7d16f5ed13",
+    "productCodeEquivalentTo": "9cdd8435fffac2fcc449a79aa5111c7d16f5ed13",
     "includes": [
       "HAKR1 company_admin chỉ ở bản QA; production dùng khôi phục 2.6.1; issuer mặc định từ chối HAKR1Q",
       "xác thực quản trị cài đặt đã sửa tách tên tài khoản (CheckLogon)",
@@ -19,13 +19,14 @@
       "sổ tác vụ, phiên DRAINING, serialize đổi công ty, gate thoát, hỏi form chưa lưu (kể cả hộp thoại của ứng dụng)",
       "xác minh binding kho (hak-binding.json ↔ registry) trước khi mở hồ sơ",
       "Recovery V1.0 (HAKR1/HAKRA1) chỉ ở bản QA; production dùng khôi phục 2.6.1",
-      "drain D10 (relaunch lỗi ⇒ fail closed)"
+      "drain D10 (relaunch lỗi ⇒ fail closed)",
+      "Recovery: khóa yêu cầu sau 5 lần xác minh sai (QA)"
     ],
     "workflow": "Release installer (publish=false)",
-    "runId": 46782622272,
+    "runId": 46793536599,
     "artifact": "BaoCaoNgay-installer",
     "installer": "Báo cáo ngày Setup 2.7.0.exe",
-    "sha256": "02b62606130aea6d68e3b99718ede3972738b299617f3f7b194fa0cb4747a451",
+    "sha256": "659889b24a45462be96c38ec2738fcc6e60d4c5821fc945a56ec30d76643ed9a",
     "authenticode": "NotSigned",
     "defender": "completed_no_detection",
     "electronFuses": "passed",
