@@ -34,6 +34,11 @@ function installTaskGuard(win) {
       };
     } catch (ignored) { return noop; }
   }
+  // Khi đóng/đổi công ty, main yêu cầu hủy các tác vụ ĐỌC (fetch GET/HEAD): hủy được xác nhận (fetch bị từ chối) thì tác vụ kết thúc; trong lúc đang đóng, fetch đọc mới bị từ chối ngay
+  // (không để vòng thử lại tạo tác vụ mới). Giao dịch ghi/Worker/tác vụ nghiệp vụ KHÔNG bị ép dừng. Hủy việc đóng thì main gọi __hakResumeReads.
+  var closing = false, readControllers = [];
+  Object.defineProperty(win, '__hakAbortReads', { value: function () { closing = true; readControllers.slice().forEach(function (controller) { controller.abort(); }); }, enumerable: false });
+  Object.defineProperty(win, '__hakResumeReads', { value: function () { closing = false; }, enumerable: false });
   win.hakTrack = function (name, fn) {
     var finish = begin(String(name).slice(0, 30));
     var result;
@@ -45,8 +50,13 @@ function installTaskGuard(win) {
     win.fetch = function (input, init) {
       var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
       var readOnly = method === 'GET' || method === 'HEAD';
+      if (readOnly && closing) return Promise.reject(new win.DOMException('Đang đóng công ty: không bắt đầu tải mới.', 'AbortError'));
       var controller = readOnly && typeof win.AbortController === 'function' ? new win.AbortController() : null;
       var finish = begin('fetch', controller ? function () { controller.abort(); } : null);
+      if (controller) {
+        readControllers.push(controller);
+        controller.signal.addEventListener('abort', function () { var at = readControllers.indexOf(controller); if (at >= 0) readControllers.splice(at, 1); }, { once: true });
+      }
       var args = arguments;
       if (controller) {
         var outer = (init && init.signal) || (input && input.signal);
@@ -56,12 +66,13 @@ function installTaskGuard(win) {
         if (input && typeof input === 'object' && typeof input.url === 'string' && !init) args = [new win.Request(input, { signal: controller.signal })];
       }
       var result;
-      try { result = nativeFetch.apply(this, args); } catch (error) { finish(); throw error; }
+      var release = function () { if (controller) { var at = readControllers.indexOf(controller); if (at >= 0) readControllers.splice(at, 1); } finish(); };
+      try { result = nativeFetch.apply(this, args); } catch (error) { release(); throw error; }
       return result.then(function (response) {
-        if (!response || !response.body || response.bodyUsed) { finish(); return response; }
-        Object.defineProperty(response, '__hakFinish', { value: finish, enumerable: false });
+        if (!response || !response.body || response.bodyUsed) { release(); return response; }
+        Object.defineProperty(response, '__hakFinish', { value: release, enumerable: false });
         return response;
-      }, function (error) { finish(); throw error; });
+      }, function (error) { release(); throw error; });
     };
     var proto = win.Response && win.Response.prototype;
     ['text', 'json', 'arrayBuffer', 'blob', 'formData'].forEach(function (method) {

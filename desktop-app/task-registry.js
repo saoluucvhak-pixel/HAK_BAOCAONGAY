@@ -38,9 +38,16 @@ function createTaskRegistry() {
  * Quyết định có được đổi công ty không (TC-16/17/43): 1) chờ tác vụ nền xong, hết hạn thì hỏi "chờ tiếp" hoặc "hủy đổi" (không ép thoát);
  * 2) còn form chưa lưu thì hỏi "ở lại" hoặc "bỏ thay đổi". `ask({kind, active})` trả 'wait' | 'cancel' (tasks) hoặc 'stay' | 'discard' (dirty).
  */
-async function decideSwitch({ tasks, isDirty, ask, timeoutMs }) {
+async function decideSwitch({ tasks, isDirty, ask, timeoutMs, abortReads = null, abortGraceMs = 5000 }) {
+  let aborted = false;
   for (;;) {
-    const result = await tasks.drain({ timeoutMs });
+    let result = await tasks.drain({ timeoutMs });
+    if (!result.drained && abortReads && !aborted) {
+      // Hết hạn chờ: yêu cầu hủy các tác vụ ĐỌC (đồng bộ mạng) rồi chờ thêm một lúc ngắn; tác vụ ghi không bị ép dừng.
+      aborted = true;
+      try { await abortReads(); } catch { /* không đổi kết quả */ }
+      result = await tasks.drain({ timeoutMs: abortGraceMs });
+    }
     if (result.drained) break;
     if ((await ask({ kind: 'tasks', active: result.active })) !== 'wait') return { proceed: false, reason: 'TASKS_RUNNING', active: result.active };
   }

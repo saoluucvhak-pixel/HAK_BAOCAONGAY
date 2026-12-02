@@ -350,9 +350,10 @@ function askSwitchQuestion(parent, subject) {
 async function drainThen(parent, subject, proceed, { checkDirty = true } = {}) {
   authz.drain();
   let verdict;
-  try { verdict = await decideSwitch({ tasks, isDirty: () => checkDirty && rendererFormDirty, timeoutMs: DRAIN_TIMEOUT_MS, ask: askSwitchQuestion(parent, subject) }); }
+  try { verdict = await decideSwitch({ tasks, isDirty: () => checkDirty && rendererFormDirty, timeoutMs: DRAIN_TIMEOUT_MS, ask: askSwitchQuestion(parent, subject),
+      abortReads: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('hak-task-abort'); }, abortGraceMs: Math.min(5000, DRAIN_TIMEOUT_MS) }); }
   catch (error) { authz.resume(); throw error; }
-  if (!verdict.proceed) { authz.resume(); return { ok: true, canceled: true, reason: verdict.reason }; }
+  if (!verdict.proceed) { authz.resume(); try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('hak-task-resume'); } catch { /* không đổi kết quả */ } return { ok: true, canceled: true, reason: verdict.reason }; }
   return proceed(verdict);
 }
 /** Đổi công ty an toàn: xác nhận, chặn việc mới, chờ tác vụ xong, hỏi nếu còn form chưa lưu, rồi mở lại ở màn chọn công ty. */

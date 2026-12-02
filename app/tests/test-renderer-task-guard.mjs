@@ -184,6 +184,19 @@ try {
       return { during, value, failed, open: window.__tasks.open.size };
     });
     assert.deepEqual(tracked, { during: true, value: 7, failed: true, open: 0 });
+    // Đang đóng công ty: yêu cầu hủy tác vụ ĐỌC → fetch GET treo bị hủy, fetch đọc mới bị từ chối ngay (không tạo tác vụ), POST không bị ép; nối lại thì fetch bình thường.
+    {
+      const pending = p.evaluate(() => fetch('https://docs.google.com/hang-get-2').then(() => 'ok', (e) => e.name));
+      await p.waitForFunction(() => [...window.__tasks.open.values()].filter((n) => n === 'fetch').length >= 1);
+      const before = await p.evaluate(() => window.__tasks.began);
+      await p.evaluate(() => window.__hakAbortReads());
+      assert.equal(await pending, 'AbortError', 'tác vụ đọc đang chạy bị hủy khi đóng công ty');
+      const refused = await p.evaluate(() => fetch('https://docs.google.com/spreadsheets/d/e/x/pub?output=csv').then(() => 'ok', (e) => e.name));
+      assert.equal(refused, 'AbortError', 'đang đóng: fetch đọc mới bị từ chối');
+      assert.equal(await p.evaluate(() => window.__tasks.began), before, 'fetch bị từ chối không tạo tác vụ');
+      await p.evaluate(() => window.__hakResumeReads());
+      assert.equal(await p.evaluate(() => fetch('https://docs.google.com/spreadsheets/d/e/x/pub?output=csv').then((r) => r.text()).then((t) => t.length > 0)), true, 'nối lại: fetch bình thường');
+    }
     await ctx.close();
   }
   console.log('PASS: theo dõi tác vụ trang — fetch, ghi IndexedDB, Web Worker đăng ký/kết thúc đúng; đọc không là tác vụ.');

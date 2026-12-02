@@ -9,10 +9,11 @@ function load(sendSync) {
   const exposed = {};
   const listeners = [];
   const sent = [];
+  const ipcHandlers = {};
   global.document = { addEventListener: (type, fn, capture) => listeners.push({ type, fn, capture }), getElementById: () => null };
   const electron = {
     contextBridge: { exposeInMainWorld: (name, api) => { exposed[name] = api; } },
-    ipcRenderer: { sendSync, invoke: () => Promise.resolve(), send: (channel, value) => sent.push([channel, value]) },
+    ipcRenderer: { sendSync, invoke: () => Promise.resolve(), send: (channel, value) => sent.push([channel, value]), on: (channel, fn) => { ipcHandlers[channel] = fn; } },
     webFrame: { executeJavaScript: (code) => { executed.push(code); return Promise.resolve(); } },
     webUtils: { getPathForFile: () => '' },
   };
@@ -20,7 +21,7 @@ function load(sendSync) {
   Module._load = function (name) { return name === 'electron' ? electron : original.apply(this, arguments); };
   delete require.cache[preload];
   try { require(preload); } finally { Module._load = original; }
-  return { executed, exposed, listeners, sent };
+  return { executed, exposed, listeners, sent, ipcHandlers };
 }
 
 const asked = [];
@@ -62,3 +63,15 @@ assert.equal(typeof run.exposed.api.switchCompany, 'function');
 assert.equal(run.listeners.length, 5, 'cổng khôi phục và bộ theo dõi form vẫn được cài khi IPC vai trò lỗi');
 delete global.document;
 console.log('PASS: preload — chạy mã khóa chỉ xem đúng điều kiện, chịu được trả lời sai/lỗi IPC, vẫn mở API hẹp.');
+
+// Hủy/nối lại tác vụ ĐỌC của trang theo yêu cầu của main khi đóng/đổi công ty.
+{
+  const run2 = load(() => ({ readOnly: false, guard: '', taskGuard: 'TASK_GUARD()' }));
+  assert(run2.executed.includes('TASK_GUARD()'), 'guard theo dõi tác vụ chạy ở trang');
+  assert.equal(typeof run2.ipcHandlers['hak-task-abort'], 'function'); assert.equal(typeof run2.ipcHandlers['hak-task-resume'], 'function');
+  const before = run2.executed.length;
+  run2.ipcHandlers['hak-task-abort'](); run2.ipcHandlers['hak-task-resume']();
+  assert.deepEqual(run2.executed.slice(before), ['window.__hakAbortReads && window.__hakAbortReads()', 'window.__hakResumeReads && window.__hakResumeReads()']);
+  assert.equal(typeof run2.exposed.hakTask.overdue, 'function'); assert.equal(typeof run2.exposed.hakTask.begin, 'function');
+}
+console.log('PASS: preload — hủy/nối lại tác vụ đọc, cầu nối hakTask.');
