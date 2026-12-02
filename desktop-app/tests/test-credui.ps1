@@ -72,6 +72,14 @@ $(Dump-Tree $dialog | Out-String)" }
   Start-Sleep -Milliseconds 300
   if ($text) { [System.Windows.Forms.SendKeys]::SendWait($text) }
 }
+function Cancel-Until-Exit($process) {
+  # CredUI hiện lại ngay sau lần sai và có thể chưa nhận chuột: tìm lại hộp thoại mới và bấm Hủy, tối đa 6 lần.
+  for ($i = 0; $i -lt 6 -and -not $process.HasExited; $i++) {
+    $dialog = Find-CredDialog 8
+    if ($dialog) { Start-Sleep -Milliseconds 800; Press $dialog 'CancelButton' }
+    if ($process.WaitForExit(4000)) { return }
+  }
+}
 function Start-Helper() {
   $info = New-Object System.Diagnostics.ProcessStartInfo $helper
   $info.Arguments = 'install-auth company.add'
@@ -107,7 +115,7 @@ try {
   Start-Sleep -Seconds 3   # CredUI đóng rồi mở lại rất nhanh: không dò 'đã đóng', chỉ cần helper còn chạy và hộp thoại có mặt
   if ($p.HasExited) { throw "Sai mật khẩu mà helper đã thoát (mã $($p.ExitCode))." }
   $d2 = Find-CredDialog 20; if (-not $d2) { throw 'Sai mật khẩu mà hộp thoại không hiện lại.' }
-  Press $d2 'CancelButton'
+  Cancel-Until-Exit $p
   Finish $p 1 'sai mật khẩu rồi Hủy: không xác thực'
 
   # 4) Sai mật khẩu hết số lần cho phép.
