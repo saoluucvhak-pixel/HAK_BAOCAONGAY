@@ -219,6 +219,11 @@ jobs:
         run: node desktop-app/tests/test-password-recovery.mjs
       - name: Verify keep-license across several companies
         run: node desktop-app/tests/test-keep-license.mjs
+      - name: Verify the official issuer HTML against the real C# recovery verifier (test key)
+        working-directory: app
+        run: |
+          npx playwright install chromium
+          node tests/test-moiapp-recovery-csharp.mjs
       - name: Verify License Center V2.0 RC1 against the real C# verifier (test key)
         timeout-minutes: 6
         shell: pwsh
