@@ -7,7 +7,7 @@ app.commandLine.appendSwitch('lang', 'vi');
 const path = require('path');
 const fs = require('fs');
 const { validateUrl } = require('./app/source-validator.js');
-const { assess, describe, splitOldData } = require('./company-change');
+const { assess, describe, splitOldData, assessLegacyBinding } = require('./company-change');
 
 let mainWindow = null;
 let authorizedProfile = null;
@@ -635,9 +635,20 @@ async function confirmCompanyChange(profile) {
   const info = describe(result);
   if (!info) return { proceed: true };
   if (result.kind === 'mst-added') {
-    // Dữ liệu cũ chưa rõ MST: gán MST của giấy phép vào dữ liệu là đổi chủ sở hữu → cần xác thực quản trị bản cài (không chỉ bấm xác nhận); hủy thì không mở.
+    // Dữ liệu cũ chưa rõ MST: gán MST của giấy phép là đổi chủ sở hữu. Phải có BẰNG CHỨNG nguồn (preflight chỉ-đọc), rồi mới xác thực quản trị bản cài.
+    let items = [];
+    try { items = workspaces.read().items; } catch { /* danh mục không đọc được: coi như không có bằng chứng loại trừ, vẫn cần các bằng chứng khác */ }
+    const preflight = assessLegacyBinding(oldConfig, profile, { registryItems: items, currentId: activeWorkspace.id });
+    if (!preflight.ok) {
+      try { audit.append({ action: 'LEGACY_MST_BIND_REFUSED', result: 'DENIED', errorCode: 'RECOVERY_REQUIRED', companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
+      showNotice({ type: 'warning', title: 'Chưa xác minh được dữ liệu cũ thuộc công ty nào', message: 'Chưa xác minh được dữ liệu cũ thuộc công ty nào',
+        detail: 'Dữ liệu hiện có chưa ghi mã số thuế và chưa đủ bằng chứng để gắn với giấy phép này:\n• ' + preflight.reasons.join('\n• ') +
+          '\n\nỨng dụng giữ nguyên dữ liệu cũ và không mở nó dưới giấy phép này. Hãy liên hệ HAK để xác minh (recovery_required).', buttons: ['Đã hiểu'], noLink: true });
+      return { proceed: false };
+    }
     const bind = await authz.authorizeInstall('legacy.mst-bind');
     if (!bind.ok) return { proceed: false };
+    try { audit.append({ action: 'LEGACY_MST_BIND_AUTHORIZED', result: 'OK', companyId: activeWorkspace.id, evidence: preflight.evidence.join('; ') }); } catch { /* không đổi kết quả */ }
   }
   if (result.kind !== 'mst-changed') {
     // Chỉ để biết, không cần quyết định: không chặn việc mở app (hiện sau khi cửa sổ mở).

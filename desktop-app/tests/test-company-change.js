@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { assess, describe, splitOldData, normalizeMst, fullMst } = require('../company-change.js');
+const { assess, describe, splitOldData, normalizeMst, fullMst, assessLegacyBinding } = require('../company-change.js');
 
 const A = { TenCty: 'Công ty A', MST: '0401234567', DiaChi: '1 Lê Lợi', SDT: '0905000111' };
 
@@ -13,7 +13,14 @@ assert.equal(assess(null, A).kind, 'first', 'chưa có cấu hình cũ: cài l�
 assert.equal(assess({}, A).kind, 'first', 'cấu hình cũ rỗng như chưa có');
 assert.equal(assess(A, { ...A }).kind, 'same');
 assert.equal(assess(A, { ...A, TenCty: '  Công ty A  ', DiaChi: '1  Lê Lợi' }).kind, 'same', 'khác khoảng trắng không tính');
-assert.equal(assess(A, { ...A, MST: '0401-234 567' }).kind, 'same', 'MST khác dấu cách/gạch ngang là cùng MST');
+assert.equal(assess(A, { ...A, MST: '0401-234 567' }).kind, 'mst-changed', 'MST sai định dạng (dấu cách/gạch sai chỗ) không được coi là cùng MST: fail closed');
+for (const bad of ['0401.234.567', '0401234567 001', '0401234567-01', '0401234567--001', '040123456', '04012345678', ' ', 'abcdefghij', '0401234567-0011']) {
+  if (bad.trim()) assert.equal(assess(A, { ...A, MST: bad }).kind, 'mst-changed', 'MST mới sai định dạng: ' + bad);
+  assert.equal(fullMst(bad), null, 'fullMst nghiêm ngặt: ' + bad);
+  if (bad.trim()) assert.equal(assess({ ...A, MST: bad }, { ...A, MST: bad }).kind, 'mst-changed', 'cả cũ và mới cùng sai định dạng vẫn không được bỏ qua: ' + bad);
+}
+assert.equal(fullMst('0401234567'), '0401234567'); assert.equal(fullMst('0401234567001'), '0401234567-001'); assert.equal(fullMst('0401234567-001'), '0401234567-001'); assert.equal(fullMst(' 0401234567 '), '0401234567', 'chỉ cắt khoảng trắng hai đầu');
+assert.equal(fullMst('0012345678'), '0012345678', 'bảo toàn số 0 đầu'); assert.equal(fullMst(401234567), null, 'phải là chuỗi');
 assert.equal(normalizeMst(' 0401.234.567-001 '), '0401234567001');
 assert.equal(normalizeMst('ab12'), 'AB12', 'không phân biệt hoa thường');
 const branch = assess(A, { ...A, MST: '0401234567-001' });
@@ -22,7 +29,7 @@ assert.equal(assess({ ...A, MST: '0401234567001' }, { ...A, MST: '0401234567-001
 assert.equal(assess({ ...A, MST: '0401234567-001' }, { ...A, MST: '0401234567' }).kind, 'mst-changed', 'chi nhánh khác trụ sở theo cả hai chiều');
 assert.equal(assess({ ...A, MST: '0401234567-001' }, { ...A, MST: '0401234567-002' }).kind, 'mst-changed', 'hai chi nhánh khác nhau');
 assert.equal(assess(A, { ...A, MST: '04012345' }).kind, 'mst-changed', 'MST sai định dạng: fail closed');
-assert.equal(fullMst('0401 234 567-001'), '0401234567-001'); assert.equal(fullMst('0401234'), null);
+assert.equal(fullMst('0401 234 567-001'), null, 'khoảng trắng giữa các chữ số không hợp lệ'); assert.equal(fullMst('0401234'), null);
 assert.equal(assess({ TenCty: 'Công ty A' }, { ...A, TenCty: 'Công ty B' }).kind, 'mst-changed', 'cũ chưa có MST nhưng tên công ty khác hẳn: cho tách');
 
 const other = assess(A, { ...A, TenCty: 'Công ty B', MST: '0309999999' });
@@ -51,6 +58,19 @@ assert(/không xóa/i.test(d1.message), 'nói rõ không xóa dữ liệu');
 assert(describe(assess({ ...A, MST: '' }, A)).message.includes('0401234567'), 'nêu MST sẽ được ghi');
 const d3 = describe(changed);
 assert(d3.message.includes('Công ty A mới') && d3.message.includes('0905999888') && d3.message.includes('Số điện thoại'));
+
+// --- assessLegacyBinding (BC-R05): bằng chứng nguồn trước khi gán MST cho dữ liệu cũ
+{
+  const oldCfg = { TenCty: 'Công ty A', DiaChi: '1 Lê Lợi', SDT: '0905000111' };
+  const good = assessLegacyBinding(oldCfg, A);
+  assert.equal(good.ok, true); assert(good.evidence.length >= 2); assert.equal(good.mst, '0401234567');
+  assert.equal(assessLegacyBinding({ TenCty: 'Công ty A' }, A).ok, false, 'chỉ trùng tên: chưa đủ bằng chứng');
+  assert.equal(assessLegacyBinding({ ...oldCfg, TenCty: 'Công ty B' }, A).ok, false, 'khác tên');
+  assert.equal(assessLegacyBinding(oldCfg, { ...A, MST: '0401.234.567' }).ok, false, 'MST giấy phép sai định dạng');
+  assert.equal(assessLegacyBinding(oldCfg, A, { registryItems: [{ id: 'khac', mst: '0401234567' }], currentId: 'cur' }).ok, false, 'MST đã thuộc hồ sơ khác');
+  assert.equal(assessLegacyBinding(oldCfg, A, { registryItems: [{ id: 'cur', mst: '' }], currentId: 'cur' }).ok, true);
+  assert.equal(assessLegacyBinding(null, A).ok, false);
+}
 
 // --- splitOldData
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hak-split-'));
