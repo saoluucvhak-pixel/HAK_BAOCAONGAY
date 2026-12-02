@@ -216,6 +216,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.6.1-27.1
+      - name: Verify the production 2.7.0 installer source (hash, no QA commands)
+        timeout-minutes: 8
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.7.0-44.1 -ExpectedSha256 3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c -NoExport
       - name: Install both versions and verify upgrade and restore
         timeout-minutes: 8
         run: |
