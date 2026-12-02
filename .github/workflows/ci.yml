@@ -41,6 +41,8 @@ jobs:
       - run: node tests/test-license-admin-moiapp.mjs
       - run: node tests/test-renderer-task-guard.mjs
       - run: node tests/test-restore-journal.mjs
+      - name: Business regression against the production 2.7.0 source (BC-30, row-by-row)
+        run: node tests/regression-baseline-production.mjs
       - run: npm audit --audit-level=high
       - name: Audit Electron and packaging dependencies
         working-directory: desktop-app
