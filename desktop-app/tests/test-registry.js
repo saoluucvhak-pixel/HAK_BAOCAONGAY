@@ -256,13 +256,15 @@ throwsCode(() => normalizeMst(401447476), 'INVALID_MST'); // kiểu số mất s
   fs.utimesSync(lock, old, old);
   reg.add({ mst: '0100000041', ten: 'M', dataDir: dir('m') });
   assert.equal(fs.existsSync(lock), false, 'giải phóng khóa');
-  fs.writeFileSync(lock, process.pid + ':bo-roi');
-  const ancient = new Date(Date.now() - 11 * 60 * 1000);
+  // Không có trần thời gian cứng (BC-R01): chủ khóa còn sống không bị chiếm dù khóa đã cũ hàng giờ.
+  fs.writeFileSync(lock, process.pid + ':song-lau');
+  const ancient = new Date(Date.now() - 3 * 3600 * 1000);
   fs.utimesSync(lock, ancient, ancient);
-  reg.add({ mst: '0100000043', ten: 'Q', dataDir: dir('q') });   // quá 10 phút: coi là bỏ rơi dù pid còn sống (pid tái sử dụng)
-  assert.equal(fs.existsSync(lock), false);
+  throwsCode(() => reg.add({ mst: '0100000043', ten: 'Q', dataDir: dir('q') }), 'DATA_LOCKED');
+  assert.equal(fs.readFileSync(lock, 'utf8'), process.pid + ':song-lau');
+  fs.rmSync(lock);
   fs.writeFileSync(file + '.tmp-999-dead', '{dở dang'); // crash giữa chừng khi ghi temp
-  assert.equal(reg.snapshot().items.length, 3, 'temp mồ côi không ảnh hưởng');
+  assert.equal(reg.snapshot().items.length, 2, 'temp mồ côi không ảnh hưởng');
 }
 
 // ---- Chỉ nhả khóa do chính mình giữ: giao dịch chậm bị chiếm khóa thì khóa của tiến trình khác phải còn nguyên ----
@@ -274,7 +276,8 @@ throwsCode(() => normalizeMst(401447476), 'INVALID_MST'); // kiểu số mất s
     return [];
   } });
   lockPath = path.join(root, 'companies.json.lock');
-  reg.add({ mst: '0100000060', ten: 'P', dataDir: dir('p') });
+  throwsCode(() => reg.add({ mst: '0100000060', ten: 'P', dataDir: dir('p') }), 'LOCK_LOST');   // mất khóa: không được commit
+  assert.equal(fs.existsSync(path.join(root, 'companies.json')), false, 'không ghi danh mục khi đã mất khóa');
   assert.equal(fs.existsSync(lockPath), true, 'không xóa khóa của tiến trình khác');
   assert.equal(fs.readFileSync(lockPath, 'utf8'), '4242:tien-trinh-khac');
   fs.rmSync(lockPath);
