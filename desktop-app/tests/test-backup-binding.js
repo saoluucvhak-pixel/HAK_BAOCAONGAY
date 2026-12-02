@@ -293,6 +293,14 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
     const keyPath = path.join(userData, 'backup-provenance.key');
     const myKey = fs.readFileSync(keyPath, 'utf8');
     fs.writeFileSync(keyPath, JSON.stringify({ keyId: 'a'.repeat(32), key: 'b'.repeat(64) }));
+    {
+      authAnswer = true; authAsked.length = 0;
+      who = { ...who, databaseId: 'db-KHAC-HIEN-TAI' };
+      assert.equal((await api.read(pName)).code, 'ORIGIN_UNVERIFIED', 'nguồn ngoài kho + khác databaseId: xác thực Windows không biến thành hợp lệ');
+      assert.deepEqual(authAsked, [], 'không đến bước hỏi xác thực');
+      assert.equal(fs.existsSync(path.join(chosen, pName)), true, 'không xóa file bị từ chối');
+      who = { ...who, databaseId: 'db-A' };
+    }
     authAnswer = false;
     assert.equal((await api.read(pName)).code, 'AUTH_REQUIRED', 'nguồn gốc ngoài kho: bị từ chối khi không xác thực được');
     assert.deepEqual(authAsked, ['FOREIGN']);

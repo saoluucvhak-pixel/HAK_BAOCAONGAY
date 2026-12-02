@@ -263,6 +263,12 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
       return { ok: true, verified: false };
     }
     if (checked.origin === 'foreign') {
+      // Bản không do kho này ký: chỉ chấp nhận khi CÙNG dòng dữ liệu (databaseId trùng manifest) — xác thực quản trị bản cài chỉ chứng minh quyền thao tác, không biến
+      // bản khác dòng dữ liệu/không rõ nguồn thành hợp lệ. Khác databaseId: từ chối, giữ nguyên file để xử lý theo quy trình khôi phục của HAK.
+      if (!current.databaseId || checked.manifest.databaseId !== current.databaseId) {
+        note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'ORIGIN_UNVERIFIED' });
+        return fail('ORIGIN_UNVERIFIED', 'Bản sao lưu này không do dữ liệu của công ty đang mở tạo ra và không chứng minh được nguồn gốc nên không khôi phục. Giữ nguyên file và liên hệ HAK để xử lý.');
+      }
       // Nguồn gốc ngoài kho này: người dùng bấm xác nhận KHÔNG đủ; phải qua xác thực quản trị bản cài.
       if (!(await requireInstallAuth('FOREIGN'))) return fail('AUTH_REQUIRED', 'Bản sao lưu này không do kho dữ liệu hiện tại tạo ra. Cần xác thực quản trị bản cài để khôi phục.');
       note({ action: 'RESTORE_FOREIGN_ORIGIN_AUTHORIZED', result: 'OK' });
