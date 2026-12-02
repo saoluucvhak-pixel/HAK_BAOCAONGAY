@@ -370,6 +370,13 @@ internal static class Program
         catch (Exception) { /* không chặn đăng nhập; lần khôi phục kế tiếp sẽ báo JOURNAL_BUSY nếu còn dở */ }
     }
 
+    /// <summary>Khóa công khai dùng để xác minh HAKRA1. Production: khóa ghim của bản dựng. CHỈ bản QA của CI mới được ghim khóa công khai QA của License Center RC2 (HAK_QA_RECOVERY_PUBLIC_KEY, 43 ký tự base64url).</summary>
+    private static string RecoveryKey(Policy policy)
+    {
+        string qaKey = policy.qa ? Environment.GetEnvironmentVariable("HAK_QA_RECOVERY_PUBLIC_KEY") : null;
+        return !string.IsNullOrEmpty(qaKey) && Regex.IsMatch(qaKey, @"\A[A-Za-z0-9_-]{43}\z") ? qaKey : policy.publicKey;
+    }
+
     private static void AuditRecovery(string action, string target, string detail)
     {
         try { AuditLog.Append(AuditPath, action, target, detail); } catch (Exception) { /* nhật ký bổ sung: không đổi kết quả */ }
@@ -380,7 +387,7 @@ internal static class Program
     {
         try
         {
-            var verified = Hakr1.VerifyGrant(grantText, policy.publicKey, env, Recovery, now);
+            var verified = Hakr1.VerifyGrant(grantText, RecoveryKey(policy), env, Recovery, now);
             AuditRecovery("RECOVERY_RESPONSE_VERIFIED", Accounts.UsernameOf((string)((IDictionary<string, object>)verified.Grant["scope"])["accountId"]) ?? "", "kind=" + Hakr1.KindCompany);
             return verified;
         }
@@ -435,7 +442,7 @@ internal static class Program
         {
             // Kiểm tra lại trạng thái ngay trước khi đổi, NHƯNG giữ hạn quyền đặt lại ban đầu (tối đa 5 phút kể từ lúc xác minh).
             long now = NowChecked();
-            var again = Hakr1.VerifyGrant(grantText, policy.publicKey, env, Recovery, now);
+            var again = Hakr1.VerifyGrant(grantText, RecoveryKey(policy), env, Recovery, now);
             again.GrantExpiresAt = verified.GrantExpiresAt;
             Hakr1.Apply(Recovery, Accounts, AuditPath, again, password, now);
         }, true, null, target);   // xong: quay lại màn đăng nhập, người dùng phải đăng nhập lại bằng mật khẩu mới

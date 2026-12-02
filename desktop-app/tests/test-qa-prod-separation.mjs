@@ -28,6 +28,9 @@ for (const m of prog.matchAll(/args\[0\] == "([a-z-]+-qa)"/g)) {
 }
 assert.match(prog, /string qaUser = policy\.qa \? Environment\.GetEnvironmentVariable\("HAK_QA_LOGIN_USER"\) : null;/, 'đăng nhập bằng biến môi trường chỉ ở bản QA');
 assert.equal((prog.match(/HAK_QA_LOGIN_USER/g) || []).length, 1, 'biến đăng nhập QA chỉ đọc một lần, sau cổng policy.qa');
+assert.match(prog, /policy\.qa \? Environment\.GetEnvironmentVariable\("HAK_QA_RECOVERY_PUBLIC_KEY"\) : null/, 'khóa công khai QA của RC2 chỉ ghim ở bản QA');
+assert.equal((prog.match(/GetEnvironmentVariable\("HAK_QA_RECOVERY_PUBLIC_KEY"\)/g) || []).length, 1);
+assert(!/Hakr1\.VerifyGrant\([^)]*policy\.publicKey/.test(prog), 'mọi nơi xác minh HAKRA1 dùng RecoveryKey(policy)');
 assert.match(prog, /if \(policy\.qa \|\| policy\.recovery\) RecoverInterruptedReset\(\)/);
 assert.match(prog, /if \(!policy\.qa && !policy\.recovery\) return RecoverPasswordLegacy/);
 assert.match(prog, /RecoverPasswordLegacy/);
