@@ -141,7 +141,7 @@ try {
   // 5g) Hai tab ký ĐỒNG THỜI cùng một yêu cầu: đúng một tab được cấp (Web Locks + sổ), tab kia bị từ chối.
   const raced = freshWire('hai-tab');
   const second = await page.context().newPage();
-  await second.goto(rc2); await second.waitForSelector('#rqKeyForm');
+  await second.goto(rc2); await second.waitForSelector('#rqWire', { state: 'visible' });
   await prepareForm(page, raced); await prepareForm(second, raced);
   await Promise.all([page.locator('#rqSign').click(), second.locator('#rqSign').click()]);
   await Promise.all([page, second].map((tab) => tab.waitForFunction(() => !document.querySelector('#rqResult').hidden || document.querySelector('#rqStatus').classList.contains('error'))));
