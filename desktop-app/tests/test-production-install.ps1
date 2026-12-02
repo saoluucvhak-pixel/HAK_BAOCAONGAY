@@ -85,6 +85,27 @@ function Activate($setupProcess, [string]$label) {
   Start-Sleep -Seconds 3
   if (-not $setupProcess.HasExited) { $w2 = Find-Activation 3; if ($w2) { Say-Texts $w2 'sau chọn file' } }
 }
+function Choose-Mode([int]$seconds = 12) {
+  # Cài mới: cửa sổ "Chọn cách sử dụng" (tài khoản đăng nhập / một người sử dụng). Chọn "Một người sử dụng" rồi Enter (nút mặc định). Cài lại khi đã có chế độ: không hiện.
+  $deadline = (Get-Date).AddSeconds($seconds)
+  while ((Get-Date) -lt $deadline) {
+    foreach ($w in (Tops (HelperPids))) {
+      if ($w.Current.Name -like 'Chọn cách sử dụng*') {
+        $radio = Find-Named $w 'Một người sử dụng · Bỏ qua'
+        if (-not $radio) { throw "Không thấy lựa chọn một người sử dụng. Cây:`n$(Dump-Tree $w | Out-String)" }
+        Click-Center $radio; Start-Sleep -Milliseconds 500
+        Write-Host '[chế độ] đã chọn Một người sử dụng'
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        Start-Sleep -Seconds 3
+        $again = @(Tops (HelperPids) | Where-Object { $_.Current.Name -like 'Chọn cách sử dụng*' })
+        if ($again.Count) { Write-Host ("[chế độ] cửa sổ còn mở, cây:`n" + (Dump-Tree $again[0] | Out-String)) }
+        return
+      }
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  Write-Host '[chế độ] không có cửa sổ chọn cách sử dụng (đã có chế độ)'
+}
 function Drive-Wizard($setupProcess, [int]$seconds = 60) {
   # Trình cài NSIS tương tác: nút Next/Install/Finish là điều khiển có mã 1 (IDOK của NSIS); nhấn lần lượt tới khi tiến trình thoát.
   $deadline = (Get-Date).AddSeconds($seconds)
@@ -102,6 +123,7 @@ function Drive-Wizard($setupProcess, [int]$seconds = 60) {
 function Install-Interactive([string]$label) {
   $setup = Start-Process -FilePath $Installer -ArgumentList "/D=$installDir" -PassThru
   Activate $setup $label
+  Choose-Mode
   Drive-Wizard $setup
   if ($setup.ExitCode -ne 0) { throw "${label}: mã thoát của trình cài là $($setup.ExitCode)." }
   Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($installDir) } | Stop-Process -Force -ErrorAction SilentlyContinue
