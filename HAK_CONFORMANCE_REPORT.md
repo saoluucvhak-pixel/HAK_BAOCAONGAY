@@ -1,7 +1,7 @@
 # HAK_CONFORMANCE_REPORT — Báo cáo ngày HAK (Chuẩn Group V3.3)
 
 ## Cập nhật theo SHA `d8c56a4` (main sau PR #40)
-Đối chiếu từng tiêu chí và bằng chứng: `HAK_ACCEPTANCE_MATRIX.md` (210 dòng; PASS 49, PARTIAL 128, BLOCKED 2, NOT_RUN 18, N/A 13). Nguyên tắc: PASS chỉ khi có test tự động xanh trên CI ở đúng mức yêu cầu; CI xanh không đồng nghĩa G0–G5 đạt; thiếu KCS độc lập và quyền phát hành giữ G5 ở NOT_RUN.
+Đối chiếu từng tiêu chí và bằng chứng: `HAK_ACCEPTANCE_MATRIX.md` (210 dòng; PASS 61, PARTIAL 116, BLOCKED 2, NOT_RUN 18, N/A 13). Nguyên tắc: PASS chỉ khi có test tự động xanh trên CI ở đúng mức yêu cầu; CI xanh không đồng nghĩa G0–G5 đạt; thiếu KCS độc lập và quyền phát hành giữ G5 ở NOT_RUN.
 Chỉnh các kết luận cũ: khóa Registry không còn trần thời gian; hết hạn tác vụ không phải hoàn thành; xác thực Install Admin không chứng minh nguồn gốc dữ liệu/backup; HMAC không đồng nghĩa manifest đầy đủ — các điểm này đã được sửa và kiểm thử ở PR #39/#40.
 
 ---

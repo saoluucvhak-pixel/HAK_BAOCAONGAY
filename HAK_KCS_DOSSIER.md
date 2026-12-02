@@ -1,7 +1,7 @@
 # HAK_KCS_DOSSIER — Hồ sơ bàn giao cho KCS độc lập (Báo cáo ngày HAK, V3.3)
 
 Trạng thái: **hồ sơ chuẩn bị bằng chứng; CHƯA có KCS độc lập ký.** Tác nhân phát triển không tự xác nhận nghiệm thu (tự rà soát không phải KCS độc lập).
-Mã nguồn đối chiếu: nhánh `claude/acceptance-docs` (PR [#41](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/41)), SHA mã `e5e3668`, CI 6/6 xanh. Ma trận từng tiêu chí: `HAK_ACCEPTANCE_MATRIX.md` (210 dòng: PASS 49, PARTIAL 128, BLOCKED 2, NOT_RUN 18, N/A 13).
+Mã nguồn đối chiếu: nhánh `claude/acceptance-docs` (PR [#41](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/41)), SHA mã `cdc5b4d`, CI 6/6 xanh (package 2.7.1). Ma trận từng tiêu chí: `HAK_ACCEPTANCE_MATRIX.md` (210 dòng: PASS 61, PARTIAL 116, BLOCKED 2, NOT_RUN 18, N/A 13).
 
 ## 1. Production liền trước đã xác minh (đối chiếu thực tế với GitHub Releases)
 | Mục | Giá trị |
