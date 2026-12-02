@@ -14,7 +14,9 @@ const MAX_BYTES = 100 * 1024 * 1024;
 const NAME = /^BaoCaoNgay_Backup_(?:Nam_\d{4}_)?\d{4}-\d{2}-\d{2}\.json$/;
 const MANIFEST_SUFFIX = '.manifest.json';
 const MANIFEST_MAX_BYTES = 64 * 1024;
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;   // v2 thêm provenance (HMAC theo khóa của kho dữ liệu này); v1 vẫn đọc được
+const KEY_FILE = 'backup-provenance.key';
+const provenanceInput = (m, entry) => [m.productId, m.companyId ?? '', m.mst, m.databaseId, m.createdAt ?? '', m.backupType ?? '', entry.path, entry.size, entry.sha256].join('|');
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const fail = (code, error) => ({ ok: false, code, error });
 const NO_FOLDER = { ok: false, code: 'no-folder', error: 'Chưa chọn thư mục sao lưu.' };
@@ -35,8 +37,23 @@ function writeNew(destination, data) {
   } finally { fs.rmSync(temp, { force: true }); }
 }
 
-function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, audit = () => {}, validateFolder = null }) {
+function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, audit = () => {}, validateFolder = null, installAuth = null }) {
   const stateFile = path.join(userDataDir, 'backup-folder.json');
+  const keyFile = path.join(userDataDir, KEY_FILE);
+
+  /** Khóa nguồn gốc của kho dữ liệu này (tạo khi sao lưu lần đầu, đi cùng thư mục dữ liệu công ty). Chống sửa manifest và nhận ra bản sao lưu từ nơi khác. */
+  function provenanceKey(create) {
+    try {
+      const saved = JSON.parse(fs.readFileSync(keyFile, 'utf8'));
+      if (/^[0-9a-f]{32}$/.test(saved.keyId) && /^[0-9a-f]{64}$/.test(saved.key)) return saved;
+    } catch { /* chưa có hoặc hỏng */ }
+    if (!create) return null;
+    const created = { keyId: crypto.randomBytes(16).toString('hex'), key: crypto.randomBytes(32).toString('hex') };
+    fs.mkdirSync(userDataDir, { recursive: true });
+    fs.writeFileSync(keyFile, JSON.stringify(created), { encoding: 'utf8', mode: 0o600 });
+    return created;
+  }
+  const macOf = (key, manifest, entry) => crypto.createHmac('sha256', Buffer.from(key.key, 'hex')).update(provenanceInput(manifest, entry)).digest('hex');
 
   function folder() {
     try {
@@ -124,7 +141,20 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     if (data.length !== entry.size || sha256(data) !== entry.sha256) {
       return fail('BACKUP_INVALID', 'Bản sao lưu đã bị thay đổi hoặc hỏng (kích thước/mã kiểm tra không khớp), không dùng để khôi phục.');
     }
-    return { ok: true, replace: !current.databaseId || manifest.databaseId !== current.databaseId, manifest };
+    let origin = 'legacy-manifest';   // v1: có manifest nhưng không có nguồn gốc mật mã
+    if (manifest.backupFormatVersion >= 2) {
+      const p = manifest.provenance;
+      if (!p || p.alg !== 'HMAC-SHA256' || !/^[0-9a-f]{32}$/.test(String(p.keyId)) || !/^[0-9a-f]{64}$/.test(String(p.mac))) {
+        return fail('BACKUP_INVALID', 'Thông tin nguồn gốc của bản sao lưu không hợp lệ.');
+      }
+      const mine = provenanceKey(false);
+      if (mine && mine.keyId === p.keyId) {
+        const expected = Buffer.from(macOf(mine, manifest, entry), 'hex'), given = Buffer.from(p.mac, 'hex');
+        if (!crypto.timingSafeEqual(expected, given)) return fail('BACKUP_INVALID', 'Thông tin định danh của bản sao lưu đã bị sửa đổi, không dùng để khôi phục.');
+        origin = 'verified';
+      } else origin = 'foreign';   // tạo ở kho dữ liệu khác (máy khác/khóa khác): không chứng minh được nguồn gốc
+    }
+    return { ok: true, replace: !current.databaseId || manifest.databaseId !== current.databaseId, manifest, origin };
   }
 
   function existsEntry(target) {
@@ -160,6 +190,8 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
               backupType: /^BaoCaoNgay_Backup_Nam_/.test(name) ? 'yearly' : 'manual',
               files: [{ path: path.basename(destination), size: data.length, sha256: sha256(data) }],
             };
+            const key = provenanceKey(true);
+            manifest.provenance = { alg: 'HMAC-SHA256', keyId: key.keyId, mac: macOf(key, manifest, manifest.files[0]) };
             writeNew(destination + MANIFEST_SUFFIX, Buffer.from(JSON.stringify(manifest, null, 2), 'utf8'));
           } catch (manifestError) {
             // Chỉ xóa file sao lưu vừa ghi. writeNew không ghi đè nên manifest lỗi nghĩa là chưa có manifest của giao dịch này: không xóa đường dẫn đó.
@@ -183,6 +215,13 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
    * `legacyConfirm`: cho phép người dùng (đã được xác thực quyền khôi phục) xác nhận RÕ RÀNG một bản sao lưu cũ không có manifest
    * thuộc công ty đang mở — chỉ dùng cho đường chủ động chọn file; không bao giờ tự nhận.
    */
+  async function requireInstallAuth(kind) {
+    let ok = false;
+    try { ok = typeof installAuth === 'function' ? (await installAuth(kind)) === true : false; } catch { ok = false; }
+    if (!ok) note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'AUTH_REQUIRED' });
+    return ok;
+  }
+
   async function release(target, name, raw, legacyConfirm) {
     const checked = verify(target, name, raw);
     if (!checked.ok && !(legacyConfirm && checked.code === 'BACKUP_UNVERIFIED')) {
@@ -202,9 +241,15 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
         note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'OPERATION_CANCELLED' });
         return fail('OPERATION_CANCELLED', 'Đã hủy khôi phục.');
       }
+      if (!(await requireInstallAuth('LEGACY'))) return fail('AUTH_REQUIRED', 'Cần xác thực quản trị bản cài để khôi phục bản sao lưu chưa xác minh được nguồn gốc.');
       note({ action: 'LEGACY_BACKUP_ACCEPTED', result: 'OK' });
       return { ok: true, verified: false };
     }
+    if (checked.origin === 'foreign') {
+      // Nguồn gốc ngoài kho này: người dùng bấm xác nhận KHÔNG đủ; phải qua xác thực quản trị bản cài.
+      if (!(await requireInstallAuth('FOREIGN'))) return fail('AUTH_REQUIRED', 'Bản sao lưu này không do kho dữ liệu hiện tại tạo ra. Cần xác thực quản trị bản cài để khôi phục.');
+      note({ action: 'RESTORE_FOREIGN_ORIGIN_AUTHORIZED', result: 'OK' });
+    } else if (checked.origin === 'legacy-manifest') note({ action: 'RESTORE_ORIGIN_LEGACY_MANIFEST', result: 'OK' });
     if (checked.replace) {
       // Cùng MST nhưng khác dòng dữ liệu (databaseId): phải được xác nhận rõ là sẽ THAY THẾ dữ liệu hiện tại.
       const answer = await dialog.showMessageBox(getWindow(), {

@@ -19,7 +19,9 @@ const dialog = {
   showMessageBox: async (_window, options) => { prompts.push(options); return { response: answers.shift() ?? 0 }; },
 };
 let who = { productId: 'com.hakgroup.baocaongay', companyId: 'co-1', name: 'Cong ty A', mst: '0100000001', databaseId: 'db-A', appVersion: '2.6.1' };
-const make = () => createBackupFolder({ dialog, getWindow: () => null, userDataDir: userData, identity: () => who, audit: (event) => events.push(event) });
+let authAnswer = true; const authAsked = [];
+const make = () => createBackupFolder({ dialog, getWindow: () => null, userDataDir: userData, identity: () => who, audit: (event) => events.push(event),
+  installAuth: async (kind) => { authAsked.push(kind); return authAnswer; } });
 const bytes = (text) => new TextEncoder().encode(text);
 const NAME = 'BaoCaoNgay_Backup_2026-12-01.json';
 const BODY = '{"data":{"DM_DL":[{"ten":"Dai ly A"}]},"secret":"KHONG-LOT-VAO-AUDIT"}';
@@ -35,7 +37,8 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
   assert.equal(saved.ok, true);
   assert.equal(fs.readFileSync(saved.destination, 'utf8'), BODY, 'file sao lưu giữ nguyên định dạng (bản web/bản cũ vẫn đọc được)');
   const manifest = JSON.parse(fs.readFileSync(manifestPath(saved.destination), 'utf8'));
-  assert.equal(manifest.backupFormatVersion, 1);
+  assert.equal(manifest.backupFormatVersion, 2);
+  assert.equal(manifest.provenance.alg, 'HMAC-SHA256'); assert.match(manifest.provenance.keyId, /^[0-9a-f]{32}$/); assert.match(manifest.provenance.mac, /^[0-9a-f]{64}$/);
   assert.deepEqual([manifest.productId, manifest.companyId, manifest.mst, manifest.databaseId, manifest.appVersion, manifest.backupType],
     ['com.hakgroup.baocaongay', 'co-1', '0100000001', 'db-A', '2.6.1', 'manual']);
   assert.match(manifest.createdAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
@@ -84,7 +87,7 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
   assert.equal((await api.read(NAME)).code, 'PRODUCT_MISMATCH');
 
   // ---- TC-34: schema mới hơn, manifest hỏng/giả, traversal ----
-  tamper((m) => { m.backupFormatVersion = 2; });
+  tamper((m) => { m.backupFormatVersion = 3; });
   assert.equal((await api.read(NAME)).code, 'SCHEMA_INCOMPATIBLE');
   tamper((m) => { m.backupFormatVersion = 0; });
   assert.equal((await api.read(NAME)).code, 'BACKUP_INVALID');
@@ -187,7 +190,11 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
   assert.deepEqual(prompts[0].buttons, ['Hủy', 'Tôi chắc chắn, tiếp tục']);
   assert.match(prompts[0].detail, /Cong ty A/); assert.match(prompts[0].detail, /MST 0100000001/);
   assert.equal(events.some((e) => e.action === 'LEGACY_BACKUP_ACCEPTED'), false, 'chưa xác nhận thì chưa ghi nhận');
-  answers = [1];
+  answers = [1]; authAnswer = false; authAsked.length = 0;
+  assert.equal((await api.verifyPicked(legacy)).code, 'AUTH_REQUIRED', 'bản cũ không manifest: bấm xác nhận chưa đủ, phải qua xác thực quản trị bản cài');
+  assert.deepEqual(authAsked, ['LEGACY']);
+  assert.equal(events.some((e) => e.action === 'LEGACY_BACKUP_ACCEPTED'), false);
+  answers = [1]; authAnswer = true;
   assert.deepEqual(await api.verifyPicked(legacy), { ok: true, verified: false });
   assert(events.some((e) => e.action === 'LEGACY_BACKUP_ACCEPTED'), 'xác nhận bản cũ được ghi audit');
   // Đường khôi phục từ nhật ký vẫn nghiêm: bản cũ không có manifest bị từ chối, không hỏi.
@@ -255,5 +262,48 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
   assert(main.includes("guarded('hak-verify-restore-file', 'data.restore'"), 'cổng khôi phục chọn file cần quyền khôi phục');
   const preloadSource = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
   assert(preloadSource.includes("'hak-verify-restore-file'") && preloadSource.includes('webUtils.getPathForFile') && preloadSource.includes('}, true);'), 'preload nối cổng ở pha capture');
+
+  // ---- BC-DATA01: nguồn gốc (provenance) v2 ----
+  {
+    const prov = await api.save({ name: 'BaoCaoNgay_Backup_2026-12-02.json', bytes: bytes('{"p":1}') });
+    const pName = path.basename(prov.destination), pManifest = manifestPath(prov.destination);
+    const pOriginal = fs.readFileSync(pManifest, 'utf8');
+    fs.copyFileSync(prov.destination, path.join(chosen, pName)); if (prov.destination !== path.join(chosen, pName)) fs.copyFileSync(pManifest, manifestPath(path.join(chosen, pName)));
+    const pm = JSON.parse(pOriginal);
+    const restore = (m) => fs.writeFileSync(manifestPath(path.join(chosen, pName)), JSON.stringify(m));
+    restore(pm);
+    assert.equal((await api.read(pName)).ok, true, 'bản do kho này tạo: nguồn gốc xác minh được');
+    authAsked.length = 0;
+    // Sửa trường được ký (kể cả cùng hash dữ liệu) → mac sai → từ chối.
+    for (const change of [(m) => { m.databaseId = 'db-A'; m.createdAt = '2020-01-01T00:00:00.000Z'; }, (m) => { m.backupType = 'yearly'; }, (m) => { m.companyId = 'co-khac'; }]) {
+      const m = JSON.parse(pOriginal); change(m); restore(m);
+      assert.equal((await api.read(pName)).code, 'BACKUP_INVALID', 'sửa manifest có chữ ký nguồn gốc bị từ chối');
+    }
+    const forged = JSON.parse(pOriginal); forged.provenance.mac = '0'.repeat(64); restore(forged);
+    assert.equal((await api.read(pName)).code, 'BACKUP_INVALID');
+    const noProv = JSON.parse(pOriginal); delete noProv.provenance; restore(noProv);
+    assert.equal((await api.read(pName)).code, 'BACKUP_INVALID', 'manifest v2 thiếu nguồn gốc không được coi là v1');
+    // Manifest v1 (bản do 2.7.0 tạo) vẫn khôi phục được, có audit nguồn gốc cũ, không đòi xác thực thêm.
+    const v1 = JSON.parse(pOriginal); v1.backupFormatVersion = 1; delete v1.provenance; restore(v1);
+    assert.equal((await api.read(pName)).ok, true);
+    assert(events.some((e) => e.action === 'RESTORE_ORIGIN_LEGACY_MANIFEST'));
+    assert.deepEqual(authAsked, []);
+    // Bản của kho khác (khóa khác): chỉ khôi phục sau xác thực quản trị bản cài.
+    restore(pm);
+    const keyPath = path.join(userData, 'backup-provenance.key');
+    const myKey = fs.readFileSync(keyPath, 'utf8');
+    fs.writeFileSync(keyPath, JSON.stringify({ keyId: 'a'.repeat(32), key: 'b'.repeat(64) }));
+    authAnswer = false;
+    assert.equal((await api.read(pName)).code, 'AUTH_REQUIRED', 'nguồn gốc ngoài kho: bị từ chối khi không xác thực được');
+    assert.deepEqual(authAsked, ['FOREIGN']);
+    authAnswer = true;
+    assert.equal((await api.read(pName)).ok, true, 'xác thực quản trị bản cài thì được khôi phục');
+    assert(events.some((e) => e.action === 'RESTORE_FOREIGN_ORIGIN_AUTHORIZED'));
+    // Không có installAuth (cấu hình thiếu) → fail closed.
+    const noAuth = createBackupFolder({ dialog, getWindow: () => null, userDataDir: userData, identity: () => who, audit: () => {} });
+    await noAuth.choose();
+    assert.equal((await noAuth.read(pName)).code, 'AUTH_REQUIRED');
+    fs.writeFileSync(keyPath, myKey);
+  }
   console.log('PASS: sao lưu có manifest, khôi phục kiểm tra sản phẩm/MST/databaseId/toàn vẹn/schema, từ chối bản cũ, không để file mồ côi.');
 })().catch((error) => { console.error(error); process.exit(1); }).finally(() => fs.rmSync(tmp, { recursive: true, force: true }));

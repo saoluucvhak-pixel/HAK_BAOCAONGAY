@@ -394,6 +394,7 @@ function currentBackupIdentity() {
 }
 const backupFolder = createBackupFolder({
   dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData'), identity: currentBackupIdentity,
+  installAuth: async () => (await authz.authorizeInstall('restore.untrusted-origin')).ok,
   validateFolder: (dir, persist) => workspaces.registry.checkBackupFolder(activeWorkspace.id, dir, { persist: !!persist }),
   audit: (event) => audit.append({ ...event, companyId: activeWorkspace.id, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' }),
 });

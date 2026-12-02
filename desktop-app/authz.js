@@ -17,6 +17,7 @@ const MATRIX = {
   'account.manage':  { admin: 'STEP_UP', entry: false, view: false, single: 'INSTALL_AUTH' },
   'company.add':     { admin: 'INSTALL_AUTH', entry: false, view: false, single: 'INSTALL_AUTH' },
   'company.remove':  { admin: 'INSTALL_AUTH', entry: false, view: false, single: 'INSTALL_AUTH' },
+  'restore.untrusted-origin': { admin: 'INSTALL_AUTH', entry: false, view: false, single: 'INSTALL_AUTH' },
   'legacy.mst-bind': { admin: 'INSTALL_AUTH', entry: false, view: false, single: 'INSTALL_AUTH' },
   // Không có trong bảng §08: đóng công ty hiện tại để chọn công ty khác. Giữ như hiện hành (mọi phiên hợp lệ), không phải quyền mới.
   'company.switch':  { admin: true, entry: true, view: true, single: true },
