@@ -68,13 +68,14 @@ function Activate($setupProcess, [string]$label) {
   [System.Windows.Forms.SendKeys]::SendWait($response)
   Start-Sleep -Milliseconds 500
   Write-Host ("[sau khi gõ] độ dài mã trả lời yêu cầu {0}, nội dung ô: {1} ký tự" -f $response.Length, ((Edits $window | ForEach-Object { (Value $_).Length }) -join '/'))
-  $confirm = Find-Named $window 'Kiểm tra mã phản hồi'
-  if (-not $confirm) { throw "${label}: không thấy nút kiểm tra mã phản hồi. Cây:`n$(Dump-Tree $window | Out-String)" }
-  Press-Button $confirm; Start-Sleep -Seconds 2
-  Say-Texts $window 'sau Kiểm tra mã phản hồi'
-  $import = Find-Named $window 'Chọn file .haksetup…'
-  if (-not $import) { throw "${label}: không thấy nút chọn file." }
-  Click-Center $import
+  # Dùng bàn phím: Enter ở ô mã trả lời kích hoạt nút mặc định (Kiểm tra mã phản hồi); sau khi hợp lệ nút mặc định chuyển thành "Chọn file .haksetup…".
+  # (Nút bên dưới có thể nằm ngoài vùng nhìn thấy của cửa sổ cuộn nên không nhấp chuột.)
+  $r = $window.Current.BoundingRectangle
+  Write-Host ("[cửa sổ] {0},{1} {2}x{3}" -f $r.X, $r.Y, $r.Width, $r.Height)
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  Start-Sleep -Seconds 3
+  Say-Texts $window 'sau Enter (kiểm tra mã phản hồi)'
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
   Start-Sleep -Seconds 3
   Write-Host ('[hộp thoại mở file] các cửa sổ cấp trên: ' + ((Tops (HelperPids) | ForEach-Object { '"' + $_.Current.Name + '"' }) -join ', '))
   # Hộp thoại mở file chuẩn của Windows: ô tên tệp đang giữ tiêu điểm.
