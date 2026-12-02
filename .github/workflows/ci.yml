@@ -62,6 +62,7 @@ jobs:
       - run: node desktop-app/tests/test-company-change.js
       - run: node desktop-app/tests/test-qa-prod-separation.mjs
       - run: node desktop-app/tests/test-build-info.mjs
+      - run: node --test desktop-app/tests/test-release-ci.mjs
       - run: node desktop-app/tests/test-backup-folder.js
       - run: node desktop-app/tests/test-backup-binding.js
       - run: node desktop-app/tests/test-workspaces.js
