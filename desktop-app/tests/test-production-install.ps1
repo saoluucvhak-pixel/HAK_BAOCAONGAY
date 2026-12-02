@@ -130,6 +130,23 @@ function Drive-Wizard($setupProcess, [int]$seconds = 60) {
   }
   if (-not $setupProcess.HasExited) { throw "Trình cài không kết thúc sau $seconds giây. Cây:`n$((Tops @($setupProcess.Id) | ForEach-Object { Dump-Tree $_ }) | Out-String)" }
 }
+function Resolve-InstallDir() {
+  # Cài theo người dùng: NSIS có thể đặt ứng dụng ở nơi riêng của người dùng; lấy từ mục gỡ cài đặt trong sổ đăng ký, nếu không thì thử các thư mục thường dùng.
+  $hits = @()
+  foreach ($root in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')) {
+    if (Test-Path $root) {
+      $hits += @(Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like 'Báo cáo ngày*' -and $_.InstallLocation })
+    }
+  }
+  foreach ($hit in $hits) { if (Test-Path $hit.InstallLocation) { return $hit.InstallLocation.TrimEnd('\') } }
+  foreach ($candidate in @($installDir, (Join-Path $env:LOCALAPPDATA 'Programs\Báo cáo ngày'), (Join-Path $env:LOCALAPPDATA 'Programs'), (Join-Path $env:ProgramFiles 'Báo cáo ngày'))) {
+    if (Test-Path $candidate) {
+      $found = Get-ChildItem $candidate -Recurse -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+      if ($found) { return $found.DirectoryName }
+    }
+  }
+  throw "Không xác định được thư mục cài đặt. Mục gỡ cài đặt: $($hits | ConvertTo-Json -Compress)"
+}
 function Install-Interactive([string]$label) {
   $script:perUserChosen = $false
   $setup = Start-Process -FilePath $Installer -ArgumentList "/D=$installDir" -PassThru
@@ -137,6 +154,8 @@ function Install-Interactive([string]$label) {
   Choose-Mode
   Drive-Wizard $setup
   if ($setup.ExitCode -ne 0) { throw "${label}: mã thoát của trình cài là $($setup.ExitCode)." }
+  $script:installDir = Resolve-InstallDir
+  Write-Host "[cài đặt] thư mục: $script:installDir"
   Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($installDir) } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 function Main-Exe() {
