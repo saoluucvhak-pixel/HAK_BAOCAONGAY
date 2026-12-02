@@ -43,43 +43,54 @@ export class RestoreError extends Error {
  * `at(phase)` chỉ để chèn lỗi khi kiểm thử. Trả về kết quả của commit; ném RestoreError{code} khi thất bại (trạng thái cũ đã được hoàn nguyên, hoặc code RECOVERY_REQUIRED).
  */
 async function runRestoreUnlocked(steps, at = () => {}) {
-  const pending = await readEntry().catch(() => undefined);
-  if (pending) throw new RestoreError('RECOVERY_REQUIRED', 'Còn giao dịch khôi phục dở dang. Hãy mở lại ứng dụng để phục hồi trước khi khôi phục tiếp.');
+  let pending;
+  try { pending = await readEntry(); }
+  catch (error) { throw new RestoreError('RECOVERY_REQUIRED', 'Không đọc được nhật ký khôi phục. Dữ liệu chưa thay đổi.', error); }
+  if (pending !== undefined) throw new RestoreError('RECOVERY_REQUIRED', 'Còn giao dịch khôi phục dở dang. Hãy mở lại ứng dụng để phục hồi trước khi khôi phục tiếp.');
   at('PRECHECK');
   const staged = await steps.stage();   // kiểm tra TOÀN BỘ trước khi ghi bất cứ thứ gì
   at('STAGED');
   const snapshot = await steps.snapshot();
-  // Nhật ký bền trước mọi thay đổi. Môi trường không có IndexedDB (nhật ký không ghi được): vẫn chạy nhưng KHÔNG có bảo vệ khi bị ngắt đột ngột (vẫn hoàn nguyên khi lỗi trong phiên).
-  const durable = await writeEntry({ phase: 'SNAPSHOT', startedAt: new Date().toISOString(), snapshot }).then(() => true, () => false);
-  const journal = (entry) => (durable ? writeEntry(entry) : Promise.resolve());
+  try { await writeEntry({ phase: 'SNAPSHOT', startedAt: new Date().toISOString(), snapshot }); }
+  catch (error) { throw new RestoreError('JOURNAL_WRITE_FAILED', 'Không lưu bền được ảnh chụp dữ liệu trước khi khôi phục. Dữ liệu chưa thay đổi.', error); }
   at('SNAPSHOT');
+  let result;
   try {
-    await journal({ phase: 'COMMITTING', startedAt: new Date().toISOString(), snapshot });
+    await writeEntry({ phase: 'COMMITTING', startedAt: new Date().toISOString(), snapshot });
+  } catch (error) {
+    // Chưa đụng dữ liệu. Nếu dọn thất bại, giữ SNAPSHOT để lần mở sau xử lý.
+    try { await clearEntry(); } catch { /* giữ nguyên bản chụp */ }
+    throw new RestoreError('JOURNAL_WRITE_FAILED', 'Không bắt đầu ghi được giao dịch khôi phục. Dữ liệu chưa thay đổi.', error);
+  }
+  try {
     at('COMMITTING');
-    const result = await steps.commit(staged);
+    result = await steps.commit(staged);
     at('COMMITTED_DATA');
     await steps.postcheck(staged);
     at('POSTCHECK');
-    await journal({ phase: 'COMMITTED', startedAt: new Date().toISOString() });   // điểm commit
-    at('COMMITTED');
-    if (durable) await clearEntry();                                                            // CLEANUP
-    return result;
+    await writeEntry({ phase: 'COMMITTED', startedAt: new Date().toISOString() });
   } catch (error) {
     if (error && error.simulatedCrash) throw error;   // mô phỏng mất điện: không chạy rollback, để lần mở sau phục hồi
     try {
       await steps.rollback(snapshot);
-      if (durable) await clearEntry();
+      await clearEntry();
     } catch (rollbackError) {
       throw new RestoreError('RECOVERY_REQUIRED', 'Khôi phục lỗi và không hoàn nguyên được. Nhật ký được giữ lại; hãy mở lại ứng dụng để phục hồi. ' + (rollbackError && rollbackError.message || ''), error);
     }
     throw error;
   }
+  at('COMMITTED');
+  // Chỉ còn dọn nhật ký. Dữ liệu đã qua đối chiếu và COMMITTED đã được ghi bền.
+  try { await clearEntry(); } catch { /* giữ dấu COMMITTED để dọn khi mở lại */ }
+  return result;
 }
 
 const LOCK_NAME = 'hak-restore-transaction';
 /** Loại trừ lẫn nhau giữa các tiến trình/cửa sổ/tab cùng kho (Web Locks, khóa nhả khi tiến trình chết): hai khôi phục không bao giờ chạy cùng lúc. */
 export async function runRestore(steps, at = () => {}) {
-  if (typeof navigator === 'undefined' || !navigator.locks) return runRestoreUnlocked(steps, at);
+  if (typeof navigator === 'undefined' || !navigator.locks) {
+    throw new RestoreError('RESTORE_LOCK_UNAVAILABLE', 'Không tạo được khóa độc quyền để khôi phục. Dữ liệu chưa thay đổi.');
+  }
   return navigator.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
     if (!lock) throw new RestoreError('RESTORE_BUSY', 'Đang có một khôi phục khác chạy trên kho dữ liệu này. Hãy chờ khôi phục đó xong rồi thử lại.');
     return runRestoreUnlocked(steps, at);
@@ -93,11 +104,15 @@ export async function recoverRestore(steps) {
   return navigator.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => (lock ? recoverRestoreUnlocked(steps) : { state: 'recovery_required', reason: 'restore-in-progress' }));
 }
 async function recoverRestoreUnlocked(steps) {
+  if (typeof indexedDB === 'undefined' || !indexedDB) return { state: 'journal-unavailable' };
   let entry;
   try { entry = await readEntry(); } catch { return { state: 'recovery_required', reason: 'journal-unreadable' }; }
   if (entry === undefined) return { state: 'none' };
   if (!entry || typeof entry !== 'object') return { state: 'recovery_required', reason: 'journal-corrupt' };
-  if (entry.phase === 'COMMITTED') { try { await clearEntry(); } catch { /* dọn lại lần sau */ } return { state: 'cleaned' }; }
+  if (entry.phase === 'COMMITTED') {
+    try { await clearEntry(); return { state: 'cleaned' }; }
+    catch { return { state: 'recovery_required', reason: 'journal-cleanup-failed' }; }
+  }
   if ((entry.phase === 'SNAPSHOT' || entry.phase === 'COMMITTING') && entry.snapshot) {
     try { await steps.rollback(entry.snapshot); await clearEntry(); return { state: 'rolled_back' }; }
     catch (error) { return { state: 'recovery_required', reason: 'rollback-failed', message: error && error.message }; }

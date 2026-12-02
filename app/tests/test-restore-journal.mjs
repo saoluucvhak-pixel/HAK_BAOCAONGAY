@@ -78,6 +78,46 @@ try {
       out.concurrent = { secondCode: second.code, during: during.state + ':' + during.reason, firstOk: done.ok, value: slow.store.value, after: (await recoverRestore(slow.steps)).state };
     }
     await wipe();
+    // Inject failures at the IndexedDB journal boundary, including the atomic commit marker and post-commit cleanup.
+    for (const code of ['ENOSPC', 'EIO', 'EACCES']) {
+      for (const phase of ['read', 'SNAPSHOT', 'COMMITTING', 'COMMITTED', 'cleanup', 'stage', 'snapshot', 'cutover', 'rollback']) {
+        await wipe();
+        const { store, steps } = make();
+        const diskError = () => Object.assign(new Error(code + ' at ' + phase), { code });
+        const originals = Object.fromEntries(['get', 'put', 'delete'].map((name) => [name, IDBObjectStore.prototype[name]]));
+        for (const [method, original] of Object.entries(originals)) {
+          IDBObjectStore.prototype[method] = function (...args) {
+            if (this.name === 'journal' && ((method === 'get' && phase === 'read') ||
+              (method === 'put' && args[0].phase === phase) || (method === 'delete' && phase === 'cleanup'))) throw diskError();
+            return original.apply(this, args);
+          };
+        }
+        let commits = 0;
+        const commit = steps.commit;
+        const rollback = steps.rollback;
+        steps.commit = async (data) => {
+          commits++;
+          if (phase === 'cutover' || phase === 'rollback') {
+            store.value = 'dang-do';
+            throw diskError();
+          }
+          return commit(data);
+        };
+        if (phase === 'stage') steps.stage = async () => { throw diskError(); };
+        if (phase === 'snapshot') steps.snapshot = async () => { throw diskError(); };
+        if (phase === 'rollback') steps.rollback = async () => { throw diskError(); };
+        let res, blocked;
+        try {
+          res = await attempt(() => runRestore(steps));
+          if (phase === 'cleanup' || phase === 'rollback') blocked = await recoverRestore(steps);
+        } finally { Object.assign(IDBObjectStore.prototype, originals); }
+        const beforeRecovery = store.value;
+        const recovered = await recoverRestore({ rollback });
+        out['fault-' + code + '-' + phase] = { ok: res.ok, code: res.code, commits, blocked: blocked?.state,
+          beforeRecovery, recovered: recovered.state, value: store.value };
+      }
+    }
+    await wipe();
     return out;
   });
   assert.deepEqual(result.stage, { ok: false, value: 'cu', recover: 'none' });
@@ -93,7 +133,50 @@ try {
   assert.deepEqual(result.rollbackFail, { code: 'RECOVERY_REQUIRED', stuck: 'recovery_required', blocked: 'RECOVERY_REQUIRED', healed: 'rolled_back', value: 'cu' });
   assert.equal(result.corrupt, 'recovery_required');
   assert.deepEqual(result.concurrent, { secondCode: 'RESTORE_BUSY', during: 'recovery_required:restore-in-progress', firstOk: true, value: 'moi', after: 'none' }, 'hai khôi phục đồng thời');
-  console.log('PASS: giao dịch khôi phục có nhật ký — lỗi từng pha, mất điện từng pha, rollback lỗi, nhật ký hỏng (IndexedDB thật).');
+  for (const code of ['ENOSPC', 'EIO', 'EACCES']) {
+    for (const phase of ['read', 'SNAPSHOT', 'COMMITTING', 'COMMITTED', 'cleanup', 'stage', 'snapshot', 'cutover', 'rollback']) {
+      const name = 'fault-' + code + '-' + phase;
+      const row = result[name];
+      assert.equal(row.ok, phase === 'cleanup', name);
+      if (phase === 'read' || phase === 'rollback') assert.equal(row.code, 'RECOVERY_REQUIRED', name);
+      if (['SNAPSHOT', 'COMMITTING'].includes(phase)) assert.equal(row.code, 'JOURNAL_WRITE_FAILED', name);
+      assert.equal(row.commits, ['COMMITTED', 'cleanup', 'cutover', 'rollback'].includes(phase) ? 1 : 0, name);
+      assert.equal(row.blocked, ['rollback', 'cleanup'].includes(phase) ? 'recovery_required' : undefined, name);
+      assert.equal(row.beforeRecovery, phase === 'cleanup' ? 'moi' : phase === 'rollback' ? 'dang-do' : 'cu', name);
+      assert.equal(row.recovered, phase === 'cleanup' ? 'cleaned' : phase === 'rollback' ? 'rolled_back' : 'none', name);
+      assert.equal(row.value, phase === 'cleanup' ? 'moi' : 'cu', name);
+    }
+  }
+
+  // Two renderer pages share the same origin and journal; no second stage starts while the first page holds its lock.
+  const other = await context.newPage();
+  await other.goto(pathToFileURL(file).href);
+  await other.addScriptTag({ content: source + '\nwindow.RJ = { runRestore, recoverRestore };' });
+  await page.evaluate(() => {
+    localStorage.setItem('restore-race-data', 'original');
+    window.firstRestore = window.RJ.runRestore({
+      stage: () => 'winner',
+      snapshot: () => ({ data: localStorage.getItem('restore-race-data') }),
+      commit: (value) => new Promise((resolve) => {
+        window.finishFirstRestore = () => { localStorage.setItem('restore-race-data', value); resolve('committed'); };
+      }),
+      postcheck: () => {},
+      rollback: (snap) => localStorage.setItem('restore-race-data', snap.data),
+    });
+  });
+  await page.waitForFunction(() => typeof window.finishFirstRestore === 'function');
+  assert.deepEqual(await other.evaluate(async () => {
+    let staged = false;
+    let code;
+    try { await window.RJ.runRestore({ stage: () => { staged = true; } }); } catch (error) { code = error.code; }
+    const during = await window.RJ.recoverRestore({ rollback: () => { throw new Error('unexpected rollback'); } });
+    return { code, staged, during, data: localStorage.getItem('restore-race-data') };
+  }), { code: 'RESTORE_BUSY', staged: false, during: { state: 'recovery_required', reason: 'restore-in-progress' }, data: 'original' });
+  assert.equal(await page.evaluate(() => { window.finishFirstRestore(); return window.firstRestore; }), 'committed');
+  assert.deepEqual(await other.evaluate(async () => ({
+    data: localStorage.getItem('restore-race-data'), state: (await window.RJ.recoverRestore({ rollback: () => {} })).state,
+  })), { data: 'winner', state: 'none' });
+  console.log('PASS: Chromium IndexedDB restore — 27 injected disk failures, crash boundaries, rollback and two competing renderer pages.');
 } finally {
   await browser.close();
 }

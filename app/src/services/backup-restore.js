@@ -135,12 +135,14 @@ async function restoreDataCore(file) {
       throw new Error('Phần khoản vay của file sao lưu không hợp lệ — chưa thay đổi dữ liệu.');
     }
     const yearly = Object.hasOwn(backup, 'year');
-    if (yearly) backup.data.forestryHistory = mergeYearlyHistory(backup);
     // Giao dịch có nhật ký bền: SNAPSHOT (ghi bền) → COMMIT → POSTCHECK → COMMITTED; lỗi/ngắt ở giữa thì hoàn nguyên đúng trạng thái cũ (restore-journal.js).
     let result = null, n = 0;
     await runRestore({
-      stage: async () => backup,   // đã kiểm tra cấu trúc ở trên, chưa ghi gì
-      snapshot: async () => ({ raw: storageService.snapshotRaw(), loans: await snapshotLoanStores().catch(() => null) }),   // không có IndexedDB: không có kho khoản vay để chụp
+      stage: async () => {
+        if (yearly) backup.data.forestryHistory = mergeYearlyHistory(backup);
+        return backup;
+      },
+      snapshot: async () => ({ raw: storageService.snapshotRaw(), loans: backup.khoanVay ? await snapshotLoanStores() : null }),
       commit: async () => {
         result = storageService.importAll(backup);
         if (!result.ok && result.invalid) throw new Error('File sao lưu có mục sai định dạng (' + result.invalid.join(', ') + '). Chưa thay đổi dữ liệu.');
