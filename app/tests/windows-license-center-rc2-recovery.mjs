@@ -86,9 +86,73 @@ try {
   await page.locator('#rqInspect').click();
   await page.waitForFunction(() => document.querySelector('#rqStatus').classList.contains('error'));
   assert.match(await page.locator('#rqStatus').textContent(), /không hợp lệ/, 'RC-10: yêu cầu vượt giới hạn bị chặn ở issuer');
+  // 5) Các ca lỗi của issuer RC2 (không được lộ mã phản hồi; không ghi nhận phát hành khi thất bại).
+  const LEDGER = 'hak-recovery-qa-ledger-v1';
+  const freshWire = (label) => { const file = path.join(work, 'req-' + label + '.txt'); ok(['prepare-reset-qa', file, 'COMPANY_ADMIN'], 'yêu cầu ' + label); return readFileSync(file, 'utf8').trim(); };
+  const prepareForm = async (target, wireText, { verified = true, password = PASSWORD } = {}) => {
+    await target.locator('#rqWire').fill(wireText);
+    await target.locator('#rqInspect').click();
+    await target.waitForFunction(() => document.querySelector('#rqDetails').textContent.includes('Thông tin tự khai'));
+    await target.locator('#rqChannel').selectOption({ index: 1 }); await target.locator('#rqOperator').fill('CI QA'); await target.locator('#rqReason').fill('ca lỗi RC2');
+    if (verified) await target.locator('#rqVerified').check();
+    await target.locator('#rqPassword').fill(password);
+  };
+  const expectRefused = async (target, pattern, label) => {
+    await target.waitForFunction(() => document.querySelector('#rqStatus').classList.contains('error'));
+    if (pattern) assert.match(await target.locator('#rqStatus').textContent(), pattern, label);
+    assert.equal(await target.locator('#rqReply').inputValue(), '', label + ': không lộ mã phản hồi');
+  };
+  const ledgerSize = () => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) || '[]')).length, LEDGER);
+  const before = await ledgerSize();
+  // 5a) Sai mật khẩu kho khóa QA.
+  await prepareForm(page, freshWire('sai-mat-khau'), { password: 'sai-mat-khau-kho-khoa' });
+  await page.locator('#rqSign').click(); await expectRefused(page, null, 'sai mật khẩu kho khóa');
+  assert.equal(await ledgerSize(), before, 'sai mật khẩu: không ghi sổ');
+  // 5b) Chưa xác minh người yêu cầu (hộp xác nhận bắt buộc): không ký.
+  await prepareForm(page, freshWire('chua-xac-minh'), { verified: false });
+  await page.locator('#rqSign').click();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('#rqReply').inputValue(), '', 'chưa xác minh người yêu cầu: không có mã phản hồi'); assert.equal(await ledgerSize(), before);
+  // 5c) Ghi sổ thất bại (localStorage từ chối ghi khóa sổ): không phát hành, không lộ mã.
+  await prepareForm(page, freshWire('ghi-so-loi'));
+  await page.evaluate((key) => { const native = Storage.prototype.setItem; window.__nativeSetItem = native; Storage.prototype.setItem = function (name, value) { if (name === key) throw new DOMException('QuotaExceededError', 'QuotaExceededError'); return native.call(this, name, value); }; }, LEDGER);
+  await page.locator('#rqSign').click(); await expectRefused(page, null, 'ghi sổ thất bại');
+  await page.evaluate(() => { Storage.prototype.setItem = window.__nativeSetItem; });
+  assert.equal(await ledgerSize(), before, 'ghi sổ lỗi: sổ không đổi');
+  // 5d) Sổ phát hành hỏng: từ chối ký cho tới khi xử lý; sổ gốc được trả lại sau thử nghiệm.
+  const goodLedger = await page.evaluate((key) => localStorage.getItem(key), LEDGER);
+  await page.evaluate((key) => localStorage.setItem(key, '{hong'), LEDGER);
+  await prepareForm(page, freshWire('so-hong'));
+  await page.locator('#rqSign').click(); await expectRefused(page, /hỏng/, 'sổ hỏng');
+  // 5e) Đồng hồ lùi: có bản ghi sổ "từ tương lai" → từ chối.
+  const future = Math.floor(Date.now() / 1000) + 7200;
+  await page.evaluate(([key, issuedAt]) => localStorage.setItem(key, JSON.stringify([{ product: 'com.hakgroup.baocaongay', id: 'tuong-lai', responseId: 'r', hash: 'h', keyRef: 'k', issuedAt, expiresAt: issuedAt + 900, state: 'generated', scope: 'COMPANY_ADMIN', mst: '0401000001' }])), [LEDGER, future]);
+  await prepareForm(page, freshWire('dong-ho-lui'));
+  await page.locator('#rqSign').click(); await expectRefused(page, /Đồng hồ lùi/, 'đồng hồ lùi');
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [LEDGER, goodLedger]);
+  // 5f) Hủy: nút "Xóa mã khỏi màn hình" xóa mã; mã không còn trên màn hình; yêu cầu mới vẫn cấp được.
+  const cancelWire = freshWire('huy');
+  await prepareForm(page, cancelWire);
+  await page.locator('#rqSign').click();
+  await page.waitForFunction(() => !document.querySelector('#rqResult').hidden);
+  assert.match(await page.locator('#rqReply').inputValue(), /^HAKRA1\./);
+  await page.locator('#rqClear').click();
+  assert.equal(await page.locator('#rqReply').inputValue(), '', 'Hủy: mã đã xóa khỏi màn hình');
+  // 5g) Hai tab ký ĐỒNG THỜI cùng một yêu cầu: đúng một tab được cấp (Web Locks + sổ), tab kia bị từ chối.
+  const raced = freshWire('hai-tab');
+  const second = await page.context().newPage();
+  await second.goto(rc2); await second.waitForSelector('#rqKeyForm');
+  await prepareForm(page, raced); await prepareForm(second, raced);
+  await Promise.all([page.locator('#rqSign').click(), second.locator('#rqSign').click()]);
+  await Promise.all([page, second].map((tab) => tab.waitForFunction(() => !document.querySelector('#rqResult').hidden || document.querySelector('#rqStatus').classList.contains('error'))));
+  const replies = (await Promise.all([page, second].map((tab) => tab.locator('#rqReply').inputValue()))).filter(Boolean);
+  assert.equal(replies.length, 1, 'hai tab ký đồng thời: đúng một mã phản hồi được cấp');
+  const raceFile = path.join(work, 'race.hakra1'); writeFileSync(raceFile, replies[0]);
+  ok(['accept-reset-qa', raceFile, 'Race-password-7', 'COMPANY_ADMIN'], 'mã duy nhất do hai tab tạo ra dùng được');
+  await second.close();
   const [ledgerDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#rqExport').click()]);
   const ledger = JSON.parse(readFileSync(await ledgerDownload.path(), 'utf8'));
-  assert.equal(ledger.entries.length, 1, 'sổ khôi phục QA ghi đúng một lần phát hành');
+  assert.equal(ledger.entries.length, 3, 'sổ khôi phục QA: yêu cầu đầu + yêu cầu "Hủy" + yêu cầu hai tab (mỗi yêu cầu đúng một lần)');
   console.log('PASS: RC-56/57 — License Center V2.0 RC2 (HTML thật) → HAKRA1 → verifier C# thật (khóa QA ghim riêng): chấp nhận; từ chối khóa lạ/sai MST/bị sửa/vượt giới hạn/dùng lại; capability và sổ QA.');
 } finally {
   await browser.close();
