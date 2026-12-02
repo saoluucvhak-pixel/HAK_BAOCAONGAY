@@ -34,7 +34,7 @@ try {
     };
     const attempt = async (fn) => { try { return { ok: true, value: await fn() }; } catch (error) { return { ok: false, code: error.code || '', message: error.message, crash: !!error.simulatedCrash }; } };
     // 1) Lỗi nghiệp vụ: stage (trước mọi ghi), commit giữa chừng, postcheck → trạng thái cũ, không còn nhật ký.
-    for (const [name, opts, expectValue] of [['stage', { stageFail: true }, 'cu'], ['write', { writeFail: true }, 'cu'], ['postcheck', { postFail: true }, 'cu'], ['ok', {}, 'moi']]) {
+    for (const [name, opts] of [['stage', { stageFail: true }], ['write', { writeFail: true }], ['postcheck', { postFail: true }], ['ok', {}]]) {
       await wipe();
       const { store, steps } = make(opts);
       const res = await attempt(() => runRestore(steps));
@@ -57,7 +57,6 @@ try {
       const res = await attempt(() => runRestore(steps));
       const stuck = await recoverRestore(steps);
       const blocked = await attempt(() => runRestore(make().steps));   // còn giao dịch dở: không cho khôi phục tiếp
-      const healthy = make().steps;
       const healed = await recoverRestore({ rollback: async (snap) => { store.value = snap.value; } });
       out.rollbackFail = { code: res.code, stuck: stuck.state, blocked: blocked.code, healed: healed.state, value: store.value };
     }
