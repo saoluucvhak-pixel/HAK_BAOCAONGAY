@@ -1,7 +1,7 @@
 # Cài bộ cài PRODUCTION-MODE (policy.qa=false, không có lệnh QA, khóa ghim là KHÓA THỬ của CI) bằng giao diện thật: cửa sổ kích hoạt HAK (nhập phản hồi + chọn tệp
 # .haksetup) rồi trình cài NSIS tương tác; kiểm giấy phép, mở được, gỡ cài đặt giữ dữ liệu/giấy phép, cài lại cần phê duyệt mới. Điều khiển bằng UI Automation.
 # Chỉ chạy trên runner CI: ./test-production-install.ps1 -Installer <Setup.exe> -IssuerPem <issuer-qa.pem>
-param([Parameter(Mandatory)][string]$Installer, [Parameter(Mandatory)][string]$IssuerPem)
+param([Parameter(Mandatory)][string]$Installer, [Parameter(Mandatory)][string]$IssuerPem, [string]$BaseInstaller = '')
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
@@ -59,8 +59,9 @@ function Say-Texts($window, [string]$step) {
   $texts = @($window.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
   Write-Host "[$step] chữ trên cửa sổ: $($texts -join ' | ')"
 }
-function Activate($setupProcess, [string]$label) {
-  $window = Find-Activation 60
+function Activate($setupProcess, [string]$label, [bool]$optional = $false) {
+  $window = Find-Activation $(if ($optional) { 25 } else { 60 })
+  if (-not $window -and $optional) { Write-Host "[$label] không yêu cầu kích hoạt lại (giữ giấy phép cũ)"; return }
   if (-not $window) { throw "${label}: không thấy cửa sổ kích hoạt HAK." }
   $request = $null
   foreach ($e in (Edits $window)) { $v = Value $e; if ($v -and $v.StartsWith('HAK4.')) { $request = $v.Trim(); break } }
@@ -147,10 +148,10 @@ function Resolve-InstallDir() {
   }
   throw "Không xác định được thư mục cài đặt. Mục gỡ cài đặt: $($hits | ConvertTo-Json -Compress)"
 }
-function Install-Interactive([string]$label) {
+function Install-Interactive([string]$label, [string]$file = $Installer, [bool]$optionalActivation = $false) {
   $script:perUserChosen = $false
-  $setup = Start-Process -FilePath $Installer -ArgumentList "/D=$installDir" -PassThru
-  Activate $setup $label
+  $setup = Start-Process -FilePath $file -ArgumentList "/D=$installDir" -PassThru
+  Activate $setup $label $optionalActivation
   Choose-Mode
   Drive-Wizard $setup
   if ($setup.ExitCode -ne 0) { throw "${label}: mã thoát của trình cài là $($setup.ExitCode)." }
@@ -166,6 +167,31 @@ function Main-Exe() {
 
 try {
   Remove-Item -Recurse -Force $dataDir -ErrorAction SilentlyContinue
+  if ($BaseInstaller) {
+    # 0) Nâng cấp từ nguồn production 2.6.1 (cùng chế độ production, khóa thử): cài bản nền, tạo dữ liệu, cài đè candidate, kiểm giữ nguyên, rồi gỡ cài đặt.
+    Install-Interactive 'cài bản nền 2.6.1' $BaseInstaller
+    $baseVersion = (Get-ItemProperty (Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | ForEach-Object { $_.PSPath } | Where-Object { (Get-ItemProperty $_).DisplayName -like 'Báo cáo ngày*' } | Select-Object -First 1)).DisplayVersion
+    if ($baseVersion -ne '2.6.1') { throw "Bản nền phải là 2.6.1, thấy '$baseVersion'." }
+    if (-not (Test-Path (Join-Path $dataDir 'license.haklic'))) { throw 'Bản nền không có giấy phép.' }
+    $marker = Join-Path $dataDir 'upgrade-marker.txt'; Set-Content $marker 'du-lieu-nguoi-dung-khong-duoc-mat' -Encoding UTF8
+    $before = @{}; Get-ChildItem $dataDir -Recurse -File | Where-Object { $_.Name -notmatch 'log|audit' } | ForEach-Object { $before[$_.FullName] = (Get-FileHash $_.FullName).Hash }
+    Write-Host "[nâng cấp] $($before.Count) tệp dữ liệu trước nâng cấp"
+    Install-Interactive 'nâng cấp lên candidate' $Installer $true
+    $newVersion = (Get-ItemProperty (Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | ForEach-Object { $_.PSPath } | Where-Object { (Get-ItemProperty $_).DisplayName -like 'Báo cáo ngày*' } | Select-Object -First 1)).DisplayVersion
+    if ($newVersion -eq '2.6.1' -or -not $newVersion) { throw "Sau nâng cấp phiên bản phải mới hơn 2.6.1, thấy '$newVersion'." }
+    foreach ($path in $before.Keys) {
+      if (-not (Test-Path $path)) { throw "Mất tệp dữ liệu sau nâng cấp: $path" }
+      if ((Get-FileHash $path).Hash -ne $before[$path]) { throw "Tệp dữ liệu bị đổi sau nâng cấp: $path" }
+    }
+    $up = Start-Process -FilePath (Main-Exe) -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
+    if ($up.ExitCode -ne 0) { throw "Kiểm tra giấy phép sau nâng cấp trả mã $($up.ExitCode)." }
+    Write-Host "PASS: nâng cấp production-mode 2.6.1 -> $newVersion giữ nguyên $($before.Count) tệp dữ liệu và giấy phép hợp lệ"
+    $unBase = Get-ChildItem $installDir -Filter 'Uninstall*.exe' | Select-Object -First 1
+    Start-Process -FilePath $unBase.FullName -ArgumentList '/S' -Wait | Out-Null; Start-Sleep -Seconds 3
+    if (-not (Test-Path $marker)) { throw 'Gỡ cài đặt sau nâng cấp đã xóa dữ liệu người dùng.' }
+    Write-Host 'PASS: gỡ cài đặt sau nâng cấp giữ dữ liệu người dùng'
+    Remove-Item -Recurse -Force $dataDir -ErrorAction SilentlyContinue
+  }
   # 1) Cài mới bằng giao diện thật (production-mode: không có lối tắt QA).
   Install-Interactive 'cài mới'
   $exe = Main-Exe
@@ -173,6 +199,15 @@ try {
   $check = Start-Process -FilePath $exe -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
   if ($check.ExitCode -ne 0) { throw "Kiểm tra giấy phép sau cài mới trả mã $($check.ExitCode)." }
   Write-Host 'PASS: cài mới production-mode bằng cửa sổ kích hoạt + trình cài thật; giấy phép hợp lệ'
+  # Tách QA/production trên bản ĐÃ CÀI: mọi lệnh QA và HAKR1 bị từ chối (cờ khôi phục mặc định tắt), không tạo tệp yêu cầu.
+  $helper = Join-Path $installDir 'resources\HAK-License.exe'
+  if (-not (Test-Path $helper)) { $helper = (Get-ChildItem $installDir -Recurse -Filter 'HAK-License.exe' | Select-Object -First 1).FullName }
+  foreach ($qaArgs in @(@('prepare-reset-qa', (Join-Path $work 'req.txt'), 'COMPANY_ADMIN'), @('hakr1-vector-qa', (Join-Path $work 'v.json')), @('recover-reset-qa'), @('login-qa', 'a', 'b'))) {
+    $r = Start-Process -FilePath $helper -ArgumentList $qaArgs -Wait -PassThru -WindowStyle Hidden
+    if ($r.ExitCode -eq 0) { throw "Lệnh QA '$($qaArgs[0])' không được chạy ở bản production." }
+  }
+  if (Test-Path (Join-Path $work 'req.txt')) { throw 'Bản production không được tạo yêu cầu HAKR1.' }
+  Write-Host 'PASS: bản production-mode đã cài từ chối mọi lệnh QA/HAKR1 (cờ khôi phục tắt)'
   $licenseHash = (Get-FileHash (Join-Path $dataDir 'license.haklic')).Hash
   # 2) Gỡ cài đặt giữ dữ liệu và giấy phép.
   $uninstaller = Get-ChildItem $installDir -Filter 'Uninstall*.exe' | Select-Object -First 1

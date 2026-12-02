@@ -14,7 +14,8 @@ assert.match(read('desktop-app/licensing/HAK-CapPhep.html'), new RegExp(`name="h
 const bl = read('desktop-app/scripts/build-license.mjs');
 assert.match(bl, /GITHUB_ACTIONS !== 'true' \|\| process\.env\.HAK_REQUIRE_SIGNING === '1'/);
 assert.match(bl, /Object\.hasOwn\(jwk, 'd'\)/);
-assert.match(bl, /JSON\.stringify\(\{ publicKey: issuer\.x, qa \}\)/);
+assert.match(bl, /JSON\.stringify\(\{ publicKey: issuer\.x, qa, recovery \}\)/);
+assert.match(bl, /const recovery = !qa && process\.env\.HAK_RECOVERY_ENABLE === '1'/, 'Cờ khôi phục mặc định tắt, không bật ở QA');
 // Không dựng được QA ngoài CI (không có GITHUB_ACTIONS).
 const env = { ...process.env, HAK_LICENSE_QA: '1', HAK_QA_LICENSE_DIR: '/tmp' };
 delete env.GITHUB_ACTIONS;
@@ -25,8 +26,19 @@ for (const m of prog.matchAll(/args\[0\] == "([a-z-]+-qa)"/g)) {
   const line = prog.split('\n').find((l) => l.includes(`"${m[1]}"`));
   assert.match(line, /policy\.qa/, `Lệnh ${m[1]} phải nằm sau cổng policy.qa`);
 }
-assert.match(prog, /if \(policy\.qa\) RecoverInterruptedReset\(\)/);
+assert.match(prog, /if \(policy\.qa \|\| policy\.recovery\) RecoverInterruptedReset\(\)/);
+assert.match(prog, /if \(!policy\.qa && !policy\.recovery\) return RecoverPasswordLegacy/);
 assert.match(prog, /RecoverPasswordLegacy/);
+// Bật khôi phục mà thiếu mã phê duyệt của chủ sở hữu thì bản dựng bị từ chối (trước khi dựng).
+const on = { ...process.env, HAK_RECOVERY_ENABLE: '1', HAK_LICENSE_PUBLIC_KEY: JSON.stringify(official) };
+delete on.HAK_LICENSE_QA; delete on.HAK_RECOVERY_APPROVAL_REF;
+assert.throws(() => execFileSync('node', ['desktop-app/scripts/build-license.mjs'], { cwd: root, env: on, stdio: 'pipe' }), /HAK_RECOVERY_APPROVAL_REF/);
+// Chính sách bản phát hành đã dựng (nếu có) phải tắt QA và khôi phục.
+const builtPolicy = path.join(root, 'desktop-app/build/license-policy.json');
+if (existsSync(builtPolicy) && !process.env.HAK_LICENSE_QA && process.env.HAK_RECOVERY_ENABLE !== '1' && process.env.HAK_EXPECT_PRODUCTION_POLICY === '1') {
+  const built = JSON.parse(readFileSync(builtPolicy, 'utf8'));
+  assert.equal(built.qa, false); assert.equal(built.recovery, false);
+}
 // Kho mã không chứa khóa bí mật.
 const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
 for (const f of tracked) {

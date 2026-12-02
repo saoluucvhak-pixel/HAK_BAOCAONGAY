@@ -42,7 +42,7 @@ internal static class Program
                 return EnrollInstall(policy);
             if (args.Length == 1 && args[0] == "login")
             {
-                if (policy.qa) RecoverInterruptedReset();   // HAKR1 chưa được phê duyệt: chỉ chạy ở bản QA, không chạy trong production
+                if (policy.qa || policy.recovery) RecoverInterruptedReset();   // HAKR1: chỉ bản QA hoặc bản dựng có cờ kích hoạt khôi phục (mặc định tắt, cần phê duyệt)
                 var mode = Accounts.Read();
                 if (mode == null)
                 {
@@ -342,7 +342,7 @@ internal static class Program
     {
         // HAKR1/HAKRA1 chưa được duyệt (protocolApproved=false): production giữ đường khôi phục hiện hành của 2.6.1
         // (xác nhận HAK4/HAKA4 như bản đang phát hành) cho đến khi có phê duyệt và quyền phát hành; chỉ bản dựng QA của CI mới chạy HAKR1.
-        if (!policy.qa) return RecoverPasswordLegacy(policy, typedName);
+        if (!policy.qa && !policy.recovery) return RecoverPasswordLegacy(policy, typedName);
         var state = Accounts.Read();
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
         // Chỉ khôi phục được MỘT tài khoản quản trị rõ ràng; không đổi mật khẩu/vai trò/chế độ của tài khoản khác.
@@ -605,7 +605,7 @@ internal static class Program
         public LicenseProtocol.Session session { get; set; }
         public string authorization { get; set; }
     }
-    public sealed class Policy { public string publicKey { get; set; } public bool qa { get; set; } }
+    public sealed class Policy { public string publicKey { get; set; } public bool qa { get; set; } public bool recovery { get; set; } }
     public sealed class Company
     {
         public string TenCty { get; set; }
