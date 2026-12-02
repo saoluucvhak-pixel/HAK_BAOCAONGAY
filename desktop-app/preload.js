@@ -55,8 +55,8 @@ function installFormDirtyTracker(doc, report) {
   const dirty = new Set();
   let last = false;
   const publish = () => { const now = dirty.size > 0; if (now !== last) { last = now; try { report(now); } catch { /* main không trả lời: bỏ qua */ } } };
-  // Khung nhập: <dialog>, <form>, hoặc lớp phủ hộp thoại của ứng dụng (div role="dialog" / .modalOverlay, mở khi có class "active").
-  const holder = (node) => (node && node.closest ? node.closest('dialog, form, [role="dialog"], .modalOverlay') : null);
+  // Khung nhập: <dialog> hoặc lớp phủ hộp thoại của ứng dụng (form cài đặt nội tuyến không tính: không có thao tác "lưu" riêng) (div role="dialog" / .modalOverlay, mở khi có class "active").
+  const holder = (node) => (node && node.closest ? node.closest('dialog, [role="dialog"], .modalOverlay') : null);
   const isOpen = (box) => box.isConnected !== false && (box.tagName === 'DIALOG' ? box.open === true : !(box.classList && box.classList.contains('modalOverlay')) || box.classList.contains('active'));
   const prune = () => { if (!dirty.size) return; for (const box of [...dirty]) if (!isOpen(box)) dirty.delete(box); publish(); };
   doc.addEventListener('input', (event) => {

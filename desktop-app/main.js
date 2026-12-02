@@ -306,10 +306,10 @@ function askSwitchQuestion(parent, subject) {
   };
 }
 /** Chạy `proceed` sau khi drain: phiên chuyển DRAINING (không nhận thao tác mới), hủy thì phiên trở lại hoạt động. */
-async function drainThen(parent, subject, proceed) {
+async function drainThen(parent, subject, proceed, { checkDirty = true } = {}) {
   authz.drain();
   let verdict;
-  try { verdict = await decideSwitch({ tasks, isDirty: () => rendererFormDirty, timeoutMs: DRAIN_TIMEOUT_MS, ask: askSwitchQuestion(parent, subject) }); }
+  try { verdict = await decideSwitch({ tasks, isDirty: () => checkDirty && rendererFormDirty, timeoutMs: DRAIN_TIMEOUT_MS, ask: askSwitchQuestion(parent, subject) }); }
   catch (error) { authz.resume(); throw error; }
   if (!verdict.proceed) { authz.resume(); return { ok: true, canceled: true, reason: verdict.reason }; }
   return proceed(verdict);
@@ -335,12 +335,13 @@ async function requestCompanySwitch() {
 }
 // Thoát ứng dụng (đóng cửa sổ, menu Thoát, cập nhật): cũng chờ tác vụ đang chạy; hết hạn thì hỏi, không ép dừng.
 app.on('before-quit', (event) => {
-  if (allowQuit || !app.isPackaged || (!tasks.count() && !rendererFormDirty)) return;
+  const hasWindow = !!mainWindow && !mainWindow.isDestroyed();
+  if (allowQuit || !app.isPackaged || (!tasks.count() && !(hasWindow && rendererFormDirty))) return;
   event.preventDefault();
   if (switching) return;
   switching = true;
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
-  drainThen(parent, 'thoát', () => { allowQuit = true; app.quit(); return { ok: true }; })
+  drainThen(parent, 'thoát', () => { allowQuit = true; app.quit(); return { ok: true }; }, { checkDirty: !!parent })
     .then((result) => { if (result && result.canceled && BrowserWindow.getAllWindows().length === 0) createWindow(); }) // hủy thoát: không để ứng dụng chạy ngầm không cửa sổ
     .catch(() => {}).finally(() => { switching = false; });
 });

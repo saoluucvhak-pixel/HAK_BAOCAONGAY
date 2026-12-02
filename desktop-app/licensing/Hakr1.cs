@@ -449,7 +449,11 @@ internal sealed class RecoveryStore
         // Yêu cầu mới vô hiệu hóa yêu cầu cũ của cùng tài khoản + phạm vi: phản hồi của mã cũ không còn dùng được.
         foreach (var older in file.Entries.Where(e => e.State == "PENDING" && e.Account == entry.Account)) older.State = "SUPERSEDED";
         file.Entries.Add(entry);
-        while (file.Entries.Count > 16) file.Entries.RemoveAt(0);
+        while (file.Entries.Count > 16)
+        {
+            int index = file.Entries.FindIndex(e => e.State != "PENDING");   // ưu tiên bỏ mục đã dùng/bị thay/bị khóa, giữ yêu cầu còn hiệu lực
+            file.Entries.RemoveAt(index >= 0 ? index : 0);
+        }
         Write(pendingPath, file);
     }
 

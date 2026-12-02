@@ -387,6 +387,8 @@ internal static class Program
     {
         var state = Accounts.Read();
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
+        // Xác định MỘT tài khoản quản trị đích TRƯỚC khi bắt người dùng làm bước kích hoạt (nhiều quản trị viên: phải nhập đúng tên).
+        string target = Accounts.ResolveRecoveryTarget(typedName);
         var session = LicenseProtocol.NewSession();
         var info = new ActivationDialog.Info
         {
@@ -402,12 +404,12 @@ internal static class Program
             text => LicenseProtocol.VerifyResponse(Regex.Replace(text, @"\s+", ""), policy.publicKey, session),
             file => Verify(ReadLimited(file), policy, session), options);
         if (!approved) return false;
-        return AccountDialog.Credentials("Đặt mật khẩu mới", "Đặt mật khẩu", (user, password) => ApplyResetLegacy(password, session),
-            true, null, state.Username);
+        return AccountDialog.Credentials("Đặt mật khẩu mới", "Đặt mật khẩu", (user, password) => ApplyResetLegacy(password, session, target),
+            true, null, target);
     }
 
     /// <summary>Ghi nhật ký TRƯỚC rồi mới đổi mật khẩu (như 2.6.1).</summary>
-    private static void ApplyResetLegacy(string newPassword, LicenseProtocol.Session session)
+    private static void ApplyResetLegacy(string newPassword, LicenseProtocol.Session session, string target)
     {
         var state = Accounts.Read();
         if (state == null || !state.Enabled) throw new InvalidOperationException("Chưa bật chế độ đăng nhập.");
@@ -415,9 +417,9 @@ internal static class Program
         string request;
         using (var sha = SHA256.Create())
             request = BitConverter.ToString(sha.ComputeHash(Utf8.GetBytes(session.wire))).Replace("-", "").ToLowerInvariant().Substring(0, 12);
-        try { AuditLog.Append(AuditPath, "AUTH_RESET_BY_LICENSE", state.Username, "request=" + request); }
+        try { AuditLog.Append(AuditPath, "AUTH_RESET_BY_LICENSE", target, "request=" + request); }
         catch (Exception error) { throw new IOException("Không ghi được nhật ký nên chưa đổi mật khẩu. " + error.Message); }
-        Accounts.ResetPassword(newPassword);
+        Accounts.ResetPassword(target, newPassword);
     }
 
     /// <summary>In danh tính phiên (không có mật khẩu/hash). Không có danh tính thì in dòng trống.</summary>
