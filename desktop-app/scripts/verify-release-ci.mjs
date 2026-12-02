@@ -51,13 +51,14 @@ export function verifyRequiredJobs(run, jobs, sha) {
 
 function request(endpoint, collection) {
   const args = ['api'];
-  if (collection) args.push('--paginate', '--slurp');
-  const result = JSON.parse(execFileSync('gh', [...args, endpoint], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
-  if (!collection) return result;
-  if (!Array.isArray(result) || !result.length || result.some(page => !Array.isArray(page[collection]))) {
+  if (collection) args.push('--paginate', '--jq', '.');
+  const output = execFileSync('gh', [...args, endpoint], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  if (!collection) return JSON.parse(output);
+  const pages = output.trim().split(/\r?\n/).map(page => JSON.parse(page));
+  if (pages.some(page => !Array.isArray(page[collection]))) {
     throw new Error('GitHub trả về danh sách ' + collection + ' không hợp lệ.');
   }
-  return result.flatMap(page => page[collection]);
+  return pages.flatMap(page => page[collection]);
 }
 
 function verifyReleaseCi(repo, sha) {
