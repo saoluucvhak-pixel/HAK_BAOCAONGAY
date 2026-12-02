@@ -13,7 +13,7 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 ## 1. Bản dựng
 | Mục | Giá trị |
 |---|---|
-| Phiên bản package | 2.7.0 (production hiện hành là 2.6.1, tag `installer-v2.6.1-27.1`); chưa tag, chưa phát hành |
+| Phiên bản package | 2.7.0 (production hiện hành là 2.7.0, tag `installer-v2.7.0-44.1`); chưa tag, chưa phát hành |
 | Quy trình | `Release installer`, `publish = false` (chỉ tạo artifact, không release/tag) |
 | Chữ ký | Chưa ký Authenticode (`NotSigned`); Windows Defender trên runner: không phát hiện |
 | Cờ Electron | Đạt (`verify-fuses`) |

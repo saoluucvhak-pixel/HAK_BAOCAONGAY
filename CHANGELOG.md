@@ -4,7 +4,7 @@
 
 ## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3 (đích: 2.7.0)
 
-Version package đã nâng lên 2.7.0 (chưa tag, chưa phát hành). Production hiện hành: 2.6.1.
+Version package đã nâng lên 2.7.0 (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
 
 ### Thêm (đợt này)
 - **Đổi công ty an toàn** (V3.3 §12): mỗi thao tác đang chạy ở main được ghi vào sổ tác vụ; "Chọn công ty khác…" chờ chúng xong (tối đa 15 giây mỗi lần), hết hạn thì hỏi *Chờ thêm* hoặc *Hủy đổi công ty* (không ép dừng); nếu còn biểu mẫu nhập dở (form/hộp thoại) thì hỏi *Ở lại để lưu* hoặc *Bỏ thay đổi và đổi công ty*.

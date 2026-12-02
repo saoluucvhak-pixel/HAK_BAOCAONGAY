@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Nhánh tích hợp: `main` | SHA mã (không kể commit tài liệu): `d8c56a4` (PR [#40](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/40) đã gộp; CI 6 job xanh trên head `9398a4a` của PR) | Production hiện hành: V2.7.0, tag `installer-v2.7.0-44.1` (SHA-256 `3f37a64a…298c`, chưa ký Authenticode) | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Nhánh tích hợp: `main` | SHA mã (không kể commit tài liệu): `5fa58ec` (PR [#41](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/41), CI 6 job xanh; nền `d8c56a4` đã gộp qua PR [#40](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/40)) | Production hiện hành: V2.7.0, tag `installer-v2.7.0-44.1` (SHA-256 `3f37a64a…298c`, chưa ký Authenticode) | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
@@ -28,7 +28,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Nhánh tích hợp: `main` | SHA mã (k
 - LC (48): PASS 10, PARTIAL 24, NOT_RUN 9, N/A 5
 - BC (30): PARTIAL 27, NOT_RUN 3
 - RC (60, Recovery — dùng chung bằng chứng, không đếm trùng): PASS 2, PARTIAL 39, BLOCKED 1, NOT_RUN 15, N/A 3
-- Tổng 210 tiêu chí: PASS 38, PARTIAL 127, BLOCKED 2, NOT_RUN 30, N/A 13 (trước vòng này: PASS 23, PARTIAL 126, NOT_RUN 31, BLOCKED 17, N/A 13).
+- Tổng 210 tiêu chí: PASS 49, PARTIAL 128, BLOCKED 2, NOT_RUN 18, N/A 13 (tại `5fa58ec`, CI 6/6 xanh; trước đó tại `d8c56a4`: PASS 38, PARTIAL 127, BLOCKED 2, NOT_RUN 30, N/A 13).
 - BLOCKED còn lại là blocker NGOÀI môi trường (cần phê duyệt ký bằng khóa HAK chính thức cho máy thử), không phải quyết định production hay lỗi kỹ thuật. Các dòng Recovery trước đây BLOCKED vì "chờ phê duyệt giao thức" nay được tách: bằng chứng kỹ thuật QA (khóa thử) ghi PASS/PARTIAL; việc BẬT Recovery ở production là quyết định phát hành riêng (đang TẮT).
 - APP: PARTIAL 1
 
@@ -98,7 +98,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Nhánh tích hợp: `main` | SHA mã (k
 | TC-61 | IPC gọi từ màn sai, iframe, session cũ hoặc đang drain: Default deny; không rò dữ liệu hoặc mutation | PASS | Kiểm nguồn/khung IPC + phiên thu hồi + DRAINING/restricted (test-authz, test-template-refresh); CSP cấm iframe/đối tượng/nguồn rộng và cửa sổ cô lập (test-security-config, có đối chứng). |
 | TC-62 | Backup thành công, lỗi, hàng đợi nhiều tác vụ: Tuần tự; chỉ tail hiện tại xóa busy; thử lại và đổi công ty được | N/A | App desktop không có hàng đợi sao lưu; sao lưu do giao diện web thực hiện từng lần. |
 | TC-63 | Crash trong migration account và lockout: Không clone credential; không tự reset; replay an toàn | PARTIAL | Ghi atomic dưới Mutex, nâng v1→v2 giữ .v1.bak (AccountStoreTests). Chưa có test crash. |
-| TC-64 | Installer chạy đồng thời với app hoặc journal chưa commit: Cùng khóa hoặc từ chối; check-only không mutate | NOT_RUN | Chưa kiểm bộ cài khi app đang chạy. |
+| TC-64 | Installer chạy đồng thời với app hoặc journal chưa commit: Cùng khóa hoặc từ chối; check-only không mutate | PASS | Vòng 4 (CI xanh 6/6 trên `5fa58ec`): hàng rào Setup↔APP gồm `setup.lock` (pid + thời điểm bắt đầu), `install-guard` (journal chưa xong/hỏng, khóa danh mục, `app-busy.json`; mã 33), `setup-fence` (Setup thứ hai đồng thời bị từ chối; Setup bị dừng cưỡng chế, pid tái sử dụng, lock hỏng/thiếu được xử lý đúng; mã 34): `test-install-guard.mjs`, `test-setup-fence.js`, `test-registry-lock-processes.js` (helper C# thật trên runner Windows); NSIS khóa trong `windows-installer-upgrade.mjs`; Electron thật `e2e-roles.mjs`: APP không mở khi Setup giữ khóa (mã 34), APP đang chạy tự đóng êm khi Setup giành hàng rào và không bị cưỡng chế khi đang bận; từ chối thì không sửa/xóa dữ liệu. Phạm vi: cài tương tác và silent dùng cùng macro NSIS; chạy trên bộ cài QA/production-mode của CI. |
 | TC-65 | A→B→C→A qua tiến trình mới, vai trò khác nhau: PID/context mới; dữ liệu, token, draft, backup, quyền độc lập | PARTIAL | Chưa có E2E nhiều công ty. Vòng 3: E2E A→B→C→A (`e2e-three-companies.mjs`) và E2E vai trò Single/Admin/Entry/View (`e2e-roles.mjs`) trên Electron thật; chưa chạy chuỗi A→B→C→A với vai trò khác nhau trong cùng kịch bản. |
 | TC-66 | Nâng cấp bộ cài thực từ bản production liền trước: Dữ liệu, nghiệp vụ, license, account, cấu hình được bảo toàn | BLOCKED | CI nâng cấp từ bộ cài đã xuất bản 1.0.0 trên Windows thật (dữ liệu, số liệu, khoản vay, license, khôi phục). Chưa từ bản production gần nhất. Điều kiện đóng: bộ cài production 2.7.0 yêu cầu phê duyệt ký bằng khóa HAK chính thức ở bước kích hoạt, môi trường CI không có. Đã làm: tải artifact thật và kiểm SHA-256 `3f37a64a…298c`; nâng cấp thật từ 1.0.0 và từ nguồn 2.6.1/2.7.0 dựng bằng khóa thử (production-mode) giữ nguyên dữ liệu và giấy phép. |
 | TC-67 | Gia hạn/reattach với admin bản cài nhưng thiếu admin hồ sơ: Từ chối; kiểm tra cả hai quyền theo ma trận | PARTIAL | Ma trận: gia hạn cần step-up admin (hoặc xác thực bản cài ở chế độ một người). Chưa có danh tính Install Admin tách riêng. |
@@ -168,9 +168,9 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Nhánh tích hợp: `main` | SHA mã (k
 | BC-03 | Cách ly LocalStorage và cấu hình: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | E2E Electron `6cbca8c`: Local Storage riêng từng công ty; cấu hình `company-config.json` đúng giấy phép từng công ty. |
 | BC-04 | Cách ly Google Sheets: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | Liên kết Google Sheets nằm trong giấy phép/cấu hình từng công ty (test-template-refresh, test-source-validator). App dùng liên kết CSV công khai, không có token. |
 | BC-05 | Đồng bộ đúng công ty: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-source-validator, test-sheet-settings-ui, test-config-tabs; chưa có test đồng bộ chéo công ty. |
-| BC-06 | Không nhân đôi phiếu cân: Đối chiếu fixture và baseline, đúng context; không hồi quy | NOT_RUN | Chưa có test nhập lại phiếu cân (test-tienvay-import chỉ cho sổ phụ ngân hàng). |
+| BC-06 | Không nhân đôi phiếu cân: Đối chiếu fixture và baseline, đúng context; không hồi quy | PASS | Vòng 4: `test-reload-no-duplicates.mjs` (Chromium thật, dữ liệu cố định) nạp lại nhiều lần không nhân đôi phiếu cân; chạy trong `npm test` của `build-test` xanh trên `5fa58ec`. |
 | BC-07 | Số liệu thu mua chính xác: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-report-service, test-export-golden, test-report-upgrade (10.001 phiếu) đạt trên CI. |
-| BC-08 | Quy đổi đơn vị khối lượng: Đối chiếu fixture và baseline, đúng context; không hồi quy | NOT_RUN | Chưa có test riêng cho quy đổi đơn vị. |
+| BC-08 | Quy đổi đơn vị khối lượng: Đối chiếu fixture và baseline, đúng context; không hồi quy | PASS | Vòng 4: `test-unit-conversion.mjs` — quy đổi kg→tấn và làm tròn theo công thức hiện hành, số kỳ vọng tính tay; chạy trong `npm test` xanh trên `5fa58ec`. Không đổi công thức. |
 | BC-09 | Bảo toàn đơn giá thu mua: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-dm-recalc (đổi đơn giá, báo cáo tính lại). |
 | BC-10 | Chính xác số tiền thanh toán: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-report-upgrade (thành tiền âm, tổng cộng), test-report-tonghop-bank. |
 | BC-11 | Bảo toàn đề nghị thanh toán: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-bank-kpi, test-bank-tabs, test-report-tonghop-bank. |
@@ -189,7 +189,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Nhánh tích hợp: `main` | SHA mã (k
 | BC-24 | Word/Excel/PDF khớp số liệu: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-export-golden (Excel + PDF), test-pdf-*; chưa có kiểm tra xuất Word riêng. |
 | BC-25 | Bảo toàn độ chính xác và làm tròn: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-rounding-escape, test-number-parse-strict, test-format-everywhere, test-forestry-report. Chưa đối chiếu trước/sau nâng cấp (BC-30). |
 | BC-26 | Bộ lọc thời gian không sai số liệu: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-export-filter-period, test-report-service (lọc kỳ), test-date-validity. |
-| BC-27 | Offline cache không trả số liệu nhầm công ty: Đối chiếu fixture và baseline, đúng context; không hồi quy | NOT_RUN | test-offline-cache kiểm chế độ offline; chưa có test chéo công ty. |
+| BC-27 | Offline cache không trả số liệu nhầm công ty: Đối chiếu fixture và baseline, đúng context; không hồi quy | PASS | Vòng 4: `e2e-three-companies.mjs` (Electron thật) — bộ nhớ offline IndexedDB của công ty này không trả dữ liệu do công ty khác lưu, qua chuỗi A→B→C→A; CI xanh trên `5fa58ec`. |
 | BC-28 | Mất kết nối không ghi đè dữ liệu mới: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-offline-cache, test-offline-timeout, test-save-failure-ui. |
 | BC-29 | Sao lưu và phục hồi theo năm: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-yearly-backup, test-backup-noidb, test-storage-restore. |
 | BC-30 | Đối chiếu toàn bộ số liệu trước/sau nâng cấp: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | Job `desktop-production-equivalent-upgrade` (CI `bb6fc52`, `app/tests/windows-production-equivalent-upgrade.mjs`): dựng NGUỒN production 2.6.1 (commit `3f14ccf`, QA, khóa thử cùng khóa với candidate), cài có giấy phép, tạo dữ liệu qua giao diện (khoản vay, số dư đầu sổ, báo cáo), cài đè candidate; số liệu báo cáo từng dòng, khoản vay và TOÀN BỘ file sao lưu trước/sau GIỐNG NHAU, cấu hình/MST/giấy phép giữ nguyên. **Đây là nguồn QA tương đương, không phải bộ cài production đã ký bằng khóa HAK thật** — luồng production thật vẫn cần giấy phép thử (O01). |
@@ -206,7 +206,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Nhánh tích hợp: `main` | SHA mã (k
 | RC-07 | Sửa scope | Từ chối | PARTIAL | Sửa scope thì chữ ký sai (prototype; test-password-recovery sửa payload). |
 | RC-08 | Sửa request ID | Từ chối | PARTIAL | Sửa request/requestHash → REQUEST_HASH hoặc chữ ký sai (prototype). |
 | RC-09 | Encoding không hợp lệ | Từ chối | PARTIAL | Payload không chuẩn tắc (khoảng trắng, khóa trùng, số thực, Unicode không NFC) bị từ chối: vector Node↔C#, issuer. |
-| RC-10 | Payload vượt giới hạn | Từ chối | NOT_RUN | Giới hạn độ dài có trong mã (≤4096 phản hồi, ≤2048 yêu cầu) nhưng chưa có test payload vượt giới hạn. |
+| RC-10 | Payload vượt giới hạn | Từ chối | PASS | Vòng 4 (QA): `test-password-recovery.mjs`/`windows-moiapp-recovery-csharp.mjs` — phản hồi vượt giới hạn bị verifier C# từ chối; `windows-license-center-rc2-recovery.mjs` — yêu cầu vượt giới hạn bị chặn ở issuer RC2. |
 | RC-11 | Sai Product ID | Từ chối | PARTIAL | Issuer từ chối sản phẩm ngoài danh mục; prototype từ chối sai product. Chưa có test C# sai product. |
 | RC-12 | Sai Machine binding | Từ chối | PARTIAL | Sai thiết bị bị từ chối ở prototype; C# so machine nhưng chưa có test riêng. |
 | RC-13 | Sai Installation ID | Từ chối | PARTIAL | Sai bản cài: xóa install-id.hak rồi dùng phản hồi cũ → bị từ chối (test-password-recovery). |
@@ -233,26 +233,26 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Nhánh tích hợp: `main` | SHA mã (k
 | RC-34 | Xác nhận mật khẩu không khớp | Không commit | NOT_RUN | Chưa có test xác nhận mật khẩu không khớp trong luồng khôi phục. |
 | RC-35 | Crash trước commit | Credential cũ được bảo toàn | PARTIAL | Mất điện trước COMMITTING (after-prepared/verified/staged): rollback, credential cũ giữ nguyên, yêu cầu còn dùng được trong hạn (`test-password-recovery.mjs`, CI `2645cfd`, chỉ QA). |
 | RC-36 | Crash sau commit | Không replay; credential mới giữ nguyên | PARTIAL | Mất điện từ COMMITTING (after-committing/account/committed): roll-forward, credential mới và trạng thái đã dùng được giữ, phản hồi không dùng lại (CI `2645cfd`, chỉ QA). |
-| RC-37 | Lỗi ghi journal | Không mutation không kiểm soát | NOT_RUN | Đường lỗi ghi nhật ký chặn đổi mật khẩu có trong mã nhưng chưa có test. |
-| RC-38 | Hết dung lượng | Rollback an toàn | NOT_RUN | Chưa có test hết dung lượng. |
-| RC-39 | Journal hỏng | Fail closed | NOT_RUN | STORE_CORRUPT/JOURNAL_STATE fail closed có trong mã; chưa có test journal hỏng. |
+| RC-37 | Lỗi ghi journal | Không mutation không kiểm soát | PASS | Vòng 4 (QA): `test-password-recovery.mjs` — journal không ghi được ⇒ không đổi mật khẩu, tài khoản không bị sửa; ghi sổ phát hành RC2 lỗi ⇒ không phát hành, không lộ mã (`windows-license-center-rc2-recovery.mjs`). |
+| RC-38 | Hết dung lượng | Rollback an toàn | PARTIAL | Journal/sổ không ghi được được kiểm (RC-37), chưa mô phỏng đầy đĩa thật trên Windows. |
+| RC-39 | Journal hỏng | Fail closed | PASS | Vòng 4 (QA): journal hỏng ⇒ fail closed (`test-password-recovery.mjs`); sổ phát hành RC2 hỏng ⇒ từ chối ký (`windows-license-center-rc2-recovery.mjs`). |
 | RC-40 | Reset tài khoản A | Tài khoản B không đổi | PARTIAL | Prototype: tài khoản khác và giấy phép không đổi. Test C# chỉ có một tài khoản. |
 | RC-41 | Verify thành công nhưng chưa đổi mật khẩu | Không vào nghiệp vụ | PARTIAL | Xác minh mã không đổi credential và không cấp phiên; quyền đặt lại hết hạn sau 5 phút (+60 giây) giữ nguyên credential cũ và yêu cầu chưa bị tiêu thụ (`HAK_QA_APPLY_DELAY_S`, CI `2645cfd`). |
 | RC-42 | Gọi IPC trực tiếp | Trusted authorization | PARTIAL | Khôi phục chạy trong helper C# do Main mở, không có kênh IPC khôi phục cho renderer (test-authz: kênh mặc định từ chối). |
 | RC-43 | Renderer tự khai admin | Từ chối | PARTIAL | Như RC-42: vai trò không lấy từ renderer. |
 | RC-44 | Reset khi license hết hạn | Không gia hạn hoặc bypass | NOT_RUN | Chưa có test khôi phục khi giấy phép hết hạn. |
-| RC-45 | Reset khi lockout | Chỉ xóa lockout đích sau commit | NOT_RUN | ApplyCredential xóa FailedCount/LockedUntil của tài khoản đích nhưng chưa có test. |
+| RC-45 | Reset khi lockout | Chỉ xóa lockout đích sau commit | PASS | Vòng 4 (QA): reset xóa khóa tạm chỉ của tài khoản đích, tài khoản khác vẫn bị khóa (`test-password-recovery.mjs`). |
 | RC-46 | Reset thành công | Thu hồi phiên cũ của tài khoản đích | NOT_RUN | Khôi phục chạy trước khi có phiên; chưa có test thu hồi phiên cũ. |
 | RC-47 | Reset Install Admin | Không mở nghiệp vụ công ty | N/A | Install Admin dùng Windows Authentication; không reset bằng HAKR1 (Recovery Master §05/D13, Group Master §08.1). Bằng chứng: mã `install_admin`/`sidHash` đã bỏ (commit a2d75a8, CI xanh); test-dialogs-ui.ps1 xác nhận không có liên kết; issuer từ chối. N/A. |
-| RC-48 | Reset không đổi account mode | Mode được bảo toàn | NOT_RUN | ApplyCredential không đụng chế độ tài khoản nhưng chưa có test. |
+| RC-48 | Reset không đổi account mode | Mode được bảo toàn | PASS | Vòng 4 (QA): chế độ tài khoản được bảo toàn sau reset (`test-password-recovery.mjs`). |
 | RC-49 | So sánh license trước/sau | Không thay đổi | PARTIAL | Prototype: hash giấy phép không đổi. Chưa có test C# với giấy phép thật. |
-| RC-50 | So sánh dữ liệu nghiệp vụ trước/sau | Không sai lệch | NOT_RUN | Khôi phục không chạm dữ liệu nghiệp vụ nhưng chưa có test so sánh trước/sau. |
+| RC-50 | So sánh dữ liệu nghiệp vụ trước/sau | Không sai lệch | PASS | Vòng 4 (QA): dữ liệu nghiệp vụ không đổi trước/sau reset (`test-password-recovery.mjs`). |
 | RC-51 | Product chưa đăng ký | Từ chối ký | PARTIAL | Issuer từ chối sản phẩm ngoài danh mục (test-license-admin-moiapp). |
 | RC-52 | Chưa xác minh quyền yêu cầu | Không phát hành | PARTIAL | Issuer (tab Khôi phục quản trị, `?recoveryDraft=test`): bắt buộc kênh xác minh độc lập + lý do + xác nhận, nhập lại mật khẩu khóa; thiếu thì không ký (`test-license-admin-moiapp.mjs`). Chưa có quy trình xác minh phía con người được phê duyệt. |
 | RC-53 | Vault chưa xác thực lại | Không phát hành | PARTIAL | Khôi phục luôn bắt nhập lại mật khẩu khóa dù khóa đang mở; sai mật khẩu bị từ chối (`test-license-admin-moiapp.mjs`). |
 | RC-54 | Lỗi ghi sổ phát hành | Không báo thành công | NOT_RUN | Issuer ghi sổ trước khi trả mã và kiểm lại sau khi ghi; chưa có test mô phỏng lỗi ghi localStorage. |
 | RC-55 | Golden fixture HAK V4 | Vẫn tương thích | PARTIAL | HAK4/HAKA4/.haksetup vẫn hoạt động (test-license-admin-moiapp, test-license-admin); LicenseProtocol.cs đã trả về bản trước khi thêm purpose. |
-| RC-56 | Issuer mới, verifier chưa hỗ trợ | Capability bị chặn | NOT_RUN | Chưa có cơ chế capability giữa issuer và verifier. |
+| RC-56 | Issuer mới, verifier chưa hỗ trợ | Capability bị chặn | PASS | Vòng 4 (QA): issuer RC2 từ chối sản phẩm chưa có adapter (`windows-license-center-rc2-recovery.mjs`); verifier C# từ chối yêu cầu/phản hồi ngoài capability. |
 | RC-57 | E2E License Center ↔ app | Đạt bằng khóa test | PASS | Node (prototype cấp) → C# (helper thật) đạt; issuer MoiApp → bộ kiểm tra Node đạt. Chưa nạp phản hồi do MoiApp tạo vào C#. Vòng 3: HTML cấp phép chính thức → HAKRA1 → verifier C# thật bằng khóa thử, CI Windows. |
 | RC-58 | Production artifact | Không bypass hoặc khóa test | PARTIAL | Lệnh QA trả mã 2 ở bản production (CI). Chưa quét artifact tìm khóa thử. |
 | RC-59 | Nâng cấp từ bản production trước | Credential/license/dữ liệu giữ nguyên | BLOCKED | Cần bản production 2.6.1 và giấy phép ký bằng khóa HAK thật; CI không có. Cần giấy phép ký bằng khóa HAK chính thức cho máy thử (kích hoạt bộ cài production 2.7.0); CI không có khóa. Điều kiện đóng: chủ sở hữu cấp phê duyệt cho request của máy thử. |
