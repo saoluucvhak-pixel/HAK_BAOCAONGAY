@@ -94,6 +94,23 @@ const idb = (page, action, value) => page.evaluate(async ({ action, value }) => 
   return result ?? null;
 }, { action, value });
 
+// BC-27: bộ nhớ offline (IndexedDB 'baocaongay-offline', khóa theo URL) của công ty này KHÔNG được trả dữ liệu do công ty khác lưu, kể cả khi hai công ty dùng cùng URL Sheet.
+const SHARED_URL = 'https://docs.google.com/spreadsheets/d/e/e2e3-shared/pub?output=csv';
+const offlineCache = (page, action, owner) => page.evaluate(async ({ action, owner, url }) => {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('baocaongay-offline', 1);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('sheets')) request.result.createObjectStore('sheets', { keyPath: 'url' }); };
+    request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+  });
+  const result = await new Promise((resolve, reject) => {
+    const store = db.transaction('sheets', action === 'put' ? 'readwrite' : 'readonly').objectStore('sheets');
+    const request = action === 'put' ? store.put({ url, name: 'chung', text: 'csv-cua-' + owner, savedAt: new Date().toISOString(), schema: 1 }) : store.get(url);
+    request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return action === 'get' ? (result ? result.text : null) : true;
+}, { action, owner, url: SHARED_URL });
+
 const seen = [];
 for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
   const company = COMPANIES.find((item) => item.key === key);
@@ -112,9 +129,13 @@ for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
       assert.equal(stored, null, key + ': IndexedDB phải trống (không thấy dữ liệu công ty khác)');
       await page.evaluate((owner) => localStorage.setItem('hak-e2e-owner', owner), key);
       await idb(page, 'put', key);
+      assert.equal(await offlineCache(page, 'get'), null, key + ': bộ nhớ offline không có dữ liệu của công ty khác (BC-27)');
+      await offlineCache(page, 'put', key);
+      assert.equal(await offlineCache(page, 'get'), 'csv-cua-' + key);
     } else {
       assert.equal(local, 'A', 'Quay lại A: Local Storage còn nguyên');
       assert.equal(stored, 'A', 'Quay lại A: IndexedDB còn nguyên');
+      assert.equal(await offlineCache(page, 'get'), 'csv-cua-A', 'Quay lại A: bộ nhớ offline của A còn nguyên và không bị B/C ghi đè (BC-27)');
     }
     seen.push(key + ' → userData ' + path.basename(info.userData));
   } finally { await closeApp(electron, 'cuối bước'); }
