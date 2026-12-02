@@ -767,7 +767,8 @@ async function warnIfExpiring() {
 // ---- Kiểm tra giấy phép/đồng hồ định kỳ TRONG phiên (V3.3 §06, §07.1; TC-47) ----
 // Hết hạn hoặc đồng hồ bất thường giữa phiên: ngừng nhận ghi mới (khóa ghi ở trang + hạn chế quyền), chỉ còn gia hạn giấy phép và chọn công ty khác.
 // Không mở lại nghiệp vụ bằng giấy phép không hợp lệ. Lỗi tạm thời (không chạy được trợ giúp, quá hạn chờ) không khóa; kiểm lại ở lần sau.
-const SESSION_CHECK_MS = 5 * 60 * 1000;
+// Chu kỳ kiểm tra giấy phép giữa phiên: mặc định 5 phút; biến HAK_SESSION_CHECK_MS chỉ có thể RÚT NGẮN (5–300 giây) để kiểm thử, không bao giờ kéo dài.
+const SESSION_CHECK_MS = Math.min(5 * 60 * 1000, Math.max(5000, Number(process.env.HAK_SESSION_CHECK_MS) || 5 * 60 * 1000));
 // Khóa ghi nhưng vẫn xem/in/xuất báo cáo được (đúng lời nhắc "chỉ xem" trong hộp thoại) và gia hạn/đổi công ty.
 const RENEWAL_PERMISSIONS = ['license.update', 'company.switch', 'report.view', 'report.export'];
 let sessionLocked = false;
