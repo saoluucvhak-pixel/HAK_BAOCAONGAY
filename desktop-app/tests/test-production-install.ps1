@@ -10,6 +10,8 @@ using System; using System.Runtime.InteropServices;
 public static class ProdMouse {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+  public static void BmClick(IntPtr hWnd) { SendMessage(hWnd, 0x00F5, IntPtr.Zero, IntPtr.Zero); }
   public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(200); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(120); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
 }
 '@
@@ -40,6 +42,11 @@ function Value($element) {
   $pattern = $null
   if ($element.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { return $pattern.Current.Value }
   $element.Current.Name
+}
+function Win-Click($element) {
+  # Điều khiển Win32 cổ điển của NSIS: gửi BM_CLICK thẳng tới cửa sổ nút (không phụ thuộc vị trí chuột hay InvokePattern).
+  $handle = $element.Current.NativeWindowHandle
+  if ($handle) { [ProdMouse]::BmClick([IntPtr]$handle) } else { Click-Center $element }
 }
 function Press-Button($element) {
   $pattern = $null
@@ -113,10 +120,10 @@ function Drive-Wizard($setupProcess, [int]$seconds = 60) {
     foreach ($w in (Tops @($setupProcess.Id))) {
       # Trang "Who should this application be installed for?": phải chọn "Only for me" thì Next mới bật.
       $perUser = $w.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, '1202')))
-      if ($perUser -and -not $script:perUserChosen) { Click-Center $perUser; $script:perUserChosen = $true; Start-Sleep -Milliseconds 800 }
+      if ($perUser -and -not $script:perUserChosen) { Win-Click $perUser; $script:perUserChosen = $true; Start-Sleep -Milliseconds 800 }
       $button = $w.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, '1')))
       if ($button -and $button.Current.IsEnabled) {
-        try { ([System.Windows.Automation.InvokePattern]$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke() } catch { Click-Center $button }
+        Win-Click $button
       }
     }
     Start-Sleep -Milliseconds 1500
