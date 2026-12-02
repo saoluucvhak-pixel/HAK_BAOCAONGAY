@@ -84,6 +84,7 @@ installFormDirtyTracker(document, (dirty) => ipcRenderer.send('hak-form-dirty', 
 let taskSequence = 0;
 contextBridge.exposeInMainWorld('hakTask', {
   begin: (name) => { const id = ++taskSequence; ipcRenderer.send('hak-task-begin', id, String(name).slice(0, 30)); return id; },
+  overdue: (id) => { if (Number.isInteger(id)) ipcRenderer.send('hak-task-overdue', id); },
   end: (id) => { if (Number.isInteger(id)) ipcRenderer.send('hak-task-end', id); }
 });
 contextBridge.exposeInMainWorld('api', {

@@ -291,25 +291,30 @@ ipcMain.on('hak-session-role', (event) => {
   event.returnValue = { role, readOnly, guard: readOnly ? READ_ONLY_GUARD_SOURCE : '', taskGuard: trusted ? TASK_GUARD_SOURCE : '' };
 });
 
-// Tác vụ bất đồng bộ của trang (fetch, ghi IndexedDB, Web Worker) đăng ký vào cùng sổ tác vụ để đổi công ty chờ chúng xong. Tự hết hạn và dọn khi trang tải lại.
-const rendererTasks = new Map(); // `${webContentsId}:${id}` -> hàm kết thúc
-const RENDERER_TASK_MAX_MS = 150000;
+// Tác vụ bất đồng bộ của trang (fetch, ghi IndexedDB, Web Worker, tác vụ nghiệp vụ) đăng ký vào cùng sổ tác vụ để đổi công ty chờ chúng xong.
+// KHÔNG tự hết hạn: quá hạn chỉ đánh dấu QUÁ HẠN (vẫn chặn đổi công ty, người dùng chọn đợi tiếp hoặc hủy đổi). Chỉ kết thúc khi trang báo xong,
+// hoặc trang đã đóng/tải lại (tác vụ không còn tồn tại) — không ép dừng tác vụ đang ghi.
+const rendererTasks = new Map(); // `${webContentsId}:${id}` -> { end, overdue }
 function dropRendererTasks(contentsId) {
-  for (const [key, finish] of [...rendererTasks]) if (key.startsWith(contentsId + ':')) { rendererTasks.delete(key); finish(); }
+  for (const [key, task] of [...rendererTasks]) if (key.startsWith(contentsId + ':')) { rendererTasks.delete(key); task.end(); }
 }
+const trustedTaskSender = (event) => app.isPackaged && !!event?.senderFrame && isTrustedAppUrl(event.senderFrame.url);
 ipcMain.on('hak-task-begin', (event, id, name) => {
-  if (!app.isPackaged || !event?.senderFrame || !isTrustedAppUrl(event.senderFrame.url) || !Number.isInteger(id) || rendererTasks.size > 500) return;
+  if (!trustedTaskSender(event) || !Number.isInteger(id) || rendererTasks.size > 500) return;
   const key = event.sender.id + ':' + id;
   if (rendererTasks.has(key)) return;
-  const end = tasks.begin('trang:' + String(name).slice(0, 30));
-  const timer = setTimeout(() => { rendererTasks.delete(key); end(); }, RENDERER_TASK_MAX_MS);
-  timer.unref?.();
-  rendererTasks.set(key, () => { clearTimeout(timer); end(); });
+  const task = { overdue: false, end: () => {} };
+  task.end = tasks.begin('trang:' + String(name).slice(0, 30));
+  rendererTasks.set(key, task);
+});
+ipcMain.on('hak-task-overdue', (event, id) => {
+  const task = rendererTasks.get(event.sender.id + ':' + id);
+  if (task && !task.overdue) { task.overdue = true; try { audit.append({ action: 'TASK_OVERDUE', result: 'OK', companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ } }
 });
 ipcMain.on('hak-task-end', (event, id) => {
   const key = event.sender.id + ':' + id;
-  const finish = rendererTasks.get(key);
-  if (finish) { rendererTasks.delete(key); finish(); }
+  const task = rendererTasks.get(key);
+  if (task) { rendererTasks.delete(key); task.end(); }
 });
 app.on('web-contents-created', (_event, contents) => {
   contents.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => { if (isMainFrame) dropRendererTasks(contents.id); });

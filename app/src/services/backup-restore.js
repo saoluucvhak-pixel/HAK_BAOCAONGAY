@@ -24,6 +24,7 @@ import { exportLoans, restoreLoans, restoreLoansForYear } from './loan-store.js'
 import { reloadOpening } from '../components/tienvay-summary.js';
 import { reloadLoans } from '../components/loan-editor.js';
 import { addBackupLog } from './backup-log.js';
+import { trackTask } from '../utils/track-task.js';
 
 const logChanged = () => document.dispatchEvent(new Event('backup-log:changed'));
 function note(entry) { addBackupLog(entry); logChanged(); }
@@ -65,7 +66,8 @@ function mergeYearlyHistory(backup) {
 }
 
 /** Xuất toàn bộ dữ liệu người dùng đã lưu ra 1 file JSON, tải xuống ngay. */
-export async function backupData() {
+export function backupData(...args) { return trackTask('sao-luu', () => backupDataImpl(...args)); }
+async function backupDataImpl() {
   var status = $('#backupRestoreStatus');
   try {
     var backup = storageService.exportAll();
@@ -112,7 +114,8 @@ export async function backupData() {
  * Đọc 1 file JSON đã xuất trước đó (bằng `backupData()`) và ghi đè lại dữ liệu đã lưu.
  * @param {File} file
  */
-export async function restoreData(file) {
+export function restoreData(file) { return trackTask('khoi-phuc', () => restoreDataImpl(file)); }
+async function restoreDataImpl(file) {
   var ok = await restoreDataCore(file);
   note({ type: 'restore', file: (file && file.name) || '', ok: ok.ok, detail: ok.ok ? ok.detail : ok.error });
   return ok.ok;
