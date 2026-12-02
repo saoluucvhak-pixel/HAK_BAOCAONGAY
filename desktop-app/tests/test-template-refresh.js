@@ -389,7 +389,19 @@ async function run() {
   assert.equal(denies(await handlers['hak-verify-restore-file'](trusted, '/tmp/x.json')), true, 'entry không khôi phục bằng chọn file');
   assert.equal((await handlers['hak-verify-restore-file'](untrusted, '/tmp/x.json')).ok, false, 'nguồn không tin cậy bị từ chối');
   assert.equal(denies(await handlers['open-config'](trusted)), true, 'entry không cập nhật giấy phép');
-  assert.deepEqual(sessionRole(trusted), { role: 'entry', readOnly: false, guard: '' }, 'entry được ghi dữ liệu nghiệp vụ');
+  {
+    const entry = sessionRole(trusted);
+    assert.deepEqual({ role: entry.role, readOnly: entry.readOnly, guard: entry.guard }, { role: 'entry', readOnly: false, guard: '' }, 'entry được ghi dữ liệu nghiệp vụ');
+    assert.match(entry.taskGuard, /installTaskGuard/, 'phiên tin cậy nhận guard theo dõi tác vụ trang');
+    assert.equal(sessionRole(untrusted).taskGuard, '', 'nguồn không tin cậy không nhận guard');
+    // Đăng ký/kết thúc tác vụ trang: kênh có mặt và chịu được nguồn lạ, id hỏng, kết thúc lặp (không ném lỗi).
+    assert.equal(typeof syncHandlers['hak-task-begin'], 'function'); assert.equal(typeof syncHandlers['hak-task-end'], 'function');
+    syncHandlers['hak-task-begin']({ senderFrame: untrusted.senderFrame, sender: { id: 1 } }, 1, 'fetch');
+    syncHandlers['hak-task-begin']({ senderFrame: trusted.senderFrame, sender: { id: 1 } }, 'x', 'fetch');
+    syncHandlers['hak-task-begin']({ senderFrame: trusted.senderFrame, sender: { id: 1 } }, 7, 'fetch');
+    syncHandlers['hak-task-end']({ sender: { id: 1 } }, 7);
+    syncHandlers['hak-task-end']({ sender: { id: 1 } }, 7);
+  }
 
   accountIdentity = { userId: 'd'.repeat(32), username: 'QuanTri', role: 'admin' };
   await start();
