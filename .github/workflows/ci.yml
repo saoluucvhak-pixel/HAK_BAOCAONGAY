@@ -232,7 +232,7 @@ jobs:
         working-directory: app
         run: |
           npx playwright install chromium
-          node tests/test-moiapp-recovery-csharp.mjs
+          node tests/windows-moiapp-recovery-csharp.mjs
       - name: Verify License Center V2.0 RC1 against the real C# verifier (test key)
         timeout-minutes: 6
         shell: pwsh
