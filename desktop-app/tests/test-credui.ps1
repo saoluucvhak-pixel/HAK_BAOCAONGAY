@@ -104,7 +104,8 @@ try {
   $p = Start-Helper; $d = Find-CredDialog; if (-not $d) { throw 'Hộp thoại CredUI không hiện (sai).' }
   Type-Password $d $wrong
   Press $d 'OkButton'
-  if (-not (Wait-DialogGone 15)) { throw 'Hộp thoại cũ không đóng sau khi bấm OK.' }
+  Start-Sleep -Seconds 3   # CredUI đóng rồi mở lại rất nhanh: không dò 'đã đóng', chỉ cần helper còn chạy và hộp thoại có mặt
+  if ($p.HasExited) { throw "Sai mật khẩu mà helper đã thoát (mã $($p.ExitCode))." }
   $d2 = Find-CredDialog 20; if (-not $d2) { throw 'Sai mật khẩu mà hộp thoại không hiện lại.' }
   Press $d2 'CancelButton'
   Finish $p 1 'sai mật khẩu rồi Hủy: không xác thực'
@@ -116,13 +117,14 @@ try {
     if (-not $d) { break }
     Type-Password $d $wrong
     Press $d 'OkButton'
-    Wait-DialogGone 15 | Out-Null
+    Start-Sleep -Seconds 3
   }
   Finish $p 1 'sai mật khẩu nhiều lần: không xác thực'
 
   # 5) Sai rồi đúng: sau một lần sai vẫn xác thực được bằng mật khẩu đúng.
   $p = Start-Helper; $d = Find-CredDialog; if (-not $d) { throw 'Hộp thoại CredUI không hiện (sai rồi đúng).' }
-  Type-Password $d $wrong; Press $d 'OkButton'; Wait-DialogGone 15 | Out-Null
+  Type-Password $d $wrong; Press $d 'OkButton'; Start-Sleep -Seconds 3
+  if ($p.HasExited) { throw "Sai một lần mà helper đã thoát (mã $($p.ExitCode))." }
   $d2 = Find-CredDialog 20; if (-not $d2) { throw 'Không hiện lại hộp thoại sau lần sai.' }
   Type-Password $d2 $password; Press $d2 'OkButton'
   Finish $p 0 'sai một lần rồi đúng mật khẩu'
