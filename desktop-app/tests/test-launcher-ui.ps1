@@ -38,11 +38,12 @@ try {
   # Tìm kiếm: gõ MST của công ty C → các công ty khác biến mất khỏi danh sách.
   $search = @($window.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' }) | Select-Object -First 1
   if (-not $search) { throw 'Không thấy ô tìm kiếm.' }
-  $search.SetFocus(); Start-Sleep -Milliseconds 300
-  [System.Windows.Forms.SendKeys]::SendWait('0100000003'); Start-Sleep -Milliseconds 800
+  $valuePattern = $null
+  if (-not $search.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$valuePattern)) { throw 'Ô tìm kiếm không hỗ trợ ValuePattern.' }
+  $valuePattern.SetValue('0100000003'); Start-Sleep -Milliseconds 800
   $filtered = (& $texts) -join ' | '
   if ($filtered -notlike '*Công ty Cẩm Tú*' -or $filtered -like '*Công ty An Phát*' -or $filtered -like '*Công ty Bình Minh*') { throw "Tìm kiếm không lọc đúng. Có: $filtered" }
-  [System.Windows.Forms.SendKeys]::SendWait('^a{BACKSPACE}'); Start-Sleep -Milliseconds 800
+  $valuePattern.SetValue(''); Start-Sleep -Milliseconds 800
   if (((& $texts) -join ' | ') -notlike '*Công ty An Phát*') { throw 'Xóa từ khóa phải hiện lại đủ danh sách.' }
   # "Gỡ" áp dụng cho công ty đang chọn (chọn sẵn công ty gần nhất 'b', chưa tự mở): trả REMOVE:b rồi thoát mã 0.
   $remove = $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Gỡ')))
