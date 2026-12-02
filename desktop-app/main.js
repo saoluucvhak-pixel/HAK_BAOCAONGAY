@@ -1,5 +1,5 @@
 // The report is generated from the company profile accepted by the HAK verifier.
-const { app, BrowserWindow, Menu, shell, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Menu, shell, ipcMain, dialog, safeStorage } = require('electron');
 // [CHUẨN HAK — 2026-10-29] Ô chọn ngày (Từ ngày/Đến ngày) hiển thị dd/mm/yyyy như chuẩn HAK, bất kể
 // Windows đang để ngôn ngữ gì — ô <input type="date"> theo ngôn ngữ của Chromium. Chỉ đổi hiển thị;
 // giá trị bên trong vẫn là yyyy-mm-dd như trước.
@@ -409,6 +409,9 @@ function currentBackupIdentity() {
 const backupFolder = createBackupFolder({
   dialog, getWindow: () => mainWindow, userDataDir: app.getPath('userData'), identity: currentBackupIdentity,
   installAuth: async () => (await authz.authorizeInstall('restore.untrusted-origin')).ok,
+  // Khóa nguồn gốc sao lưu được bảo vệ bằng DPAPI (safeStorage) khi có; không có thì lưu dạng rõ (giới hạn đã nêu: không chống người có toàn quyền hệ điều hành).
+  protect: (buf) => (safeStorage?.isEncryptionAvailable?.() ? safeStorage.encryptString(buf.toString('utf8')) : buf),
+  unprotect: (buf) => (/^[0-9a-f]{64}$/.test(buf.toString('utf8')) ? buf : Buffer.from(safeStorage.decryptString(buf), 'utf8')),
   validateFolder: (dir, persist) => workspaces.registry.checkBackupFolder(activeWorkspace.id, dir, { persist: !!persist }),
   audit: (event) => audit.append({ ...event, companyId: activeWorkspace.id, role: authIdentity ? authIdentity.role : 'single', actorId: authIdentity ? authIdentity.userId : 'single' }),
 });

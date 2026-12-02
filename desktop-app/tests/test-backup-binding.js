@@ -304,6 +304,37 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
     await noAuth.choose();
     assert.equal((await noAuth.read(pName)).code, 'AUTH_REQUIRED');
     fs.writeFileSync(keyPath, myKey);
+    // Mọi trường manifest đều được ký (kể cả trường không thuộc quyền restore trước đây): sửa một ký tự là bị phát hiện.
+    for (const change of [(m) => { m.appVersion = '9.9.9'; }, (m) => { m.scope = 'khac'; }, (m) => { m.schemaVersion = 2; }, (m) => { m.extra = 1; }, (m) => { m.provenance.alg = 'HMAC-SHA256 '; }]) {
+      const m = JSON.parse(pOriginal); change(m); restore(m);
+      assert((await api.read(pName)).ok === false, 'sửa trường manifest bất kỳ bị từ chối: ' + change);
+    }
+    restore(pm);
+    // Khóa được bảo vệ (không nằm dạng rõ trên đĩa), ghi nguyên tử một lần; khóa hỏng không bị thay âm thầm.
+    {
+      const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'hak-key-'));
+      const protect = (buf) => Buffer.from(buf.toString('utf8').split('').reverse().join('') + '#P', 'utf8');
+      const unprotect = (buf) => { const t = buf.toString('utf8'); if (!t.endsWith('#P')) throw new Error('khong giai ma duoc'); return Buffer.from(t.slice(0, -2).split('').reverse().join(''), 'utf8'); };
+      const protectedApi = createBackupFolder({ dialog, getWindow: () => null, userDataDir: dir2, identity: () => who, audit: () => {}, protect, unprotect });
+      await protectedApi.choose();
+      const first = await protectedApi.save({ name: NAME, bytes: bytes('{"k":1}') });
+      assert.equal(first.ok, true);
+      const keyFile = path.join(dir2, 'backup-provenance.key');
+      const saved = JSON.parse(fs.readFileSync(keyFile, 'utf8'));
+      assert.equal(saved.v, 2); assert.doesNotMatch(fs.readFileSync(keyFile, 'utf8'), /"key":"[0-9a-f]{64}"/, 'khóa không nằm dạng rõ');
+      const second = await protectedApi.save({ name: NAME, bytes: bytes('{"k":2}') });
+      assert.equal(second.ok, true);
+      assert.equal(JSON.parse(fs.readFileSync(keyFile, 'utf8')).keyId, saved.keyId, 'không tạo khóa mới khi đã có');
+      // Khóa hỏng: sao lưu mới bị từ chối, không để file mồ côi, khóa cũ không bị ghi đè.
+      const brokenText = '{"v":2,"keyId":"' + saved.keyId + '","key":"hong"}';
+      fs.writeFileSync(keyFile, brokenText);
+      const before = fs.readdirSync(dir2).length;
+      const refused = await protectedApi.save({ name: NAME, bytes: bytes('{"k":3}') });
+      assert.equal(refused.ok, false); assert.match(refused.error, /BACKUP_KEY_UNAVAILABLE/);
+      assert.equal(fs.readFileSync(keyFile, 'utf8'), brokenText, 'không thay khóa hỏng âm thầm');
+      assert.equal(fs.readdirSync(dir2).length, before);
+      fs.rmSync(dir2, { recursive: true, force: true });
+    }
   }
   console.log('PASS: sao lưu có manifest, khôi phục kiểm tra sản phẩm/MST/databaseId/toàn vẹn/schema, từ chối bản cũ, không để file mồ côi.');
 })().catch((error) => { console.error(error); process.exit(1); }).finally(() => fs.rmSync(tmp, { recursive: true, force: true }));

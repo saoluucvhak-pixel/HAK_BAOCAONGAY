@@ -16,7 +16,10 @@ const MANIFEST_SUFFIX = '.manifest.json';
 const MANIFEST_MAX_BYTES = 64 * 1024;
 const FORMAT_VERSION = 2;   // v2 thêm provenance (HMAC theo khóa của kho dữ liệu này); v1 vẫn đọc được
 const KEY_FILE = 'backup-provenance.key';
-const provenanceInput = (m, entry) => [m.productId, m.companyId ?? '', m.mst, m.databaseId, m.createdAt ?? '', m.backupType ?? '', entry.path, entry.size, entry.sha256].join('|');
+const sortKeys = (value) => Array.isArray(value) ? value.map(sortKeys)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortKeys(value[key])])) : value;
+/** Bản tuần tự hóa chuẩn tắc của TOÀN BỘ manifest (khóa sắp xếp, JSON có ranh giới rõ) trừ mac; mọi trường (phiên bản, sản phẩm, MST, databaseId, phạm vi, loại, danh sách file…) đều được ký. */
+const canonicalManifest = (manifest) => JSON.stringify(sortKeys({ ...manifest, provenance: { alg: manifest.provenance.alg, keyId: manifest.provenance.keyId } }));
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const fail = (code, error) => ({ ok: false, code, error });
 const NO_FOLDER = { ok: false, code: 'no-folder', error: 'Chưa chọn thư mục sao lưu.' };
@@ -37,23 +40,35 @@ function writeNew(destination, data) {
   } finally { fs.rmSync(temp, { force: true }); }
 }
 
-function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, audit = () => {}, validateFolder = null, installAuth = null }) {
+function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, audit = () => {}, validateFolder = null, installAuth = null, protect = (buf) => buf, unprotect = (buf) => buf }) {
   const stateFile = path.join(userDataDir, 'backup-folder.json');
   const keyFile = path.join(userDataDir, KEY_FILE);
 
-  /** Khóa nguồn gốc của kho dữ liệu này (tạo khi sao lưu lần đầu, đi cùng thư mục dữ liệu công ty). Chống sửa manifest và nhận ra bản sao lưu từ nơi khác. */
-  function provenanceKey(create) {
+  /**
+   * Khóa nguồn gốc của kho dữ liệu này, bảo vệ bằng `protect/unprotect` (main truyền Electron safeStorage = DPAPI trên Windows). Ghi nguyên tử, loại trừ lẫn nhau
+   * (không ghi đè), tạo ĐÚNG MỘT LẦN: phân biệt CHƯA CÓ khóa với khóa HỎNG/không giải mã được; khóa hỏng KHÔNG bị thay thế âm thầm (sao lưu mới bị từ chối,
+   * bản cũ chỉ khôi phục qua xác thực quản trị bản cài). Không bảo vệ trước người có toàn quyền hệ điều hành.
+   */
+  function readKey() {
+    let text;
+    try { text = fs.readFileSync(keyFile, 'utf8'); } catch (error) { return error.code === 'ENOENT' ? { state: 'missing' } : { state: 'corrupt' }; }
     try {
-      const saved = JSON.parse(fs.readFileSync(keyFile, 'utf8'));
-      if (/^[0-9a-f]{32}$/.test(saved.keyId) && /^[0-9a-f]{64}$/.test(saved.key)) return saved;
-    } catch { /* chưa có hoặc hỏng */ }
-    if (!create) return null;
-    const created = { keyId: crypto.randomBytes(16).toString('hex'), key: crypto.randomBytes(32).toString('hex') };
-    fs.mkdirSync(userDataDir, { recursive: true });
-    fs.writeFileSync(keyFile, JSON.stringify(created), { encoding: 'utf8', mode: 0o600 });
-    return created;
+      const saved = JSON.parse(text);
+      if (saved.v !== 2 || !/^[0-9a-f]{32}$/.test(saved.keyId) || typeof saved.key !== 'string') return { state: 'corrupt' };
+      const raw = unprotect(Buffer.from(saved.key, 'base64'));
+      return /^[0-9a-f]{64}$/.test(raw.toString('utf8')) ? { state: 'ok', keyId: saved.keyId, key: raw.toString('utf8') } : { state: 'corrupt' };
+    } catch { return { state: 'corrupt' }; }
   }
-  const macOf = (key, manifest, entry) => crypto.createHmac('sha256', Buffer.from(key.key, 'hex')).update(provenanceInput(manifest, entry)).digest('hex');
+  function ensureKey() {
+    const current = readKey();
+    if (current.state !== 'missing') return current;
+    fs.mkdirSync(userDataDir, { recursive: true });
+    const keyId = crypto.randomBytes(16).toString('hex'), key = crypto.randomBytes(32).toString('hex');
+    try { writeNew(keyFile, Buffer.from(JSON.stringify({ v: 2, keyId, key: protect(Buffer.from(key, 'utf8')).toString('base64') }), 'utf8')); }
+    catch (error) { if (error.code !== 'EEXIST') return { state: 'corrupt' }; }   // tiến trình khác vừa tạo: đọc lại bản đó
+    return readKey();
+  }
+  const macOf = (key, manifest) => crypto.createHmac('sha256', Buffer.from(key.key, 'hex')).update('hak-backup-manifest-v2\n' + canonicalManifest(manifest)).digest('hex');
 
   function folder() {
     try {
@@ -147,9 +162,9 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
       if (!p || p.alg !== 'HMAC-SHA256' || !/^[0-9a-f]{32}$/.test(String(p.keyId)) || !/^[0-9a-f]{64}$/.test(String(p.mac))) {
         return fail('BACKUP_INVALID', 'Thông tin nguồn gốc của bản sao lưu không hợp lệ.');
       }
-      const mine = provenanceKey(false);
-      if (mine && mine.keyId === p.keyId) {
-        const expected = Buffer.from(macOf(mine, manifest, entry), 'hex'), given = Buffer.from(p.mac, 'hex');
+      const mine = readKey();
+      if (mine.state === 'ok' && mine.keyId === p.keyId) {
+        const expected = Buffer.from(macOf(mine, manifest), 'hex'), given = Buffer.from(p.mac, 'hex');
         if (!crypto.timingSafeEqual(expected, given)) return fail('BACKUP_INVALID', 'Thông tin định danh của bản sao lưu đã bị sửa đổi, không dùng để khôi phục.');
         origin = 'verified';
       } else origin = 'foreign';   // tạo ở kho dữ liệu khác (máy khác/khóa khác): không chứng minh được nguồn gốc
@@ -185,13 +200,15 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
           try {
             const current = identity();
             const manifest = {
-              backupFormatVersion: FORMAT_VERSION, productId: current.productId, companyId: current.companyId, mst: current.mst,
+              backupFormatVersion: FORMAT_VERSION, schemaVersion: 1, scope: 'company-data', productId: current.productId, companyId: current.companyId, mst: current.mst,
               databaseId: current.databaseId, appVersion: current.appVersion, createdAt: new Date().toISOString(),
               backupType: /^BaoCaoNgay_Backup_Nam_/.test(name) ? 'yearly' : 'manual',
               files: [{ path: path.basename(destination), size: data.length, sha256: sha256(data) }],
             };
-            const key = provenanceKey(true);
-            manifest.provenance = { alg: 'HMAC-SHA256', keyId: key.keyId, mac: macOf(key, manifest, manifest.files[0]) };
+            const key = ensureKey();
+            if (key.state !== 'ok') throw new Error('Khóa nguồn gốc của kho dữ liệu bị hỏng hoặc không đọc được (BACKUP_KEY_UNAVAILABLE). Không tự tạo khóa mới; hãy liên hệ HAK.');
+            manifest.provenance = { alg: 'HMAC-SHA256', keyId: key.keyId };
+            manifest.provenance.mac = macOf(key, manifest);
             writeNew(destination + MANIFEST_SUFFIX, Buffer.from(JSON.stringify(manifest, null, 2), 'utf8'));
           } catch (manifestError) {
             // Chỉ xóa file sao lưu vừa ghi. writeNew không ghi đè nên manifest lỗi nghĩa là chưa có manifest của giao dịch này: không xóa đường dẫn đó.
