@@ -24,6 +24,15 @@ jobs:
       # config.html lưu bản base64 của dist: phải đồng bộ sau build để tránh phát hành mẫu cũ.
       - run: npm run build:config
       - run: cp dist/index.html ../desktop-app/app/index.html
+      - name: Keep the freshly built outputs (to sync committed build files)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-outputs
+          path: |
+            app/config.html
+            desktop-app/app/index.html
+          retention-days: 7
       - run: node scripts/verify-build.mjs --committed
       - run: npm run lint -- --max-warnings 0
       - run: npm test
