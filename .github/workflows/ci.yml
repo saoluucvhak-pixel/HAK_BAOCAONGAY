@@ -30,6 +30,7 @@ jobs:
       - run: npm run test:ui
       - run: node tests/test-license-admin.mjs
       - run: node tests/test-license-admin-moiapp.mjs
+      - run: node tests/test-renderer-task-guard.mjs
       - run: npm audit --audit-level=high
       - name: Audit Electron and packaging dependencies
         working-directory: desktop-app

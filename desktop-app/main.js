@@ -270,6 +270,8 @@ ipcMain.on('hak-form-dirty', (event, dirty) => {
 
 // Khóa ghi dữ liệu cho vai trò chỉ xem (view) và cho phiên không xác định: preload hỏi đồng bộ trước khi trang chạy.
 const { installReadOnlyGuard, READ_ONLY_CONFIG } = require('./readonly-guard');
+const { installTaskGuard } = require('./renderer-task-guard');
+const TASK_GUARD_SOURCE = '(' + installTaskGuard.toString() + ')(window)';
 const READ_ONLY_GUARD_SOURCE = '(' + installReadOnlyGuard.toString() + ')(window, ' + JSON.stringify(READ_ONLY_CONFIG) + ')';
 ipcMain.on('hak-session-role', (event) => {
   const trusted = app.isPackaged && !!event?.senderFrame && isTrustedAppUrl(event.senderFrame.url);
@@ -277,7 +279,32 @@ ipcMain.on('hak-session-role', (event) => {
   const role = session && session.state === 'active' ? session.role : 'none';
   // Bản chạy thử (không đóng gói) không có phiên đăng nhập: không khóa. Bản đóng gói: chỉ admin/entry/single được ghi.
   const readOnly = app.isPackaged ? !(role === 'admin' || role === 'entry' || role === 'single') : false;
-  event.returnValue = { role, readOnly, guard: readOnly ? READ_ONLY_GUARD_SOURCE : '' };
+  event.returnValue = { role, readOnly, guard: readOnly ? READ_ONLY_GUARD_SOURCE : '', taskGuard: trusted ? TASK_GUARD_SOURCE : '' };
+});
+
+// Tác vụ bất đồng bộ của trang (fetch, ghi IndexedDB, Web Worker) đăng ký vào cùng sổ tác vụ để đổi công ty chờ chúng xong. Tự hết hạn và dọn khi trang tải lại.
+const rendererTasks = new Map(); // `${webContentsId}:${id}` -> hàm kết thúc
+const RENDERER_TASK_MAX_MS = 150000;
+function dropRendererTasks(contentsId) {
+  for (const [key, finish] of [...rendererTasks]) if (key.startsWith(contentsId + ':')) { rendererTasks.delete(key); finish(); }
+}
+ipcMain.on('hak-task-begin', (event, id, name) => {
+  if (!app.isPackaged || !event?.senderFrame || !isTrustedAppUrl(event.senderFrame.url) || !Number.isInteger(id) || rendererTasks.size > 500) return;
+  const key = event.sender.id + ':' + id;
+  if (rendererTasks.has(key)) return;
+  const end = tasks.begin('trang:' + String(name).slice(0, 30));
+  const timer = setTimeout(() => { rendererTasks.delete(key); end(); }, RENDERER_TASK_MAX_MS);
+  timer.unref?.();
+  rendererTasks.set(key, () => { clearTimeout(timer); end(); });
+});
+ipcMain.on('hak-task-end', (event, id) => {
+  const key = event.sender.id + ':' + id;
+  const finish = rendererTasks.get(key);
+  if (finish) { rendererTasks.delete(key); finish(); }
+});
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => { if (isMainFrame) dropRendererTasks(contents.id); });
+  contents.on('destroyed', () => dropRendererTasks(contents.id));
 });
 
 guarded('open-config', 'license.update', () => importCompanyFile());

@@ -23,7 +23,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'journal.js'), path.join(appDir, 'journal.js'));
-for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renewal.js', 'expiry-warning.js', 'task-registry.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
+for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renderer-task-guard.js', 'renewal.js', 'expiry-warning.js', 'task-registry.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);

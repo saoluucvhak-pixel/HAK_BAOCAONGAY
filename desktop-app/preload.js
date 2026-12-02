@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
 try {
   const session = ipcRenderer.sendSync('hak-session-role');
   if (session && session.readOnly === true && typeof session.guard === 'string' && session.guard) webFrame.executeJavaScript(session.guard);
+  if (session && typeof session.taskGuard === 'string' && session.taskGuard) webFrame.executeJavaScript(session.taskGuard);
 } catch { /* main không trả lời: không có phiên hợp lệ để áp dụng */ }
 
 /**
@@ -80,6 +81,11 @@ function installFormDirtyTracker(doc, report) {
 // Form chưa lưu: báo cho main (đổi công ty phải hỏi trước khi bỏ). Chỉ gửi khi trạng thái đổi.
 installFormDirtyTracker(document, (dirty) => ipcRenderer.send('hak-form-dirty', dirty === true));
 
+let taskSequence = 0;
+contextBridge.exposeInMainWorld('hakTask', {
+  begin: (name) => { const id = ++taskSequence; ipcRenderer.send('hak-task-begin', id, String(name).slice(0, 30)); return id; },
+  end: (id) => { if (Number.isInteger(id)) ipcRenderer.send('hak-task-end', id); }
+});
 contextBridge.exposeInMainWorld('api', {
   openConfig: () => ipcRenderer.invoke('open-config'),
   switchCompany: () => ipcRenderer.invoke('switch-company'),
