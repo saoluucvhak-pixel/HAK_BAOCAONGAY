@@ -114,6 +114,20 @@ try {
     rejects(staleGrant, 'yêu cầu đã bị thay bằng yêu cầu mới');
   }
   {
+    // Q7: sai quá 5 lần cho một yêu cầu thì yêu cầu bị khóa — kể cả phản hồi ĐÚNG sau đó cũng bị từ chối; yêu cầu mới thì dùng được.
+    const wire = prepare();
+    const good = grantFor(wire);
+    for (let i = 1; i <= 5; i++) rejects(grantFor(wire, { key: wrongIssuer }), 'lần xác minh sai thứ ' + i);
+    rejects(good, 'yêu cầu đã bị khóa sau 5 lần sai (phản hồi đúng cũng bị từ chối)');
+    assert(lines('RECOVERY_REQUEST_LOCKED').length >= 1, 'ghi nhận khóa yêu cầu');
+    assert(lines('RECOVERY_REJECTED').some((line) => /code=RECOVERY_TOO_MANY_ATTEMPTS/.test(line)), 'mã lỗi RECOVERY_TOO_MANY_ATTEMPTS');
+    const next = prepare();
+    const accepted = accept(grantFor(next), 'Sau-khoa-pw8');
+    assert.equal(accepted.status, 0, 'yêu cầu mới sau khi bị khóa phải dùng được: ' + accepted.stderr);
+    ok(['login-qa', 'HAK', 'Sau-khoa-pw8'], 'mật khẩu mới có hiệu lực sau khi tạo yêu cầu mới');
+    current = 'Sau-khoa-pw8';
+  }
+  {
     // Phản hồi hết hạn: yêu cầu tạo cách đây 2000 giây, issuer ký ngay sau đó (còn trong 24 giờ) → phản hồi 15 phút đã hết từ lâu.
     const wire = prepare(2000);
     rejects(grantFor(wire, { now: now() - 2000 + 10 }), 'phản hồi hết hạn');

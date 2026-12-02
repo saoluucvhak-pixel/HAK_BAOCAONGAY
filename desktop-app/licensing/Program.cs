@@ -242,7 +242,7 @@ internal static class Program
                 var env = BuildRecoveryEnv(policy);
                 string grantText = File.ReadAllText(args[1], Utf8);
                 long verifyNow = NowChecked();
-                var verified = VerifyAndAudit(policy, grantText, env, verifyNow);
+                var verified = VerifyAndAudit(policy, grantText, env, verifyNow, Accounts.UserIdOf(Accounts.ResolveRecoveryTarget(null)));
                 string crashAt = Environment.GetEnvironmentVariable("HAK_QA_CRASH_AT");
                 long delay = long.Parse(Environment.GetEnvironmentVariable("HAK_QA_APPLY_DELAY_S") ?? "0");   // mô phỏng người dùng chậm nhập mật khẩu mới
                 Hakr1.Apply(Recovery, Accounts, AuditPath, verified, args[2], verifyNow + delay,
@@ -317,7 +317,7 @@ internal static class Program
     }
 
     /// <summary>Xác minh phản hồi HAKRA1 (chưa cấp phiên quản trị); ghi audit kết quả. Từ chối ghi RECOVERY_REJECTED kèm mã lỗi, không ghi mã phản hồi.</summary>
-    private static VerifiedGrant VerifyAndAudit(Policy policy, string grantText, RecoveryEnv env, long now)
+    private static VerifiedGrant VerifyAndAudit(Policy policy, string grantText, RecoveryEnv env, long now, string accountId)
     {
         try
         {
@@ -325,7 +325,15 @@ internal static class Program
             AuditRecovery("RECOVERY_RESPONSE_VERIFIED", Accounts.UsernameOf((string)((IDictionary<string, object>)verified.Grant["scope"])["accountId"]) ?? "", "kind=" + Hakr1.KindCompany);
             return verified;
         }
-        catch (RecoveryException error) { AuditRecovery("RECOVERY_REJECTED", "", "code=" + error.Code); throw; }
+        catch (RecoveryException error)
+        {
+            AuditRecovery("RECOVERY_REJECTED", "", "code=" + error.Code);
+            // Mỗi lần sai làm tăng bộ đếm của yêu cầu đang hiệu lực; đủ 5 lần thì khóa yêu cầu (phải tạo yêu cầu mới).
+            if (error.Code != "RECOVERY_TOO_MANY_ATTEMPTS" && !string.IsNullOrEmpty(accountId)
+                && Recovery.RegisterFailure(Hakr1.KindCompany + ":" + accountId, Hakr1.MaxAttempts, now))
+                AuditRecovery("RECOVERY_REQUEST_LOCKED", "", "attempts=" + Hakr1.MaxAttempts);
+            throw;
+        }
     }
 
     /// <summary>Quên mật khẩu quản trị công ty (COMPANY_ADMIN): yêu cầu HAKR1 → phản hồi HAKRA1 của HAK → xác minh → mật khẩu mới → đăng nhập lại.
@@ -360,7 +368,7 @@ internal static class Program
         bool approved = RecoveryDialog.Run(info, newRequest(), newRequest,
             text =>
             {
-                verified = VerifyAndAudit(policy, text, env, NowChecked());
+                verified = VerifyAndAudit(policy, text, env, NowChecked(), accountId);
                 grantText = text;
             });
         if (!approved) return false;

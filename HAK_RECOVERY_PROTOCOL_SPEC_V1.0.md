@@ -26,6 +26,7 @@ Payload: `v`=1, `type`="recovery-response", `kid`, `responseId`, `requestHash`, 
 | Phản hồi | ≤ 15 phút từ `issuedAt` (issuer ký), cộng dung sai 60 giây |
 | Quyền đặt lại (grant) | tối đa 5 phút kể từ lúc xác minh thành công, không vượt hạn phản hồi; hết hạn thì giữ nguyên credential cũ |
 - Mỗi tài khoản + phạm vi chỉ có **một** yêu cầu hiệu lực; yêu cầu mới chuyển yêu cầu cũ sang `SUPERSEDED`.
+- Tối đa **5 lần xác minh sai** cho một yêu cầu; quá 5 lần yêu cầu chuyển `LOCKED` (`RECOVERY_TOO_MANY_ATTEMPTS`, audit `RECOVERY_REQUEST_LOCKED`), kể cả phản hồi đúng sau đó cũng bị từ chối; phải tạo yêu cầu mới.
 - Phản hồi dùng **một lần** (`CONSUMED`); dùng lại → `RECOVERY_REQUEST_CONSUMED`.
 - Đồng hồ (ClockGuard) hoặc journal/pending hỏng ⇒ fail closed (`RECOVERY_STORE_CORRUPT` hoặc từ chối).
 

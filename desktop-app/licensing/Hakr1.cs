@@ -43,6 +43,7 @@ internal static class Hakr1
     internal const long ResponseTtl = 900;    // phản hồi hiệu lực 15 phút
     internal const long GrantTtl = 300;       // quyền đặt lại tối đa 5 phút sau khi xác minh
     internal const long Skew = 60;            // lệch đồng hồ tối đa 60 giây
+    internal const int MaxAttempts = 5;       // tối đa 5 lần xác minh sai cho một yêu cầu, sau đó phải tạo yêu cầu mới (Q7)
     private const string RequestPrefix = "HAKR1.";
     private const string GrantPrefix = "HAKRA1.";
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 65536 };
@@ -264,6 +265,7 @@ internal static class Hakr1
         // So với yêu cầu ĐANG CHỜ do chính ứng dụng lưu (không tin dữ liệu tự khai trong phản hồi).
         var pending = store.FindPending(Str(grant, "requestId"));
         if (pending == null) throw Fail("NO_PENDING", "Không có yêu cầu đang chờ cho phản hồi này (đã dùng, hết hạn hoặc không phải của máy này).");
+        if (pending.State == "LOCKED") throw Fail("TOO_MANY_ATTEMPTS", "Đã nhập sai quá " + MaxAttempts + " lần cho yêu cầu này. Tạo yêu cầu mới.");
         if (pending.State == "SUPERSEDED") throw Fail("REQUEST_SUPERSEDED", "Yêu cầu đã bị thay bằng yêu cầu mới hơn.");
         if (pending.State != "PENDING") throw Fail("REQUEST_CONSUMED", "Yêu cầu đã được sử dụng.");
         if (Sha256B64(pending.Canonical) != Str(grant, "requestHash")) throw Fail("REQUEST_HASH", "Phản hồi thuộc yêu cầu khác.");
@@ -389,7 +391,8 @@ internal sealed class RecoveryStore
     {
         public string Request { get; set; }
         public string Canonical { get; set; }
-        public string State { get; set; }          // PENDING | CONSUMED | SUPERSEDED
+        public string State { get; set; }          // PENDING | CONSUMED | SUPERSEDED | LOCKED (quá số lần xác minh sai)
+        public int Attempts { get; set; }
         public long CreatedAt { get; set; }
         public long ExpiresAt { get; set; }
         public string Account { get; set; }        // "COMPANY_ADMIN:<accountId>": mỗi tài khoản + phạm vi một yêu cầu hiệu lực
@@ -448,6 +451,20 @@ internal sealed class RecoveryStore
         file.Entries.Add(entry);
         while (file.Entries.Count > 16) file.Entries.RemoveAt(0);
         Write(pendingPath, file);
+    }
+
+    /// <summary>Ghi nhận một lần xác minh sai cho yêu cầu đang hiệu lực của tài khoản; đủ MaxAttempts thì khóa yêu cầu. Trả true nếu vừa bị khóa.</summary>
+    internal bool RegisterFailure(string accountKey, int limit, long now)
+    {
+        var file = Read<PendingFile>(pendingPath);
+        if (file == null || file.Entries == null) return false;
+        var entry = file.Entries.FirstOrDefault(e => e.State == "PENDING" && e.Account == accountKey && now <= e.ExpiresAt + Hakr1.Skew);
+        if (entry == null) return false;
+        entry.Attempts++;
+        bool locked = entry.Attempts >= limit;
+        if (locked) entry.State = "LOCKED";
+        Write(pendingPath, file);
+        return locked;
     }
 
     internal PendingEntry FindPending(string request)
