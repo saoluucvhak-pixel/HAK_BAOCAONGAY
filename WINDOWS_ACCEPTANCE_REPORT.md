@@ -52,3 +52,12 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 
 ## 4. Kết luận
 Bộ cài **chưa đủ điều kiện nghiệm thu G3** (bộ cài, nâng cấp, QA/production): còn BLOCKED nâng cấp từ production 2.6.1 và chưa thử tay. Phần có thể tự động hóa trên Windows đã đạt như bảng trên.
+
+## Bản phát hành 2.7.0 (installer-v2.7.0-44.1)
+
+- Bản phát hành: https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.0-44.1 (run 46821031127, từ main `2715777`).
+- `Bao.cao.ngay.Setup.2.7.0.exe` SHA-256: `3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c`.
+- Chữ ký Authenticode: **NotSigned** (chưa có chứng thư số). Windows SmartScreen có thể cảnh báo; kiểm tra bằng SHA-256 ở trên và build provenance. Microsoft Defender: không phát hiện.
+- Bản phát hành dùng khóa công khai HAK chính thức (`HAK-PublicKey.jwk`), `qa:false`, HAKR1/HAKRA1 không chạy (production giữ khôi phục 2.6.1). Kiểm tra tĩnh: `desktop-app/tests/test-qa-prod-separation.mjs` (CI).
+- Không có Agent KCS độc lập: thay bằng code review, kiểm thử hồi quy và kiểm thử tự động bổ sung; không coi đây là kết quả KCS độc lập.
+- HTML quản trị: `quan-tri-v2.7.0-44.1` (bản nháp). Bản kế tiếp đính kèm thêm `HAK-CapPhep-MoiApp.html`; việc xuất bản cần chủ sở hữu cho phép.
