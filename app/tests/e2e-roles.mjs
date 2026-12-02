@@ -1,0 +1,139 @@
+// E2E vai trò trên Electron THẬT (bản đóng gói QA) + helper C# thật, runner Windows CI: Single (không đăng nhập) và Account với admin/Entry/View đăng nhập qua Authenticate thật
+// (biến HAK_QA_LOGIN_* chỉ có ở bản QA). Kiểm quyền ở trusted layer (IPC) và khóa ghi lưu trữ của View, đổi công ty KHÔNG đòi xác thực quản trị bản cài (UX-01).
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createPrivateKey } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { _electron } from 'playwright';
+import { packSetup, response } from '../../desktop-app/tests/ed25519-fixtures.mjs';
+
+const require = createRequire(import.meta.url);
+const root = fileURLToPath(new URL('../../desktop-app/', import.meta.url));
+const qaDir = process.env.HAK_QA_LICENSE_DIR;
+if (process.env.GITHUB_ACTIONS !== 'true' || process.platform !== 'win32' || !qaDir) throw new Error('Chỉ chạy trên runner Windows của CI.');
+const { createWorkspaces } = require(path.join(root, 'workspaces.js'));
+const helper = path.join(root, 'build', 'license-bin', 'HAK-License.exe');
+const unpacked = path.join(root, 'release', 'win-unpacked');
+const exe = path.join(unpacked, readdirSync(unpacked).find((name) => /\.exe$/i.test(name) && !/^(uninstall|hak-license)/i.test(name)));
+const issuer = createPrivateKey(readFileSync(path.join(qaDir, 'issuer-qa.pem')));
+const step = (message) => console.log('[roles ' + new Date().toISOString().slice(11, 19) + '] ' + message);
+
+const tmp = mkdtempSync(path.join(tmpdir(), 'hak-roles-'));
+const local = path.join(tmp, 'local'), roaming = path.join(tmp, 'roaming'), docs = path.join(tmp, 'docs');
+const rootDir = path.join(local, 'HAK', 'BaoCaoNgay');
+for (const dir of [local, roaming, docs, rootDir]) mkdirSync(dir, { recursive: true });
+const baseEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_DRAIN_TIMEOUT_MS: '2000' };
+delete baseEnv.HAK_QA_LOGIN_USER; delete baseEnv.HAK_QA_LOGIN_PASSWORD;
+const COMPANIES = [
+  { key: 'S', TenCty: 'Công ty Single', MST: '0401000011', SDT: '0255 3 888 881', MaHS: '4401220091', account: false },
+  { key: 'M', TenCty: 'Công ty Account', MST: '0401000012', SDT: '0255 3 888 882', MaHS: '4401220092', account: true },
+].map((c) => ({ ...c, DiaChi: 'Đắk Lắk', DiaChiThuMua: 'Krông Pắc', PhieuCan: 'https://docs.google.com/spreadsheets/d/e/roles-' + c.key + '-pc/pub?output=csv', DNTT: 'https://docs.google.com/spreadsheets/d/e/roles-' + c.key + '-dn/pub?output=csv' }));
+const run = (args, env) => { const r = spawnSync(helper, args, { encoding: 'utf8', timeout: 60_000, env }); assert.equal(r.status, 0, args[0] + ': ' + r.stderr + r.stdout); };
+
+const ws = createWorkspaces({ rootDir, defaultDataDir: roaming, documentsDir: docs });
+const ids = {};
+for (const company of COMPANIES) {
+  const staging = path.join(tmp, 'staging-' + company.key);
+  mkdirSync(staging);
+  const env = { ...baseEnv, HAK_WORKSPACE_DIR: staging };
+  run(['prepare-install-qa', path.join(staging, 'device.json')], env);
+  const { device } = JSON.parse(readFileSync(path.join(staging, 'device.json'), 'utf8'));
+  const now = Math.floor(Date.now() / 1000);
+  const { MST, TenCty, DiaChi, SDT, DiaChiThuMua, MaHS, PhieuCan, DNTT } = company;
+  writeFileSync(path.join(staging, 'a.haksetup'), JSON.stringify(packSetup(issuer, device, { TenCty, DiaChi, MST, SDT, DiaChiThuMua, MaHS, PhieuCan, DNTT }, { issuedAt: now - 60, expiresAt: now + 365 * 86400 })));
+  writeFileSync(path.join(staging, 'a.txt'), response(issuer, device));
+  run(['accept-install-qa', path.join(staging, 'a.haksetup'), path.join(staging, 'a.txt')], env);
+  if (company.account) {
+    run(['enable-account-qa', 'quantri', 'Quan-tri-pass-1'], env);
+    run(['add-user-qa', 'nhaplieu', 'Nhap-lieu-pass-1', 'entry'], env);
+    run(['add-user-qa', 'xemthoi', 'Xem-thoi-pass-1', 'view'], env);
+  }
+  const made = ws.create({ folder: path.join(docs, company.key), licenseFile: path.join(staging, 'license.haklic'), company });
+  assert.equal(made.ok, true, company.key + ': ' + made.error);
+  ws.confirmCreate(made.operationId);
+  for (const extra of readdirSync(staging).filter((name) => /^account/i.test(name) || name === 'auth-audit.log')) cpSync(path.join(staging, extra), path.join(docs, company.key, extra));
+  ids[company.key] = made.entry;
+}
+
+async function open(key, { user = '', password = '', installAuth = 'allow' } = {}) {
+  step('mở ' + key + (user ? ' bằng ' + user : ' (Single)'));
+  const env = { ...baseEnv, HAK_QA_INSTALL_AUTH: installAuth };
+  if (user) { env.HAK_QA_LOGIN_USER = user; env.HAK_QA_LOGIN_PASSWORD = password; }
+  const electron = await _electron.launch({ executablePath: exe, args: ['--hak-workspace=' + ids[key].id], env, timeout: 90_000 });
+  electron.process().stderr?.on('data', (chunk) => process.stdout.write('[main stderr] ' + chunk));
+  const page = await electron.firstWindow();
+  page.setDefaultTimeout(30_000);
+  await page.context().route('https://docs.google.com/**', (route) => route.abort('internetdisconnected'));
+  await page.waitForLoadState('domcontentloaded');
+  await electron.evaluate(({ dialog }) => { globalThis.__asked = []; dialog.showMessageBox = async (_w, options) => { globalThis.__asked.push(options.title); return { response: 1 }; }; });   // mọi hộp xác nhận: chọn nút thứ hai (Ở lại/Hủy)
+  return { electron, page };
+}
+async function close(electron) {
+  const outcome = await Promise.race([electron.close().then(() => 'closed'), new Promise((resolve) => setTimeout(() => resolve('timeout'), 60_000))]);
+  if (outcome === 'timeout') { spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' }); throw new Error('Không đóng được ứng dụng trong 60 giây.'); }
+}
+const denied = (result) => result && result.ok === false;
+const writeStorage = (page) => page.evaluate(async () => {
+  const out = {};
+  try { localStorage.setItem('baocaongay_dmdl', '[]'); out.local = 'ok'; } catch (error) { out.local = error.name; }
+  try {
+    await new Promise((resolve, reject) => { const r = indexedDB.open('baocaongay-offline', 1); r.onupgradeneeded = () => { try { r.result.createObjectStore('x'); } catch { /* đã có */ } }; r.onsuccess = () => { try { const tx = r.result.transaction(r.result.objectStoreNames[0], 'readwrite'); tx.objectStore(r.result.objectStoreNames[0]).put(1, 'k'); tx.oncomplete = () => { r.result.close(); resolve(); }; tx.onerror = () => reject(tx.error); } catch (error) { reject(error); } }; r.onerror = () => reject(r.error); });
+    out.idb = 'ok';
+  } catch (error) { out.idb = error.name; }
+  return out;
+});
+
+// 1) Single: không đăng nhập; chế độ direct; đổi công ty KHÔNG đòi Install Admin (ngay cả khi xác thực quản trị bị từ chối); thao tác cấp bản cài (đổi thư mục) thì có.
+{
+  const { electron, page } = await open('S', { installAuth: 'deny' });
+  try {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'direct', 'Single: chế độ direct');
+    const stay = await page.evaluate(() => window.api.switchCompany());
+    assert.equal(stay.canceled, true, 'đổi công ty hỏi xác nhận (đã chọn Ở lại) và KHÔNG đòi Install Admin: ' + JSON.stringify(stay));
+    assert.notEqual(stay.reason, 'AUTH_REQUIRED');
+    assert(denied(await page.evaluate(() => window.api.chooseBackupFolder())), 'Single: đổi thư mục sao lưu cần Install Admin (bị từ chối khi xác thực thất bại)');
+    const writes = await writeStorage(page);
+    assert.equal(writes.local, 'ok', 'Single ghi được dữ liệu nghiệp vụ');
+  } finally { await close(electron); }
+}
+{
+  const { electron, page } = await open('S', { installAuth: 'allow' });
+  try {
+    const picked = await page.evaluate(() => window.api.chooseBackupFolder());
+    assert.notEqual(picked && picked.error, 'Cần xác thực quản trị bản cài.', 'Single + Install Admin đúng: qua cổng xác thực');
+  } finally { await close(electron); }
+}
+// 2) Account: ba vai trò đăng nhập thật.
+for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], ['nhaplieu', 'Nhap-lieu-pass-1', 'entry'], ['xemthoi', 'Xem-thoi-pass-1', 'view']]) {
+  const { electron, page } = await open('M', { user, password });
+  try {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'account', role + ': chế độ account');
+    const writes = await writeStorage(page);
+    if (role === 'view') { assert.equal(writes.local, 'NotAllowedError', 'View: khóa ghi localStorage'); assert.notEqual(writes.idb, 'ok', 'View: khóa ghi IndexedDB'); }
+    else assert.equal(writes.local, 'ok', role + ': ghi được dữ liệu nghiệp vụ');
+    // Cấu hình/khôi phục/giấy phép/tài khoản: Entry và View bị từ chối ở trusted layer; Admin cần step-up (không kiểm ở đây vì step-up là hộp thoại Windows).
+    if (role !== 'admin') {
+      for (const call of ['chooseBackupFolder', 'openConfig', 'importBackupKey', 'exportBackupKey']) assert(denied(await page.evaluate((name) => window.api[name](), call)), role + ': ' + call + ' bị từ chối');
+      assert(denied(await page.evaluate(() => window.api.readBackupFile('BaoCaoNgay_Backup_2026-01-01.json'))), role + ': khôi phục từ thư mục bị từ chối');
+      assert(denied(await page.evaluate(() => window.api.configureAccount('disable'))), role + ': quản lý tài khoản bị từ chối');
+    }
+    if (role === 'view') assert(denied(await page.evaluate(() => window.api.saveBackupFile({ name: 'BaoCaoNgay_Backup_2026-01-01.json', bytes: new Uint8Array([123, 125]) }))), 'View: không sao lưu');
+    // Mọi vai trò đổi công ty được mà không đòi Install Admin.
+    const stay = await page.evaluate(() => window.api.switchCompany());
+    assert.equal(stay.canceled, true); assert.notEqual(stay.reason, 'AUTH_REQUIRED', role + ': đổi công ty không đòi xác thực quản trị bản cài');
+    step(role + ' đạt');
+  } finally { await close(electron); }
+}
+// 3) Đăng nhập sai không vào được.
+{
+  step('đăng nhập sai');
+  const env = { ...baseEnv, HAK_QA_LOGIN_USER: 'quantri', HAK_QA_LOGIN_PASSWORD: 'sai-mat-khau-1' };
+  const check = spawnSync(helper, ['login'], { encoding: 'utf8', timeout: 30_000, env: { ...env, HAK_WORKSPACE_DIR: path.join(docs, 'M') } });
+  assert.notEqual(check.status, 0, 'đăng nhập sai bị từ chối');
+}
+rmSync(tmp, { recursive: true, force: true });
+console.log('PASS: E2E vai trò trên Electron thật — Single, Admin/Entry/View đăng nhập thật; quyền trusted layer, khóa ghi View, đổi công ty không đòi Install Admin.');

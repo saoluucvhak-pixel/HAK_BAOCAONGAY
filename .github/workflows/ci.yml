@@ -231,6 +231,9 @@ jobs:
       - name: E2E three companies on the real Electron app (A to B to C to A)
         timeout-minutes: 8
         run: node app/tests/e2e-three-companies.mjs
+      - name: E2E roles on the real Electron app (Single, Admin, Entry, View)
+        timeout-minutes: 8
+        run: node app/tests/e2e-roles.mjs
       - name: Verify password recovery by license
         timeout-minutes: 4
         run: node desktop-app/tests/test-password-recovery.mjs

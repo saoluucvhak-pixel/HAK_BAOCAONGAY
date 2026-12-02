@@ -60,6 +60,13 @@ internal static class Program
                 }
                 if (!mode.Enabled) return 0;
                 AccountStore.Identity who = null;
+                // Chỉ bản dựng QA của CI (policy.qa không bao giờ bật ở bản phát hành): E2E Electron đăng nhập bằng biến môi trường thay cho hộp thoại, vẫn qua Authenticate thật.
+                string qaUser = policy.qa ? Environment.GetEnvironmentVariable("HAK_QA_LOGIN_USER") : null;
+                if (!string.IsNullOrEmpty(qaUser))
+                {
+                    WriteIdentity(Accounts.Authenticate(qaUser, Environment.GetEnvironmentVariable("HAK_QA_LOGIN_PASSWORD") ?? ""));
+                    return 0;
+                }
                 bool loggedIn = AccountDialog.Credentials("Đăng nhập Báo cáo ngày", "Đăng nhập",
                     (user, password) => { who = Accounts.Authenticate(user, password); },
                     false, null, null, typed => RecoverPassword(policy, typed));
@@ -262,6 +269,11 @@ internal static class Program
             if (policy.qa && args.Length == 3 && args[0] == "enable-account-qa")
             {
                 Accounts.Enable(args[1], args[2]);
+                return 0;
+            }
+            if (policy.qa && args.Length == 4 && args[0] == "add-user-qa")
+            {
+                Accounts.AddUser(args[1], args[2], args[3]);
                 return 0;
             }
             if (policy.qa && args.Length == 3 && args[0] == "login-qa")
