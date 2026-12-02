@@ -56,6 +56,8 @@ if (!/^[A-Za-z0-9_-]{43}$/.test(publicKey) || !issuerMeta.test(adminHtml)) {
 }
 fs.writeFileSync(path.join(REL, 'HAK-CapPhep.html'),
   adminHtml.replace(issuerMeta, (_, start, end) => start + publicKey + end));
+// HTML cấp phép chính thức cho chủ sở hữu (khóa nằm trong tệp sao lưu khóa HAK, không nhúng khóa vào HTML).
+fs.copyFileSync(path.join(ROOT, 'licensing', 'HAK-CapPhep-MoiApp.html'), path.join(REL, 'HAK-CapPhep-MoiApp.html'));
 const exe = fs.readFileSync(path.join(REL, exeName));
 const hash = sha256(exe);
 const parts = [];

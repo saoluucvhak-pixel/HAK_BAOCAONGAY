@@ -47,6 +47,7 @@ jobs:
       - run: node desktop-app/tests/test-source-validator.js
       - run: node desktop-app/tests/test-forestry-export-folder.js
       - run: node desktop-app/tests/test-company-change.js
+      - run: node desktop-app/tests/test-qa-prod-separation.mjs
       - run: node desktop-app/tests/test-backup-folder.js
       - run: node desktop-app/tests/test-backup-binding.js
       - run: node desktop-app/tests/test-workspaces.js

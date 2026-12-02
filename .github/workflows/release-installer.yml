@@ -97,7 +97,7 @@ jobs:
         run: |
           VERSION=$(node -p "require('./desktop-app/package.json').version")
           PAIR="v${VERSION}-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          gh release create "quan-tri-${PAIR}" desktop-app/release/HAK-CapPhep.html \
+          gh release create "quan-tri-${PAIR}" desktop-app/release/HAK-CapPhep.html desktop-app/release/HAK-CapPhep-MoiApp.html \
             --draft --target "$GITHUB_SHA" \
             --title "HAK quản trị nội bộ ${PAIR}" \
             --notes "HTML quản trị đi kèm bộ cài installer-${PAIR}. Giữ bản nháp này ở chế độ dành cho người có quyền ghi kho."
