@@ -47,9 +47,9 @@ try {
     const d = emptyDir(); const other = dirWithLicense(); registry(d, [other]);
     assert.equal(keep(d), 0, 'license ở workspace khác → giữ');
   }
-  { // Mọi giấy phép đều hỏng nhưng danh mục đã có công ty: bản cài đã đăng ký, gia hạn từng công ty trong ứng dụng (không ép kích hoạt bộ cài).
+  { // Mọi giấy phép đều hỏng/mất dù danh mục còn công ty: không còn giấy phép hợp lệ nào → bộ cài phải chạy luồng kích hoạt đầy đủ.
     const d = dirWithLicense(); const other = dirWithLicense(); corrupt(d); corrupt(other); registry(d, [d, other]);
-    assert.equal(keep(d), 0, 'đã đăng ký công ty → không ép kích hoạt cả bản cài');
+    assert.equal(keep(d), 1, 'không còn giấy phép hợp lệ nào → kích hoạt');
   }
   { const d = dirWithLicense(); writeFileSync(path.join(d, 'companies.json'), '{rac'); assert.equal(keep(d), 0, 'danh mục hỏng nhưng giấy phép mặc định hợp lệ → giữ'); }
   { const d = emptyDir(); writeFileSync(path.join(d, 'companies.json'), '{rac'); assert.equal(keep(d), 1, 'danh mục hỏng + không giấy phép → kích hoạt'); }

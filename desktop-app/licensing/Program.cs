@@ -39,9 +39,9 @@ internal static class Program
             if (args.Length == 1 && args[0] == "enroll")
                 return Enroll(policy, LicensePath, false);
             // Cập nhật/cài lại trên máy ĐÃ ĐĂNG KÝ: không hỏi cấp lại (UX-01 §7). Mỗi công ty có giấy phép riêng và được kiểm riêng khi mở, nên bộ cài không dùng một giấy phép
-            // mặc định để thay mặt mọi công ty: giữ nếu BẤT KỲ giấy phép nào (mặc định hoặc của một công ty trong danh mục) còn hợp lệ, hoặc danh mục đã có công ty
-            // (công ty hết hạn/hỏng sẽ được gia hạn trong ứng dụng, không ép cả bản cài kích hoạt lại). Không nới verifier: kiểm tra vẫn đủ chữ ký/máy/bản cài/hạn.
-            // Không có giấy phép hợp lệ và danh mục trống/hỏng/mất → mã 1 → bộ cài chạy luồng kích hoạt đầy đủ.
+            // mặc định để thay mặt mọi công ty: giữ nếu BẤT KỲ giấy phép nào (mặc định hoặc của một công ty trong danh mục) còn hợp lệ — một công ty hết hạn/hỏng
+            // không ép cả bản cài kích hoạt lại (công ty đó được gia hạn trong ứng dụng). Không nới verifier: kiểm tra vẫn đủ chữ ký/máy/bản cài/hạn.
+            // KHÔNG có giấy phép hợp lệ nào (kể cả khi danh mục còn công ty) → mã 1 → bộ cài chạy luồng kích hoạt đầy đủ.
             if (args.Length == 1 && args[0] == "keep-license")
                 return KeepLicense(policy) ? 0 : 1;
             if (args.Length == 1 && args[0] == "enroll-install")
@@ -449,7 +449,6 @@ internal static class Program
     private static bool KeepLicense(Policy policy)
     {
         var candidates = new List<string> { LicensePath };
-        bool registered = false;
         try
         {
             string registryFile = Path.Combine(Path.GetDirectoryName(LicensePath), "companies.json");
@@ -462,7 +461,6 @@ internal static class Program
                     {
                         var item = entry as Dictionary<string, object>;
                         if (item == null) continue;
-                        registered = true;
                         object dir;
                         if (item.TryGetValue("licenseDir", out dir) && dir is string && Path.IsPathRooted((string)dir))
                             candidates.Add(Path.Combine(Path.GetFullPath((string)dir), "license.haklic"));
@@ -475,7 +473,7 @@ internal static class Program
             try { ReadLicense(policy, path); return true; }
             catch (Exception) { /* giấy phép này không hợp lệ: xét giấy phép khác */ }
         }
-        return registered;
+        return false;
     }
 
     private static int EnrollInstall(Policy policy)
