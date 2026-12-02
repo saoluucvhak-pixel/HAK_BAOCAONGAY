@@ -246,12 +246,23 @@ throwsCode(() => normalizeMst(401447476), 'INVALID_MST'); // kiểu số mất s
   fs.writeFileSync(lock, '1');
   throwsCode(() => reg.add({ mst: '0100000041', ten: 'M', dataDir: dir('m') }), 'DATA_LOCKED');
   assert.equal(fs.readFileSync(file, 'utf8'), before);
+  // BC-SEC03: giao dịch dài của tiến trình CÒN SỐNG không bị chiếm khóa dù quá 30 giây; chỉ khi tiến trình giữ khóa đã chết (hoặc quá 10 phút).
+  fs.writeFileSync(lock, process.pid + ':song');
   const old = new Date(Date.now() - 60000);
+  fs.utimesSync(lock, old, old);
+  throwsCode(() => reg.add({ mst: '0100000041', ten: 'M', dataDir: dir('m') }), 'DATA_LOCKED');
+  assert.equal(fs.readFileSync(lock, 'utf8'), process.pid + ':song', 'khóa của tiến trình còn sống giữ nguyên');
+  fs.writeFileSync(lock, '2147483646:da-chet');   // pid không tồn tại
   fs.utimesSync(lock, old, old);
   reg.add({ mst: '0100000041', ten: 'M', dataDir: dir('m') });
   assert.equal(fs.existsSync(lock), false, 'giải phóng khóa');
+  fs.writeFileSync(lock, process.pid + ':bo-roi');
+  const ancient = new Date(Date.now() - 11 * 60 * 1000);
+  fs.utimesSync(lock, ancient, ancient);
+  reg.add({ mst: '0100000043', ten: 'Q', dataDir: dir('q') });   // quá 10 phút: coi là bỏ rơi dù pid còn sống (pid tái sử dụng)
+  assert.equal(fs.existsSync(lock), false);
   fs.writeFileSync(file + '.tmp-999-dead', '{dở dang'); // crash giữa chừng khi ghi temp
-  assert.equal(reg.snapshot().items.length, 2, 'temp mồ côi không ảnh hưởng');
+  assert.equal(reg.snapshot().items.length, 3, 'temp mồ côi không ảnh hưởng');
 }
 
 // ---- Chỉ nhả khóa do chính mình giữ: giao dịch chậm bị chiếm khóa thì khóa của tiến trình khác phải còn nguyên ----

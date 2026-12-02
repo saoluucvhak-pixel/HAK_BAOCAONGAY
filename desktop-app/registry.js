@@ -13,6 +13,19 @@ const LKG_FILE = 'companies.json.lkg';
 const LOCK_FILE = 'companies.json.lock';
 const V1_FILE = 'workspaces.json';
 const LOCK_STALE_MS = 30000;
+const LOCK_HARD_STALE_MS = 10 * 60 * 1000;   // quá mức này coi là bỏ rơi kể cả khi pid còn sống (pid bị tái sử dụng)
+
+/** Khóa cũ chỉ bị chiếm khi quá hạn VÀ tiến trình giữ khóa đã chết (giao dịch dài của tiến trình còn sống không bị chiếm). */
+function isStaleLock(target) {
+  const age = Date.now() - fs.statSync(target).mtimeMs;
+  if (age <= LOCK_STALE_MS) return false;
+  if (age > LOCK_HARD_STALE_MS) return true;
+  let pid = NaN;
+  try { pid = Number(/^(\d+):/.exec(fs.readFileSync(target, 'utf8'))?.[1]); } catch { return false; }
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  try { process.kill(pid, 0); return false; }
+  catch (error) { return error.code !== 'EPERM'; }   // ESRCH: đã chết; EPERM: còn sống (khác người dùng)
+}
 const LOCK_WAIT_MS = 3000;
 const isWindows = process.platform === 'win32';
 
@@ -158,12 +171,12 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
       } catch (error) {
         if (error.code !== 'EEXIST') throw new RegistryError('DATA_LOCKED', 'Không tạo được khóa danh mục công ty.', { retryable: true });
         try {
-          if (Date.now() - fs.statSync(lockFile).mtimeMs > LOCK_STALE_MS) {
+          if (isStaleLock(lockFile)) {
             // Chiếm khóa cũ bằng đổi tên sang tên riêng (chỉ MỘT tiến trình đổi tên thành công), rồi kiểm lại: nếu đã lỡ lấy
             // phải khóa mới của tiến trình khác thì trả lại, không xóa.
             const moved = lockFile + '.stale-' + token.replace(':', '-');
             fs.renameSync(lockFile, moved);
-            if (Date.now() - fs.statSync(moved).mtimeMs > LOCK_STALE_MS) { fs.rmSync(moved, { force: true }); continue; }
+            if (isStaleLock(moved)) { fs.rmSync(moved, { force: true }); continue; }
             try { fs.linkSync(moved, lockFile); } catch { /* khóa mới đã được tạo lại: giữ nguyên bản của họ */ }
             fs.rmSync(moved, { force: true });
           }
@@ -415,4 +428,4 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
   return api;
 }
 
-module.exports = { atomicWrite, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };
+module.exports = { isStaleLock, atomicWrite, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };
