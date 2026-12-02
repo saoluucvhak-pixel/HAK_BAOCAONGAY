@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `ead82ff` (CI 4 job xanh) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `2645cfd` (CI 4 job xanh) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
@@ -27,7 +27,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 - TC (72): PASS 19, PARTIAL 36, BLOCKED 8, NOT_RUN 4, N/A 5
 - LC (48): PASS 4, PARTIAL 22, BLOCKED 8, NOT_RUN 9, N/A 5
 - BC (30): PARTIAL 26, BLOCKED 1, NOT_RUN 3
-- RC (60, Recovery — dùng chung bằng chứng, không đếm trùng): PARTIAL 37, BLOCKED 1, FAIL 1, NOT_RUN 18, N/A 3
+- RC (60, Recovery — dùng chung bằng chứng, không đếm trùng): PARTIAL 41, BLOCKED 1, NOT_RUN 15, N/A 3
 - Tổng đối chiếu: 150 tiêu chí (72 TC + 48 LC + 30 BC) + 60 RC (chuẩn Recovery, bản nháp)
 - APP: PARTIAL 1
 
@@ -219,24 +219,24 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | RC-21 | Request hết hạn | Từ chối | PARTIAL | Issuer từ chối yêu cầu quá 15 phút/tương lai; pending quá hạn tự dọn. Master đề xuất pending 24 giờ: đang lệch. |
 | RC-22 | Response hết hạn | Từ chối | PARTIAL | Phản hồi hết hạn bị từ chối (test-password-recovery, prototype). |
 | RC-23 | Response phát lại | Từ chối | PARTIAL | Dùng lại phản hồi bị từ chối; issuer từ chối mã yêu cầu đã cấp. |
-| RC-24 | Request cũ sau khi tạo request mới | Từ chối | PARTIAL | Yêu cầu mới thay yêu cầu cũ: phản hồi của mã cũ bị từ chối (test-password-recovery). |
-| RC-25 | Hai lần submit đồng thời | Chỉ một giao dịch hợp lệ | NOT_RUN | Chỉ có JOURNAL_BUSY khi còn journal; chưa test hai lần submit đồng thời. |
+| RC-24 | Request cũ sau khi tạo request mới | Từ chối | PARTIAL | Yêu cầu mới chuyển yêu cầu cũ sang SUPERSEDED, phản hồi cũ bị từ chối (`test-recovery-protocol-draft.mjs`; helper C# thật trong `test-password-recovery.mjs`, CI `2645cfd`, chỉ QA). |
+| RC-25 | Hai lần submit đồng thời | Chỉ một giao dịch hợp lệ | PARTIAL | Hai giao dịch: giao dịch thứ hai bị `JOURNAL_BUSY` khi còn journal dở; hai yêu cầu đồng thời: chỉ yêu cầu mới nhất hiệu lực (prototype + helper C# thật, CI `2645cfd`). Chưa chạy hai tiến trình thật đồng thời. |
 | RC-26 | Lùi đồng hồ | Xử lý theo clock policy | NOT_RUN | NowChecked dùng ClockGuard nhưng chưa có test lùi đồng hồ cho khôi phục. |
 | RC-27 | Mất file clock | Không bypass | NOT_RUN | Chưa có test mất file clock trong luồng khôi phục. |
-| RC-28 | Khởi động lại trong phiên recovery | Không tự gia hạn | NOT_RUN | Pending lưu bền (DPAPI), hạn tính từ createdAt nên không tự gia hạn khi khởi động lại; chưa có test. |
+| RC-28 | Khởi động lại trong phiên recovery | Không tự gia hạn | PARTIAL | Pending/journal lưu DPAPI, hạn dựa `expiresAt` nên khởi động lại không kéo dài; `recover()` sau mất điện hoàn tất/hủy đúng (6 pha, CI `2645cfd`). Chưa thử khởi động lại ứng dụng giữa hộp thoại. |
 | RC-29 | Hủy recovery | Không cấp quyền | NOT_RUN | Chưa có test hủy hộp thoại không đổi gì. |
 | RC-30 | Response cho tài khoản đã xóa | Từ chối | PARTIAL | Prototype: ACCOUNT_MISSING; C# IsActiveAdmin chưa có test riêng. |
 | RC-31 | Reset admin hợp lệ | Mật khẩu mới hoạt động | PARTIAL | Đặt lại company_admin thành công, đăng nhập bằng mật khẩu mới (test-password-recovery, chỉ bản QA). |
 | RC-32 | Mật khẩu cũ sau reset | Không còn hoạt động | PARTIAL | Mật khẩu cũ không còn đăng nhập được (test-password-recovery). |
 | RC-33 | Mật khẩu mới không hợp lệ | Không commit | PARTIAL | Mật khẩu mới quá ngắn không commit (test-password-recovery). |
 | RC-34 | Xác nhận mật khẩu không khớp | Không commit | NOT_RUN | Chưa có test xác nhận mật khẩu không khớp trong luồng khôi phục. |
-| RC-35 | Crash trước commit | Credential cũ được bảo toàn | PARTIAL | Mất điện tại after-journal: mật khẩu cũ giữ nguyên, giao dịch hủy, phản hồi còn dùng được trong hạn (test-password-recovery). |
-| RC-36 | Crash sau commit | Không replay; credential mới giữ nguyên | PARTIAL | Mất điện tại after-committing/after-account/after-consume: hoàn tất, mật khẩu mới giữ, không phát lại (test-password-recovery). |
+| RC-35 | Crash trước commit | Credential cũ được bảo toàn | PARTIAL | Mất điện trước COMMITTING (after-prepared/verified/staged): rollback, credential cũ giữ nguyên, yêu cầu còn dùng được trong hạn (`test-password-recovery.mjs`, CI `2645cfd`, chỉ QA). |
+| RC-36 | Crash sau commit | Không replay; credential mới giữ nguyên | PARTIAL | Mất điện từ COMMITTING (after-committing/account/committed): roll-forward, credential mới và trạng thái đã dùng được giữ, phản hồi không dùng lại (CI `2645cfd`, chỉ QA). |
 | RC-37 | Lỗi ghi journal | Không mutation không kiểm soát | NOT_RUN | Đường lỗi ghi nhật ký chặn đổi mật khẩu có trong mã nhưng chưa có test. |
 | RC-38 | Hết dung lượng | Rollback an toàn | NOT_RUN | Chưa có test hết dung lượng. |
 | RC-39 | Journal hỏng | Fail closed | NOT_RUN | STORE_CORRUPT/JOURNAL_STATE fail closed có trong mã; chưa có test journal hỏng. |
 | RC-40 | Reset tài khoản A | Tài khoản B không đổi | PARTIAL | Prototype: tài khoản khác và giấy phép không đổi. Test C# chỉ có một tài khoản. |
-| RC-41 | Verify thành công nhưng chưa đổi mật khẩu | Không vào nghiệp vụ | NOT_RUN | Luồng chỉ trả về màn đăng nhập sau khi đặt mật khẩu; chưa có test riêng. |
+| RC-41 | Verify thành công nhưng chưa đổi mật khẩu | Không vào nghiệp vụ | PARTIAL | Xác minh mã không đổi credential và không cấp phiên; quyền đặt lại hết hạn sau 5 phút (+60 giây) giữ nguyên credential cũ và yêu cầu chưa bị tiêu thụ (`HAK_QA_APPLY_DELAY_S`, CI `2645cfd`). |
 | RC-42 | Gọi IPC trực tiếp | Trusted authorization | PARTIAL | Khôi phục chạy trong helper C# do Main mở, không có kênh IPC khôi phục cho renderer (test-authz: kênh mặc định từ chối). |
 | RC-43 | Renderer tự khai admin | Từ chối | PARTIAL | Như RC-42: vai trò không lấy từ renderer. |
 | RC-44 | Reset khi license hết hạn | Không gia hạn hoặc bypass | NOT_RUN | Chưa có test khôi phục khi giấy phép hết hạn. |
@@ -247,9 +247,9 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | RC-49 | So sánh license trước/sau | Không thay đổi | PARTIAL | Prototype: hash giấy phép không đổi. Chưa có test C# với giấy phép thật. |
 | RC-50 | So sánh dữ liệu nghiệp vụ trước/sau | Không sai lệch | NOT_RUN | Khôi phục không chạm dữ liệu nghiệp vụ nhưng chưa có test so sánh trước/sau. |
 | RC-51 | Product chưa đăng ký | Từ chối ký | PARTIAL | Issuer từ chối sản phẩm ngoài danh mục (test-license-admin-moiapp). |
-| RC-52 | Chưa xác minh quyền yêu cầu | Không phát hành | FAIL | Sai lệch đã biết: issuer chưa có bước xác minh quyền người yêu cầu qua kênh độc lập (Master §11, License Master §08); người vận hành chỉ nhập lại mật khẩu khóa. |
-| RC-53 | Vault chưa xác thực lại | Không phát hành | PARTIAL | Khôi phục luôn đòi nhập lại mật khẩu khóa (test-license-admin-moiapp). |
-| RC-54 | Lỗi ghi sổ phát hành | Không báo thành công | NOT_RUN | Sổ phát hành được ghi trước khi hiển thị phản hồi nên lỗi ghi sẽ chặn; chưa có test lỗi ghi sổ. |
+| RC-52 | Chưa xác minh quyền yêu cầu | Không phát hành | PARTIAL | Issuer (tab Khôi phục quản trị, `?recoveryDraft=test`): bắt buộc kênh xác minh độc lập + lý do + xác nhận, nhập lại mật khẩu khóa; thiếu thì không ký (`test-license-admin-moiapp.mjs`). Chưa có quy trình xác minh phía con người được phê duyệt. |
+| RC-53 | Vault chưa xác thực lại | Không phát hành | PARTIAL | Khôi phục luôn bắt nhập lại mật khẩu khóa dù khóa đang mở; sai mật khẩu bị từ chối (`test-license-admin-moiapp.mjs`). |
+| RC-54 | Lỗi ghi sổ phát hành | Không báo thành công | NOT_RUN | Issuer ghi sổ trước khi trả mã và kiểm lại sau khi ghi; chưa có test mô phỏng lỗi ghi localStorage. |
 | RC-55 | Golden fixture HAK V4 | Vẫn tương thích | PARTIAL | HAK4/HAKA4/.haksetup vẫn hoạt động (test-license-admin-moiapp, test-license-admin); LicenseProtocol.cs đã trả về bản trước khi thêm purpose. |
 | RC-56 | Issuer mới, verifier chưa hỗ trợ | Capability bị chặn | NOT_RUN | Chưa có cơ chế capability giữa issuer và verifier. |
 | RC-57 | E2E License Center ↔ app | Đạt bằng khóa test | PARTIAL | Node (prototype cấp) → C# (helper thật) đạt; issuer MoiApp → bộ kiểm tra Node đạt. Chưa nạp phản hồi do MoiApp tạo vào C#. |

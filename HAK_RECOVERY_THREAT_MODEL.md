@@ -28,12 +28,12 @@ Người dùng chưa đăng nhập → kênh ngoài (nhắn tin/email) → issue
 | T10 | Hai tiến trình/yêu cầu đồng thời | Yêu cầu mới vô hiệu hóa cũ (SUPERSEDED); journal một giao dịch (JOURNAL_BUSY); tiêu thụ nguyên tử | test-recovery-protocol-draft, test-password-recovery |
 | T11 | Người xin giả danh quản trị | Issuer: bắt buộc chọn kênh xác minh độc lập, nhập lý do, xác nhận; nhập lại mật khẩu khóa; sổ bền | `test-license-admin-moiapp.mjs` (thiếu xác nhận ⇒ không ký; sổ ghi lý do/kênh) |
 | T12 | Lộ mật khẩu mới/phản hồi qua nhật ký | Audit chỉ ghi dấu vân tay `request` | nhật ký không chứa bí mật |
-| T13 | Brute-force phản hồi tại màn khôi phục | Chữ ký Ed25519 64 byte kiểm bằng khóa ghim; yêu cầu hết hạn/một lần | Giới hạn số lần thử (Q7) **chưa cài đặt** |
+| T13 | Brute-force phản hồi tại màn khôi phục | Chữ ký Ed25519 64 byte kiểm bằng khóa ghim; yêu cầu hết hạn/một lần | Khóa yêu cầu sau 5 lần xác minh sai (`RECOVERY_TOO_MANY_ATTEMPTS`; `test-password-recovery.mjs`) |
 | T14 | Hạ cấp/đổi giao thức | Tiền tố phiên bản `HAKR1`, `v` trong payload | — |
 | T15 | Kẻ có quyền quản trị Windows sửa tệp tài khoản | **Ngoài phạm vi** (ghi rõ) | — |
 | T16 | Sao chép khóa bí mật issuer | **Ngoài phạm vi** (bảo vệ khóa là việc của HAK) | — |
 
 ## 4. Rủi ro tồn dư (cần chủ dự án quyết định)
 1. Chính sách khóa Recovery: dùng khóa ghim cấp phép hiện hành (theo chỉ đạo); cần xác minh tập trung bằng threat model này trước khi đóng gói production.
-2. T13: giới hạn số lần thử tại màn nhập mã chưa cài đặt.
+2. T13: bộ đếm lần sai theo yêu cầu đã cài (5 lần); chưa có giới hạn tốc độ giữa các yêu cầu mới liên tiếp (một người có thể tạo yêu cầu mới vô hạn nhưng mỗi yêu cầu cần phản hồi hợp lệ của HAK).
 3. Sổ phát hành của issuer lưu ở localStorage của trình duyệt: cần quy trình sao lưu/xuất sổ (có nút xuất) và chính sách lưu giữ.
