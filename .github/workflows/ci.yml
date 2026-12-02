@@ -239,6 +239,14 @@ jobs:
         run: node desktop-app/tests/test-password-recovery.mjs
       - name: Verify keep-license across several companies
         run: node desktop-app/tests/test-keep-license.mjs
+      - name: Syntax-check the production upgrade kit scripts
+        shell: pwsh
+        run: |
+          foreach ($file in @('desktop-app/tests/verify-production-upgrade.ps1', 'desktop-app/tests/verify-production-source.ps1', 'desktop-app/tests/test-launcher-ui.ps1')) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors.Count) { $errors | ForEach-Object { Write-Host "$file : $($_.Message) (dòng $($_.Extent.StartLineNumber))" }; throw "Lỗi cú pháp trong $file" }
+          }
       - name: Verify the install guard (TC-64)
         run: node desktop-app/tests/test-install-guard.mjs
       - name: Verify the official issuer HTML against the real C# recovery verifier (test key)
