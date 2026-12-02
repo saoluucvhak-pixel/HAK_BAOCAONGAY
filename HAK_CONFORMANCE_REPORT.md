@@ -95,7 +95,7 @@ Trạng thái nêu theo bằng chứng thực; xem chi tiết từng dòng ở `
 |---|---|---|---|
 | 1 | Tác vụ nền ngoài IPC và nút Lưu tự động khi đổi công ty (§12, TC-16/17/43) | P1 | Đã có drain cho IPC và hỏi form chưa lưu (PARTIAL) |
 | 2 | E2E Electron A→B→C→A đã có (`app/tests/e2e-three-companies.mjs`); còn thiếu kịch bản backup/restore chéo công ty và nghiệp vụ qua Electron | P1 | PARTIAL |
-| 3 | Nâng cấp từ bộ cài production 2.6.1 (BC-30, RC-59) | P0 cho G3 | BLOCKED: cần giấy phép ký bằng khóa HAK thật |
+| 3 | Nâng cấp từ bộ cài production 2.6.1 ký bằng khóa HAK thật (RC-59, W03) | P1 cho G3 | Phương án QA tương đương đã chạy xanh (`desktop-production-equivalent-upgrade`); luồng khóa thật cần giấy phép thử O01 |
 | 4 | Repair, NSIS `-WX`, cài khi app đang ghi dữ liệu | P1 | NOT_RUN |
 | 5 | Restore theo giai đoạn staging/snapshot và test hết dung lượng | P1 | PARTIAL |
 | 6 | Khóa OS theo dữ liệu từng hồ sơ; junction/UNC/hoa-thường trên Windows thật | P1 | PARTIAL |
@@ -126,7 +126,7 @@ Cài đặt: `desktop-app/task-registry.js`, `main.js` (`guarded` ghi tác vụ,
 ## Sổ blocker (HAK_BLOCKER_RESOLUTION) — mỗi blocker: loại, người chịu trách nhiệm, bằng chứng, hành động tiếp theo, điều kiện đóng
 | ID | Loại | Phụ thuộc bị chặn | Người chịu trách nhiệm | Bằng chứng đã có (SHA `4f91cfe`) | Hành động tiếp theo | Điều kiện đóng |
 |---|---|---|---|---|---|---|
-| B01 | ENVIRONMENT/POLICY | Nâng cấp production 2.6.1 → candidate (BC-30, RC-59, W03) | Chủ sở hữu (cấp license thử O01); Agent đã chuẩn bị | Nguồn production xác minh trong CI: release `installer-v2.6.1-27.1`, SHA-256 `6f9f21f8…727de` khớp `SHA256SUMS.txt`, chưa ký, bản production từ chối lệnh QA (mã 2); `verify-production-source.ps1`; quy trình mục 9 `HUONG_DAN_CAI_THU.md`; `compare-backups.mjs` | Chủ sở hữu cấp giấy phép thử cho yêu cầu HAK4 từ máy thử; người kiểm chạy mục 9 | `compare-backups` trả "GIỐNG NHAU" trên dữ liệu thử; dữ liệu/tài khoản/giấy phép giữ |
+| B01 | ENVIRONMENT/POLICY | Nâng cấp **bộ cài production đã ký bằng khóa HAK thật** 2.6.1 → candidate (RC-59, W03); BC-30 đã có bằng chứng QA tương đương | Chủ sở hữu (cấp license thử O01); Agent đã chuẩn bị | Nguồn production xác minh trong CI: release `installer-v2.6.1-27.1`, SHA-256 `6f9f21f8…727de` khớp `SHA256SUMS.txt`, chưa ký, bản production từ chối lệnh QA (mã 2); `verify-production-source.ps1`; quy trình mục 9 `HUONG_DAN_CAI_THU.md`; `compare-backups.mjs` | Chủ sở hữu cấp giấy phép thử cho yêu cầu HAK4 từ máy thử; người kiểm chạy mục 9 | `compare-backups` trả "GIỐNG NHAU" trên dữ liệu thử; dữ liệu/tài khoản/giấy phép giữ |
 | B02 | ENVIRONMENT | CredUI thật (W08), kiểm tay W01–W12 | Người kiểm Windows (O02) | Bảng W01–W12 với phần CI đã chứng minh (`E2E_3_CONG_TY.md` §11); `test-install-auth-credentials.ps1` | Người kiểm điền bảng W | Từng dòng PASS/FAIL có SHA/OS/hash |
 | B03 | TECHNICAL | E2E đa công ty | Agent | **Đã đóng một phần**: E01–E06, E10 (RC1) trên Electron thật; E07 gia hạn đúng MST (test-renewal, chưa Electron thật), E08 mất ổ/crash (test-registry/journal, chưa Electron thật), E09 hai tiến trình (khóa file) | Thêm E07–E09 trên Electron thật | E01–E10 đạt đúng SHA |
 | B04 | TECHNICAL | Task drain | Agent | Bảng D01–D12 ở trên | Hoàn thiện D04, D07, D09, D10 | D01–D12 đạt hoặc N/A có giải trình |

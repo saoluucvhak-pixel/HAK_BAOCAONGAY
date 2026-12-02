@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `9cdd843` (CI 4 job xanh) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib | SHA mã (không kể commit tài liệu): `bb6fc52` (CI 4 job xanh) | PR: [#35](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/35) (draft) | Nguồn: desktop-app 2.6.1 | Môi trường: CI GitHub Actions (Ubuntu + Windows), Node 22.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.
@@ -19,14 +19,14 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | G0 | Manifest, baseline, quyền hạn | PARTIAL | HAK_IMPLEMENTATION_MANIFEST.json, HAK_PROGRESS.md, docs/evidence/SOURCE_INVENTORY.json (271 tệp), docs/evidence/PR_RECONCILIATION.json (35 PR); baseline chạy; quyền merge/release chưa được giao. |
 | G1 | Security/unit/integration/fault injection | PARTIAL | 15 file test desktop (14 chạy trên Ubuntu và Windows, test-password-recovery chỉ trên Windows) + 60 test web + AccountStoreTests/ClockGuardTests trên CI. Chưa có thử tay các hộp thoại và chưa có test C# cho sai scope. |
 | G2 | E2E thật và nghiệp vụ | PARTIAL | test-multi-company (3 công ty, tầng mã) và UI Automation đạt; E2E 3 công ty A→B→C→A trên Electron thật đạt (CI); chưa chạy nghiệp vụ thật qua Electron, chưa thử tay. Kịch bản: E2E_3_CONG_TY.md. |
-| G3 | Bộ cài, upgrade, QA/production | PARTIAL | CI Windows thật: nâng cấp từ 1.0.0, gỡ cài đặt giữ dữ liệu, cài lại, hộp thoại đăng nhập/khôi phục (UI Automation), xác thực tài khoản Windows thật. BLOCKED: nâng cấp từ production 2.6.1 (cần giấy phép khóa HAK thật); chưa ký số; chưa thử tay. Xem WINDOWS_ACCEPTANCE_REPORT.md. |
+| G3 | Bộ cài, upgrade, QA/production | PARTIAL | Nâng cấp từ nguồn production 2.6.1 QA tương đương PASS trên CI; CI Windows thật: nâng cấp từ 1.0.0, gỡ cài đặt giữ dữ liệu, cài lại, hộp thoại đăng nhập/khôi phục (UI Automation), xác thực tài khoản Windows thật. BLOCKED: nâng cấp từ production 2.6.1 (cần giấy phép khóa HAK thật); chưa ký số; chưa thử tay. Xem WINDOWS_ACCEPTANCE_REPORT.md. |
 | G4 | Full CI đúng SHA và không blocker | PARTIAL | CI xanh trên SHA đã ghi; còn BLOCKED BC-30 (nâng cấp từ production), chưa thử tay, nhiều mục PARTIAL/NOT_RUN. |
 | G5 | Quyền merge và kiểm tra main | NOT_RUN | Cần người kiểm độc lập và chủ repo phê duyệt đúng SHA; merge/tag/ký/phát hành là quyền riêng chưa được cấp. |
 
 ## Tổng kết số liệu
 - TC (72): PASS 19, PARTIAL 36, BLOCKED 8, NOT_RUN 4, N/A 5
 - LC (48): PASS 4, PARTIAL 22, BLOCKED 8, NOT_RUN 9, N/A 5
-- BC (30): PARTIAL 26, BLOCKED 1, NOT_RUN 3
+- BC (30): PARTIAL 27, NOT_RUN 3
 - RC (60, Recovery — dùng chung bằng chứng, không đếm trùng): PARTIAL 41, BLOCKED 1, NOT_RUN 15, N/A 3
 - Tổng đối chiếu: 150 tiêu chí (72 TC + 48 LC + 30 BC) + 60 RC (chuẩn Recovery, bản nháp)
 - APP: PARTIAL 1
@@ -41,7 +41,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | TC-05 | Lùi clock A rồi mở B; migration clock: Phát hiện theo policy, không reset mốc | PARTIAL | ClockGuard (mốc chung mọi hồ sơ, ClockGuardTests trên CI Windows). Chưa E2E; xóa file mốc không phát hiện được (đã được chủ dự án chấp nhận). |
 | TC-06 | Gia hạn khác MST/product: Từ chối trước ghi | PARTIAL | assertCompatible trước applyProfile (MST_MISMATCH, test-registry/test-template-refresh); product do trợ giúp C# kiểm. |
 | TC-07 | Hủy/lỗi gia hạn: Giữ license và dữ liệu cũ | PARTIAL | test-renewal.js + test-template-refresh.js (commit-change lỗi → FAILED, giữ giấy phép cũ). Helper C# trong test là giả. |
-| TC-08 | Update/repair thông thường: Giữ ID/license nếu policy cho phép | PARTIAL | CI nâng cấp cài đè giữ userData, cấu hình, số liệu, license (desktop-upgrade-tests). Chưa chạy repair/sửa chữa. |
+| TC-08 | Update/repair thông thường: Giữ ID/license nếu policy cho phép | PARTIAL | CI nâng cấp cài đè giữ userData, cấu hình, số liệu, license (desktop-upgrade-tests). Nâng cấp từ nguồn 2.6.1 (QA tương đương) giữ dữ liệu/license/cấu hình, so sao lưu toàn bộ GIỐNG NHAU (job `desktop-production-equivalent-upgrade`, CI `bb6fc52`). Chưa chạy repair riêng. |
 | TC-09 | IPC/native gọi thẳng bằng entry/view: Default deny và audit | PASS | authz.js (ma trận §08) + guard cho mọi kênh IPC; test-authz.js, test-template-refresh.js; audit PERMISSION_DENIED. |
 | TC-10 | Disable/xóa/hạ quyền admin cuối: LAST_ADMIN_PROTECTED | PASS | AccountStore v2: Version2Tests (kể cả hai tiến trình đồng thời), CI Windows. |
 | TC-11 | Restore khác MST: Từ chối; DB không đổi | PARTIAL | backup-folder.js manifest + cổng chọn file (test-backup-binding, test-restore-gate Chromium thật). Electron thật (CI `1665f07`, `app/tests/e2e-three-companies.mjs`): bản sao lưu có manifest của công ty A bị chặn khi khôi phục vào B (khác MST/databaseId), dữ liệu B không đổi; khôi phục đúng A được chấp nhận. |
@@ -191,7 +191,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | Branch: claude/admiring-newton-5fwfib |
 | BC-27 | Offline cache không trả số liệu nhầm công ty: Đối chiếu fixture và baseline, đúng context; không hồi quy | NOT_RUN | test-offline-cache kiểm chế độ offline; chưa có test chéo công ty. |
 | BC-28 | Mất kết nối không ghi đè dữ liệu mới: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-offline-cache, test-offline-timeout, test-save-failure-ui. |
 | BC-29 | Sao lưu và phục hồi theo năm: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | test-yearly-backup, test-backup-noidb, test-storage-restore. |
-| BC-30 | Đối chiếu toàn bộ số liệu trước/sau nâng cấp: Đối chiếu fixture và baseline, đúng context; không hồi quy | BLOCKED | Cần chạy bản production 2.6.1 (installer-v2.6.1-27.1) trên cùng dữ liệu; bản đó đòi giấy phép ký bằng khóa HAK thật, không có trong CI. |
+| BC-30 | Đối chiếu toàn bộ số liệu trước/sau nâng cấp: Đối chiếu fixture và baseline, đúng context; không hồi quy | PARTIAL | Job `desktop-production-equivalent-upgrade` (CI `bb6fc52`, `app/tests/windows-production-equivalent-upgrade.mjs`): dựng NGUỒN production 2.6.1 (commit `3f14ccf`, QA, khóa thử cùng khóa với candidate), cài có giấy phép, tạo dữ liệu qua giao diện (khoản vay, số dư đầu sổ, báo cáo), cài đè candidate; số liệu báo cáo từng dòng, khoản vay và TOÀN BỘ file sao lưu trước/sau GIỐNG NHAU, cấu hình/MST/giấy phép giữ nguyên. **Đây là nguồn QA tương đương, không phải bộ cài production đã ký bằng khóa HAK thật** — luồng production thật vẫn cần giấy phép thử (O01). |
 
 ## RC — Recovery (HAK Recovery Acceptance Checklist, bản nháp)
 | ID | Tình huống | Trạng thái | Bằng chứng / lý do |

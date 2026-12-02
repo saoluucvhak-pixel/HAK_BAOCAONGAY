@@ -259,3 +259,6 @@ File: `desktop-app/renewal.js` (mới), `journal.js` (thêm loại `RENEW_LICENS
 ## Đợt 6 (mã `9cdd843`, CI 4 job xanh)
 - Recovery: khóa yêu cầu sau 5 lần xác minh sai (Q7, QA); ma trận RC cập nhật theo bằng chứng (RC: 41 PARTIAL, 15 NOT_RUN, 1 BLOCKED, 3 N/A); threat model T13.
 - Bộ cài thử 2.7.0: run `46793536599`, SHA-256 `659889b24a45462be96c38ec2738fcc6e60d4c5821fc945a56ec30d76643ed9a` (chưa ký, `publish=false`).
+
+## Đợt 7 (mã `bb6fc52`, CI 5 job xanh): nâng cấp từ nguồn production 2.6.1
+- Job mới `desktop-production-equivalent-upgrade`: dựng nguồn 2.6.1 (`3f14ccf`) QA cùng khóa thử với candidate, cài có giấy phép, tạo dữ liệu qua giao diện, cài đè candidate; số liệu, khoản vay và toàn bộ sao lưu GIỐNG NHAU. BC-30 BLOCKED → PARTIAL (QA tương đương); luồng bộ cài production ký khóa thật vẫn cần O01.

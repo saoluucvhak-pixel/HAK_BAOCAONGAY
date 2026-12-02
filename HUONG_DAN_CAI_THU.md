@@ -77,7 +77,7 @@ Làm theo `E2E_3_CONG_TY.md` (3 công ty, tài khoản và vai trò, sao lưu/kh
 
 ## 9. Kiểm nâng cấp từ bộ cài production 2.6.1 (phiếu O01, W03)
 
-**Mục đích:** chứng minh nâng cấp từ bản đang phát hành lên bộ cài thử giữ nguyên dữ liệu, tài khoản, giấy phép. Dùng máy/VM Windows cô lập và dữ liệu thử, không dùng dữ liệu công ty thật. Agent không cần và không nhận khóa riêng, `.hakkey` hay mật khẩu cấp phép.
+**Mục đích:** chứng minh nâng cấp từ bản đang phát hành lên bộ cài thử giữ nguyên dữ liệu, tài khoản, giấy phép. **Phương án thay thế đã tự động hóa:** CI dựng nguồn 2.6.1 (commit `3f14ccf`) bằng khóa thử và chạy đúng quy trình này (job `desktop-production-equivalent-upgrade`); mục này là luồng bằng bộ cài production thật khi có giấy phép thử. Dùng máy/VM Windows cô lập và dữ liệu thử, không dùng dữ liệu công ty thật. Agent không cần và không nhận khóa riêng, `.hakkey` hay mật khẩu cấp phép.
 
 **Nguồn production đã xác minh tự động trong CI** (bước "Verify the production 2.6.1 installer source", `desktop-app/tests/verify-production-source.ps1`): release ứng dụng `installer-v2.6.1-27.1` (không phải tag `quan-tri-*` của issuer); SHA-256 của file bộ cài đối chiếu với `SHA256SUMS.txt` của chính release; bản production không chấp nhận lệnh QA. SHA-256 và trạng thái chữ ký hiện trong log của job `desktop-upgrade-tests`.
 

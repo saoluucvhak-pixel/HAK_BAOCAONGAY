@@ -31,6 +31,7 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 | 12b | **Hộp thoại CredUI (Windows Security) thật**, điều khiển bằng UI Automation: đúng mật khẩu → 0; Hủy → 1; sai rồi Hủy → 1; sai nhiều lần → 1; sai một lần rồi đúng → 0 | Đạt (CI `ead82ff`) | `test-credui.ps1` | như trên |
 | 13 | **Xác thực quản trị cài đặt với tài khoản Windows thật** (tài khoản cục bộ tạm, chạy dưới chính tài khoản đó): chấp nhận `MAY\tên`, `tên`, `tên` + domain máy, `.\tên`; từ chối sai mật khẩu, mật khẩu trống, tên không tồn tại, đúng mật khẩu nhưng là tài khoản khác | Đạt | `test-install-auth-credentials.ps1` |
 | 15 | **License Center V2.0 RC1 ↔ verifier C# thật** với khóa giả lập: kích hoạt hợp lệ chấp nhận; sai máy, sai khóa, file bị sửa bị từ chối; RC1 từ chối ngày quá khứ, sản phẩm ngoài danh mục, `HAKR1 (yêu cầu)` | Đạt (CI `34132c6` trở đi) | `test-license-center-rc1.mjs` |
+| 17 | **Nâng cấp từ nguồn production 2.6.1 (QA tương đương, cùng khóa thử) lên candidate:** cài có giấy phép, tạo dữ liệu qua giao diện, cài đè; số liệu báo cáo, khoản vay, toàn bộ file sao lưu GIỐNG NHAU; cấu hình/MST/giấy phép giữ nguyên | Đạt (CI `bb6fc52`) — không phải bộ cài production ký bằng khóa HAK thật | `windows-production-equivalent-upgrade.mjs` |
 | 16 | **Production không chạy HAKR1:** helper production dùng `RecoverPasswordLegacy`; issuer mặc định từ chối `HAKR1 (yêu cầu)` (`?recoveryDraft=test` chỉ để kiểm thử) | Đạt: biên dịch production + test issuer (CI `05d41f4`); không có test giao diện cho đường khôi phục 2.6.1 trong production | `test-license-admin-moiapp.mjs`, bước biên dịch helper |
 | 14 | Kiểm chứng tài khoản/sổ tài khoản C# (AccountStoreTests, ClockGuardTests) | Đạt | job `desktop-windows-tests` |
 
@@ -39,7 +40,7 @@ Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runn
 | Mục | Tình trạng | Lý do |
 |---|---|---|
 | Hộp thoại CredUI: nhập tay bằng người thật | NOT_RUN | CredUI đã được điều khiển tự động (dòng 12b); còn thiếu thử tay với bàn phím/UX thật |
-| Nâng cấp từ bản production liền trước 2.6.1 (`installer-v2.6.1-27.1`) | **BLOCKED** | Bản đó đòi giấy phép ký bằng khóa HAK thật; không có trong CI. Chỉ có nâng cấp từ 1.0.0 (không có cổng giấy phép) |
+| Nâng cấp từ BỘ CÀI production 2.6.1 (`installer-v2.6.1-27.1`, ký bằng khóa HAK thật) | **BLOCKED** (đã có phương án QA tương đương xanh, dòng 17) | Bản đó đòi giấy phép ký bằng khóa HAK thật; không có trong CI. Chỉ có nâng cấp từ 1.0.0 (không có cổng giấy phép) |
 | Kiểm chứng số liệu nghiệp vụ trước/sau nâng cấp trên cùng dữ liệu (BC-30) | BLOCKED | Như trên |
 | Nhiều công ty trong Electron thật (BC-02, 03, 27) | NOT_RUN | Chưa có test mở hai hồ sơ |
 | Sửa chữa (repair) bộ cài | NOT_RUN | Chưa khảo sát chế độ sửa của bộ cài NSIS hiện tại |
