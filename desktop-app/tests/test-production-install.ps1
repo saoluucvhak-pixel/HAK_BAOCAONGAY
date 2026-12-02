@@ -111,6 +111,9 @@ function Drive-Wizard($setupProcess, [int]$seconds = 60) {
   $deadline = (Get-Date).AddSeconds($seconds)
   while (-not $setupProcess.HasExited -and (Get-Date) -lt $deadline) {
     foreach ($w in (Tops @($setupProcess.Id))) {
+      # Trang "Who should this application be installed for?": phải chọn "Only for me" thì Next mới bật.
+      $perUser = $w.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, '1202')))
+      if ($perUser -and -not $script:perUserChosen) { Click-Center $perUser; $script:perUserChosen = $true; Start-Sleep -Milliseconds 800 }
       $button = $w.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, '1')))
       if ($button -and $button.Current.IsEnabled) {
         try { ([System.Windows.Automation.InvokePattern]$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke() } catch { Click-Center $button }
@@ -121,6 +124,7 @@ function Drive-Wizard($setupProcess, [int]$seconds = 60) {
   if (-not $setupProcess.HasExited) { throw "Trình cài không kết thúc sau $seconds giây. Cây:`n$((Tops @($setupProcess.Id) | ForEach-Object { Dump-Tree $_ }) | Out-String)" }
 }
 function Install-Interactive([string]$label) {
+  $script:perUserChosen = $false
   $setup = Start-Process -FilePath $Installer -ArgumentList "/D=$installDir" -PassThru
   Activate $setup $label
   Choose-Mode
