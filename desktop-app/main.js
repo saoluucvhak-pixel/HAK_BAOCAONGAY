@@ -46,6 +46,7 @@ const workspaces = createWorkspaces({
 const WORKSPACE_ARG = '--hak-workspace=';
 const NEW_WORKSPACE_ARG = '--hak-new-workspace';
 let startWithNewWorkspace = false;
+let launcherAction = '';   // 'RENEW:<id>' | 'REMOVE:<id>' | 'REREGISTER:<id>' | 'REMOVED' do màn chọn công ty chọn; thực hiện trong startApp
 
 /** Kiểm tra trình trợ giúp đúng bản đóng gói (băm SHA-256) rồi trả đường dẫn. Khai báo hàm để dùng được trước các hằng bên dưới. */
 function verifiedHelper() {
@@ -88,24 +89,32 @@ function pickWorkspaceSync() {
   const wanted = (process.argv.find((arg) => arg.startsWith(WORKSPACE_ARG)) || '').slice(WORKSPACE_ARG.length);
   const requested = wanted && items.find((item) => item.id === wanted && !item.missing);
   if (requested) return requested;
-  if (items.length === 1 && !items[0].missing) return items[0];
+  // Tham số tường minh `--hak-workspace=last` (lối tắt/kiểm thử tự động): mở công ty dùng gần nhất, không hỏi. Mặc định (không tham số) luôn hiện màn chọn công ty.
+  if (wanted === 'last') { const last = hostWorkspace(items, lastId); if (last && !last.missing) return last; }
   const host = hostWorkspace(items, lastId);
+  // Chưa có hồ sơ nào (cài mới, chưa có dữ liệu): mở thẳng không gian mặc định. Đã có hồ sơ: LUÔN hiện màn chọn công ty (UX-01), chọn sẵn công ty gần nhất nhưng không tự mở.
+  const hasProfiles = !(items.length === 1 && items[0].id === 'default' && !fs.existsSync(path.join(items[0].dataDir, 'company-config.json')));
+  if (!hasProfiles) return host;
   const input = path.join(fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-ws-')), 'choose.json');
   try {
-    // Trạng thái giấy phép của từng công ty để hiện ở màn chọn (chỉ metadata: ngày hết hạn, không đọc dữ liệu nghiệp vụ).
+    // Trạng thái giấy phép + chế độ của TẤT CẢ công ty trong MỘT lần chạy helper (không gọi lần lượt từng hồ sơ). Lỗi thì hiện "chưa có giấy phép hợp lệ", không chặn màn chọn.
+    let status = new Map();
+    try {
+      const statusInput = path.join(path.dirname(input), 'status.json');
+      fs.writeFileSync(statusInput, JSON.stringify({ items: items.filter((item) => !item.missing).map((item) => ({ id: item.id, licenseDir: item.licenseDir })) }), 'utf8');
+      const out = require('node:child_process').execFileSync(verifiedHelper(), ['license-status', statusInput], { env: workspaceEnv(host), encoding: 'utf8', windowsHide: true, timeout: 30000 });
+      for (const entry of JSON.parse(b64Text(out))) status.set(entry.id, entry);
+    } catch { status = new Map(); }
     const shown = items.map((item) => {
-      if (item.missing) return item;
-      try {
-        const out = require('node:child_process').execFileSync(verifiedHelper(), ['expiry'], { env: workspaceEnv(item), encoding: 'utf8', windowsHide: true, timeout: 15000 });
-        const seconds = Number(String(out).trim());
-        return Number.isFinite(seconds) && seconds > 0 ? { ...item, licenseExpires: new Date(seconds * 1000).toISOString() } : { ...item, licenseExpires: '' };
-      } catch { return { ...item, licenseExpires: '' }; }   // chưa có giấy phép hợp lệ ở thư mục này
+      const found = status.get(item.id);
+      return { ...item, licenseExpires: found && found.expires > 0 ? new Date(found.expires * 1000).toISOString() : '', mode: found ? found.mode : '' };
     });
     fs.writeFileSync(input, JSON.stringify({ items: shown, lastId }), 'utf8');
     const stdout = require('node:child_process').execFileSync(verifiedHelper(), ['choose-workspace', input],
       { env: workspaceEnv(host), encoding: 'utf8', windowsHide: false });
     const choice = b64Text(stdout);
     if (choice === 'NEW') { startWithNewWorkspace = true; return host; }
+    if (choice === 'REMOVED' || /^(RENEW|REMOVE):/.test(choice)) { launcherAction = choice; return host; }
     return items.find((item) => item.id === choice && !item.missing) || null;
   } catch (error) {
     if (error.status === 1) return null; // người dùng bấm Thoát
@@ -1018,8 +1027,97 @@ async function authorizeInstalledApp() {
   }
 }
 
+const b64Json = (text) => JSON.parse(Buffer.from(String(text).trim(), 'base64').toString('utf8'));
+/** Hộp thoại nhập chữ của helper (không có phiên hồ sơ): trả chữ đã nhập hoặc null nếu hủy. */
+async function promptText(title, message) {
+  const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-pt-'));
+  try {
+    const file = path.join(dir, 'p.json');
+    fs.writeFileSync(file, JSON.stringify({ title, message }), 'utf8');
+    try { return b64Text((await runLicense('prompt-text', [file])).stdout); }
+    catch (error) { if (error.code === 1 && !error.stderr?.trim()) return null; throw error; }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+/**
+ * Hành động từ màn chọn công ty. Mọi hành động cấp bản cài cần Install Admin (xác thực Windows); không mở dữ liệu nghiệp vụ; xong thì quay lại màn chọn công ty.
+ *  - REMOVE: gỡ khỏi danh mục (tombstone), xác nhận bằng cách gõ lại đúng MST, KHÔNG xóa dữ liệu/giấy phép/tài khoản/sao lưu.
+ *  - REMOVED: xem công ty đã gỡ, đăng ký lại (REREGISTER) với đúng identity (MST, databaseId, thư mục) và kiểm binding.
+ *  - RENEW: nạp giấy phép mới cho đúng công ty; giấy phép của công ty KHÁC (MST khác) bị từ chối và giữ nguyên giấy phép cũ.
+ */
+async function runLauncherAction(action) {
+  const report = (title, detail, type = 'info') => dialog.showMessageBox({ type, title, message: title, detail, buttons: ['Đã hiểu'], noLink: true });
+  try {
+    const [kind, id] = action.split(':');
+    if (kind === 'REMOVED') {
+      const removed = workspaces.registry.snapshot().removed.map((gone) => ({ id: gone.id, name: gone.ten, mst: gone.mst, dataDir: gone.dataDir, lastOpened: '', missing: false }));
+      const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'hak-rm-'));
+      let choice = null;
+      try {
+        const file = path.join(dir, 'removed.json');
+        fs.writeFileSync(file, JSON.stringify({ items: removed, lastId: '' }), 'utf8');
+        try { choice = b64Text((await runLicense('choose-removed', [file])).stdout); }
+        catch (error) { if (!(error.code === 1 && !error.stderr?.trim())) throw error; }
+      } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+      if (choice && /^REREGISTER:/.test(choice)) return runLauncherAction(choice);
+      relaunchInto('');
+      return;
+    }
+    const item = workspaces.registry.snapshot().items.find((entry) => entry.id === id);
+    if (kind === 'REMOVE') {
+      if (!item) throw new Error('Không thấy công ty này trong danh mục.');
+      const allowed = await authz.authorizeInstall('company.remove');
+      if (!allowed.ok) { relaunchInto(''); return; }
+      const typed = await promptText('Gỡ công ty', 'Dữ liệu, giấy phép và sao lưu được giữ nguyên; chỉ gỡ khỏi danh sách. Gõ lại đúng mã số thuế "' + item.mst + '" của "' + item.ten + '" để xác nhận.');
+      if (typed === null) { relaunchInto(''); return; }
+      workspaces.removeCompany(id, { confirmMst: typed });
+      try { audit.append({ action: 'COMPANY_REMOVED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
+      await report('Đã gỡ công ty', 'Công ty "' + item.ten + '" đã được gỡ khỏi danh sách. Dữ liệu vẫn còn nguyên và có thể đăng ký lại trong mục "Đã gỡ…".');
+    } else if (kind === 'REREGISTER') {
+      const allowed = await authz.authorizeInstall('company.remove');
+      if (!allowed.ok) { relaunchInto(''); return; }
+      const entry = workspaces.reattachCompany(id);
+      const bound = workspaces.verifyBinding(entry);
+      if (!bound.ok) {
+        // Không kiểm được binding (sai thư mục/dữ liệu của công ty khác): hoàn lại trạng thái đã gỡ, không mở.
+        try { workspaces.removeCompany(id, { confirmMst: entry.mst }); } catch { /* giữ nguyên nếu không hoàn lại được; vẫn báo lỗi */ }
+        throw new Error(bound.safeMessage || 'Không đăng ký lại được vì dữ liệu không khớp.');
+      }
+      try { audit.append({ action: 'COMPANY_REREGISTERED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
+      await report('Đã đăng ký lại công ty', 'Công ty "' + entry.name + '" đã quay lại danh sách sau khi kiểm tra đúng mã số thuế, mã dữ liệu và thư mục.');
+    } else if (kind === 'RENEW') {
+      if (!item) throw new Error('Không thấy công ty này trong danh mục.');
+      const allowed = await authz.authorizeInstall('license.update');
+      if (!allowed.ok) { relaunchInto(''); return; }
+      // Giao dịch gia hạn có journal (cùng cơ chế gia hạn trong ứng dụng): giấy phép mới nằm ở file chờ, chỉ thay sau khi kiểm đúng MST/sản phẩm; lỗi thì giữ giấy phép cũ.
+      const entry = workspaces.list().items.find((candidate) => candidate.id === id);
+      const session = randomBytes(16).toString('hex');
+      let pending;
+      try { pending = await runLicense('enroll-change', [session], entry); }
+      catch (error) { if (error.code === 1) { relaunchInto(''); return; } throw error; }
+      try {
+        const next = readVerifiedProfile(pending.stdout);
+        const op = workspaces.renewal.begin({ companyId: id, session });
+        try {
+          workspaces.assertCompatible(entry, next);   // MST khác công ty này: từ chối trước khi thay giấy phép
+          workspaces.renewal.advance(op, 'VERIFIED');
+          workspaces.renewal.advance(op, 'COMMITTING');
+          await runLicense('commit-change', [session], entry);
+          workspaces.renewal.committed(op);
+        } catch (error) { try { workspaces.renewal.abort(op); } catch { /* journal giữ nguyên để khôi phục ở lần mở sau */ } throw error; }
+        try { workspaces.renewal.finish(op); } catch { /* COMMITTED còn lại sẽ được dọn khi khởi động */ }
+      } finally { try { await runLicense('discard-change', [session], entry); } catch { /* không che lỗi chính */ } }
+      try { audit.append({ action: 'LICENSE_RENEWED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
+      await report('Đã gia hạn giấy phép', 'Giấy phép mới của "' + item.ten + '" đã được nạp.');
+    }
+  } catch (error) {
+    await report('Không thực hiện được', error.safeMessage || error.stderr?.trim() || error.message, 'warning');
+  }
+  relaunchInto('');
+}
+
 async function startApp() {
   if (app.isPackaged && !process.argv.includes('--hak-check-license')) runPendingSplit(); // tự bắt mọi lỗi
+  if (launcherAction) { await runLauncherAction(launcherAction); return; }
   if (startWithNewWorkspace) {
     // Thêm công ty là thao tác cấp bản cài: xác thực Windows trước khi hiện màn tạo (chưa có phiên hồ sơ).
     const allowed = await authz.authorizeInstall('company.add');

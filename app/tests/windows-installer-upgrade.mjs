@@ -84,7 +84,7 @@ function verifyRun(executable, expected) {
 async function openInstalled(offline, userProfile = profile, installAuth = 'allow') {
   const electron = await _electron.launch({
     executablePath: await installedExecutable(),
-    args: ['--user-data-dir=' + userProfile, '--host-resolver-rules=MAP docs.google.com ~NOTFOUND'],
+    args: ['--hak-workspace=last', '--user-data-dir=' + userProfile, '--host-resolver-rules=MAP docs.google.com ~NOTFOUND'],
     env: { ...process.env, HAK_QA_INSTALL_AUTH: installAuth },
     timeout: 60_000
   });

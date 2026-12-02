@@ -66,6 +66,7 @@ jobs:
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-registry-lock-processes.js
+      - run: node desktop-app/tests/test-trusted-surface.js
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
@@ -95,6 +96,7 @@ jobs:
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-registry-lock-processes.js
+      - run: node desktop-app/tests/test-trusted-surface.js
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
@@ -247,6 +249,9 @@ jobs:
         timeout-minutes: 4
         shell: pwsh
         run: ./desktop-app/tests/test-dialogs-ui.ps1
+      - name: Drive the real company chooser (Launcher) with UI Automation
+        shell: pwsh
+        run: ./desktop-app/tests/test-launcher-ui.ps1
       - name: Verify install-admin Windows authentication with real local accounts
         timeout-minutes: 4
         shell: pwsh

@@ -112,6 +112,7 @@ const electron = {
   shell: { openExternal(url) { external.push(url); return Promise.resolve(); } },
   ipcMain: { handle: (name, fn) => { handlers[name] = fn; }, on: (name, fn) => { syncHandlers[name] = fn; } }
 };
+process.argv.push('--hak-workspace=last');   // tường minh: bỏ qua màn chọn công ty (mặc định luôn hiện)
 const encode = (company) => Buffer.from(JSON.stringify(company)).toString('base64');
 const originalLoad = Module._load;
 Module._load = function (name) {
