@@ -29,6 +29,8 @@ try {
       ipcRenderer: {
         sendSync: () => ({ readOnly: false, guard: '' }),
         invoke: (channel, arg) => (channel === 'hak-verify-restore-file' ? window.__verify(arg) : Promise.resolve({ ok: true })),
+        send: () => {},
+        on: () => {},
       },
       webFrame: { executeJavaScript: () => Promise.resolve() },
       webUtils: { getPathForFile: (file) => 'C:\\Sao luu\\' + file.name },
