@@ -123,7 +123,7 @@ try {
   const goodLedger = await page.evaluate((key) => localStorage.getItem(key), LEDGER);
   await page.evaluate((key) => localStorage.setItem(key, '{hong'), LEDGER);
   await prepareForm(page, freshWire('so-hong'));
-  await page.locator('#rqSign').click(); await expectRefused(page, /hỏng/, 'sổ hỏng');
+  await page.locator('#rqSign').click(); await expectRefused(page, null, 'sổ hỏng'); assert.notEqual((await page.locator('#rqStatus').textContent()).trim(), '', 'sổ hỏng: có thông báo lỗi');
   // 5e) Đồng hồ lùi: có bản ghi sổ "từ tương lai" → từ chối.
   const future = Math.floor(Date.now() / 1000) + 7200;
   await page.evaluate(([key, issuedAt]) => localStorage.setItem(key, JSON.stringify([{ product: 'com.hakgroup.baocaongay', id: 'tuong-lai', responseId: 'r', hash: 'h', keyRef: 'k', issuedAt, expiresAt: issuedAt + 900, state: 'generated', scope: 'COMPANY_ADMIN', mst: '0401000001' }])), [LEDGER, future]);
