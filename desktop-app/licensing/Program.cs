@@ -91,6 +91,12 @@ internal static class Program
                 WriteIdentity(who); // vai trò thật của phiên để ứng dụng phân quyền; không có mật khẩu hay hash
                 return 0;
             }
+            // Phiên còn hiệu lực? (0 = còn; 1 = đã bị thu hồi: tài khoản bị xóa/vô hiệu hoặc mật khẩu đã đổi/đặt lại). Không mở giao diện.
+            if (args.Length == 3 && args[0] == "session-check")
+            {
+                if (!Regex.IsMatch(args[1], @"\A[0-9a-f]{32}\z") || !Regex.IsMatch(args[2], @"\A[0-9a-f]{16}\z")) return 1;
+                return Accounts.SessionValid(args[1], args[2]) ? 0 : 1;
+            }
             // Xác thực lại ĐÚNG tài khoản của phiên hiện tại (step-up cho thao tác nhạy cảm). 0 = đúng, 1 = hủy/sai.
             if (args.Length == 2 && args[0] == "step-up")
             {
@@ -508,7 +514,7 @@ internal static class Program
     /// <summary>In danh tính phiên (không có mật khẩu/hash). Không có danh tính thì in dòng trống.</summary>
     private static void WriteIdentity(AccountStore.Identity who)
     {
-        Console.WriteLine(who == null ? "" : Json.Serialize(new { userId = who.UserId, username = who.Username, role = who.Role }));
+        Console.WriteLine(who == null ? "" : Json.Serialize(new { userId = who.UserId, username = who.Username, role = who.Role, epoch = who.Epoch }));
     }
 
     private static void WriteAccountMode()

@@ -254,6 +254,28 @@ try {
     current = 'Lockout-pass-4';
     rmSync(marker, { force: true });
   }
+  // ---- Thu hồi phiên sau reset (V3.3 Nhóm A): phiên cũ của tài khoản đích bị thu hồi, phiên của tài khoản khác giữ nguyên ----
+  {
+    const identityOf = (user, password) => JSON.parse(ok(['login'], 'đăng nhập lấy danh tính ' + user, { HAK_QA_LOGIN_USER: user, HAK_QA_LOGIN_PASSWORD: password }).stdout.trim().split(/\r?\n/).pop());
+    ok(['add-user-qa', 'khac', 'Khac-pass-1-xx', 'entry'], 'tạo tài khoản khác cho kiểm tra thu hồi phiên');
+    const oldSession = identityOf('HAK', current);
+    const otherSession = identityOf('khac', 'Khac-pass-1-xx');
+    assert.match(oldSession.epoch, /^[0-9a-f]{16}$/, 'danh tính có dấu thế hệ');
+    const sessionOk = (who) => run(['session-check', who.userId, who.epoch]).status === 0;
+    assert.ok(sessionOk(oldSession) && sessionOk(otherSession), 'trước reset: cả hai phiên còn hiệu lực');
+    const file = path.join(work, 'g-session.txt');
+    writeFileSync(file, grantFor(prepare()));
+    ok(['accept-reset-qa', file, 'Session-pass-5', KIND], 'đặt lại mật khẩu quản trị');
+    assert.equal(run(['session-check', oldSession.userId, oldSession.epoch]).status, 1, 'phiên cũ của tài khoản đích bị thu hồi sau reset');
+    assert.ok(sessionOk(otherSession), 'phiên của tài khoản khác không bị ảnh hưởng');
+    fails(['login-qa', 'HAK', current], 'đăng nhập bằng mật khẩu cũ sau reset');
+    const fresh = identityOf('HAK', 'Session-pass-5');
+    assert.notEqual(fresh.epoch, oldSession.epoch, 'phiên mới có thế hệ mới');
+    assert.ok(sessionOk(fresh), 'phiên mới còn hiệu lực');
+    assert.equal(run(['session-check', oldSession.userId, 'zz']).status, 1, 'dấu thế hệ sai định dạng bị từ chối');
+    assert.equal(run(['session-check', '0'.repeat(32), oldSession.epoch]).status, 1, 'tài khoản không tồn tại: phiên không hợp lệ');
+    current = 'Session-pass-5';
+  }
   console.log('PASS: khôi phục Recovery V1.0 (HAKR1/HAKRA1, QA) — COMPANY_ADMIN, INSTALL_ADMIN bị từ chối, chữ ký/miền/phạm vi/MST/cơ sở dữ liệu/công ty/bản cài, hết hạn 24h/15p/5p, thay yêu cầu, dùng một lần, mất điện ở 6 pha, vector chéo Node↔C#.');
 } finally {
   for (const name of stateFiles) rmSync(path.join(dataDir, name), { force: true });

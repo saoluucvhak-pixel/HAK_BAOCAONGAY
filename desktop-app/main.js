@@ -250,7 +250,7 @@ function parseIdentity(text) {
   try {
     const value = JSON.parse(line);
     if (value && typeof value.userId === 'string' && /^[0-9a-f]{32}$/.test(value.userId) && IDENTITY_ROLES.has(value.role) && typeof value.username === 'string') {
-      return { userId: value.userId, username: value.username, role: value.role };
+      return { userId: value.userId, username: value.username, role: value.role, epoch: /^[0-9a-f]{16}$/.test(value.epoch || '') ? value.epoch : null };
     }
   } catch { /* không phải danh tính */ }
   return null;
@@ -284,7 +284,28 @@ const stepUpWithLogin = async () => {
   if (!authIdentity) return false;
   try { await runLicense('step-up', [authIdentity.userId]); return true; } catch { return false; }
 };
-const authorizeNow = (permission) => authz.authorize(authSessionId, permission, { stepUp: stepUpWithLogin });
+/** Thu hồi phiên (V3.3 Nhóm A): sau khi mật khẩu của tài khoản đổi/đặt lại (hoặc tài khoản bị xóa/vô hiệu), phiên cũ — kể cả ở tiến trình khác — bị đóng tại trusted Main
+ *  trước MỌI thao tác có quyền. Kiểm tra qua helper (không mở giao diện), gộp lời gọi đồng thời, tái dùng kết quả "còn hiệu lực" tối đa 1 giây. */
+let sessionCheckAt = 0;
+let sessionCheckInFlight = null;
+async function sessionStillValid() {
+  if (!authIdentity || !authIdentity.epoch) return true;   // một người sử dụng / helper cũ không có dấu thế hệ
+  if (Date.now() - sessionCheckAt < 1000) return true;
+  if (!sessionCheckInFlight) {
+    const identity = authIdentity;
+    sessionCheckInFlight = runLicense('session-check', [identity.userId, identity.epoch])
+      .then(() => { sessionCheckAt = Date.now(); return true; }, (error) => (error && error.code === 1 ? false : true))   // chỉ mã 1 mới là thu hồi; lỗi chạy helper không tự đóng phiên
+      .finally(() => { sessionCheckInFlight = null; });
+  }
+  return sessionCheckInFlight;
+}
+const authorizeNow = async (permission) => {
+  if (authSessionId && !(await sessionStillValid())) {
+    try { audit.append({ action: 'SESSION_REVOKED', result: 'DENIED', errorCode: 'CREDENTIAL_CHANGED', permission, actorId: authIdentity ? authIdentity.userId : undefined, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
+    closeAuthSession('CREDENTIAL_CHANGED');
+  }
+  return authz.authorize(authSessionId, permission, { stepUp: stepUpWithLogin });
+};
 const closeAuthSession = (reason) => { authz.revoke(reason); authSessionId = null; authIdentity = null; };
 
 /** Bọc endpoint IPC: nguồn tin cậy → quyền (+step-up) → handler. `denied` giữ đúng kiểu giá trị trả về cũ của từng endpoint. */
