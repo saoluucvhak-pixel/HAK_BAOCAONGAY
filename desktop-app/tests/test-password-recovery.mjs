@@ -136,16 +136,17 @@ try {
     assert.throws(() => grantFor(old, { now: now() }), /REQUEST_EXPIRED|đã quá 24 giờ/);
   }
   {
+    const authorizedBefore = lines('RECOVERY_RESET_AUTHORIZED').length;   // các giao dịch thành công trước đó
     const wire = prepare();
     const grant = grantFor(wire);
     const result = accept(grant, 'short');
     assert.notEqual(result.status, 0, 'mật khẩu mới quá ngắn');
     ok(['login-qa', 'HAK', current], 'mật khẩu quá ngắn: mật khẩu cũ giữ nguyên');
-    assert.equal(lines('RECOVERY_RESET_AUTHORIZED').length, 0, 'mật khẩu quá ngắn: không ghi nhận đặt lại');
+    assert.equal(lines('RECOVERY_RESET_AUTHORIZED').length, authorizedBefore, 'mật khẩu quá ngắn: không ghi nhận đặt lại');
     // Quyền đặt lại chỉ 5 phút: người dùng chậm hơn 5 phút + 60 giây thì bị từ chối, credential cũ giữ nguyên, yêu cầu CHƯA bị tiêu thụ.
     assert.notEqual(accept(grant, 'Cham-password-3', KIND, { HAK_QA_APPLY_DELAY_S: '361' }).status, 0, 'quá 5 phút phải hết quyền đặt lại');
     ok(['login-qa', 'HAK', current], 'hết quyền đặt lại: mật khẩu cũ giữ nguyên');
-    assert.equal(lines('RECOVERY_RESET_AUTHORIZED').length, 0);
+    assert.equal(lines('RECOVERY_RESET_AUTHORIZED').length, authorizedBefore);
     // Trong hạn quyền (dưới 5 phút + dung sai) thì đặt lại được, dùng đúng phản hồi vừa bị từ chối.
     ok(['accept-reset-qa', (() => { const f = path.join(work, 'g-late.txt'); writeFileSync(f, grant); return f; })(), 'Muon-password-3', KIND], 'quyền còn hạn: đặt lại được', { HAK_QA_APPLY_DELAY_S: '359' });
     ok(['login-qa', 'HAK', 'Muon-password-3'], 'mật khẩu mới có hiệu lực');
