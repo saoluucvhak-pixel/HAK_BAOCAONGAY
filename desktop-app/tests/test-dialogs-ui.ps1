@@ -288,7 +288,11 @@ if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
         Type-Into $edits[1] 'Rc2-ui-reset-9'
         Click-Control $loginButton -Mouse
         $exited = $process.WaitForExit(20000)
-        if (!$exited -or $process.ExitCode -ne 0) {
+        # Tiến trình do Electron sinh ra: mã thoát có thể không đọc được từ đây (rỗng). Đăng nhập sai thì hộp thoại vẫn mở (đã kiểm ở bước mật khẩu cũ), nên chỉ cần tiến trình thoát;
+        # kết quả thật (APP mở dữ liệu, giấy phép nguyên, nhật ký RECOVERY_RESET_COMMITTED) do phía Node kiểm tiếp. Có mã đọc được mà khác 0 thì vẫn là lỗi.
+        $code = $null
+        if ($exited) { try { $code = $process.ExitCode } catch { $code = $null } }
+        if (!$exited -or ($null -ne $code -and "$code" -ne '' -and [int]$code -ne 0)) {
             $state = if ($exited) { "đã thoát, mã $($process.ExitCode)" } else { 'chưa thoát sau 20 giây' }
             Fail "Đăng nhập lại bằng mật khẩu mới không thành công ($state)." $process
         }
