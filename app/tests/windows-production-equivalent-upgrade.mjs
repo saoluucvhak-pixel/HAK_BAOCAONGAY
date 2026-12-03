@@ -157,7 +157,7 @@ async function stageApproval(installerFile) {
   if (result.error) throw result.error;
   assert.equal(result.status, 0, 'Tạo yêu cầu ngẫu nhiên cho lần cài.');
   await copyFile(path.join(licenses, 'approved-response.txt'), path.join(path.dirname(installerFile), 'HAK-PhanHoi.txt'));
-  await copyFile(path.join(licenses, 'approved.haksetup'), path.join(path.dirname(installerFile), 'HAK-CaiDat.haksetup'));
+  await copyFile(path.join(licenses, 'approved-forestry.haksetup'), path.join(path.dirname(installerFile), 'HAK-CaiDat.haksetup'));
 }
 
 console.log('Cài nguồn production 2.6.1 (QA, khóa thử) có giấy phép và tạo dữ liệu qua giao diện.');
