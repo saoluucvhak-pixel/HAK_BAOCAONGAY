@@ -59,5 +59,12 @@ assert.ok(/verify-release-ci\.mjs/.test(rel), 'Workflow phát hành gọi cổng
 for (const job of ['build-test', 'desktop-security-tests', 'desktop-windows-tests', 'desktop-upgrade-tests', 'desktop-production-equivalent-upgrade', 'desktop-production-mode-install'])
   assert.ok(gate.includes("'" + job + "'"), 'Cổng phát hành đòi job CI xanh: ' + job);
 assert.ok(/Đủ 6 job CI/.test(gate), 'Cổng phát hành đòi đủ 6 job CI');
+const checkCi = 'node desktop-app/scripts/verify-release-ci.mjs';
+const prepare = rel.split('      - name: Require green CI on this exact commit before publishing\n')[1]?.split('      - name:')[0];
+const publish = rel.split('      - name: Publish Setup and save admin HTML as a draft\n')[1];
+assert.ok(prepare?.includes('if: inputs.publish') && prepare.includes(checkCi),
+  'Yêu cầu CI đúng SHA trước khi dựng bản phát hành');
+assert.ok(publish?.includes('if: inputs.publish && github.ref') && publish.includes(checkCi + ' || exit 1') &&
+  publish.indexOf(checkCi) < publish.indexOf('gh release create '), 'Kiểm lại CI đúng SHA trước mọi thao tác publish');
 assert.ok(/write-build-info\.mjs/.test(rel) && /desktop-app\/release\/BUILD_INFO\.json/.test(rel), 'BUILD_INFO.json được ghi, kiểm tra nguồn gốc và nằm trong artifact bàn giao');
 console.log('OK qa/production separation');
