@@ -71,9 +71,13 @@ function installFormDirtyTracker(doc, report) {
   doc.addEventListener('reset', clear, true);
   doc.addEventListener('close', clear, true);
   // Hộp thoại đóng bằng cách đổi class/thuộc tính (nút Lưu/Huỷ của ứng dụng): kiểm lại khung còn mở không.
-  if (typeof MutationObserver === 'function' && doc.documentElement) {
-    new MutationObserver(prune).observe(doc.documentElement, { attributes: true, attributeFilter: ['class', 'open'], childList: true, subtree: true });
+  // Preload chạy trước khi trang có phần tử gốc: nếu chưa có thì gắn bộ quan sát khi tài liệu đã nạp (không thì khung đóng bằng class không bao giờ được dọn).
+  if (typeof MutationObserver === 'function') {
+    const arm = () => { if (doc.documentElement) new MutationObserver(prune).observe(doc.documentElement, { attributes: true, attributeFilter: ['class', 'open'], childList: true, subtree: true }); };
+    if (doc.documentElement) arm(); else doc.addEventListener('DOMContentLoaded', arm, { once: true });
   }
+  // Dự phòng không phụ thuộc bộ quan sát: sau mỗi cú nhấp/phím, kiểm lại khung còn mở không (nút Lưu/Hủy/Esc đóng khung bằng class).
+  for (const type of ['click', 'keydown', 'keyup']) doc.addEventListener(type, () => { if (dirty.size) setTimeout(prune, 0); }, true);
   // Tải lại/điều hướng trang: biểu mẫu cũ không còn, trạng thái "chưa lưu" cũng hết.
   if (doc.defaultView && doc.defaultView.addEventListener) doc.defaultView.addEventListener('pagehide', () => { dirty.clear(); publish(); });
   return { isDirty: () => dirty.size > 0 };
