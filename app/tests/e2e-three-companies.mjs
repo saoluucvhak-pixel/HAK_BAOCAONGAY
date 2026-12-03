@@ -405,6 +405,7 @@ let backupA = '';
 {
   const company = COMPANIES[0];
   const { electron, page } = await open(company);
+  const appProcess = electron.process(); // lấy khi app còn sống: sau khi app tự thoát, electron.process() của Playwright không còn dùng được
   const relaunched = path.join(tmp, 'relaunch-sheets.json');
   let deliver;
   const delayed = new Promise((resolve) => { deliver = resolve; });
@@ -431,7 +432,7 @@ let backupA = '';
       const timer = setTimeout(() => reject(new Error('Không nhận được yêu cầu Google Sheets của A.')), 15_000);
       timer.unref();
     })]);
-    const exited = new Promise((resolve) => electron.process().once('exit', resolve));
+    const exited = new Promise((resolve) => appProcess.once('exit', resolve));
     void page.evaluate(() => window.api.switchCompany()).catch(() => null);
     const code = await Promise.race([exited, new Promise((resolve) => {
       const timer = setTimeout(() => resolve('timeout'), 20_000);
@@ -442,7 +443,7 @@ let backupA = '';
     assert(!JSON.parse(readFileSync(relaunched, 'utf8')).args.some((arg) => arg.startsWith('--hak-workspace=')));
   } finally {
     deliver();
-    if (electron.process().exitCode === null) await closeApp(electron, 'kết thúc kiểm tra tải Sheets');
+    if (appProcess.exitCode === null) await closeApp(electron, 'kết thúc kiểm tra tải Sheets');
   }
   const next = await open(COMPANIES[1]);
   try {
