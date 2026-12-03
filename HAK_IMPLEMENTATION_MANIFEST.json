@@ -7,7 +7,7 @@
     "baseBranch": "main",
     "baseSha": "d8c56a48574d76435ea39b8b0438855ce92de779",
     "workBranch": "claude/acceptance-docs",
-    "headSha": "bc7334823e46aee1ce6f21fc81408ef48c44b1a4",
+    "headSha": "cce7a60334076d55d6f2371ea8d04978cdcf4a1d",
     "pullRequest": "#41",
     "sourceVersion": "2.7.0",
     "targetVersion": "2.7.1",
