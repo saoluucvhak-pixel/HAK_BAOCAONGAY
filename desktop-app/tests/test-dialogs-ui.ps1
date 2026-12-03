@@ -15,6 +15,7 @@ public static class HakMouse {
   public static void Move(int x, int y) { SetCursorPos(x, y); }
   public static void Down() { mouse_event(2, 0, 0, 0, UIntPtr.Zero); }
   public static void Up() { mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+  public static void Wheel(int delta) { mouse_event(0x800, 0, 0, unchecked((uint)delta), UIntPtr.Zero); }
 }
 '@
 
@@ -108,6 +109,18 @@ function Mouse-Click([int]$x, [int]$y) {
     [HakMouse]::Down()
     Start-Sleep -Milliseconds 120
     [HakMouse]::Up()
+}
+# Cửa sổ thấp hơn nội dung (màn hình runner nhỏ): nút nằm dưới vùng cuộn nhìn thấy, bị thanh dưới che. Lăn chuột trên cửa sổ cho đến khi nút lọt vào vùng thấy được.
+function Scroll-Into-View($control, $window, [int]$bottomBar = 80) {
+    $box = $window.Current.BoundingRectangle
+    for ($i = 0; $i -lt 10; $i++) {
+        $rect = $control.Current.BoundingRectangle
+        if ($rect.Bottom -le $box.Bottom - $bottomBar -and $rect.Top -ge $box.Top) { return }
+        [HakMouse]::Move([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 3))
+        Start-Sleep -Milliseconds 100
+        [HakMouse]::Wheel($(if ($rect.Top -lt $box.Top) { 360 } else { -360 }))
+        Start-Sleep -Milliseconds 250
+    }
 }
 function Click-Control($control, [switch]$Mouse) {
     $rect = $control.Current.BoundingRectangle
@@ -241,7 +254,9 @@ if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
             [System.Windows.Forms.SendKeys]::SendWait('^v')
             Start-Sleep -Milliseconds 300
         } finally { [System.Windows.Forms.Clipboard]::Clear() }
-        Click-Control (Need-Control $recovery 'Xác minh phản hồi' '*.BUTTON.*' $process) -Mouse
+        $verify = Need-Control $recovery 'Xác minh phản hồi' '*.BUTTON.*' $process
+        Scroll-Into-View $verify $recovery
+        Click-Control $verify -Mouse
         $reset = Wait-Window $process 'Đặt mật khẩu mới*'
         Write-Host '[RC2 UIA] APP đã xác minh phản hồi và mở cửa sổ đặt lại.'
         $edits = Get-Edits $reset
