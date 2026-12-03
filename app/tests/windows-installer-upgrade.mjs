@@ -46,7 +46,11 @@ function install(file, expected = 0) {
   const result = run();
   if (file === legacy && (result.status >>> 0) === 0xc0000005) return false;
   if (result.error) throw result.error;
-  assert.equal(result.status, expected, 'NSIS exit code for ' + path.basename(file));
+  if (Array.isArray(expected)) {
+    assert(expected.includes(result.status), 'NSIS exit ' + result.status + ' for ' + path.basename(file) + ', expected ' + expected.join('/'));
+  } else {
+    assert.equal(result.status, expected, 'NSIS exit code for ' + path.basename(file));
+  }
   return true;
 }
 
@@ -429,7 +433,8 @@ async function interruptBeforeCopy(file, fence) {
       await delay(100);
     }
     assert(holdingFence, 'Phải quan sát hàng rào của Setup thật trước khi dừng.');
-    install(file, 33); // A real second Setup must stop at install-guard while the first owns the fence.
+    // Electron-builder's single-instance mutex runs before our install-guard and can abort first.
+    install(file, [1, 2, 33, 34]);
     assert.equal(JSON.parse(await readFile(fence, 'utf8')).pid, setup.pid,
       'Setup thứ hai bị từ chối và giữ nguyên hàng rào của Setup thứ nhất.');
     assert(setup.kill(), 'Phải dừng được Setup tương tác.');
