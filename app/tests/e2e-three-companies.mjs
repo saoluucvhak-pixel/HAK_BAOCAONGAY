@@ -375,13 +375,22 @@ let backupA = '';
         return 0;
       };
     });
-    const downloading = page.waitForEvent('download', { timeout: 30_000 });
+    // Main hiện hộp thoại "Lưu file" cho mọi lần tải: đặt đường dẫn lưu ngay ở phiên Electron để không có hộp thoại gốc và Playwright không phải chờ sự kiện download.
+    const exportedFile = path.join(tmp, 'drain-export.xlsx');
+    await electron.evaluate(({ BrowserWindow }, destination) => {
+      globalThis.hakExportDone = new Promise((resolve) => {
+        BrowserWindow.getAllWindows()[0].webContents.session.prependOnceListener('will-download', (_event, item) => {
+          item.setSavePath(destination);
+          item.once('done', (_done, status) => resolve(status));
+        });
+      });
+    }, exportedFile);
     await page.locator('#btnLoanExport').click();
     await page.waitForFunction(() => typeof window.hakReleaseExcelWrite === 'function');
     await switchWhileBusy('xuat-file');
     await page.evaluate(() => window.hakReleaseExcelWrite());
-    const exported = await downloading;
-    const sheet = XLSX.read(readFileSync(await exported.path()), { type: 'buffer' }).Sheets.TH_VAY;
+    assert.equal(await electron.evaluate(() => Promise.race([globalThis.hakExportDone, new Promise((resolve) => { setTimeout(() => resolve('timeout'), 30_000).unref(); })])), 'completed', 'Tệp Excel xuất ra phải được lưu xong');
+    const sheet = XLSX.read(readFileSync(exportedFile), { type: 'buffer' }).Sheets.TH_VAY;
     assert.equal(sheet.C2.v, 7654321, 'tiền vay trên dòng xuất chính xác');
     assert.equal(sheet.C3.v, 7654321, 'tổng tiền vay trong file xuất chính xác');
   } finally { await closeApp(electron, 'kết thúc kiểm tra IndexedDB/Worker/Excel'); }
