@@ -196,7 +196,7 @@ try {
   const local = path.join(work, 'local'), roaming = path.join(work, 'roaming'), docs = path.join(work, 'docs'), staging = path.join(work, 'staging');
   const rootDir = path.join(local, 'HAK', 'BaoCaoNgay');
   for (const dir of [rootDir, roaming, docs, staging]) mkdirSync(dir, { recursive: true });
-  const appEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_QA_RECOVERY_PUBLIC_KEY: qaKey };
+  const appEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_QA_RECOVERY_PUBLIC_KEY: qaKey, HAK_DRAIN_TIMEOUT_MS: '2000', HAK_QA_LOG_QUIT_GATE: '1' };
   delete appEnv.HAK_QA_LOGIN_USER;
   delete appEnv.HAK_QA_LOGIN_PASSWORD;
   const activationEnv = { HAK_WORKSPACE_DIR: staging };
@@ -223,7 +223,7 @@ try {
   const license = path.join(made.entry.licenseDir, 'license.haklic');
   const licenseBefore = readFileSync(license);
   phase('Khởi động Electron.');
-  const electron = await _electron.launch({ executablePath: path.join(unpacked, installedExe), args: ['--hak-workspace=' + made.entry.id], env: appEnv, timeout: 60_000 });
+  const electron = await _electron.launch({ executablePath: path.join(unpacked, installedExe), args: ['--hak-workspace=' + made.entry.id, '--host-resolver-rules=MAP docs.google.com ~NOTFOUND'], env: appEnv, timeout: 60_000 });
   const exchangeAbort = new AbortController();
   let automation;
   let completed = false;
