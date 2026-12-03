@@ -427,7 +427,8 @@ let backupA = '';
       }
       await route.fulfill({ status: 200, contentType: 'text/csv', body: 'Số CT\n' });
     });
-    await page.locator('#btnReload').click();
+    // Nút cập nhật bị khóa khi trang đã tự bắt đầu tải (chính lần tải đó đang chờ phản hồi của A): không cần bấm thêm, chỉ cần có yêu cầu tới A.
+    await page.locator('#btnReload').click({ timeout: 3_000 }).catch(() => null);
     await Promise.race([started, new Promise((_resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Không nhận được yêu cầu Google Sheets của A.')), 15_000);
       timer.unref();
