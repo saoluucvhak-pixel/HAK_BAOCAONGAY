@@ -12,7 +12,7 @@
     "sourceVersion": "2.7.0",
     "targetVersion": "2.7.1",
     "productionSha": "2715777a03c978ce644d3c7bd82a0412f8ecffa0",
-    "evidenceSha": "bc7334823e46aee1ce6f21fc81408ef48c44b1a4"
+    "evidenceSha": "4dc5968b0e2ad6886c338cd25607fcb2d30c30bc"
   },
   "permissions": {
     "commit": true,
@@ -258,6 +258,14 @@
         "runId": 47050206652,
         "result": "PARTIAL",
         "url": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652"
+      },
+      {
+        "sha": "4dc5968b0e2ad6886c338cd25607fcb2d30c30bc",
+        "runId": 47086141735,
+        "runAttempt": 1,
+        "result": "6/6 success",
+        "url": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47086141735",
+        "note": "Sáu job xanh trên SHA bằng chứng. Commit tài liệu sau đó cần CI riêng."
       }
     ],
     "artifacts": []

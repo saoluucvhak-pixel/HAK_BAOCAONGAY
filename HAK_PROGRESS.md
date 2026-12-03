@@ -2,7 +2,7 @@
 
 ## Bàn giao candidate 2.7.1 (03/12/2026)
 
-SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `bc7334823e46aee1ce6f21fc81408ef48c44b1a4`, [CI 47050206652](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652). Lượt này chưa đạt đủ sáu job; chỉ sử dụng bằng chứng của các bước đã hoàn thành, không chứng nhận SHA ứng viên.
+SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `4dc5968b0e2ad6886c338cd25607fcb2d30c30bc`, [CI 47086141735](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47086141735): cả sáu job xanh. Đây là CI xanh trên đúng SHA bằng chứng; commit tài liệu đi sau là thay đổi mới và cần CI riêng, và CI xanh không đồng nghĩa G0–G5 đạt.
 
 - Ma trận 210 tiêu chí: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13. Bằng chứng từng ca ở `HAK_ACCEPTANCE_MATRIX.md`.
 - Release gate xác minh lần chạy mới nhất theo SHA và từng job. Bảy hồi quy kiểm ca thiếu, đang chạy, thất bại và kết quả cũ.
