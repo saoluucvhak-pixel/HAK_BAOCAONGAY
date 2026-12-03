@@ -2,7 +2,7 @@
 
 Bản điền từ HAK_APP_ACCEPTANCE_CHECKLIST V1.0. **Không phải chứng nhận nghiệm thu.**
 
-Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | SHA mã `cce7a60334076d55d6f2371ea8d04978cdcf4a1d` của PR #41. Bằng chứng đã kiểm tra trên SHA `bc7334823e46aee1ce6f21fc81408ef48c44b1a4`, [CI 47050206652](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652). Lượt này chưa đạt đủ sáu job; chỉ sử dụng bằng chứng của các bước đã hoàn thành, không chứng nhận SHA ứng viên. Candidate: **2.7.1**.
+Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `bc7334823e46aee1ce6f21fc81408ef48c44b1a4`, [CI 47050206652](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652). Lượt này chưa đạt đủ sáu job; chỉ sử dụng bằng chứng của các bước đã hoàn thành, không chứng nhận SHA ứng viên. Candidate: **2.7.1**.
 
 ## Quy ước trạng thái (đúng mức bằng chứng)
 - **PASS**: yêu cầu của dòng được kiểm bằng test tự động đã chạy xanh trên CI (Windows hoặc Ubuntu) ở đúng mức yêu cầu mô tả. Không dùng mock thay cho E2E khi dòng đòi E2E.

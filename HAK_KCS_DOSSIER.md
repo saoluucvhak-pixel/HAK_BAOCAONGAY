@@ -1,7 +1,7 @@
 # HAK_KCS_DOSSIER — Hồ sơ bàn giao cho KCS độc lập (Báo cáo ngày HAK, V3.3)
 
 Trạng thái: **hồ sơ chuẩn bị bằng chứng; CHƯA có KCS độc lập ký.** Tác nhân phát triển không tự xác nhận nghiệm thu (tự rà soát không phải KCS độc lập).
-SHA mã `cce7a60334076d55d6f2371ea8d04978cdcf4a1d` của PR #41. Bằng chứng đã kiểm tra trên SHA `bc7334823e46aee1ce6f21fc81408ef48c44b1a4`, [CI 47050206652](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652). Lượt này chưa đạt đủ sáu job; chỉ sử dụng bằng chứng của các bước đã hoàn thành, không chứng nhận SHA ứng viên. Candidate 2.7.1. Ma trận: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13.
+SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `bc7334823e46aee1ce6f21fc81408ef48c44b1a4`, [CI 47050206652](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652). Lượt này chưa đạt đủ sáu job; chỉ sử dụng bằng chứng của các bước đã hoàn thành, không chứng nhận SHA ứng viên. Candidate 2.7.1. Ma trận: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13.
 
 ## 1. Production liền trước đã xác minh (đối chiếu thực tế với GitHub Releases)
 | Mục | Giá trị |
@@ -14,6 +14,7 @@ SHA mã `cce7a60334076d55d6f2371ea8d04978cdcf4a1d` của PR #41. Bằng chứng 
 Đã xác minh chứng thực GitHub SLSA của EXE 2.7.0 và ràng buộc workflow `release-installer.yml` cùng SHA nguồn ở trên. Candidate đã được đặt phiên bản 2.7.1 theo chỉ đạo ngày 03/12/2026.
 
 ## 2. Bộ cài ứng viên — hiện trạng
+- Sáu job CI checkout trực tiếp SHA của PR. Kiểm tra workflow và commit ở đúng SHA trước khi dựng ứng viên.
 - Dựng trên SHA cuối bằng `release-installer.yml`, `publish=false` và khóa công khai HAK đã xác minh. Kiểm `BUILD_INFO.json`, `SHA256SUMS.txt`, `INSTALLER_SECURITY.json` và chữ ký chứng thực trước khi dùng cho TC-66/RC-59.
 - Bằng chứng thay thế đã có trên CI mọi lượt (khóa thử, `qa=false`): job `desktop-production-mode-install` dựng và cài bộ cài production-mode bằng giao diện thật (cài mới, nâng cấp từ 2.6.1 production-mode, gỡ và cài lại giữ dữ liệu); job `build-test` kiểm helper bản production từ chối mọi lệnh QA kể cả khi đặt `HAK_QA_RECOVERY_PUBLIC_KEY`/`HAK_QA_INSTALL_AUTH`; `test-qa-prod-separation.mjs`.
 - Khi dựng ứng viên: kiểm `SHA256SUMS.txt`, `INSTALLER_SECURITY.json`, provenance, `verify-fuses`, `audit-installer.ps1` (đã nằm trong workflow), rồi chạy `desktop-app/tests/verify-production-source.ps1` và `verify-production-upgrade.ps1` theo `docs/PRODUCTION_UPGRADE_RUNBOOK.md`.

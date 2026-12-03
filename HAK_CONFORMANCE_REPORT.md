@@ -2,7 +2,7 @@
 
 ## Bàn giao kiểm thử 2.7.1 (03/12/2026)
 
-SHA mã `cce7a60334076d55d6f2371ea8d04978cdcf4a1d` của PR #41. Bằng chứng đã kiểm tra trên SHA `bc7334823e46aee1ce6f21fc81408ef48c44b1a4`, [CI 47050206652](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652). Lượt này chưa đạt đủ sáu job; chỉ sử dụng bằng chứng của các bước đã hoàn thành, không chứng nhận SHA ứng viên.
+SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `bc7334823e46aee1ce6f21fc81408ef48c44b1a4`, [CI 47050206652](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652). Lượt này chưa đạt đủ sáu job; chỉ sử dụng bằng chứng của các bước đã hoàn thành, không chứng nhận SHA ứng viên.
 
 - **Release gate:** Bảy ca hồi quy kiểm chứng lựa chọn job mới nhất trên đúng SHA và từ chối khi thiếu hoặc thất bại. Bản dựng ứng viên yêu cầu đủ CI xanh trước khi kích hoạt.
 - **Repair và bảo toàn dữ liệu:** Windows QA đối chiếu giấy phép, tài khoản, băm tệp, bản sao lưu và dòng/tổng báo cáo. Đã thử dừng Setup trước pha chép. Pha sao chép chương trình dở dang chưa có bằng chứng rollback toàn phần.
