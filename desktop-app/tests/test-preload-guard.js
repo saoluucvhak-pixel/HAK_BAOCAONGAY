@@ -29,7 +29,7 @@ let run = load((channel) => { asked.push(channel); return { readOnly: true, guar
 assert.deepEqual(asked, ['hak-session-role'], 'hỏi đúng kênh, đồng bộ, trước khi trang chạy');
 assert.deepEqual(run.executed, ['GUARD_SOURCE()'], 'view: mã khóa chạy ở trang');
 assert.equal(typeof run.exposed.api.saveBackupFile, 'function', 'API hẹp vẫn được mở');
-assert.deepEqual(run.listeners.map((l) => [l.type, l.capture]), [['change', true], ['input', true], ['submit', true], ['reset', true], ['close', true]],
+assert.deepEqual(run.listeners.map((l) => [l.type, l.capture]), [['change', true], ['input', true], ['submit', true], ['reset', true], ['close', true], ['click', true], ['keydown', true], ['keyup', true]],
   'cổng khôi phục (change) và bộ theo dõi form chưa lưu cài ở pha capture của document');
 
 // Form chưa lưu (TC-17): gõ thật trong <form>/<dialog> = chưa lưu; submit/reset/close = đã xong; ô ngoài form và sự kiện giả lập không tính.
@@ -60,7 +60,7 @@ for (const bad of [undefined, null, 'x', 42, { readOnly: 'true', guard: 'G()' },
 run = load(() => { throw new Error('main không trả lời'); });
 assert.deepEqual(run.executed, [], 'lỗi IPC không làm sập preload');
 assert.equal(typeof run.exposed.api.switchCompany, 'function');
-assert.equal(run.listeners.length, 5, 'cổng khôi phục và bộ theo dõi form vẫn được cài khi IPC vai trò lỗi');
+assert.equal(run.listeners.length, 8, 'cổng khôi phục và bộ theo dõi form vẫn được cài khi IPC vai trò lỗi');
 delete global.document;
 console.log('PASS: preload — chạy mã khóa chỉ xem đúng điều kiện, chịu được trả lời sai/lỗi IPC, vẫn mở API hẹp.');
 

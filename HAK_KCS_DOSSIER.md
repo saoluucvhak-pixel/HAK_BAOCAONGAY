@@ -1,0 +1,48 @@
+# HAK_KCS_DOSSIER — Hồ sơ bàn giao cho KCS độc lập (Báo cáo ngày HAK, V3.3)
+
+Trạng thái: **hồ sơ chuẩn bị bằng chứng; CHƯA có KCS độc lập ký.** Tác nhân phát triển không tự xác nhận nghiệm thu (tự rà soát không phải KCS độc lập).
+SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `4dc5968b0e2ad6886c338cd25607fcb2d30c30bc`, [CI 47086141735](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47086141735): cả sáu job xanh. Đây là CI xanh trên đúng SHA bằng chứng; commit tài liệu đi sau là thay đổi mới và cần CI riêng, và CI xanh không đồng nghĩa G0–G5 đạt. Candidate 2.7.1. Ma trận: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13.
+
+## 1. Production liền trước đã xác minh (đối chiếu thực tế với GitHub Releases)
+| Mục | Giá trị |
+|---|---|
+| Release/tag | `installer-v2.7.0-44.1` (không draft, không prerelease) → commit `2715777a03c978ce644d3c7bd82a0412f8ecffa0` |
+| Tệp | `Bao.cao.ngay.Setup.2.7.0.exe`, 127.427.221 byte |
+| SHA-256 (digest của release) | `3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c` — đối chiếu EXE tải về, SHA256SUMS.txt và INSTALLER_SECURITY.json |
+| Chữ ký Authenticode | NotSigned (INSTALLER_SECURITY.json) |
+| Chính sách | `qa=false`, khóa công khai HAK chính thức (x=`aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E`), Recovery HAKR1 TẮT |
+Đã xác minh chứng thực GitHub SLSA của EXE 2.7.0 và ràng buộc workflow `release-installer.yml` cùng SHA nguồn ở trên. Candidate đã được đặt phiên bản 2.7.1 theo chỉ đạo ngày 03/12/2026.
+
+## 2. Bộ cài ứng viên — hiện trạng
+- Sáu job CI checkout trực tiếp SHA của PR. Kiểm tra workflow và commit ở đúng SHA trước khi dựng ứng viên.
+- Dựng trên SHA cuối bằng `release-installer.yml`, `publish=false` và khóa công khai HAK đã xác minh. Kiểm `BUILD_INFO.json`, `SHA256SUMS.txt`, `INSTALLER_SECURITY.json` và chữ ký chứng thực trước khi dùng cho TC-66/RC-59.
+- Bằng chứng thay thế đã có trên CI mọi lượt (khóa thử, `qa=false`): job `desktop-production-mode-install` dựng và cài bộ cài production-mode bằng giao diện thật (cài mới, nâng cấp từ 2.6.1 production-mode, gỡ và cài lại giữ dữ liệu); job `build-test` kiểm helper bản production từ chối mọi lệnh QA kể cả khi đặt `HAK_QA_RECOVERY_PUBLIC_KEY`/`HAK_QA_INSTALL_AUTH`; `test-qa-prod-separation.mjs`.
+- Khi dựng ứng viên: kiểm `SHA256SUMS.txt`, `INSTALLER_SECURITY.json`, provenance, `verify-fuses`, `audit-installer.ps1` (đã nằm trong workflow), rồi chạy `desktop-app/tests/verify-production-source.ps1` và `verify-production-upgrade.ps1` theo `docs/PRODUCTION_UPGRADE_RUNBOOK.md`.
+
+## 3. Nâng cấp production thật (TC-66, RC-59) — yêu cầu cấp giấy phép cho máy thử
+Trạng thái BLOCKED chờ chủ sở hữu. Bộ kiểm thử đã sẵn sàng (`verify-production-upgrade.ps1`, runbook, fixture nghiệp vụ). Máy thử Windows: cài bộ cài 2.7.0 chính thức (SHA-256 ở mục 1), chạy kích hoạt để sinh **yêu cầu HAK4**; chủ sở hữu chỉ cần cấp **phản hồi giấy phép hợp lệ** (HAKA4 + `.haksetup`) cho máy đó. Không cần và không được gửi khóa riêng, vault hay mật khẩu; không đưa dữ liệu thật hoặc giấy phép thật lên GitHub/CI.
+Trong thời gian chờ, các nhóm còn lại tiếp tục.
+
+## 4. Migration và rollback (tóm tắt; chi tiết `DATABASE_MIGRATION.md`, `docs/PRODUCTION_UPGRADE_RUNBOOK.md`)
+- Giữ kiến trúc lưu trữ hiện hữu (không SQLite); đọc được dữ liệu lịch sử.
+- Cập nhật thông thường giữ nguyên giấy phép hợp lệ (băm tệp không đổi), tài khoản, dữ liệu công ty (CI: `windows-installer-upgrade.mjs`, `windows-production-equivalent-upgrade.mjs`).
+- Setup↔APP: `setup.lock`, `install-guard`, `app-busy.json` (TC-64 PASS); giao dịch registry có journal, roll-forward/rollback từng pha (`test-journal.js`); khôi phục dữ liệu có journal và khóa loại trừ (`test-restore-journal.mjs`).
+- Rollback bộ cài: cài lại bộ cài 2.7.0 chính thức (SHA-256 ở mục 1) đè lên; dữ liệu/giấy phép nằm ngoài thư mục chương trình nên được giữ; tệp `recovery-*.hak`/`install-id.hak` bị bản cũ bỏ qua (`HAK_RECOVERY_COMPATIBILITY_MATRIX.md`).
+
+## 5. Gate (trạng thái trung thực)
+| Gate | Trạng thái | Còn thiếu |
+|---|---|---|
+| G0 Manifest/baseline/quyền hạn | PARTIAL | Manifest đã ràng buộc nền production, phiên bản và SHA mã. Bàn giao PR #41. |
+| G1 Security/unit/integration/fault injection | PARTIAL | Qua các ca journal, dữ liệu hỏng, lỗi đĩa mô phỏng và kiểm quyền. Còn bằng chứng mất điện/thiết bị thật và tranh restore giữa tiến trình Electron. |
+| G2 E2E thật + nghiệp vụ | PARTIAL | Đã thêm các ca Repair, tác vụ nền, thu hồi phiên, hết hạn, RC2 và đối chiếu nghiệp vụ. Ghi mức bằng chứng từng dòng; cần hoàn thành các lượt Windows chưa đạt. |
+| G3 Bộ cài/upgrade/QA-prod | PARTIAL | EXE production 2.7.0 đã xác minh provenance. Windows QA kiểm Repair và đối chiếu trước/sau; thiếu nâng cấp chính thức TC-66/RC-59 và xác minh artifact ứng viên. |
+| G4 Full CI đúng SHA, không blocker | PARTIAL | Chờ đủ sáu job thành công trên đúng SHA cuối. Các check xanh cũ không thay được check mới. |
+| G5 Merge/phát hành | NOT_RUN | Đã có rà soát KCS độc lập đối với phần code và baseline. Còn xác minh artifact đúng SHA, quyền merge/phát hành và nghiệm thu Windows production. |
+
+P0/P1 còn mở (áp dụng): E2E Quên mật khẩu qua cửa sổ APP thật; task drain E2E (Excel/Worker/callback cũ); tác vụ dở dang lúc hết hạn; BC-30 trên dữ liệu thật qua nâng cấp (TC-66); hết dung lượng thật khi di chuyển dữ liệu. Đã đóng ở vòng 4: Repair, thu hồi phiên, hết hạn giữa phiên (khóa ghi), lỗi đĩa khi ghi sao lưu.
+
+## 6. Việc của KCS độc lập
+Đối chiếu độc lập (không dùng kết quả tự đánh giá của tác nhân phát triển): 72 TC, 48 LC, 30 BC, 60 RC, các phụ lục Backup/Restore/Recovery, Group Master V3.3, License Master V1.1, Development Master V1.0. Với mỗi tiêu chí: chạy lại lệnh kiểm thử trên đúng SHA ứng viên, ghi commit SHA, môi trường, fixture, lệnh, expected/actual, log, CI run/job, artifact. Không dùng CI cũ hoặc mock để chứng nhận ứng viên mới.
+
+## 7. Chỉ dẫn cài đặt
+`HUONG_DAN_CAI_THU.md`, `USER_GUIDE.md`, `docs/PRODUCTION_UPGRADE_RUNBOOK.md`; lịch sử thay đổi `CHANGELOG.md`.

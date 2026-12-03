@@ -12,6 +12,8 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -41,6 +43,8 @@ jobs:
       - run: node tests/test-license-admin-moiapp.mjs
       - run: node tests/test-renderer-task-guard.mjs
       - run: node tests/test-restore-journal.mjs
+      - name: Business regression against the production 2.7.0 source (BC-30, row-by-row)
+        run: node tests/regression-baseline-production.mjs
       - run: npm audit --audit-level=high
       - name: Audit Electron and packaging dependencies
         working-directory: desktop-app
@@ -50,6 +54,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -59,6 +65,8 @@ jobs:
       - run: node desktop-app/tests/test-forestry-export-folder.js
       - run: node desktop-app/tests/test-company-change.js
       - run: node desktop-app/tests/test-qa-prod-separation.mjs
+      - run: node desktop-app/tests/test-build-info.mjs
+      - run: node --test desktop-app/tests/test-release-ci.mjs
       - run: node desktop-app/tests/test-backup-folder.js
       - run: node desktop-app/tests/test-backup-binding.js
       - run: node desktop-app/tests/test-workspaces.js
@@ -82,6 +90,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -127,11 +137,14 @@ jobs:
             if ($LASTEXITCODE -ne 1) { throw "$command must reject an invalid session id with exit code 1 (got $LASTEXITCODE)" }
           }
           # Bản dựng này KHÔNG dùng chính sách QA (giống bản phát hành): mọi lệnh QA phải không tồn tại (rơi xuống Usage, mã 2)...
+          # Khóa công khai khôi phục QA (RC2) KHÔNG được có hiệu lực trong bản production: đặt biến môi trường vẫn không mở lệnh QA nào.
+          $env:HAK_QA_RECOVERY_PUBLIC_KEY = ('A' * 43)
           foreach ($qa in @(@('enable-account-qa', 'u', 'p'), @('login-qa', 'u', 'p'), @('prepare-reset-qa', 'x', 'company_admin'), @('accept-reset-qa', 'a', 'b', 'company_admin'), @('recover-reset-qa'), @('hakr1-vector-qa', 'x'),
                             @('check-other-machine-qa'), @('prepare-install-qa', 'x'), @('accept-install-qa', 'a', 'b'), @('install-auth-credential-qa', 'a', 'b', 'c'))) {
             & $helper @qa 2>$null
             if ($LASTEXITCODE -ne 2) { throw "QA command $($qa[0]) must not exist outside a QA policy build (exit $LASTEXITCODE)" }
           }
+          Remove-Item Env:HAK_QA_RECOVERY_PUBLIC_KEY -ErrorAction SilentlyContinue
           # ...và biến HAK_QA_INSTALL_AUTH không được bỏ qua xác thực Windows (mã 0 nghĩa là đã bỏ qua). Hộp thoại thật không thể hiện trên runner:
           # tiến trình hoặc thoát lỗi hoặc còn chờ (bị dừng sau 20 giây); cả hai đều chứng tỏ KHÔNG có đường bỏ qua.
           $env:HAK_QA_INSTALL_AUTH = 'allow'
@@ -155,11 +168,13 @@ jobs:
 
   desktop-upgrade-tests:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -239,11 +254,31 @@ jobs:
         run: node desktop-app/tests/test-password-recovery.mjs
       - name: Verify keep-license across several companies
         run: node desktop-app/tests/test-keep-license.mjs
-      - name: Verify the official issuer HTML against the real C# recovery verifier (test key)
-        working-directory: app
+      - name: Syntax-check the production upgrade kit scripts
+        shell: pwsh
         run: |
-          npx playwright install chromium
-          node tests/windows-moiapp-recovery-csharp.mjs
+          foreach ($file in @('desktop-app/tests/verify-production-upgrade.ps1', 'desktop-app/tests/verify-production-source.ps1', 'desktop-app/tests/test-launcher-ui.ps1')) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors.Count) { $errors | ForEach-Object { Write-Host "$file : $($_.Message) (dòng $($_.Extent.StartLineNumber))" }; throw "Lỗi cú pháp trong $file" }
+          }
+      - name: Verify the install guard (TC-64)
+        run: node desktop-app/tests/test-install-guard.mjs
+      - name: Locate the browser for Windows recovery QA
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', 'C:\Program Files\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$edge) { throw 'Không tìm thấy Microsoft Edge trên runner.' }
+          "CHROMIUM_PATH=$edge" >> $env:GITHUB_ENV
+      - name: Verify the official issuer HTML against the real C# recovery verifier (test key)
+        timeout-minutes: 4
+        working-directory: app
+        run: node tests/windows-moiapp-recovery-csharp.mjs
+      - name: Verify FSC RC2, C# and the real Electron recovery flow (test keys)
+        timeout-minutes: 7
+        working-directory: app
+        run: node tests/windows-license-center-rc2-recovery.mjs
       - name: Verify License Center V2.0 RC1 against the real C# verifier (test key)
         timeout-minutes: 6
         shell: pwsh
@@ -287,6 +322,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/checkout@v4
         with:
           ref: 3f14ccf13f48c3012b91488568130e9061a0ea47
@@ -359,6 +396,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/checkout@v4
         with:
           ref: 3f14ccf13f48c3012b91488568130e9061a0ea47

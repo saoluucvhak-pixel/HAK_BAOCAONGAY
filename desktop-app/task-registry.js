@@ -1,20 +1,23 @@
 'use strict';
 // Sổ tác vụ đang chạy ở main process (V3.3 §12). Mỗi IPC handler đang xử lý là một tác vụ; đổi công ty phải chờ chúng xong (drain).
 // Không bao giờ ép dừng tác vụ và không báo "đã xong" khi còn tác vụ chạy: hết thời gian chờ thì trả về danh sách tác vụ còn lại.
-function createTaskRegistry() {
+function createTaskRegistry({ onBusyChange = null } = {}) {
   const active = new Map();
+  const notify = (busy) => { if (onBusyChange) { try { onBusyChange(busy); } catch { /* theo dõi phụ: không đổi hành vi tác vụ */ } } };
   const waiters = [];
   let sequence = 0;
   const names = () => [...active.values()];
   function begin(name) {
     const id = ++sequence;
+    const wasIdle = active.size === 0;
     active.set(id, String(name));
+    if (wasIdle) notify(true);
     let ended = false;
     return function end() {
       if (ended) return;
       ended = true;
       active.delete(id);
-      if (!active.size) for (const wake of waiters.splice(0)) wake();
+      if (!active.size) { notify(false); for (const wake of waiters.splice(0)) wake(); }
     };
   }
   /** Chờ đến khi không còn tác vụ. Trả { drained: true } hoặc, khi hết hạn, { drained: false, active: [tên…] } (tác vụ vẫn chạy). */

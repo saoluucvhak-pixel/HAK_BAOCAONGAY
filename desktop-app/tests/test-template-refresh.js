@@ -23,7 +23,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'journal.js'), path.join(appDir, 'journal.js'));
-for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renderer-task-guard.js', 'renewal.js', 'expiry-warning.js', 'task-registry.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
+for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renderer-task-guard.js', 'renewal.js', 'expiry-warning.js', 'task-registry.js', 'setup-fence.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);
@@ -65,6 +65,9 @@ const installAuthDenied = new Set(); // mục đích bị từ chối riêng (c�
 let clockAnomaly = false;
 let enrollDelayMs = 0; // làm chậm lệnh enroll-change để hai lần gia hạn thật sự chồng lên nhau
 let licenseDaysLeft = 400; // số ngày còn lại mà lệnh expiry giả lập trả về
+let holdLicenseCheck = false;
+let pendingLicenseCheck;
+let accountRevoked = false;
 let checkFailure = null; // lỗi giả lập của lệnh check (kiểm tra định kỳ trong phiên)
 let messageBoxResponse = 0;
 let messageBoxHook = null;
@@ -124,6 +127,11 @@ Module._load = function (name) {
       commands.push({ command, id });
       switch (command) {
         case 'check':
+          if (holdLicenseCheck) {
+            holdLicenseCheck = false;
+            pendingLicenseCheck = () => callback(null, { stdout: encode(active) });
+            return;
+          }
           if (checkFailure) {
             callback(Object.assign(new Error('Command failed'), checkFailure));
             return;
@@ -133,6 +141,10 @@ Module._load = function (name) {
             return;
           }
           callback(null, { stdout: active ? encode(active) : '' });
+          return;
+        case 'session-check':
+          if (accountRevoked) callback(Object.assign(new Error('Credential changed'), { code: 1 }));
+          else callback(null, { stdout: '' });
           return;
         case 'login':
           if (!allowLogin) {
@@ -458,8 +470,9 @@ async function run() {
   }
 
   // Kiểm tra giấy phép/đồng hồ định kỳ TRONG phiên (V3.3 §06/§07.1, TC-47).
-  assert.equal(intervals.length, 1, 'có bộ kiểm tra định kỳ trong phiên');
+  assert.equal(intervals.length, 2, 'bộ kiểm tra định kỳ trong phiên + bộ theo dõi hàng rào Setup');
   assert.equal(intervals[0].ms, 5 * 60 * 1000);
+  assert.equal(intervals[1].ms, 1500, 'theo dõi hàng rào Setup mỗi 1,5 giây');
   // Lỗi giấy phép có thông báo được kiểm lại một lần sau 2 giây (tệp có thể đang bị khóa tạm) trước khi khóa phiên.
   const tick = async () => { intervals[0].fn(); await new Promise((resolve) => setTimeout(resolve, checkFailure && checkFailure.code === 1 && checkFailure.stderr ? 2400 : 60)); };
   const writeDenied = async () => { const r = await handlers['backup-folder-save'](trusted, {}); return r.ok === false && /Giấy phép không còn hợp lệ/.test(r.error || ''); };
@@ -506,6 +519,31 @@ async function run() {
   await tick();
   assert.equal(reloads, reloadsClock + 1, 'giờ đúng trở lại: tự mở lại, tải lại trang');
   assert.equal(await writeDenied(), false);
+  // Không để kết quả kiểm giấy phép đến muộn mở lại phiên đã bị thu hồi.
+  accountMode = 'account';
+  const identityBeforeRace = accountIdentity;
+  accountIdentity = { ...accountIdentity, epoch: 'a'.repeat(16) };
+  await start(); refreshTrusted();
+  checkFailure = { code: 32, stderr: 'CLOCK_ANOMALY' };
+  await tick();
+  assert.equal(sessionRole(trusted).readOnly, true);
+  checkFailure = null;
+  holdLicenseCheck = true;
+  await tick();
+  assert.equal(typeof pendingLicenseCheck, 'function');
+  const reloadsBeforeRevocation = reloads;
+  accountRevoked = true;
+  await new Promise((resolve) => setTimeout(resolve, 1050));
+  assert.equal((await handlers['account-mode'](trusted)).ok, false);
+  pendingLicenseCheck();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(reloads, reloadsBeforeRevocation, 'kết quả cũ không được tải lại để bỏ khóa');
+  assert.equal(sessionRole(trusted).readOnly, true, 'phiên đã thu hồi phải giữ quyền chỉ đọc');
+  accountRevoked = false;
+  accountIdentity = identityBeforeRace;
+  accountMode = 'direct';
+  await start(); refreshTrusted();
+
   // e) Chọn "Đóng ứng dụng" khi hết hạn: thoát.
   checkFailure = { code: 1, stderr: 'Giấy phép đã hết hạn hoặc chưa có hiệu lực.' };
   messageBoxResponse = 1; // "Đóng ứng dụng"

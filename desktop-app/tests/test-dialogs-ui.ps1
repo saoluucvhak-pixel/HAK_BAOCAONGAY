@@ -2,6 +2,7 @@
 # đăng nhập sai/đúng, hai liên kết khôi phục (bố cục không đè nhau, nằm trong cửa sổ), cửa sổ khôi phục hiện đúng mục đích
 # (COMPANY_ADMIN, HAKR1/HAKRA1; Install Admin dùng Windows Authentication nên không có đường HAKR1), quản trị cài đặt bị từ chối khi xác thực Windows không qua.
 # Chỉ chạy trong CI (cần bản QA: HAK_LICENSE_QA=1) vì dùng lệnh enable-account-qa và biến HAK_QA_INSTALL_AUTH.
+param([int]$ElectronPid = 0, [string]$Rc2ExchangeDir = '')
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
@@ -14,19 +15,9 @@ public static class HakMouse {
   public static void Move(int x, int y) { SetCursorPos(x, y); }
   public static void Down() { mouse_event(2, 0, 0, 0, UIntPtr.Zero); }
   public static void Up() { mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+  public static void Wheel(int delta) { mouse_event(0x800, 0, 0, unchecked((uint)delta), UIntPtr.Zero); }
 }
 '@
-
-$helper = Join-Path $PWD 'desktop-app/build/license-bin/HAK-License.exe'
-if (!(Test-Path $helper)) { throw "Không thấy $helper (cần bước đóng gói QA trước)." }
-$dataDir = Join-Path $env:LOCALAPPDATA 'HAK\BaoCaoNgay'
-$work = Join-Path $env:RUNNER_TEMP ('hak-ui-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory $work -Force | Out-Null
-New-Item -ItemType Directory $dataDir -Force | Out-Null
-$keep = Join-Path $work 'keep'; New-Item -ItemType Directory $keep | Out-Null
-$saved = @('account.hakaccount', 'auth-audit.log') | Where-Object { Test-Path (Join-Path $dataDir $_) }
-foreach ($name in $saved) { Copy-Item (Join-Path $dataDir $name) (Join-Path $keep $name) }
-foreach ($name in @('account.hakaccount', 'auth-audit.log')) { Remove-Item (Join-Path $dataDir $name) -Force -ErrorAction SilentlyContinue }
 
 $AE = [System.Windows.Automation.AutomationElement]
 $TS = [System.Windows.Automation.TreeScope]
@@ -119,6 +110,18 @@ function Mouse-Click([int]$x, [int]$y) {
     Start-Sleep -Milliseconds 120
     [HakMouse]::Up()
 }
+# Cửa sổ thấp hơn nội dung (màn hình runner nhỏ): nút nằm dưới vùng cuộn nhìn thấy, bị thanh dưới che. Lăn chuột trên cửa sổ cho đến khi nút lọt vào vùng thấy được.
+function Scroll-Into-View($control, $window, [int]$bottomBar = 80) {
+    $box = $window.Current.BoundingRectangle
+    for ($i = 0; $i -lt 10; $i++) {
+        $rect = $control.Current.BoundingRectangle
+        if ($rect.Bottom -le $box.Bottom - $bottomBar -and $rect.Top -ge $box.Top) { return }
+        [HakMouse]::Move([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 3))
+        Start-Sleep -Milliseconds 100
+        [HakMouse]::Wheel($(if ($rect.Top -lt $box.Top) { 360 } else { -360 }))
+        Start-Sleep -Milliseconds 250
+    }
+}
 function Click-Control($control, [switch]$Mouse) {
     $rect = $control.Current.BoundingRectangle
     if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0) { throw "Điều khiển '$($control.Current.Name)' không có kích thước." }
@@ -182,6 +185,134 @@ function Read-RequestCode($window, $process) {
     }
     Fail 'Không đọc được mã yêu cầu HAKR1 trong cửa sổ khôi phục.' $process
 }
+
+# APP thật gọi helper đăng nhập. RC2 nhận đúng mã do cửa sổ tạo rồi trả grant qua
+# thư mục tạm của test; không dùng lệnh prepare/accept-reset-qa ở nhánh này.
+if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
+    if ($ElectronPid -le 0 -or !(Test-Path $Rc2ExchangeDir -PathType Container)) { throw 'Thiếu PID Electron hoặc thư mục trao đổi RC2 QA.' }
+    $deadline = [DateTime]::UtcNow.AddSeconds(45)
+    $process = $null
+    $window = $null
+    while ([DateTime]::UtcNow -lt $deadline -and !$window) {
+        # Playwright có thể khởi chạy Electron qua cmd.exe: tiến trình trợ giúp là cháu chứ không phải con của PID nhận được, nên duyệt cả cây hậu duệ.
+        $all = @(Get-CimInstance Win32_Process)
+        $family = @($ElectronPid)
+        do {
+            $before = $family.Count
+            $family = @($family + ($all | Where-Object { $family -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) | Select-Object -Unique)
+        } while ($family.Count -gt $before)
+        $children = @($all | Where-Object { $family -contains $_.ProcessId -and $_.Name -eq 'HAK-License-runtime.exe' })
+        foreach ($child in $children) {
+            $process = Get-Process -Id $child.ProcessId -ErrorAction SilentlyContinue
+            if (!$process) { continue }
+            $window = Find-Dialog $process 'Đăng nhập Báo cáo ngày*'
+            if ($window) { break }
+        }
+        if (!$window) { Start-Sleep -Milliseconds 250 }
+    }
+    if (!$window) {
+        $seen = @(Get-CimInstance Win32_Process | Where-Object { $family -contains $_.ProcessId } | ForEach-Object {
+            $titles = @(Get-Windows $_.ProcessId | ForEach-Object { $_.Current.Name }) -join '|'
+            "$($_.ProcessId) $($_.Name) cha=$($_.ParentProcessId) cửa sổ=[$titles]"
+        })
+        throw ('Không tìm thấy cửa sổ đăng nhập do Electron gọi. Tiến trình thấy được: ' + ($seen -join '; '))
+    }
+    Write-Host ('[RC2 UIA] Tìm thấy cửa sổ đăng nhập, PID ' + $process.Id + '.')
+    try {
+        Type-Into (Get-Edits $window)[0] 'HAK'
+        $recovery = $null
+        foreach ($attempt in 1..3) {
+            $forgotLink = Find-Control $window 'Quên mật khẩu quản trị?' $null
+            if (!$forgotLink) { $forgotLink = Need-Control $window 'Quên mật khẩu quản trị' $null $process }
+            Click-Control $forgotLink -Mouse
+            $recovery = Wait-Window $process 'Khôi phục mật khẩu quản trị*' 8 -NoFail
+            if ($recovery) { break }
+        }
+        if (!$recovery) { Fail 'Luồng Quên mật khẩu không mở cửa sổ khôi phục.' $process }
+        $wire = Read-RequestCode $recovery $process
+        $requestFile = Join-Path $Rc2ExchangeDir 'ui-request.txt'
+        [IO.File]::WriteAllText("$requestFile.tmp", $wire, [Text.UTF8Encoding]::new($false))
+        [IO.File]::Move("$requestFile.tmp", $requestFile)
+        Write-Host '[RC2 UIA] Đã chuyển yêu cầu cho RC2.'
+        $replyFile = Join-Path $Rc2ExchangeDir 'ui-grant.txt'
+        $deadline = [DateTime]::UtcNow.AddSeconds(60)
+        while (!(Test-Path $replyFile) -and [DateTime]::UtcNow -lt $deadline) {
+            if ($process.HasExited) { throw 'Hộp thoại khôi phục đã đóng khi chờ RC2.' }
+            Start-Sleep -Milliseconds 250
+        }
+        if (!(Test-Path $replyFile)) { Fail 'RC2 không cung cấp mã phản hồi QA.' $process }
+        $reply = [IO.File]::ReadAllText($replyFile).Trim()
+        if ($reply -notmatch '^HAKRA1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$') { throw 'Mã phản hồi RC2 QA không hợp lệ.' }
+        $replyEdit = Find-Control $recovery 'Mã phản hồi' '*.EDIT.*'
+        if (!$replyEdit) { $replyEdit = (Get-Edits $recovery)[1] }
+        if (!$replyEdit) { Fail 'Không thấy ô nhập mã RC2.' $process }
+        $rect = $replyEdit.Current.BoundingRectangle
+        if ($rect.IsEmpty -or $rect.Width -le 0) { Fail 'Ô nhập mã RC2 không hiển thị.' $process }
+        Mouse-Click ([int]($rect.X + $rect.Width / 2)) ([int]($rect.Y + $rect.Height / 2))
+        try {
+            [System.Windows.Forms.Clipboard]::SetText($reply)
+            [System.Windows.Forms.SendKeys]::SendWait('^v')
+            Start-Sleep -Milliseconds 300
+        } finally { [System.Windows.Forms.Clipboard]::Clear() }
+        $verify = Need-Control $recovery 'Xác minh phản hồi' '*.BUTTON.*' $process
+        Scroll-Into-View $verify $recovery
+        Click-Control $verify -Mouse
+        $reset = Wait-Window $process 'Đặt mật khẩu mới*'
+        Write-Host '[RC2 UIA] APP đã xác minh phản hồi và mở cửa sổ đặt lại.'
+        $edits = Get-Edits $reset
+        if ($edits.Count -ne 3) { Fail 'Hộp đặt mật khẩu mới cần đúng ba ô.' $process }
+        Type-Into $edits[1] 'Rc2-ui-reset-9'
+        Type-Into $edits[2] 'Rc2-ui-reset-9'
+        Click-Control (Need-Control $reset 'Đặt mật khẩu' '*.BUTTON.*' $process) -Mouse
+
+        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        $okButton = $null
+        while (!$okButton -and [DateTime]::UtcNow -lt $deadline) {
+            foreach ($candidate in (Get-Windows $process.Id)) {
+                $okButton = Find-Control $candidate 'OK' $null
+                if ($okButton) { break }
+            }
+            if (!$okButton) { Start-Sleep -Milliseconds 200 }
+        }
+        if (!$okButton) { Fail 'Không thấy xác nhận đặt lại mật khẩu.' $process }
+        Click-Control $okButton -Mouse
+        $window = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
+        $edits = Get-Edits $window
+        if ($edits.Count -ne 2) { Fail 'Không trở lại cửa sổ đăng nhập sau reset.' $process }
+        $loginButton = Need-Control $window 'Đăng nhập' '*.BUTTON.*' $process
+        Type-Into $edits[0] 'HAK'
+        Type-Into $edits[1] 'Old-password-1'
+        Click-Control $loginButton -Mouse
+        Start-Sleep -Milliseconds 1500
+        if ($process.HasExited) { Fail 'Mật khẩu cũ được chấp nhận sau reset.' $null }
+        Type-Into $edits[1] 'Rc2-ui-reset-9'
+        Click-Control $loginButton -Mouse
+        $exited = $process.WaitForExit(20000)
+        # Tiến trình do Electron sinh ra: mã thoát có thể không đọc được từ đây (rỗng). Đăng nhập sai thì hộp thoại vẫn mở (đã kiểm ở bước mật khẩu cũ), nên chỉ cần tiến trình thoát;
+        # kết quả thật (APP mở dữ liệu, giấy phép nguyên, nhật ký RECOVERY_RESET_COMMITTED) do phía Node kiểm tiếp. Có mã đọc được mà khác 0 thì vẫn là lỗi.
+        $code = $null
+        if ($exited) { try { $code = $process.ExitCode } catch { $code = $null } }
+        if (!$exited -or ($null -ne $code -and "$code" -ne '' -and [int]$code -ne 0)) {
+            $state = if ($exited) { "đã thoát, mã $($process.ExitCode)" } else { 'chưa thoát sau 20 giây' }
+            Fail "Đăng nhập lại bằng mật khẩu mới không thành công ($state)." $process
+        }
+        Write-Host 'PASS: APP gọi cửa sổ đăng nhập → Quên mật khẩu → RC2 → APP đăng nhập lại bằng mật khẩu mới.'
+    } finally {
+        Stop-Helper $process
+    }
+    return
+}
+
+$helper = Join-Path $PWD 'desktop-app/build/license-bin/HAK-License.exe'
+if (!(Test-Path $helper)) { throw "Không thấy $helper (cần bước đóng gói QA trước)." }
+$dataDir = Join-Path $env:LOCALAPPDATA 'HAK\BaoCaoNgay'
+$work = Join-Path $env:RUNNER_TEMP ('hak-ui-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory $work -Force | Out-Null
+New-Item -ItemType Directory $dataDir -Force | Out-Null
+$keep = Join-Path $work 'keep'; New-Item -ItemType Directory $keep | Out-Null
+$saved = @('account.hakaccount', 'auth-audit.log') | Where-Object { Test-Path (Join-Path $dataDir $_) }
+foreach ($name in $saved) { Copy-Item (Join-Path $dataDir $name) (Join-Path $keep $name) }
+foreach ($name in @('account.hakaccount', 'auth-audit.log')) { Remove-Item (Join-Path $dataDir $name) -Force -ErrorAction SilentlyContinue }
 
 try {
     $q = & $helper enable-account-qa HAK 'Old-password-1'

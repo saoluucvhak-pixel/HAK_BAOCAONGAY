@@ -13,6 +13,7 @@ on:
         default: false
 
 permissions:
+  actions: read
   checks: read
   contents: write
   id-token: write
@@ -24,19 +25,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Require green CI on this exact commit before publishing
-        if: inputs.publish
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          ok=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" \
-            --jq '[.check_runs[] | select(.name | IN("build-test","desktop-security-tests","desktop-windows-tests","desktop-upgrade-tests")) | select(.conclusion == "success")] | map(.name) | unique | length')
-          if [ "$ok" != "4" ]; then
-            echo "::error::CI chưa xanh đủ 4 job (build-test, desktop-security-tests, desktop-windows-tests, desktop-upgrade-tests) trên commit ${GITHUB_SHA}. Chờ CI xanh rồi phát hành lại."
-            exit 1
-          fi
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -44,6 +32,12 @@ jobs:
           cache-dependency-path: |
             app/package-lock.json
             desktop-app/package-lock.json
+
+      - name: Require green CI on this exact commit before publishing
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node desktop-app/scripts/verify-release-ci.mjs
 
       - name: Build web
         working-directory: app
@@ -71,6 +65,10 @@ jobs:
       - name: Verify the installer and record SHA-256
         run: ./desktop-app/scripts/audit-installer.ps1 -ReleaseDir ./desktop-app/release
 
+      - name: Write BUILD_INFO.json and verify source SHA, official public key, QA/production separation
+        working-directory: desktop-app
+        run: node scripts/write-build-info.mjs release
+
       - name: Record GitHub build provenance
         uses: actions/attest@v4
         with:
@@ -86,6 +84,7 @@ jobs:
             desktop-app/release/HUONG_DAN_GHEP_FILE.txt
             desktop-app/release/SHA256SUMS.txt
             desktop-app/release/INSTALLER_SECURITY.json
+            desktop-app/release/BUILD_INFO.json
           if-no-files-found: error
           retention-days: 30
 
@@ -95,6 +94,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          node desktop-app/scripts/verify-release-ci.mjs || exit 1
           VERSION=$(node -p "require('./desktop-app/package.json').version")
           PAIR="v${VERSION}-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           gh release create "quan-tri-${PAIR}" desktop-app/release/HAK-CapPhep.html desktop-app/release/HAK-CapPhep-MoiApp.html \
@@ -104,6 +104,6 @@ jobs:
           gh release create "installer-${PAIR}" \
             desktop-app/release/*.exe desktop-app/release/*.part \
             desktop-app/release/GHEP_FILE.bat desktop-app/release/HUONG_DAN_GHEP_FILE.txt \
-            desktop-app/release/SHA256SUMS.txt desktop-app/release/INSTALLER_SECURITY.json \
+            desktop-app/release/SHA256SUMS.txt desktop-app/release/INSTALLER_SECURITY.json desktop-app/release/BUILD_INFO.json \
             --target "$GITHUB_SHA" --title "Bộ cài Báo cáo ngày ${PAIR}" \
             --notes "Bộ cài Windows x64 từ commit ${GITHUB_SHA}, có SHA-256 và kiểm tra nguồn gốc bản dựng. Bộ cài chưa ký Authenticode. App kiểm tra chữ ký Ed25519 và định danh thiết bị khi mở. Mỗi lần cài có mã yêu cầu mới."

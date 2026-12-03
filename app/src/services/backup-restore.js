@@ -20,7 +20,7 @@ import { refreshReport } from '../store/report-runtime.js';
 import { renderDMTables } from '../components/dm-tables.js';
 import { CONFIG } from '../config/config.js';
 import { isForestryHistoryEntry } from './forestry-history.js';
-import { exportLoans, restoreLoans, restoreLoansForYear, snapshotLoanStores, restoreLoanStores } from './loan-store.js';
+import { exportLoans, restoreLoans, restoreLoansForYear, snapshotLoanStores, restoreLoanStores, validateLoanBackup } from './loan-store.js';
 import { runRestore, recoverRestore, RestoreError } from './restore-journal.js';
 import { reloadOpening } from '../components/tienvay-summary.js';
 import { reloadLoans } from '../components/loan-editor.js';
@@ -135,12 +135,15 @@ async function restoreDataCore(file) {
       throw new Error('Phần khoản vay của file sao lưu không hợp lệ — chưa thay đổi dữ liệu.');
     }
     const yearly = Object.hasOwn(backup, 'year');
-    if (yearly) backup.data.forestryHistory = mergeYearlyHistory(backup);
     // Giao dịch có nhật ký bền: SNAPSHOT (ghi bền) → COMMIT → POSTCHECK → COMMITTED; lỗi/ngắt ở giữa thì hoàn nguyên đúng trạng thái cũ (restore-journal.js).
     let result = null, n = 0;
     await runRestore({
-      stage: async () => backup,   // đã kiểm tra cấu trúc ở trên, chưa ghi gì
-      snapshot: async () => ({ raw: storageService.snapshotRaw(), loans: await snapshotLoanStores().catch(() => null) }),   // không có IndexedDB: không có kho khoản vay để chụp
+      stage: async () => {
+        if (backup.khoanVay) validateLoanBackup(backup.khoanVay, yearly ? backup.year : undefined);
+        if (yearly) backup.data.forestryHistory = mergeYearlyHistory(backup);
+        return backup;
+      },
+      snapshot: async () => ({ raw: storageService.snapshotRaw(), loans: backup.khoanVay ? await snapshotLoanStores() : null }),
       commit: async () => {
         result = storageService.importAll(backup);
         if (!result.ok && result.invalid) throw new Error('File sao lưu có mục sai định dạng (' + result.invalid.join(', ') + '). Chưa thay đổi dữ liệu.');
@@ -158,6 +161,14 @@ async function restoreDataCore(file) {
         if (backup.khoanVay) {
           const after = await exportLoans();   // kho khoản vay phải đọc lại được sau khi ghi
           if (!after || !Array.isArray(after.rows)) throw new Error('Không đọc lại được kho khoản vay sau khôi phục.');
+          if (backup.khoanVay.schema === 3) {
+            const restored = new Map(after.rows.map(row => [row.id, JSON.stringify(row)]));
+            const expected = backup.khoanVay.rows;
+            if ((!yearly && restored.size !== expected.length) ||
+                expected.some(row => restored.get(row.id) !== JSON.stringify(row))) {
+              throw new Error('Khoản vay đọc lại không khớp từng dòng trong bản sao lưu.');
+            }
+          }
         }
       },
       rollback: async (snapshot) => {

@@ -1,6 +1,18 @@
 # HAK_CONFORMANCE_REPORT — Báo cáo ngày HAK (Chuẩn Group V3.3)
 
-Đối chiếu từng yêu cầu của HAK Group Master Standard V3.3 với mã nguồn. **Không phải chứng nhận.** Mã: `c5d0365` (nhánh `claude/admiring-newton-5fwfib`, PR #35 draft). Trạng thái yêu cầu: Đạt / Một phần / Chưa đạt / Xung đột / Không áp dụng. Chi tiết từng test: [HAK_ACCEPTANCE_MATRIX.md](HAK_ACCEPTANCE_MATRIX.md); nhật ký và giới hạn: [HAK_PROGRESS.md](HAK_PROGRESS.md).
+## Bàn giao kiểm thử 2.7.1 (03/12/2026)
+
+SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `4dc5968b0e2ad6886c338cd25607fcb2d30c30bc`, [CI 47086141735](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47086141735): cả sáu job xanh. Đây là CI xanh trên đúng SHA bằng chứng; commit tài liệu đi sau là thay đổi mới và cần CI riêng, và CI xanh không đồng nghĩa G0–G5 đạt.
+
+- **Release gate:** Bảy ca hồi quy kiểm chứng lựa chọn job mới nhất trên đúng SHA và từ chối khi thiếu hoặc thất bại. Bản dựng ứng viên yêu cầu đủ CI xanh trước khi kích hoạt.
+- **Repair và bảo toàn dữ liệu:** Windows QA đối chiếu giấy phép, tài khoản, băm tệp, bản sao lưu và dòng/tổng báo cáo. Đã thử dừng Setup trước pha chép. Pha sao chép chương trình dở dang chưa có bằng chứng rollback toàn phần.
+- **Khôi phục và lỗi I/O:** 48 ca lỗi mô phỏng ở IndexedDB/filesystem. Tệp khoản vay sai schema và trùng mã bị chặn. Giữ trạng thái PARTIAL cho lỗi thiết bị vật lý và kiểm thử đồng thời chưa đạt mức giao thức.
+- **Nghiệp vụ:** Đối chiếu 2.7.0 chính thức theo từng dòng, tổng và file Excel/DOCX/PDF. Báo cáo sử dụng fixture được ký bằng khóa thử. TC-66/RC-59 và phần production thật của BC-30 vẫn cần thử trên Windows được cấp phép.
+- **KCS:** Rà soát chéo code và chứng thực baseline được thực hiện riêng. Bản ứng viên cần xác minh SHA và provenance trước khi chốt. Hồ sơ chưa đủ điều kiện merge/phát hành.
+
+Tổng ma trận: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13.
+
+## Đối chiếu lịch sử theo Chuẩn Group V3.3
 
 | Mục | Yêu cầu | Trạng thái | File / bằng chứng | Ghi chú |
 |---|---|---|---|---|
@@ -95,7 +107,7 @@ Trạng thái nêu theo bằng chứng thực; xem chi tiết từng dòng ở `
 |---|---|---|---|
 | 1 | Tác vụ nền ngoài IPC và nút Lưu tự động khi đổi công ty (§12, TC-16/17/43) | P1 | Đã có drain cho IPC và hỏi form chưa lưu (PARTIAL) |
 | 2 | E2E Electron A→B→C→A đã có (`app/tests/e2e-three-companies.mjs`); còn thiếu kịch bản backup/restore chéo công ty và nghiệp vụ qua Electron | P1 | PARTIAL |
-| 3 | Nâng cấp từ bộ cài production 2.6.1 ký bằng khóa HAK thật (RC-59, W03) | P1 cho G3 | Phương án QA tương đương đã chạy xanh (`desktop-production-equivalent-upgrade`); luồng khóa thật cần giấy phép thử O01 |
+| 3 | Nâng cấp từ bộ cài production 2.7.0 với giấy phép HAK chính thức (RC-59, W03) | P1 cho G3 | Phương án QA tương đương đã chạy xanh (`desktop-production-equivalent-upgrade`); luồng khóa thật cần giấy phép thử O01 |
 | 4 | Repair, NSIS `-WX`, cài khi app đang ghi dữ liệu | P1 | NOT_RUN |
 | 5 | Restore theo giai đoạn staging/snapshot và test hết dung lượng | P1 | PARTIAL |
 | 6 | Khóa OS theo dữ liệu từng hồ sơ; junction/UNC/hoa-thường trên Windows thật | P1 | PARTIAL |

@@ -1,5 +1,14 @@
 # LICENSE_PROTOCOL_COMPATIBILITY — Tương thích giao thức cấp phép
 
+## Bổ sung vòng 3 (SHA `d8c56a4`)
+- HAK V4, khóa công khai, Product ID: **không đổi**.
+- Cập nhật bộ cài: `keep-license` giữ giấy phép khi còn ít nhất một giấy phép hợp lệ (mặc định hoặc của một công ty trong danh mục); không nới verifier; không còn giấy phép hợp lệ nào thì chạy đủ luồng kích hoạt.
+- Backup Manifest **v2** (`backupFormatVersion: 2`, có `provenance` HMAC): bản 2.7.0 và cũ hơn KHÔNG đọc được manifest v2 (coi là định dạng mới hơn) — chấp nhận được vì khôi phục theo hướng lên phiên bản; sao lưu cũ (v1) vẫn khôi phục được ở bản mới.
+- Recovery HAKR1/HAKRA1: giữ nguyên wire/miền/TTL; cờ production `policy.recovery` mặc định TẮT (cần `HAK_RECOVERY_ENABLE` + `HAK_RECOVERY_APPROVAL_REF`).
+
+---
+_Phần dưới là lịch sử các vòng trước; số liệu và SHA trong đó có thể đã lỗi thời. Trạng thái hiện hành là phần ngay trên._
+
 ## 1. Bất biến được giữ nguyên (đã kiểm bằng test)
 
 | Thành phần | Giá trị | Bằng chứng |

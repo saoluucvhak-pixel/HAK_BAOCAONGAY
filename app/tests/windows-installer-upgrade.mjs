@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, readdir, readFile, unlink } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright';
+import { compareBackups } from '../../desktop-app/tests/compare-backups.mjs';
 import { genDNTT, genHDNCC, genHosokeo, genPhieuCan, toCSV } from './fixtures.mjs';
 
 const [legacy, candidate] = process.argv.slice(2);
@@ -44,7 +46,11 @@ function install(file, expected = 0) {
   const result = run();
   if (file === legacy && (result.status >>> 0) === 0xc0000005) return false;
   if (result.error) throw result.error;
-  assert.equal(result.status, expected, 'NSIS exit code for ' + path.basename(file));
+  if (Array.isArray(expected)) {
+    assert(expected.includes(result.status), 'NSIS exit ' + result.status + ' for ' + path.basename(file) + ', expected ' + expected.join('/'));
+  } else {
+    assert.equal(result.status, expected, 'NSIS exit code for ' + path.basename(file));
+  }
   return true;
 }
 
@@ -81,11 +87,12 @@ function verifyRun(executable, expected) {
 }
 
 // installAuth: kết quả xác thực quản trị bản cài mà bản dựng QA trả về thay cho hộp thoại mật khẩu Windows ('allow' hoặc 'deny').
-async function openInstalled(offline, userProfile = profile, installAuth = 'allow') {
+async function openInstalled(offline, userProfile = profile, installAuth = 'allow', login) {
   const electron = await _electron.launch({
     executablePath: await installedExecutable(),
     args: ['--hak-workspace=last', '--user-data-dir=' + userProfile, '--host-resolver-rules=MAP docs.google.com ~NOTFOUND'],
-    env: { ...process.env, HAK_QA_INSTALL_AUTH: installAuth },
+    env: { ...process.env, HAK_QA_INSTALL_AUTH: installAuth,
+      ...(login && { HAK_QA_LOGIN_USER: login.username, HAK_QA_LOGIN_PASSWORD: login.password }) },
     timeout: 60_000
   });
   try {
@@ -123,6 +130,10 @@ async function seedOldVersion(page) {
   }
   await page.locator('#btnSave').click();
   await waitForReport(page, false);
+  await seedLoans(page);
+}
+
+async function seedLoans(page) {
   await page.locator('[data-target="nganhang"]').click();
   await page.locator('[data-rtab="khoanvay"]').click();
   await page.locator('#btnLoanAdd').click();
@@ -138,13 +149,17 @@ async function seedOldVersion(page) {
   await page.waitForFunction(() => document.querySelector('#tvOpCurrent').textContent.includes('3.000.000'));
 }
 
-async function snapshot(page) {
+async function snapshot(page, includeRows = false) {
   await page.locator('#fFrom').fill('2026-06-01');
   await page.locator('#fTo').fill('2026-06-30');
   await page.locator('#btnLapBC').click();
-  return page.evaluate(() => Object.fromEntries(['nhapkeo', 'congno', 'tienvay'].map((key) => [
-    key, [...document.querySelectorAll(`#tbl-${key} tfoot td`)].map((cell) => cell.textContent.trim())
-  ])));
+  return page.evaluate((withRows) => Object.fromEntries(['nhapkeo', 'congno', 'tienvay'].map((key) => {
+    const table = document.querySelector(`#tbl-${key}`);
+    const totals = [...table.querySelectorAll('tfoot td')].map((cell) => cell.textContent.trim());
+    const rows = [...table.querySelectorAll('tbody tr')].map((row) =>
+      [...row.cells].map((cell) => cell.textContent.trim()));
+    return [key, withRows ? { rows, totals } : totals];
+  })), includeRows);
 }
 
 async function saveBackup(electron, page, filename) {
@@ -327,7 +342,8 @@ verifyRun(await installedExecutable(), 0);
   install(candidate); // giấy phép đang hợp lệ: cập nhật giữ nguyên, không cần phê duyệt mới
   assert.deepEqual(await readFile(licensePath), before, 'Cập nhật giữ nguyên giấy phép hợp lệ.');
 }
-const configured = await openInstalled(false, path.join(dir, 'company-file-profile'));
+const repairProfile = path.join(dir, 'company-file-profile');
+const configured = await openInstalled(false, repairProfile);
 const companyConfigPath = path.join(configured.appInfo.userData, 'company-config.json');
 try {
   const config = JSON.parse(await readFile(companyConfigPath, 'utf8'));
@@ -376,5 +392,157 @@ try {
   assert(existsSync(licensePath), 'Giấy phép còn sau khi cài lại.');
   for (const entry of userDataBefore) assert(existsSync(path.join(profile, entry)), 'Dữ liệu người dùng còn sau khi cài lại: ' + entry);
   console.log('Cài lại sau khi gỡ: giữ giấy phép hợp lệ, dữ liệu và cấu hình.');
+}
+
+async function sha256(file) {
+  return createHash('sha256').update(await readFile(file)).digest('hex');
+}
+
+async function dataHashes(profilePath, files) {
+  const entries = await readdir(profilePath, { recursive: true, withFileTypes: true });
+  const dataFiles = entries.filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .filter((file) => /^(IndexedDB|Local Storage)[\\/]/.test(path.relative(profilePath, file)));
+  for (const store of ['IndexedDB', 'Local Storage']) {
+    assert(dataFiles.some((file) => path.relative(profilePath, file).split(path.sep)[0] === store), 'Repair: thiếu tệp từ ' + store);
+  }
+  const digests = {};
+  for (const file of [...files, ...dataFiles]) digests[file] = await sha256(file);
+  return digests;
+}
+
+async function interruptBeforeCopy(file, fence) {
+  assert(!existsSync(fence), 'Setup trước đó đã nhả hàng rào.');
+  const setup = spawn(file, ['/D=' + installDir], { stdio: 'ignore' });
+  const outcome = new Promise((resolve) => {
+    setup.once('error', (error) => resolve({ error }));
+    setup.once('exit', (code) => resolve({ code }));
+  });
+  try {
+    if (!setup.pid) throw (await outcome).error;
+    const deadline = Date.now() + 30_000;
+    let holdingFence = false;
+    while (Date.now() < deadline && setup.pid && setup.exitCode === null && setup.signalCode === null) {
+      try {
+        const owner = JSON.parse(await readFile(fence, 'utf8'));
+        if (owner.pid === setup.pid) { holdingFence = true; break; }
+      } catch (error) {
+        // The helper writes with FileShare.None and can still hold the file when polling.
+        if (!['ENOENT', 'EBUSY', 'EACCES', 'EPERM'].includes(error.code)) throw error;
+      }
+      await delay(100);
+    }
+    assert(holdingFence, 'Phải quan sát hàng rào của Setup thật trước khi dừng.');
+    // Electron-builder's single-instance mutex runs before our install-guard and can abort first.
+    install(file, [1, 2, 33, 34]);
+    assert.equal(JSON.parse(await readFile(fence, 'utf8')).pid, setup.pid,
+      'Setup thứ hai bị từ chối và giữ nguyên hàng rào của Setup thứ nhất.');
+    assert(setup.kill(), 'Phải dừng được Setup tương tác.');
+    const exit = await outcome;
+    if (exit.error) throw exit.error;
+    assert(exit.code !== 0, 'Setup bị dừng không được báo cài thành công.');
+  } finally {
+    if (setup.pid && setup.exitCode === null && setup.signalCode === null && !setup.killed) setup.kill();
+    await outcome;
+  }
+}
+
+console.log('Repair: tạo dữ liệu, sao lưu và đăng nhập trong bản cài cần sửa.');
+const accountPath = path.join(path.dirname(licensePath), 'account.hakaccount');
+const repairLogin = { username: 'repair-admin', password: 'Repair-QA-pass-271' };
+const enableRepairLogin = spawnSync(verifier, ['enable-account-qa', repairLogin.username, repairLogin.password], {
+  env: { ...process.env, HAK_WORKSPACE_DIR: path.dirname(licensePath) }, encoding: 'utf8', timeout: 60_000
+});
+if (enableRepairLogin.error) throw enableRepairLogin.error;
+assert.equal(enableRepairLogin.status, 0, 'Khởi tạo tài khoản QA cho Repair: ' + enableRepairLogin.stderr);
+const beforeRepair = await openInstalled(false, repairProfile, 'allow', repairLogin);
+const repairBackup = path.join(dir, 'before-repair.json');
+let repairNumbers;
+try {
+  await beforeRepair.page.reload();
+  await waitForReport(beforeRepair.page, false);
+  assert.equal((await beforeRepair.page.evaluate(() => window.api.getAccountMode())).mode, 'account');
+  // A registered workspace can override the CLI profile. The legacy workspace already contains the restored seed.
+  if (beforeRepair.appInfo.userData !== restored.appInfo.userData) await seedLoans(beforeRepair.page);
+  repairNumbers = await snapshot(beforeRepair.page, true);
+  assert(repairNumbers.nhapkeo.rows.length > 0 && repairNumbers.nhapkeo.totals.includes('3.600.000'));
+  assert(repairNumbers.tienvay.rows.length > 0 && repairNumbers.tienvay.totals.includes('200.000.000'));
+  await saveBackup(beforeRepair.electron, beforeRepair.page, repairBackup);
+} finally {
+  await beforeRepair.electron.close();
+}
+const repairDataDir = beforeRepair.appInfo.userData;
+const durableFiles = [licensePath, accountPath, companyConfigPath, repairBackup, oldBackup];
+const beforeRepairHashes = await dataHashes(repairDataDir, durableFiles);
+const asar = path.join(installDir, 'resources', 'app.asar');
+const programBefore = { asar: await sha256(asar), exe: await sha256(await installedExecutable()) };
+const fence = path.join(path.dirname(licensePath), 'system', 'setup.lock');
+
+// The real interactive Setup waits for user input before copying the application. Stop that process once it owns the fence.
+await interruptBeforeCopy(candidate, fence);
+assert.deepEqual(await dataHashes(repairDataDir, durableFiles), beforeRepairHashes,
+  'Setup bị dừng trước khi chép chương trình phải giữ mã băm dữ liệu, cấu hình, tài khoản, giấy phép và bản sao.');
+assert.equal(await sha256(asar), programBefore.asar, 'Setup bị dừng không làm đổi gói ứng dụng.');
+assert.equal(await sha256(await installedExecutable()), programBefore.exe, 'Setup bị dừng không làm đổi tệp chạy chính.');
+console.log('Setup thật thứ hai bị từ chối; dừng Setup thứ nhất trước khi chép vẫn giữ SHA-256 dữ liệu và chương trình.');
+
+const asarGood = await readFile(asar);
+await writeFile(asar, asarGood.subarray(0, 512)); // Repair cùng phiên bản qua đúng bộ cài sau khi tệp chương trình bị cắt cụt.
+assert.notEqual(await sha256(asar), programBefore.asar);
+install(candidate);
+assert(!existsSync(fence), 'Setup sau khi chạy lại phải nhả hàng rào của phiên bị dừng.');
+assert.equal(await sha256(asar), programBefore.asar, 'Repair phải phục hồi mã băm chính xác của app.asar.');
+assert.equal(await sha256(await installedExecutable()), programBefore.exe, 'Repair không làm đổi tệp chạy chính.');
+assert.deepEqual(await dataHashes(repairDataDir, durableFiles), beforeRepairHashes,
+  'Repair giữ SHA-256 của giấy phép, tài khoản, cấu hình, dữ liệu trình duyệt và từng bản sao lưu.');
+verifyRun(await installedExecutable(), 0);
+const afterRepair = await openInstalled(true, repairProfile, 'allow', repairLogin);
+try {
+  assert.equal(afterRepair.appInfo.version, expectedVersion);
+  assert.equal(afterRepair.appInfo.userData, repairDataDir);
+  assert(afterRepair.page.url().endsWith('/report.html'));
+  await afterRepair.page.reload();
+  await waitForReport(afterRepair.page, true);
+  assert.equal((await afterRepair.page.evaluate(() => window.api.getAccountMode())).mode, 'account');
+  assert.deepEqual(await snapshot(afterRepair.page, true), repairNumbers,
+    'Repair giữ nguyên từng dòng và tổng cộng của Nhập keo, Công nợ và Tiền vay.');
+  const backupAfter = path.join(dir, 'after-repair.json');
+  await saveBackup(afterRepair.electron, afterRepair.page, backupAfter);
+  const before = JSON.parse(await readFile(repairBackup, 'utf8'));
+  const after = JSON.parse(await readFile(backupAfter, 'utf8'));
+  assert.equal(before.khoanVay.rows.length, 1);
+  assert.deepEqual(before.khoanVay.soDuDauSo, { ngay: '2026-06-01', soTien: 3000000 });
+  const comparison = compareBackups(before, after, { allow: ['exportedAt'] });
+  assert(comparison.identical, 'Repair làm đổi nội dung bản sao lưu: ' + JSON.stringify(comparison.differences));
+  assert.equal(await sha256(repairBackup), beforeRepairHashes[repairBackup], 'Bản sao trước Repair giữ nguyên từng byte.');
+} finally {
+  await afterRepair.electron.close();
+}
+console.log('Repair: ứng dụng mở lại với tài khoản và giấy phép cũ; dữ liệu, sao lưu, từng dòng và tổng nghiệp vụ khớp.');
+
+// TC-64: bộ cài KHÔNG chạy khi còn giao dịch dữ liệu chưa kết thúc; không xóa journal; khi xong thì cài được.
+{
+  const operations = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay', 'system', 'operations');
+  await mkdir(operations, { recursive: true });
+  const pending = path.join(operations, 'tc64-pending.json');
+  await writeFile(pending, JSON.stringify({ phase: 'COMMITTING' }));
+  const licenseBefore = await readFile(licensePath);
+  install(candidate, 33);
+  assert.equal(await readFile(pending, 'utf8'), JSON.stringify({ phase: 'COMMITTING' }), 'bộ cài không xóa/sửa journal chưa kết thúc');
+  assert.deepEqual(await readFile(licensePath), licenseBefore, 'bộ cài bị chặn không đổi giấy phép');
+  await unlink(pending);
+  // Setup khác đang giữ hàng rào: Setup này bị chặn, không đụng dữ liệu; chủ bị dừng cưỡng chế thì không chặn mãi.
+  const other = spawn(process.execPath, ['-e', 'setTimeout(()=>{},120000)'], { stdio: 'ignore' });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const fenceFile = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay', 'system', 'setup.lock');
+  const start = spawnSync(process.execPath, ['-e', "const {processStartMs}=require(process.argv[1]);console.log(processStartMs(Number(process.argv[2])))", path.join(process.cwd(), 'desktop-app', 'registry.js'), String(other.pid)], { encoding: 'utf8' });
+  await writeFile(fenceFile, JSON.stringify({ pid: other.pid, startMs: Number(start.stdout.trim()) }));
+  install(candidate, 33);
+  assert.deepEqual(await readFile(licensePath), licenseBefore, 'Setup bị chặn bởi hàng rào không đổi giấy phép');
+  other.kill('SIGKILL');
+  await new Promise((resolve) => other.once('exit', resolve));
+  install(candidate);
+  assert.equal(existsSync(fenceFile), false, 'Setup xong đã nhả hàng rào');
+  console.log('Cổng cài đặt: bị chặn khi còn giao dịch dữ liệu, cài lại được khi đã xong.');
 }
 console.log('PASS: NSIS từ chối phản hồi cũ cùng máy, nạp cấu hình đã ký, nâng cấp, khôi phục dữ liệu và gỡ cài đặt giữ dữ liệu.');

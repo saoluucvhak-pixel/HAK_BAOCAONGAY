@@ -101,6 +101,8 @@ internal sealed class AccountStore
         public string UserId { get; set; }
         public string Username { get; set; }
         public string Role { get; set; }
+        /// <summary>Dấu thế hệ thông tin đăng nhập (không phải bí mật): đổi khi mật khẩu bị đổi/đặt lại, để thu hồi phiên cũ.</summary>
+        public string Epoch { get; set; }
     }
 
     internal sealed class UserInfo
@@ -347,7 +349,7 @@ internal sealed class AccountStore
         user.FailedCount = 0;
         user.LockedUntil = null;
         if (user.Kdf.Alg != "scrypt") Rehash(user, password); // nâng cấp hash cũ sau lần đăng nhập thành công
-        return new Outcome { Identity = new Identity { UserId = user.UserId, Username = user.Username, Role = user.Role } };
+        return new Outcome { Identity = new Identity { UserId = user.UserId, Username = user.Username, Role = user.Role, Epoch = EpochOf(user) } };
     }
 
     private static bool Locked(string until, DateTime now)
@@ -382,7 +384,7 @@ internal sealed class AccountStore
         var state = Read();
         if (state == null || state.Mode != "account") return null;
         var user = state.Users.FirstOrDefault(u => u.UserId == userId && !u.Disabled);
-        return user == null ? null : new Identity { UserId = user.UserId, Username = user.Username, Role = user.Role };
+        return user == null ? null : new Identity { UserId = user.UserId, Username = user.Username, Role = user.Role, Epoch = EpochOf(user) };
     }
 
     /// <summary>Danh tính của một tài khoản đang hoạt động theo tên (không kiểm tra mật khẩu: chỉ gọi ngay sau khi chính lệnh đó vừa xác thực/tạo tài khoản).</summary>
@@ -392,7 +394,7 @@ internal sealed class AccountStore
         if (state == null || state.Mode != "account") return null;
         User user = null;
         try { user = Find(state, username); } catch (ArgumentException) { }
-        return user == null || user.Disabled ? null : new Identity { UserId = user.UserId, Username = user.Username, Role = user.Role };
+        return user == null || user.Disabled ? null : new Identity { UserId = user.UserId, Username = user.Username, Role = user.Role, Epoch = EpochOf(user) };
     }
 
     internal void AddUser(string username, string password, string role)
@@ -544,6 +546,20 @@ internal sealed class AccountStore
         var scratch = new User();
         Rehash(scratch, newPassword);
         return new Credential { Salt = scratch.Salt, Hash = scratch.Hash, Kdf = scratch.Kdf };
+    }
+
+    /// <summary>16 ký tự hex đầu của SHA-256(salt|hash): đổi ngay khi mật khẩu bị đổi hoặc đặt lại; không để lộ hash.</summary>
+    private static string EpochOf(User user)
+    {
+        using (var sha = SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes("session-epoch|" + (user.Salt ?? "") + "|" + (user.Hash ?? "")))).Replace("-", "").ToLowerInvariant().Substring(0, 16);
+    }
+
+    /// <summary>Phiên còn hiệu lực khi tài khoản còn hoạt động và thế hệ thông tin đăng nhập chưa đổi.</summary>
+    internal bool SessionValid(string userId, string epoch)
+    {
+        var who = Describe(userId);
+        return who != null && string.Equals(who.Epoch, epoch, StringComparison.Ordinal);
     }
 
     /// <summary>Dấu vân tay (SHA-256) của hash hiện tại, để journal ghi lại trạng thái cũ mà không lưu hash.</summary>

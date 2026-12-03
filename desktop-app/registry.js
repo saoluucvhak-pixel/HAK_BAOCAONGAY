@@ -122,9 +122,18 @@ function sleep(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0
 
 function atomicWrite(file, text) {
   const temp = file + '.tmp-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
-  const fd = fs.openSync(temp, 'w');
-  try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  try { fs.renameSync(temp, file); } catch (error) { fs.rmSync(temp, { force: true }); throw error; }
+  let created = false;
+  try {
+    const fd = fs.openSync(temp, 'wx');
+    created = true;
+    try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(temp, file);
+  } catch (error) {
+    if (created) {
+      try { fs.rmSync(temp, { force: true }); } catch { /* giữ lỗi ghi gốc */ }
+    }
+    throw error;
+  }
 }
 
 const uuid = () => crypto.randomUUID();
@@ -198,8 +207,12 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
     for (;;) {
       try {
         const fd = fs.openSync(lockFile, 'wx');
-        fs.writeSync(fd, token);
-        fs.closeSync(fd);
+        try {
+          try { fs.writeSync(fd, token); } finally { fs.closeSync(fd); }
+        } catch (error) {
+          try { fs.rmSync(lockFile, { force: true }); } catch { /* giữ lỗi ghi gốc */ }
+          throw error;
+        }
         heldToken = token;
         return;
       } catch (error) {
@@ -232,7 +245,15 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
     fs.rmSync(lockFile, { force: true });
   }
 
-  const parseFile = (target) => validateState(JSON.parse(fs.readFileSync(target, 'utf8')), productId);
+  const parse = (text) => validateState(JSON.parse(text), productId);
+  function readIfPresent(target) {
+    try { return fs.readFileSync(target, 'utf8'); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    }
+  }
+  const isCorrupt = (error) => error instanceof SyntaxError || error.code === 'DATA_CORRUPTED';
 
   /** Rào chắn (fencing): chỉ tiến trình CÒN GIỮ khóa mới được ghi; mất khóa thì dừng, không commit. */
   function assertOwned() {
@@ -244,35 +265,41 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
   function save(state) {
     assertOwned();
     const text = JSON.stringify(state, null, 2);
-    if (fs.existsSync(file)) {
-      try { atomicWrite(lkgFile, JSON.stringify(parseFile(file), null, 2)); } catch { /* file hiện tại không tốt: giữ nguyên bản LKG cũ */ }
+    const previous = readIfPresent(file);
+    if (previous !== null) {
+      parse(previous);
+      atomicWrite(lkgFile, previous);
     }
     atomicWrite(file, text);
   }
 
   /** Đọc (có phục hồi/migrate được ghi bền). Gọi trong khóa. */
   function load() {
-    let exists = true;
-    try { fs.accessSync(file); } catch { exists = false; }
-    if (exists) {
-      try { return { state: parseFile(file), recovered: false }; } catch (error) {
-        if (error.code === 'SCHEMA_INCOMPATIBLE' || error.code === 'PRODUCT_MISMATCH') throw error;
-      }
+    const current = readIfPresent(file);
+    if (current !== null) {
+      try { return { state: parse(current), recovered: false }; }
+      catch (error) { if (!isCorrupt(error)) throw error; }
     }
     // File thiếu hoặc hỏng: bản last-known-good
-    try {
-      const good = parseFile(lkgFile);
-      if (exists) { try { fs.renameSync(file, file + '.corrupt-' + stamp().replace(/[:.]/g, '')); } catch { /* giữ bằng chứng nếu được */ } }
-      save(good);
-      return { state: good, recovered: true };
-    } catch (error) {
-      if (error.code === 'SCHEMA_INCOMPATIBLE' || error.code === 'PRODUCT_MISMATCH') throw error;
+    const previous = readIfPresent(lkgFile);
+    if (previous !== null) {
+      let good;
+      try { good = parse(previous); }
+      catch (error) { if (!isCorrupt(error)) throw error; }
+      if (good) {
+        assertOwned();
+        if (current !== null) atomicWrite(file + '.corrupt-' + stamp().replace(/[:.]/g, ''), current);
+        atomicWrite(file, previous);
+        return { state: good, recovered: true };
+      }
     }
-    if (exists) throw new RegistryError('RECOVERY_REQUIRED', 'File danh mục công ty bị hỏng và không có bản sao tốt. Không tự tạo danh mục mới; cần khôi phục thủ công.');
-    if (fs.existsSync(lkgFile)) throw new RegistryError('RECOVERY_REQUIRED', 'Mất danh mục công ty và bản sao dự phòng cũng hỏng. Cần khôi phục thủ công.');
-    if (fs.existsSync(v1File)) {
+    if (current !== null) throw new RegistryError('RECOVERY_REQUIRED', 'File danh mục công ty bị hỏng và không có bản sao tốt. Không tự tạo danh mục mới; cần khôi phục thủ công.');
+    if (previous !== null) throw new RegistryError('RECOVERY_REQUIRED', 'Mất danh mục công ty và bản sao dự phòng cũng hỏng. Cần khôi phục thủ công.');
+    const legacy = readIfPresent(v1File);
+    if (legacy !== null) {
       let v1;
-      try { v1 = JSON.parse(fs.readFileSync(v1File, 'utf8')); } catch { throw new RegistryError('RECOVERY_REQUIRED', 'Danh mục công ty phiên bản cũ bị hỏng. Không tự tạo danh mục mới.'); }
+      try { v1 = JSON.parse(legacy); } catch { throw new RegistryError('RECOVERY_REQUIRED', 'Danh mục công ty phiên bản cũ bị hỏng. Không tự tạo danh mục mới.'); }
+      if (!v1 || !Array.isArray(v1.items)) throw new RegistryError('RECOVERY_REQUIRED', 'Danh mục công ty phiên bản cũ không có danh sách hợp lệ.');
       const state = migrateV1(v1, productId, stamp());
       save(state);
       return { state, recovered: false, migrated: true };
@@ -441,6 +468,25 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
       });
     },
 
+    /**
+     * Tìm lại thư mục dữ liệu đã bị di chuyển: đổi dataDir của hồ sơ sang thư mục mới (đã qua kiểm tra chồng lấn/đường dẫn). Giữ nguyên MST, databaseId, giấy phép, tài khoản.
+     * Nếu thư mục giấy phép trùng thư mục dữ liệu cũ thì đi theo thư mục mới. Việc chứng minh thư mục mới đúng là dữ liệu của hồ sơ (binding) do lớp workspaces kiểm TRƯỚC khi gọi.
+     */
+    relink(id, newDir, { operationId = uuid() } = {}) {
+      return transact((state) => {
+        const item = state.items.find((candidate) => candidate.id === id);
+        if (!item) throw new RegistryError('RECOVERY_REQUIRED', 'Hồ sơ không có trong danh mục.', { operationId });
+        const dir = validateDir(newDir, { operation: 'OPEN_EXISTING', ignoreId: id, state });
+        if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new RegistryError('PATH_INVALID', 'Thư mục mới không tồn tại.', { operationId });
+        const licenseFollowsData = fold(item.licenseDir) === fold(item.dataDir);
+        item.dataDir = dir;
+        if (licenseFollowsData) item.licenseDir = dir;
+        item.bindingState = 'unverified';
+        item.relinkedBy = operationId;
+        return copy(item);
+      });
+    },
+
     /** Kiểm tra lại ngay trước ghi/move/restore (giảm TOCTOU). Ném PATH_INVALID/DATA_DIR_CONFLICT nếu đường dẫn đã đổi bản chất. */
     revalidate(id) {
       const state = api.snapshot();
@@ -473,4 +519,4 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
   return api;
 }
 
-module.exports = { isStaleLock, atomicWrite, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };
+module.exports = { processStartMs, isStaleLock, atomicWrite, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };

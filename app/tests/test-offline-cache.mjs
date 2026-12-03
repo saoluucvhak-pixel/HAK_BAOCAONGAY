@@ -41,7 +41,13 @@ const waitLoaded = (p) => p.waitForFunction(() => /Đã tải|Lỗi tải/.test(
 const status = (p) => p.evaluate(() => ({ text: document.querySelector('#statusText').textContent, dot: document.querySelector('#statusDot').className, last: document.querySelector('#lastUpdated').textContent }));
 async function snapshot(p) {
   await p.evaluate(() => { document.querySelector('#fFrom').value = '2024-01-01'; document.querySelector('#fTo').value = '2025-12-31'; document.querySelector('#btnLapBC').click(); });
-  return p.evaluate((keys) => keys.map((k) => k + ':' + (document.querySelector('[data-count="' + k + '"]')?.textContent || '') + ':' + (document.querySelector('#tbl-' + k + ' tfoot')?.textContent || '')).join('\n'), REPORTS);
+  return p.evaluate((keys) => keys.map((key) => {
+    const table = document.querySelector('#tbl-' + key);
+    const cells = (section) => [...table.querySelectorAll(section + ' tr')].map((row) =>
+      [...row.cells].map((cell) => cell.textContent.trim()));
+    return JSON.stringify([key, document.querySelector('[data-count="' + key + '"]')?.textContent || '',
+      cells('tbody'), cells('tfoot')]);
+  }).join('\n'), REPORTS);
 }
 const idbCount = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.open('baocaongay-offline'); r.onsuccess = () => { try { const q = r.result.transaction('sheets').objectStore('sheets').count(); q.onsuccess = () => { res(q.result); r.result.close(); }; } catch { res(-1); } }; r.onerror = () => res(-1); }));
 
@@ -62,17 +68,33 @@ const idbCount = (p) => p.evaluate(() => new Promise((res) => { const r = indexe
   check('Mất mạng: báo rõ "ĐANG XEM DỮ LIỆU OFFLINE" + giờ lưu, chấm vàng', sB.dot === 'dot warn' && /DỮ LIỆU OFFLINE/.test(sB.text) && /lưu lúc \d\d:\d\d \d\d\/\d\d\/\d{4}/.test(sB.text));
   check('Mất mạng: "Cập nhật lần cuối" ghi "(dữ liệu offline)"', /\(dữ liệu offline\)/.test(sB.last), sB.last);
   const offlineSnap = await snapshot(page);
-  check('Mất mạng: 13 báo cáo (số dòng + dòng tổng) GIỐNG HỆT lần online', offlineSnap === onlineSnap, offlineSnap === onlineSnap ? '' : offlineSnap.split('\n').find((l, i) => l !== onlineSnap.split('\n')[i]));
+  check('Mất mạng: 13 báo cáo (từng dòng + dòng tổng) GIỐNG HỆT lần online', offlineSnap === onlineSnap, offlineSnap === onlineSnap ? '' : offlineSnap.split('\n').find((l, i) => l !== onlineSnap.split('\n')[i]));
 
   state.net = 'online'; state.data = V2;
   await page.click('#btnReload'); await page.waitForFunction(() => /41 phiếu cân/.test(document.querySelector('#statusText').textContent), null, { timeout: 20000 });
   const sC = await status(page);
   check('Có mạng lại + bấm CẬP NHẬT: dùng dữ liệu MỚI, trạng thái xanh, bỏ nhãn offline', sC.dot === 'dot ok' && sC.text === 'Đã tải 41 phiếu cân, 15 đề nghị thanh toán' && !/offline/.test(sC.last), sC.text);
-  await page.waitForTimeout(500);
+  await page.waitForFunction(async (marker) => {
+    const open = indexedDB.open('baocaongay-offline');
+    const rows = await new Promise((resolve) => {
+      open.onsuccess = () => {
+        const request = open.result.transaction('sheets').objectStore('sheets').getAll();
+        request.onsuccess = () => { open.result.close(); resolve(request.result); };
+        request.onerror = () => { open.result.close(); resolve([]); };
+      };
+      open.onerror = () => resolve([]);
+    });
+    return rows.some((row) => row.name === 'PHIEUCAN' && row.text.trim() === marker);
+  }, V2.PC.trim());
+  const refreshed = await snapshot(page);
+  check('Dữ liệu mới thay đổi số liệu báo cáo so với bản cũ', refreshed !== onlineSnap);
 
   state.net = 'offline';
   await page.reload(); await waitLoaded(page);
   check('Mất mạng lần 2: bộ nhớ offline đã được cập nhật theo bản mới (41 phiếu)', /Đã tải 41 phiếu cân/.test((await status(page)).text));
+  check('BC-28: mất mạng không ghi đè dữ liệu báo cáo mới, đối chiếu từng dòng và tổng', await snapshot(page) === refreshed);
+  await page.reload(); await waitLoaded(page);
+  check('BC-28: mở lại khi mất mạng lần nữa vẫn giữ bản mới trong IndexedDB', await snapshot(page) === refreshed);
 
   state.net = 'hk-down';
   await page.reload(); await waitLoaded(page);
