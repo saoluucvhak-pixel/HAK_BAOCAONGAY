@@ -28,7 +28,7 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'hak-e2e3-'));
 const local = path.join(tmp, 'local'), roaming = path.join(tmp, 'roaming'), docs = path.join(tmp, 'docs');
 const rootDir = path.join(local, 'HAK', 'BaoCaoNgay');
 for (const dir of [local, roaming, docs, rootDir]) mkdirSync(dir, { recursive: true });
-const baseEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_DRAIN_TIMEOUT_MS: '2000' };
+const baseEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_DRAIN_TIMEOUT_MS: '2000', HAK_QA_LOG_QUIT_GATE: '1' };
 const sheet = (key, name) => 'https://docs.google.com/spreadsheets/d/e/e2e3-' + key + '-' + name + '/pub?output=csv';
 const COMPANIES = ['A', 'B', 'C'].map((key, index) => ({
   key, TenCty: 'Công ty E2E ' + key, DiaChi: 'Đắk Lắk', MST: '040100000' + (index + 1), SDT: '0255 3 888 88' + index,

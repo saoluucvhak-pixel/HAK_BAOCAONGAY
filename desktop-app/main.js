@@ -437,6 +437,7 @@ app.on('before-quit', (event) => {
   const hasWindow = !!mainWindow && !mainWindow.isDestroyed();
   if (allowQuit || !app.isPackaged || (!tasks.count() && !(hasWindow && rendererFormDirty))) return;
   event.preventDefault();
+  if (process.env.HAK_QA_LOG_QUIT_GATE === '1') console.error('[before-quit] chờ: tác vụ=' + JSON.stringify(tasks.names()) + ' form-chưa-lưu=' + rendererFormDirty);
   if (switching) return;
   switching = true;
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
