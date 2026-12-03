@@ -20,7 +20,7 @@ import { refreshReport } from '../store/report-runtime.js';
 import { renderDMTables } from '../components/dm-tables.js';
 import { CONFIG } from '../config/config.js';
 import { isForestryHistoryEntry } from './forestry-history.js';
-import { exportLoans, restoreLoans, restoreLoansForYear, snapshotLoanStores, restoreLoanStores } from './loan-store.js';
+import { exportLoans, restoreLoans, restoreLoansForYear, snapshotLoanStores, restoreLoanStores, validateLoanBackup } from './loan-store.js';
 import { runRestore, recoverRestore, RestoreError } from './restore-journal.js';
 import { reloadOpening } from '../components/tienvay-summary.js';
 import { reloadLoans } from '../components/loan-editor.js';
@@ -139,6 +139,7 @@ async function restoreDataCore(file) {
     let result = null, n = 0;
     await runRestore({
       stage: async () => {
+        if (backup.khoanVay) validateLoanBackup(backup.khoanVay, yearly ? backup.year : undefined);
         if (yearly) backup.data.forestryHistory = mergeYearlyHistory(backup);
         return backup;
       },
@@ -160,6 +161,14 @@ async function restoreDataCore(file) {
         if (backup.khoanVay) {
           const after = await exportLoans();   // kho khoản vay phải đọc lại được sau khi ghi
           if (!after || !Array.isArray(after.rows)) throw new Error('Không đọc lại được kho khoản vay sau khôi phục.');
+          if (backup.khoanVay.schema === 3) {
+            const restored = new Map(after.rows.map(row => [row.id, JSON.stringify(row)]));
+            const expected = backup.khoanVay.rows;
+            if ((!yearly && restored.size !== expected.length) ||
+                expected.some(row => restored.get(row.id) !== JSON.stringify(row))) {
+              throw new Error('Khoản vay đọc lại không khớp từng dòng trong bản sao lưu.');
+            }
+          }
         }
       },
       rollback: async (snapshot) => {

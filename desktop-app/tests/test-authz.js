@@ -116,6 +116,17 @@ const run = async () => {
     assert.equal(authz.restrict([]) && authz.current().state, 'restricted');
     authz.revoke('TEST');
     assert.equal(authz.restrict(['license.update']), false, 'không có phiên thì không hạn chế được');
+    for (const mode of ['account', 'direct']) {
+      let finish;
+      const authenticate = () => new Promise(resolve => { finish = resolve; });
+      const guarded = createAuthz({ audit: newAudit(), installAuth: authenticate });
+      const sessionId = guarded.openSession({ mode, role: mode === 'account' ? 'admin' : 'single', actorId: 'test', companyId: 'cty1' });
+      const pending = guarded.authorize(sessionId, 'data.restore', { stepUp: authenticate });
+      assert.equal(typeof finish, 'function');
+      guarded.restrict(['license.update', 'company.switch', 'report.view', 'report.export']);
+      finish(true);
+      assert.equal((await pending).code, 'LICENSE_EXPIRED', mode + ': không ghi sau khi giấy phép hết hạn giữa lúc xác thực');
+    }
   }
 
   // ---- INSTALL_AUTH (xác thực Windows): không có cơ chế → từ chối; hủy/lỗi → từ chối; đúng → cho phép, hiệu lực ngắn theo quyền ----

@@ -84,6 +84,17 @@ try {
   assert.deepEqual(byPeriod(afterCollision.data.forestryHistory), history, 'từ chối mã trùng không thay lịch sử');
   assert.deepEqual(byId(afterCollision.khoanVay.rows), afterLoans, 'từ chối mã trùng không thay dữ liệu khoản vay');
 
+  // Khôi phục đầy đủ phải từ chối tệp hỏng trước khi thay bất kỳ hồ sơ nào.
+  for (const [fileName, rows, message] of [
+    ['invalid-loan.json', [{ ...loan('x', '2026-01-01', 999), schema: 19 }], /không hợp lệ/],
+    ['duplicate-loan.json', [loan('x', '2026-01-01', 999), loan('x', '2026-01-02', 1000)], /mã thiếu hoặc trùng/],
+  ]) {
+    assert.match(await restore({ ...full, data: { forestryHistory: [] }, khoanVay: { schema: 3, rows } }, fileName), message);
+    const stillThere = (await download()).json;
+    assert.deepEqual(byPeriod(stillThere.data.forestryHistory), history);
+    assert.deepEqual(byId(stillThere.khoanVay.rows), afterLoans);
+  }
+
   // File năm hỏng không làm thay đổi dữ liệu.
   const corrupt = { ...yearly.json, data: { forestryHistory: [entry('2025-10-01', '2025-10-31', '2025-11-01T01:00:00Z')] } };
   const rejected = await restore(corrupt, 'corrupt.json');
