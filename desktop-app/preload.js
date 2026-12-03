@@ -55,7 +55,8 @@ installRestoreGate(document, {
 function installFormDirtyTracker(doc, report) {
   const dirty = new Set();
   let last = false;
-  const publish = () => { const now = dirty.size > 0; if (now !== last) { last = now; try { report(now); } catch { /* main không trả lời: bỏ qua */ } } };
+  // Chỉ khung còn mở mới giữ trạng thái "chưa lưu": khung đã đóng (hoặc rời DOM) mà chưa có thay đổi thuộc tính để dọn thì không được chặn việc đóng ứng dụng.
+  const publish = () => { for (const box of [...dirty]) if (!isOpen(box)) dirty.delete(box); const now = dirty.size > 0; if (now !== last) { last = now; try { report(now); } catch { /* main không trả lời: bỏ qua */ } } };
   // Khung nhập: <dialog> hoặc lớp phủ hộp thoại của ứng dụng (form cài đặt nội tuyến không tính: không có thao tác "lưu" riêng) (div role="dialog" / .modalOverlay, mở khi có class "active").
   const holder = (node) => (node && node.closest ? node.closest('dialog, [role="dialog"], .modalOverlay') : null);
   const isOpen = (box) => box.isConnected !== false && (box.tagName === 'DIALOG' ? box.open === true : !(box.classList && box.classList.contains('modalOverlay')) || box.classList.contains('active'));
