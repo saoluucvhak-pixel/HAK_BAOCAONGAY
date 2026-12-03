@@ -1,12 +1,17 @@
 // RC-56/57: CHÍNH tệp HTML License Center V2.0 RC2 Recovery QA (fixture nguyên văn, commit 42a17a4 của HAK_APP_FSC) chạy trong Chromium thật tạo khóa QA riêng, cấp HAKRA1 cho yêu cầu
 // HAKR1 do helper C# thật tạo; khóa công khai QA chỉ được ghim vào verifier bản QA (HAK_QA_RECOVERY_PUBLIC_KEY). Không dùng khóa production, không dùng issuer mô phỏng.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createPrivateKey } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { _electron } from 'playwright';
 import { launchChromium } from './browser-launcher.mjs';
+import { packSetup, response } from '../../desktop-app/tests/ed25519-fixtures.mjs';
 
 if (process.env.GITHUB_ACTIONS !== 'true' || process.platform !== 'win32' || !process.env.HAK_QA_LICENSE_DIR) throw new Error('Chỉ dùng trên runner Windows của CI.');
 const helper = fileURLToPath(new URL('../../desktop-app/build/license-bin/HAK-License.exe', import.meta.url));
@@ -154,6 +159,86 @@ try {
   const ledger = JSON.parse(readFileSync(await ledgerDownload.path(), 'utf8'));
   assert.equal(ledger.entries.length, 3, 'sổ khôi phục QA: yêu cầu đầu + yêu cầu "Hủy" + yêu cầu hai tab (mỗi yêu cầu đúng một lần)');
   console.log('PASS: RC-56/57 — License Center V2.0 RC2 (HTML thật) → HAKRA1 → verifier C# thật (khóa QA ghim riêng): chấp nhận; từ chối khóa lạ/sai MST/bị sửa/vượt giới hạn/dùng lại; capability và sổ QA.');
+  // 6) Electron QA thật → UIA Quên mật khẩu → RC2 thật → UIA reset và vào báo cáo.
+  // Bản đóng gói chỉ dùng activation fixture HAK4, còn yêu cầu/phản hồi Recovery
+  // đi đúng qua các hộp thoại sản phẩm. Không truyền mật khẩu đăng nhập qua env.
+  const desktop = fileURLToPath(new URL('../../desktop-app/', import.meta.url));
+  const repo = path.dirname(desktop);
+  const { createWorkspaces } = createRequire(import.meta.url)(path.join(desktop, 'workspaces.js'));
+  const unpacked = path.join(desktop, 'release', 'win-unpacked');
+  const installedExe = readdirSync(unpacked).find((name) => /\.exe$/i.test(name) && !/^(uninstall|hak-license)/i.test(name));
+  assert(installedExe, 'thiếu Electron đã đóng gói QA');
+  const local = path.join(work, 'local'), roaming = path.join(work, 'roaming'), docs = path.join(work, 'docs'), staging = path.join(work, 'staging');
+  const rootDir = path.join(local, 'HAK', 'BaoCaoNgay');
+  for (const dir of [rootDir, roaming, docs, staging]) mkdirSync(dir, { recursive: true });
+  const appEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_QA_RECOVERY_PUBLIC_KEY: qaKey };
+  delete appEnv.HAK_QA_LOGIN_USER;
+  delete appEnv.HAK_QA_LOGIN_PASSWORD;
+  const activationEnv = { HAK_WORKSPACE_DIR: staging };
+  const deviceFile = path.join(staging, 'device.json');
+  ok(['prepare-install-qa', deviceFile], 'chuẩn bị giấy phép QA cho APP', activationEnv);
+  const { device } = JSON.parse(readFileSync(deviceFile, 'utf8'));
+  const activationKey = createPrivateKey(readFileSync(path.join(process.env.HAK_QA_LICENSE_DIR, 'issuer-qa.pem')));
+  const company = {
+    TenCty: 'Báo cáo QA RC2', MST: '0401000003', DiaChi: 'QA', SDT: '02553888888',
+    PhieuCan: 'https://docs.google.com/spreadsheets/d/e/rc2-qa-pc/pub?output=csv',
+    DNTT: 'https://docs.google.com/spreadsheets/d/e/rc2-qa-dn/pub?output=csv',
+  };
+  const setupFile = path.join(staging, 'qa.haksetup'), setupReply = path.join(staging, 'qa.txt');
+  writeFileSync(setupFile, JSON.stringify(packSetup(activationKey, device, company)));
+  writeFileSync(setupReply, response(activationKey, device));
+  ok(['accept-install-qa', setupFile, setupReply], 'nạp giấy phép QA cho APP', activationEnv);
+  ok(['enable-account-qa', 'HAK', 'Old-password-1'], 'tạo tài khoản QA cho APP', activationEnv);
+  const ws = createWorkspaces({ rootDir, defaultDataDir: roaming, documentsDir: docs });
+  const folder = path.join(docs, 'company');
+  const made = ws.create({ folder, licenseFile: path.join(staging, 'license.haklic'), company });
+  assert.equal(made.ok, true, made.error);
+  ws.confirmCreate(made.operationId);
+  cpSync(path.join(staging, 'account.hakaccount'), path.join(folder, 'account.hakaccount'));
+  const license = path.join(made.entry.licenseDir, 'license.haklic');
+  const licenseBefore = readFileSync(license);
+  const electron = await _electron.launch({ executablePath: path.join(unpacked, installedExe), args: ['--hak-workspace=' + made.entry.id], env: appEnv, timeout: 90_000 });
+  let automation;
+  try {
+    automation = spawn('pwsh', ['-NoProfile', '-STA', '-File', path.join(desktop, 'tests', 'test-dialogs-ui.ps1'),
+      '-ElectronPid', String(electron.process().pid), '-Rc2ExchangeDir', work], { cwd: repo, env: appEnv, stdio: ['ignore', 'inherit', 'inherit'] });
+    const uia = new Promise((resolve, reject) => {
+      automation.once('error', reject);
+      automation.once('exit', (code) => code === 0 ? resolve() : reject(new Error('UIA RC2 thoát với mã ' + code)));
+    });
+    const exchange = async () => {
+      const request = path.join(work, 'ui-request.txt');
+      const deadline = Date.now() + 80_000;
+      while (!existsSync(request) && Date.now() < deadline) await delay(250);
+      assert(existsSync(request), 'cửa sổ Recovery của APP chưa tạo yêu cầu QA');
+      const wire = readFileSync(request, 'utf8').trim();
+      assert.match(wire, /^HAKR1\./);
+      const payload = JSON.parse(Buffer.from(wire.slice(6), 'base64url').toString('utf8'));
+      assert.equal(payload.product, 'com.hakgroup.baocaongay');
+      assert.equal(payload.scope.kind, 'COMPANY_ADMIN');
+      assert.equal(payload.scope.mst, company.MST);
+      assert.equal(payload.scope.databaseId, made.entry.databaseId);
+      const issued = await issue(wire);
+      assert.match(issued, /^HAKRA1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$/);
+      const tempGrant = path.join(work, 'ui-grant.tmp');
+      writeFileSync(tempGrant, issued);
+      renameSync(tempGrant, path.join(work, 'ui-grant.txt'));
+    };
+    await Promise.all([uia, exchange()]);
+    const reportPage = await electron.firstWindow({ timeout: 30_000 });
+    await reportPage.waitForLoadState('domcontentloaded');
+    const mode = await reportPage.evaluate(() => window.api.getAccountMode());
+    assert.equal(mode.mode, 'account', 'APP đã mở dữ liệu sau khi đăng nhập lại');
+    const config = JSON.parse(readFileSync(path.join(folder, 'company-config.json'), 'utf8'));
+    assert.equal(config.TenCty, company.TenCty);
+    assert.equal(config.MST, company.MST);
+    assert.deepEqual(readFileSync(license), licenseBefore, 'Recovery giữ nguyên giấy phép');
+    assert.match(readFileSync(path.join(made.entry.licenseDir, 'auth-audit.log'), 'utf8'), /RECOVERY_RESET_COMMITTED/);
+    console.log('PASS: APP Electron QA thật → Quên mật khẩu UIA → License Center RC2 FSC → UIA reset → APP mở dữ liệu; giấy phép nguyên vẹn.');
+  } finally {
+    if (automation && automation.exitCode === null) automation.kill();
+    await electron.close();
+  }
 } finally {
   await browser.close();
   rmSync(work, { recursive: true, force: true });
