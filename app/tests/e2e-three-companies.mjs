@@ -62,6 +62,15 @@ for (const company of COMPANIES) {
 }
 assert.equal(new Set(Object.values(ids).map((entry) => entry.dataDir)).size, 3);
 
+// Trang vừa mở có thể chưa gắn xong trình xử lý tab: bấm lại cho đến khi tab cấu hình hiện (nút sao lưu nhìn thấy được).
+async function openConfigTab(page) {
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await page.locator('[data-target="cauhinh"]').click();
+    if (await page.locator('#btnBackupData').isVisible()) return;
+    await page.waitForTimeout(1000);
+  }
+  await page.locator('#btnBackupData').waitFor({ state: 'visible', timeout: 10_000 });
+}
 // 2) A → B → C → A trên Electron thật.
 const step = (message) => console.log('[e2e ' + new Date().toISOString().slice(11, 19) + '] ' + message);
 // Đóng ứng dụng có hạn 60 giây: treo khi đóng (cổng before-quit chờ tác vụ/hộp thoại) phải báo rõ chứ không đợi hết thời gian của cả bước.
@@ -173,7 +182,7 @@ let backupA = '';
 {
   const { electron, page } = await open(COMPANIES[0]);
   try {
-    await page.locator('[data-target="cauhinh"]').click();
+    await openConfigTab(page);
     await page.locator('#btnBackupData').click();
     await page.waitForFunction(() => /^(Đã|Lỗi)/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
     const text = await page.locator('#backupRestoreStatus').textContent();
@@ -189,7 +198,7 @@ let backupA = '';
 {
   const { electron, page } = await open(COMPANIES[1]);
   try {
-    await page.locator('[data-target="cauhinh"]').click();
+    await openConfigTab(page);
     await electron.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }); });   // mọi hộp xác nhận: chọn Hủy
     await page.locator('#btnRestoreDataInput').setInputFiles(backupA);
     await page.waitForFunction(() => /Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
@@ -200,7 +209,7 @@ let backupA = '';
 {
   const { electron, page } = await open(COMPANIES[0]);
   try {
-    await page.locator('[data-target="cauhinh"]').click();
+    await openConfigTab(page);
     await page.locator('#btnRestoreDataInput').setInputFiles(backupA);
     await page.waitForFunction(() => /Đã khôi phục|Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
     assert.match(await page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/, 'khôi phục đúng công ty A phải được chấp nhận');
