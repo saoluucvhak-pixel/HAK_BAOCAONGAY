@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright';
 import XLSX from 'xlsx';
 import { packSetup, response } from '../../desktop-app/tests/ed25519-fixtures.mjs';
+import { checkBusinessScope } from './e2e-business-workspaces.mjs';
 
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL('../../desktop-app/', import.meta.url));
@@ -113,6 +114,7 @@ const offlineCache = (page, action, owner, requestedUrl = SHARED_URL) => page.ev
 }, { action, owner, url: requestedUrl });
 
 const seen = [];
+const businessBaselines = new Map();
 for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
   const company = COMPANIES.find((item) => item.key === key);
   const { electron, page, info } = await open(company);
@@ -123,6 +125,8 @@ for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
     const config = JSON.parse(readFileSync(path.join(folder, 'company-config.json'), 'utf8'));
     assert.equal(config.TenCty, company.TenCty, key + ': cấu hình công ty đúng giấy phép');
     assert.equal(String(config.MST || '').replace(/\D/g, ''), company.MST.replace(/\D/g, ''));
+    assert.equal(config.PhieuCan, company.PhieuCan);
+    assert.equal(config.DNTT, company.DNTT);
     const local = await page.evaluate(() => localStorage.getItem('hak-e2e-owner'));
     const stored = await idb(page, 'get');
     if (step < 3) {
@@ -138,15 +142,20 @@ for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
       assert.equal(stored, 'A', 'Quay lại A: IndexedDB còn nguyên');
       assert.equal(await offlineCache(page, 'get'), 'csv-cua-A', 'Quay lại A: bộ nhớ offline của A còn nguyên và không bị B/C ghi đè (BC-27)');
     }
+    const baseline = businessBaselines.get(key);
+    const snapshot = await checkBusinessScope(page, company, { baseline, otherCompanies: COMPANIES });
+    if (!baseline) businessBaselines.set(key, snapshot);
     seen.push(key + ' → userData ' + path.basename(info.userData));
   } finally { await closeApp(electron, 'cuối bước'); }
 }
 // Dữ liệu từng công ty vẫn ở đúng thư mục sau cả chuỗi chuyển đổi: B và C không bị ghi đè bởi A.
 for (const key of ['B', 'C']) {
-  const { electron, page } = await open(COMPANIES.find((item) => item.key === key));
+  const company = COMPANIES.find((item) => item.key === key);
+  const { electron, page } = await open(company);
   try {
     assert.equal(await page.evaluate(() => localStorage.getItem('hak-e2e-owner')), key, key + ': dữ liệu giữ nguyên sau chuỗi A→B→C→A');
     assert.equal(await idb(page, 'get'), key);
+    await checkBusinessScope(page, company, { baseline: businessBaselines.get(key), otherCompanies: COMPANIES });
   } finally { await closeApp(electron, 'cuối bước'); }
 }
 // 3) Sao lưu/khôi phục chéo công ty trên Electron thật (TC-11/12/34): bản sao lưu của A bị chặn khi khôi phục vào B; vào đúng A thì được.
