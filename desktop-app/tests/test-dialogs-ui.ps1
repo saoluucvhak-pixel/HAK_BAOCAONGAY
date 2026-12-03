@@ -287,7 +287,11 @@ if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
         if ($process.HasExited) { Fail 'Mật khẩu cũ được chấp nhận sau reset.' $null }
         Type-Into $edits[1] 'Rc2-ui-reset-9'
         Click-Control $loginButton -Mouse
-        if (!$process.WaitForExit(20000) -or $process.ExitCode -ne 0) { Fail 'Đăng nhập lại bằng mật khẩu mới không thành công.' $process }
+        $exited = $process.WaitForExit(20000)
+        if (!$exited -or $process.ExitCode -ne 0) {
+            $state = if ($exited) { "đã thoát, mã $($process.ExitCode)" } else { 'chưa thoát sau 20 giây' }
+            Fail "Đăng nhập lại bằng mật khẩu mới không thành công ($state)." $process
+        }
         Write-Host 'PASS: APP gọi cửa sổ đăng nhập → Quên mật khẩu → RC2 → APP đăng nhập lại bằng mật khẩu mới.'
     } finally {
         Stop-Helper $process
