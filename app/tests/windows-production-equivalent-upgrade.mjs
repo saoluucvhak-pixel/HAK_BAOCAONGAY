@@ -171,7 +171,7 @@ try {
   original = { reports: await snapshot(before.page), loans: await saveBackup(before.electron, before.page, path.join(dir, 'before.json')) };
   backupBefore = JSON.parse(await readFile(path.join(dir, 'before.json'), 'utf8'));
   assert.equal(original.reports.nhapkeo.rows.length, 3, 'Ba phiếu cân thực sự có mặt trong báo cáo.');
-  assert.equal(original.reports.bklsct.rows.length, 2, 'Hai hồ sơ lâm sản thực sự có mặt trong báo cáo.');
+  assert.equal(original.reports.bklsct.rows.length, 2, 'Hai hồ sơ lâm sản thực sự có mặt trong báo cáo. Dòng thực tế: ' + JSON.stringify(original.reports.bklsct.rows) + ' | trạng thái: ' + await before.page.locator('#statusText').textContent());
   for (const amount of ['12.250.000', '7.125.000']) {
     assert(original.reports.bklsct.rows.some((row) => row.includes(amount)), 'Từng dòng hồ sơ phải mang giá trị fixture: ' + amount);
   }
