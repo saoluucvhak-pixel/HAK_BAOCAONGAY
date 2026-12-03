@@ -222,10 +222,10 @@ if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
         if ($rect.IsEmpty -or $rect.Width -le 0) { Fail 'Ô nhập mã RC2 không hiển thị.' $process }
         Mouse-Click ([int]($rect.X + $rect.Width / 2)) ([int]($rect.Y + $rect.Height / 2))
         try {
-            Set-Clipboard -Value $reply
+            [System.Windows.Forms.Clipboard]::SetText($reply)
             [System.Windows.Forms.SendKeys]::SendWait('^v')
             Start-Sleep -Milliseconds 300
-        } finally { Set-Clipboard -Value '' }
+        } finally { [System.Windows.Forms.Clipboard]::Clear() }
         Click-Control (Need-Control $recovery 'Xác minh phản hồi' '*.BUTTON.*' $process) -Mouse
         $reset = Wait-Window $process 'Đặt mật khẩu mới*'
         $edits = Get-Edits $reset
