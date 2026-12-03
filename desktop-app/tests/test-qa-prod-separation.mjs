@@ -55,6 +55,16 @@ for (const f of tracked) {
 const rel = read('.github/workflows/release-installer.yml');
 assert.ok(!/HAK_LICENSE_QA/.test(rel), 'Workflow phát hành không được bật QA');
 const gate = read('desktop-app/scripts/verify-release-ci.mjs');
+const ci = read('.github/workflows/ci.yml');
+const candidateJobs = ['build-test', 'desktop-security-tests', 'desktop-windows-tests',
+  'desktop-upgrade-tests', 'desktop-production-equivalent-upgrade', 'desktop-production-mode-install'];
+for (const job of candidateJobs) {
+  const body = ci.split('  ' + job + ':\n')[1];
+  assert.ok(body?.split('      - uses: actions/checkout@v4\n')[1]
+    ?.startsWith('        with:\n          ref: ${{ github.event.pull_request.head.sha || github.sha }}\n'),
+  'CI phải checkout SHA thật của PR thay vì merge ref: ' + job);
+}
+
 assert.ok(/verify-release-ci\.mjs/.test(rel), 'Workflow phát hành gọi cổng CI xanh');
 for (const job of ['build-test', 'desktop-security-tests', 'desktop-windows-tests', 'desktop-upgrade-tests', 'desktop-production-equivalent-upgrade', 'desktop-production-mode-install'])
   assert.ok(gate.includes("'" + job + "'"), 'Cổng phát hành đòi job CI xanh: ' + job);
