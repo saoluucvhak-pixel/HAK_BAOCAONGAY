@@ -204,6 +204,7 @@ if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
         })
         throw ('Không tìm thấy cửa sổ đăng nhập do Electron gọi. Tiến trình thấy được: ' + ($seen -join '; '))
     }
+    Write-Host ('[RC2 UIA] Tìm thấy cửa sổ đăng nhập, PID ' + $process.Id + '.')
     try {
         Type-Into (Get-Edits $window)[0] 'HAK'
         $recovery = $null
@@ -219,6 +220,7 @@ if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
         $requestFile = Join-Path $Rc2ExchangeDir 'ui-request.txt'
         [IO.File]::WriteAllText("$requestFile.tmp", $wire, [Text.UTF8Encoding]::new($false))
         [IO.File]::Move("$requestFile.tmp", $requestFile)
+        Write-Host '[RC2 UIA] Đã chuyển yêu cầu cho RC2.'
         $replyFile = Join-Path $Rc2ExchangeDir 'ui-grant.txt'
         $deadline = [DateTime]::UtcNow.AddSeconds(60)
         while (!(Test-Path $replyFile) -and [DateTime]::UtcNow -lt $deadline) {
@@ -241,6 +243,7 @@ if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
         } finally { [System.Windows.Forms.Clipboard]::Clear() }
         Click-Control (Need-Control $recovery 'Xác minh phản hồi' '*.BUTTON.*' $process) -Mouse
         $reset = Wait-Window $process 'Đặt mật khẩu mới*'
+        Write-Host '[RC2 UIA] APP đã xác minh phản hồi và mở cửa sổ đặt lại.'
         $edits = Get-Edits $reset
         if ($edits.Count -ne 3) { Fail 'Hộp đặt mật khẩu mới cần đúng ba ô.' $process }
         Type-Into $edits[1] 'Rc2-ui-reset-9'

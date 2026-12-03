@@ -23,9 +23,31 @@ let qaKey = '';
 const run = (args, extra = {}) => spawnSync(helper, args, { encoding: 'utf8', timeout: 60000, env: { ...baseEnv, ...(qaKey ? { HAK_QA_RECOVERY_PUBLIC_KEY: qaKey } : {}), ...extra } });
 const ok = (args, label, extra) => { const r = run(args, extra); assert.equal(r.status, 0, label + ': ' + r.stderr + r.stdout); return r; };
 const PASSWORD = 'rc2-qa-vault-pass-123';
+const phase = (message) => console.log('[RC2 QA ' + new Date().toISOString() + '] ' + message);
+function stopTree(processId) {
+  if (!processId) return;
+  spawnSync('taskkill', ['/PID', String(processId), '/T', '/F'], { timeout: 10_000, stdio: 'ignore' });
+}
+async function closeElectron(electron) {
+  const timeout = new AbortController();
+  try {
+    await Promise.race([
+      electron.close(),
+      delay(12_000, undefined, { signal: timeout.signal }).then(() => { throw new Error('Electron chưa đóng sau 12 giây.'); }),
+    ]);
+  } catch (error) {
+    phase('Buộc dừng cây Electron QA sau lỗi đóng ứng dụng: ' + error.message);
+    stopTree(electron.process().pid);
+    throw error;
+  } finally {
+    timeout.abort();
+  }
+}
+phase('Mở trình duyệt ngoại tuyến với HTML FSC đã ghim.');
 const browser = await launchChromium();
 try {
   const page = await (await browser.newContext({ offline: true, acceptDownloads: true })).newPage();
+  page.setDefaultTimeout(20_000);
   await page.goto(rc2);
   await page.waitForSelector('#rqKeyForm');
   // 1) RC2 tự tạo khóa QA riêng; khóa công khai QA được xuất và chỉ ghim vào verifier QA.
@@ -37,6 +59,7 @@ try {
   assert.equal(jwk.crv, 'Ed25519'); assert(!('d' in jwk), 'chỉ xuất khóa công khai');
   assert.notEqual(jwk.x, 'aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E', 'khóa QA khác khóa production');
   qaKey = jwk.x;
+  phase('Khóa QA đã tạo. Chạy giao dịch RC2 ↔ helper C# thật.');
 
   // 2) Yêu cầu do C# tạo → RC2 kiểm tra, xác minh người xin, cấp HAKRA1 → C# chấp nhận.
   ok(['enable-account-qa', 'HAK', 'Old-password-1'], 'tạo tài khoản');
@@ -92,6 +115,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#rqStatus').classList.contains('error'));
   assert.match(await page.locator('#rqStatus').textContent(), /không hợp lệ/, 'RC-10: yêu cầu vượt giới hạn bị chặn ở issuer');
   // 5) Các ca lỗi của issuer RC2 (không được lộ mã phản hồi; không ghi nhận phát hành khi thất bại).
+  phase('Kiểm tra cách issuer xử lý lỗi, hủy và hai tab cạnh tranh.');
   const LEDGER = 'hak-recovery-qa-ledger-v1';
   const freshWire = (label) => { const file = path.join(work, 'req-' + label + '.txt'); ok(['prepare-reset-qa', file, 'COMPANY_ADMIN'], 'yêu cầu ' + label); return readFileSync(file, 'utf8').trim(); };
   const prepareForm = async (target, wireText, { verified = true, password = PASSWORD } = {}) => {
@@ -162,6 +186,7 @@ try {
   // 6) Electron QA thật → UIA Quên mật khẩu → RC2 thật → UIA reset và vào báo cáo.
   // Bản đóng gói chỉ dùng activation fixture HAK4, còn yêu cầu/phản hồi Recovery
   // đi đúng qua các hộp thoại sản phẩm. Không truyền mật khẩu đăng nhập qua env.
+  phase('Chuẩn bị giấy phép và hồ sơ cho Electron QA thật.');
   const desktop = fileURLToPath(new URL('../../desktop-app/', import.meta.url));
   const repo = path.dirname(desktop);
   const { createWorkspaces } = createRequire(import.meta.url)(path.join(desktop, 'workspaces.js'));
@@ -197,19 +222,33 @@ try {
   cpSync(path.join(staging, 'account.hakaccount'), path.join(folder, 'account.hakaccount'));
   const license = path.join(made.entry.licenseDir, 'license.haklic');
   const licenseBefore = readFileSync(license);
-  const electron = await _electron.launch({ executablePath: path.join(unpacked, installedExe), args: ['--hak-workspace=' + made.entry.id], env: appEnv, timeout: 90_000 });
+  phase('Khởi động Electron.');
+  const electron = await _electron.launch({ executablePath: path.join(unpacked, installedExe), args: ['--hak-workspace=' + made.entry.id], env: appEnv, timeout: 60_000 });
+  const exchangeAbort = new AbortController();
   let automation;
+  let completed = false;
   try {
+    // Lấy PID từ main Electron thay vì PID của wrapper mà Playwright có thể khởi chạy.
+    const appPid = await electron.evaluate(() => process.pid);
+    phase('Đợi UI Automation mở Quên mật khẩu. PID Electron ' + appPid + '.');
     automation = spawn('pwsh', ['-NoProfile', '-STA', '-File', path.join(desktop, 'tests', 'test-dialogs-ui.ps1'),
-      '-ElectronPid', String(electron.process().pid), '-Rc2ExchangeDir', work], { cwd: repo, env: appEnv, stdio: ['ignore', 'inherit', 'inherit'] });
-    const uia = new Promise((resolve, reject) => {
-      automation.once('error', reject);
-      automation.once('exit', (code) => code === 0 ? resolve() : reject(new Error('UIA RC2 thoát với mã ' + code)));
+      '-ElectronPid', String(appPid), '-Rc2ExchangeDir', work], {
+      cwd: repo, env: appEnv, stdio: ['ignore', 'inherit', 'inherit'],
     });
+    const uiaDeadline = new AbortController();
+    const uia = Promise.race([
+      new Promise((resolve, reject) => {
+        automation.once('error', reject);
+        automation.once('exit', (code) => code === 0 ? resolve() : reject(new Error('UIA RC2 thoát với mã ' + code)));
+      }),
+      delay(150_000, undefined, { signal: uiaDeadline.signal }).then(() => {
+        throw new Error('UIA RC2 không hoàn thành sau 150 giây.');
+      }),
+    ]).finally(() => uiaDeadline.abort());
     const exchange = async () => {
       const request = path.join(work, 'ui-request.txt');
       const deadline = Date.now() + 80_000;
-      while (!existsSync(request) && Date.now() < deadline) await delay(250);
+      while (!existsSync(request) && Date.now() < deadline) await delay(250, undefined, { signal: exchangeAbort.signal });
       assert(existsSync(request), 'cửa sổ Recovery của APP chưa tạo yêu cầu QA');
       const wire = readFileSync(request, 'utf8').trim();
       assert.match(wire, /^HAKR1\./);
@@ -218,13 +257,17 @@ try {
       assert.equal(payload.scope.kind, 'COMPANY_ADMIN');
       assert.equal(payload.scope.mst, company.MST);
       assert.equal(payload.scope.databaseId, made.entry.databaseId);
+      phase('Nhận yêu cầu từ cửa sổ APP và chuyển sang RC2.');
       const issued = await issue(wire);
       assert.match(issued, /^HAKRA1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$/);
       const tempGrant = path.join(work, 'ui-grant.tmp');
       writeFileSync(tempGrant, issued);
+      exchangeAbort.signal.throwIfAborted();
       renameSync(tempGrant, path.join(work, 'ui-grant.txt'));
+      phase('Đã chuyển phản hồi QA về cửa sổ APP.');
     };
     await Promise.all([uia, exchange()]);
+    phase('UIA xác nhận đăng nhập lại. Kiểm tra cửa sổ báo cáo và dữ liệu.');
     const reportPage = await electron.firstWindow({ timeout: 30_000 });
     await reportPage.waitForLoadState('domcontentloaded');
     const mode = await reportPage.evaluate(() => window.api.getAccountMode());
@@ -234,10 +277,12 @@ try {
     assert.equal(config.MST, company.MST);
     assert.deepEqual(readFileSync(license), licenseBefore, 'Recovery giữ nguyên giấy phép');
     assert.match(readFileSync(path.join(made.entry.licenseDir, 'auth-audit.log'), 'utf8'), /RECOVERY_RESET_COMMITTED/);
+    completed = true;
     console.log('PASS: APP Electron QA thật → Quên mật khẩu UIA → License Center RC2 FSC → UIA reset → APP mở dữ liệu; giấy phép nguyên vẹn.');
   } finally {
-    if (automation && automation.exitCode === null) automation.kill();
-    await electron.close();
+    exchangeAbort.abort();
+    if (automation?.exitCode === null && automation.signalCode === null) stopTree(automation.pid);
+    try { await closeElectron(electron); } catch (error) { if (completed) throw error; }
   }
 } finally {
   await browser.close();

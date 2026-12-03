@@ -162,7 +162,7 @@ jobs:
 
   desktop-upgrade-tests:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       contents: read
     steps:
@@ -256,12 +256,21 @@ jobs:
           }
       - name: Verify the install guard (TC-64)
         run: node desktop-app/tests/test-install-guard.mjs
-      - name: Verify the official issuer HTML against the real C# recovery verifier (test key)
-        working-directory: app
+      - name: Locate the browser for Windows recovery QA
+        timeout-minutes: 1
+        shell: pwsh
         run: |
-          npx playwright install chromium
-          node tests/windows-moiapp-recovery-csharp.mjs
-          node tests/windows-license-center-rc2-recovery.mjs
+          $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', 'C:\Program Files\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$edge) { throw 'Không tìm thấy Microsoft Edge trên runner.' }
+          "CHROMIUM_PATH=$edge" >> $env:GITHUB_ENV
+      - name: Verify the official issuer HTML against the real C# recovery verifier (test key)
+        timeout-minutes: 4
+        working-directory: app
+        run: node tests/windows-moiapp-recovery-csharp.mjs
+      - name: Verify FSC RC2, C# and the real Electron recovery flow (test keys)
+        timeout-minutes: 7
+        working-directory: app
+        run: node tests/windows-license-center-rc2-recovery.mjs
       - name: Verify License Center V2.0 RC1 against the real C# verifier (test key)
         timeout-minutes: 6
         shell: pwsh
