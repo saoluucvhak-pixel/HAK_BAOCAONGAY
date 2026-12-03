@@ -429,6 +429,9 @@ async function interruptBeforeCopy(file, fence) {
       await delay(100);
     }
     assert(holdingFence, 'Phải quan sát hàng rào của Setup thật trước khi dừng.');
+    install(file, 33); // A real second Setup must stop at install-guard while the first owns the fence.
+    assert.equal(JSON.parse(await readFile(fence, 'utf8')).pid, setup.pid,
+      'Setup thứ hai bị từ chối và giữ nguyên hàng rào của Setup thứ nhất.');
     assert(setup.kill(), 'Phải dừng được Setup tương tác.');
     const exit = await outcome;
     if (exit.error) throw exit.error;
@@ -475,7 +478,7 @@ assert.deepEqual(await dataHashes(repairDataDir, durableFiles), beforeRepairHash
   'Setup bị dừng trước khi chép chương trình phải giữ mã băm dữ liệu, cấu hình, tài khoản, giấy phép và bản sao.');
 assert.equal(await sha256(asar), programBefore.asar, 'Setup bị dừng không làm đổi gói ứng dụng.');
 assert.equal(await sha256(await installedExecutable()), programBefore.exe, 'Setup bị dừng không làm đổi tệp chạy chính.');
-console.log('Setup thật bị dừng trước khi chép chương trình: giữ nguyên SHA-256 dữ liệu và chương trình.');
+console.log('Setup thật thứ hai bị từ chối; dừng Setup thứ nhất trước khi chép vẫn giữ SHA-256 dữ liệu và chương trình.');
 
 const asarGood = await readFile(asar);
 await writeFile(asar, asarGood.subarray(0, 512)); // Repair cùng phiên bản qua đúng bộ cài sau khi tệp chương trình bị cắt cụt.
