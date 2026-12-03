@@ -227,6 +227,7 @@ try {
   const exchangeAbort = new AbortController();
   let automation;
   let completed = false;
+  let closeFailure = null;
   try {
     // Lấy PID từ main Electron thay vì PID của wrapper mà Playwright có thể khởi chạy.
     const appPid = await electron.evaluate(() => process.pid);
@@ -282,8 +283,9 @@ try {
   } finally {
     exchangeAbort.abort();
     if (automation?.exitCode === null && automation.signalCode === null) stopTree(automation.pid);
-    try { await closeElectron(electron); } catch (error) { if (completed) throw error; }
+    try { await closeElectron(electron); } catch (error) { closeFailure = error; }
   }
+  if (completed && closeFailure) throw closeFailure; // không ném trong finally; lỗi đóng chỉ tính khi kịch bản đã hoàn tất
 } finally {
   await browser.close();
   rmSync(work, { recursive: true, force: true });
