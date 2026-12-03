@@ -798,18 +798,20 @@ async function checkSessionLicense() {
   // Khóa do đồng hồ hoặc do lỗi đọc giấy phép tạm thời tự mở lại khi kiểm tra đạt; hết hạn thật vẫn khóa cho tới khi `check` đạt (sau gia hạn).
   if (sessionLocked) { await tryUnlockSession(); return; }
   try { await runLicense('check'); return; } catch (first) {
+    if (authSessionId !== sessionId) return;
     let error = first;
     let reason = '';
     if (error.code === CLOCK_ANOMALY_EXIT) reason = 'CLOCK_ANOMALY';
     else if (error.code === 1 && error.stderr?.trim()) {
       // Một lần lỗi có thể là tệp giấy phép đang bị khóa (diệt virus/đồng bộ): kiểm lại một lần trước khi khóa phiên.
       await new Promise((resolve) => setTimeout(resolve, 2000));
+      if (authSessionId !== sessionId) return;
       try { await runLicense('check'); return; } catch (again) {
         if (again.code === CLOCK_ANOMALY_EXIT) reason = 'CLOCK_ANOMALY';
         else if (again.code === 1 && again.stderr?.trim()) { reason = 'LICENSE_INVALID'; error = again; }
       }
     }
-    if (reason) await lockSession(reason, error.stderr?.trim() || '');
+    if (reason && authSessionId === sessionId) await lockSession(reason, error.stderr?.trim() || '');
   }
 }
 
@@ -821,7 +823,8 @@ async function lockRendererWrites(message) {
 }
 
 async function lockSession(reason, detail) {
-  if (sessionLocked) return;
+  const sessionId = authSessionId;
+  if (!sessionId || sessionLocked) return;
   sessionLocked = true;
   lockReason = reason;
   authz.restrict(RENEWAL_PERMISSIONS);
@@ -832,6 +835,7 @@ async function lockSession(reason, detail) {
   const clock = reason === 'CLOCK_ANOMALY';
   const message = clock ? 'Đồng hồ máy đang chạy lùi.' : 'Giấy phép không còn hợp lệ.';
   await lockRendererWrites(message + ' Không thể thay đổi dữ liệu.');
+  if (authSessionId !== sessionId) return;
   const buttons = clock ? ['Đóng ứng dụng', 'Ở lại (chỉ xem)'] : ['Gia hạn giấy phép', 'Đóng ứng dụng', 'Ở lại (chỉ xem)'];
   const answer = await dialog.showMessageBox(mainWindow || undefined, {
     type: 'warning', title: clock ? 'Đồng hồ máy không đúng' : 'Giấy phép không còn hợp lệ', message,
@@ -840,6 +844,7 @@ async function lockSession(reason, detail) {
       : 'Dữ liệu đã lưu được giữ nguyên. Chưa thể thêm hoặc sửa dữ liệu cho tới khi giấy phép được gia hạn.'),
     buttons, defaultId: clock ? 1 : 2, cancelId: buttons.length - 1, noLink: true,
   });
+  if (authSessionId !== sessionId) return;
   const chosen = buttons[answer?.response ?? buttons.length - 1];
   if (chosen === 'Đóng ứng dụng') { app.quit(); return; }
   if (chosen === 'Gia hạn giấy phép') {
@@ -851,11 +856,15 @@ async function lockSession(reason, detail) {
 
 /** Sau khi gia hạn thành công: kiểm lại giấy phép + đồng hồ; hợp lệ thì mở lại phiên (cùng danh tính) và tải lại trang để bỏ khóa ghi. */
 async function tryUnlockSession() {
-  if (!sessionLocked) return;
+  const sessionId = authSessionId;
+  const identity = authIdentity;
+  if (!sessionId || !sessionLocked) return;
   try { await runLicense('check'); } catch { return; } // vẫn chưa hợp lệ: giữ khóa
+  await checkSessionCredentials(sessionId);
+  if (authSessionId !== sessionId || !sessionLocked) return;
   sessionLocked = false;
   lockReason = '';
-  try { startAuthSession(authIdentity ? 'account' : 'direct', authIdentity); } catch { closeAuthSession('UNLOCK_FAILED'); return; }
+  try { startAuthSession(identity ? 'account' : 'direct', identity); } catch { closeAuthSession('UNLOCK_FAILED'); return; }
   try { audit.append({ action: 'SESSION_UNLOCKED', result: 'OK', companyId: activeWorkspace.id }); } catch { /* không chặn */ }
   mainWindow?.webContents.reload();
 }

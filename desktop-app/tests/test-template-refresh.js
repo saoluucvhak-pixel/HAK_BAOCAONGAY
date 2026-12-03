@@ -65,6 +65,9 @@ const installAuthDenied = new Set(); // mục đích bị từ chối riêng (c�
 let clockAnomaly = false;
 let enrollDelayMs = 0; // làm chậm lệnh enroll-change để hai lần gia hạn thật sự chồng lên nhau
 let licenseDaysLeft = 400; // số ngày còn lại mà lệnh expiry giả lập trả về
+let holdLicenseCheck = false;
+let pendingLicenseCheck;
+let accountRevoked = false;
 let checkFailure = null; // lỗi giả lập của lệnh check (kiểm tra định kỳ trong phiên)
 let messageBoxResponse = 0;
 let messageBoxHook = null;
@@ -124,6 +127,11 @@ Module._load = function (name) {
       commands.push({ command, id });
       switch (command) {
         case 'check':
+          if (holdLicenseCheck) {
+            holdLicenseCheck = false;
+            pendingLicenseCheck = () => callback(null, { stdout: encode(active) });
+            return;
+          }
           if (checkFailure) {
             callback(Object.assign(new Error('Command failed'), checkFailure));
             return;
@@ -133,6 +141,10 @@ Module._load = function (name) {
             return;
           }
           callback(null, { stdout: active ? encode(active) : '' });
+          return;
+        case 'session-check':
+          if (accountRevoked) callback(Object.assign(new Error('Credential changed'), { code: 1 }));
+          else callback(null, { stdout: '' });
           return;
         case 'login':
           if (!allowLogin) {
@@ -507,6 +519,31 @@ async function run() {
   await tick();
   assert.equal(reloads, reloadsClock + 1, 'giờ đúng trở lại: tự mở lại, tải lại trang');
   assert.equal(await writeDenied(), false);
+  // Không để kết quả kiểm giấy phép đến muộn mở lại phiên đã bị thu hồi.
+  accountMode = 'account';
+  const identityBeforeRace = accountIdentity;
+  accountIdentity = { ...accountIdentity, epoch: 'a'.repeat(16) };
+  await start(); refreshTrusted();
+  checkFailure = { code: 32, stderr: 'CLOCK_ANOMALY' };
+  await tick();
+  assert.equal(sessionRole(trusted).readOnly, true);
+  checkFailure = null;
+  holdLicenseCheck = true;
+  await tick();
+  assert.equal(typeof pendingLicenseCheck, 'function');
+  const reloadsBeforeRevocation = reloads;
+  accountRevoked = true;
+  await new Promise((resolve) => setTimeout(resolve, 1050));
+  assert.equal((await handlers['account-mode'](trusted)).ok, false);
+  pendingLicenseCheck();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(reloads, reloadsBeforeRevocation, 'kết quả cũ không được tải lại để bỏ khóa');
+  assert.equal(sessionRole(trusted).readOnly, true, 'phiên đã thu hồi phải giữ quyền chỉ đọc');
+  accountRevoked = false;
+  accountIdentity = identityBeforeRace;
+  accountMode = 'direct';
+  await start(); refreshTrusted();
+
   // e) Chọn "Đóng ứng dụng" khi hết hạn: thoát.
   checkFailure = { code: 1, stderr: 'Giấy phép đã hết hạn hoặc chưa có hiệu lực.' };
   messageBoxResponse = 1; // "Đóng ứng dụng"

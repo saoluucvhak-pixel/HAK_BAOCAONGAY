@@ -27,16 +27,36 @@ if ($candidateHash -ne $ExpectedCandidateSha256 -or $buildInfo.installer.sha256 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $root = Join-Path $env:LOCALAPPDATA 'HAK\BaoCaoNgay'
 function Installed() {
-  foreach ($hive in @('HKCU:', 'HKLM:')) {
-    $key = "$hive\Software\Microsoft\Windows\CurrentVersion\Uninstall"
-    if (Test-Path $key) {
-      $hit = Get-ChildItem $key -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like 'Báo cáo ngày*' } | Select-Object -First 1
-      if ($hit) { return $hit }
+  $keys = @(
+    'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+    'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+    'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+  )
+  foreach ($key in $keys) {
+    if (-not (Test-Path -LiteralPath $key)) { continue }
+    $matchesFound = Get-ChildItem -LiteralPath $key |
+      ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath } |
+      Where-Object { $_.DisplayName -like 'Báo cáo ngày*' }
+    foreach ($record in $matchesFound) {
+      $location = $record.InstallLocation
+      if (-not $location -and $record.UninstallString -match '^"([^"]+\.exe)"(?:\s|$)') {
+        $uninstaller = $Matches[1]
+        if ($uninstaller -match '^[A-Za-z]:\\' -and
+            [IO.Path]::GetFileName($uninstaller) -like 'Uninstall *.exe') {
+          $location = Split-Path -Parent $uninstaller
+        }
+      }
+      if ($location -and $location -match '^[A-Za-z]:\\') {
+        $exe = Join-Path $location 'Báo cáo ngày.exe'
+        if (Test-Path -LiteralPath $exe -PathType Leaf) {
+          return [pscustomobject]@{ DisplayVersion = $record.DisplayVersion; Executable = $exe }
+        }
+      }
     }
   }
   $null
 }
-function Hash($path) { if (Test-Path $path -PathType Leaf) { (Get-FileHash -Algorithm SHA256 $path).Hash } else { '' } }
+function Hash($path) { if (Test-Path -LiteralPath $path -PathType Leaf) { (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash } else { '' } }
 function Tree($dir) {
   $map = [ordered]@{}
   if ($dir -and (Test-Path -LiteralPath $dir -PathType Container)) {
@@ -57,10 +77,12 @@ function Snapshot() {
 $before = Installed
 if (-not $before) { throw 'Không thấy bản Báo cáo ngày đang cài trên máy này.' }
 if ($before.DisplayVersion -ne $ExpectedProductionVersion) { throw "Bản đang cài là $($before.DisplayVersion), không phải bản production $ExpectedProductionVersion cần nâng cấp." }
-$exe = Join-Path $before.InstallLocation 'Báo cáo ngày.exe'
-$check = Start-Process -FilePath (Get-ChildItem $before.InstallLocation -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(uninstall|HAK-License)' } | Select-Object -First 1).FullName -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
+$check = Start-Process -FilePath $before.Executable -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
 if ($check.ExitCode -ne 0) { throw "Bản production đang cài chưa có giấy phép hợp lệ (mã $($check.ExitCode)). Kích hoạt bằng phản hồi HAK trước khi nâng cấp." }
 $snapBefore = Snapshot
+if (-not ($snapBefore.companies | Where-Object { $_.license -and $_.accounts -and $_.data.Count -and $_.backup.Count })) {
+  throw 'Máy thử cần ít nhất một công ty có giấy phép, tài khoản, dữ liệu và bản sao lưu trước khi nâng cấp.'
+}
 $snapBefore | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $OutDir 'truoc.json') -Encoding UTF8
 Write-Host "Trước nâng cấp: $($snapBefore.companies.Count) công ty; giấy phép mặc định $($snapBefore.defaultLicense.Substring(0, [Math]::Min(12, $snapBefore.defaultLicense.Length)))…"
 $args = @(); if ($Silent) { $args = @('/S') }
@@ -92,8 +114,7 @@ foreach ($company in $snapBefore.companies) {
   foreach ($file in $company.data.Keys) { if (-not $now.data.Contains($file)) { $problems += "Mất tệp dữ liệu $($company.mst): $file" } elseif ($now.data[$file] -ne $company.data[$file]) { $problems += "Tệp dữ liệu $($company.mst) bị đổi: $file" } }
 }
 foreach ($file in $snapBefore.defaultData.Keys) { if ($file -match 'companies\.json') { continue }; if (-not $snapAfter.defaultData.Contains($file)) { $problems += "Mất tệp: $file" } elseif ($snapAfter.defaultData[$file] -ne $snapBefore.defaultData[$file]) { $problems += "Tệp bị đổi: $file" } }
-$newExe = (Get-ChildItem $after.InstallLocation -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(uninstall|HAK-License)' } | Select-Object -First 1).FullName
-$verify = Start-Process -FilePath $newExe -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
+$verify = Start-Process -FilePath $after.Executable -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
 if ($verify.ExitCode -ne 0) { $problems += "Giấy phép không hợp lệ sau nâng cấp (mã $($verify.ExitCode))." }
 $report = [pscustomobject]@{ nguon = $before.DisplayVersion; dich = $after.DisplayVersion; silent = [bool]$Silent; candidateSha256 = $candidateHash; candidateSourceSha = $buildInfo.commit; vanDe = $problems; ketQua = $(if ($problems.Count) { 'FAIL' } else { 'PASS' }) }
 $report | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $OutDir 'bao-cao.json') -Encoding UTF8
