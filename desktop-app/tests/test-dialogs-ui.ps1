@@ -181,7 +181,14 @@ if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
     $process = $null
     $window = $null
     while ([DateTime]::UtcNow -lt $deadline -and !$window) {
-        $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $ElectronPid AND Name = 'HAK-License-runtime.exe'")
+        # Playwright có thể khởi chạy Electron qua cmd.exe: tiến trình trợ giúp là cháu chứ không phải con của PID nhận được, nên duyệt cả cây hậu duệ.
+        $all = @(Get-CimInstance Win32_Process)
+        $family = @($ElectronPid)
+        do {
+            $before = $family.Count
+            $family = @($family + ($all | Where-Object { $family -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) | Select-Object -Unique)
+        } while ($family.Count -gt $before)
+        $children = @($all | Where-Object { $family -contains $_.ProcessId -and $_.Name -eq 'HAK-License-runtime.exe' })
         foreach ($child in $children) {
             $process = Get-Process -Id $child.ProcessId -ErrorAction SilentlyContinue
             if (!$process) { continue }
@@ -191,7 +198,7 @@ if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
         if (!$window) { Start-Sleep -Milliseconds 250 }
     }
     if (!$window) {
-        $seen = @(Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $ElectronPid -or $_.ProcessId -eq $ElectronPid } | ForEach-Object {
+        $seen = @(Get-CimInstance Win32_Process | Where-Object { $family -contains $_.ProcessId } | ForEach-Object {
             $titles = @(Get-Windows $_.ProcessId | ForEach-Object { $_.Current.Name }) -join '|'
             "$($_.ProcessId) $($_.Name) cha=$($_.ParentProcessId) cửa sổ=[$titles]"
         })
