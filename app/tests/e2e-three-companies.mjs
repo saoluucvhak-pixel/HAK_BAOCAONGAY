@@ -391,8 +391,11 @@ let backupA = '';
     await page.evaluate(() => window.hakReleaseExcelWrite());
     assert.equal(await electron.evaluate(() => Promise.race([globalThis.hakExportDone, new Promise((resolve) => { setTimeout(() => resolve('timeout'), 30_000).unref(); })])), 'completed', 'Tệp Excel xuất ra phải được lưu xong');
     const sheet = XLSX.read(readFileSync(exportedFile), { type: 'buffer' }).Sheets.TH_VAY;
-    assert.equal(sheet.C2.v, 7654321, 'tiền vay trên dòng xuất chính xác');
-    assert.equal(sheet.C3.v, 7654321, 'tổng tiền vay trong file xuất chính xác');
+    // Công ty C đã có khoản vay tạo ở bước kiểm tra nghiệp vụ (50.000.000 + 2 x 20.000.000 = 90.000.000); dòng nhập thêm nằm cạnh nó, không thay nó.
+    const amounts = XLSX.utils.sheet_to_json(sheet, { header: 1 }).slice(1).map((row) => row[2]).filter((value) => typeof value === 'number');
+    assert(amounts.includes(7654321), 'dòng khoản vay vừa nhập có trong file xuất: ' + JSON.stringify(amounts));
+    assert(amounts.includes(90000000), 'khoản vay có sẵn của công ty vẫn còn trong file xuất: ' + JSON.stringify(amounts));
+    assert(amounts.includes(97654321), 'tổng tiền vay trong file xuất bằng tổng hai dòng: ' + JSON.stringify(amounts));
   } finally { await closeApp(electron, 'kết thúc kiểm tra IndexedDB/Worker/Excel'); }
   seen.push('IndexedDB, Worker, đọc/xuất Excel: Main chờ đúng tác vụ, hủy đổi an toàn và dữ liệu hoàn thành chính xác');
 }
