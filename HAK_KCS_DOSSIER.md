@@ -1,7 +1,7 @@
 # HAK_KCS_DOSSIER — Hồ sơ bàn giao cho KCS độc lập (Báo cáo ngày HAK, V3.3)
 
 Trạng thái: **hồ sơ chuẩn bị bằng chứng; CHƯA có KCS độc lập ký.** Tác nhân phát triển không tự xác nhận nghiệm thu (tự rà soát không phải KCS độc lập).
-Mã nguồn đối chiếu: nhánh `claude/acceptance-docs` (PR [#41](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/pull/41)), SHA mã `cd5bc2f`, CI 6/6 xanh (package 2.7.1). Ma trận từng tiêu chí: `HAK_ACCEPTANCE_MATRIX.md` (210 dòng: PASS 64, PARTIAL 113, BLOCKED 2, NOT_RUN 18, N/A 13).
+SHA mã `bc7334823e46aee1ce6f21fc81408ef48c44b1a4` của PR #41. Bằng chứng đã kiểm tra trên SHA `bc7334823e46aee1ce6f21fc81408ef48c44b1a4`, [CI 47050206652](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652). Lượt này chưa đạt đủ sáu job; chỉ sử dụng bằng chứng của các bước đã hoàn thành, không chứng nhận SHA ứng viên. Candidate 2.7.1. Ma trận: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13.
 
 ## 1. Production liền trước đã xác minh (đối chiếu thực tế với GitHub Releases)
 | Mục | Giá trị |
@@ -14,7 +14,7 @@ Mã nguồn đối chiếu: nhánh `claude/acceptance-docs` (PR [#41](https://gi
 Đã xác minh chứng thực GitHub SLSA của EXE 2.7.0 và ràng buộc workflow `release-installer.yml` cùng SHA nguồn ở trên. Candidate đã được đặt phiên bản 2.7.1 theo chỉ đạo ngày 03/12/2026.
 
 ## 2. Bộ cài ứng viên — hiện trạng
-- **Chưa dựng.** Bộ cài ứng viên đúng nguồn gốc phải dựng bằng workflow `release-installer.yml` (`workflow_dispatch`, `publish=false`, khóa công khai chính thức) trên SHA cuối. Môi trường của tác nhân không được phép gọi API kích hoạt workflow (proxy từ chối `actions/workflows/*/dispatches`), nên bước này cần chủ sở hữu hoặc tác nhân có quyền Actions.
+- Dựng trên SHA cuối bằng `release-installer.yml`, `publish=false` và khóa công khai HAK đã xác minh. Kiểm `BUILD_INFO.json`, `SHA256SUMS.txt`, `INSTALLER_SECURITY.json` và chữ ký chứng thực trước khi dùng cho TC-66/RC-59.
 - Bằng chứng thay thế đã có trên CI mọi lượt (khóa thử, `qa=false`): job `desktop-production-mode-install` dựng và cài bộ cài production-mode bằng giao diện thật (cài mới, nâng cấp từ 2.6.1 production-mode, gỡ và cài lại giữ dữ liệu); job `build-test` kiểm helper bản production từ chối mọi lệnh QA kể cả khi đặt `HAK_QA_RECOVERY_PUBLIC_KEY`/`HAK_QA_INSTALL_AUTH`; `test-qa-prod-separation.mjs`.
 - Khi dựng ứng viên: kiểm `SHA256SUMS.txt`, `INSTALLER_SECURITY.json`, provenance, `verify-fuses`, `audit-installer.ps1` (đã nằm trong workflow), rồi chạy `desktop-app/tests/verify-production-source.ps1` và `verify-production-upgrade.ps1` theo `docs/PRODUCTION_UPGRADE_RUNBOOK.md`.
 
@@ -31,12 +31,12 @@ Trong thời gian chờ, các nhóm còn lại tiếp tục.
 ## 5. Gate (trạng thái trung thực)
 | Gate | Trạng thái | Còn thiếu |
 |---|---|---|
-| G0 Manifest/baseline/quyền hạn | PARTIAL | Quyền phát hành/ký chưa cấp; PR #41 chưa có quyền merge |
-| G1 Security/unit/integration/fault injection | PARTIAL | Đầy đĩa/mất ổ thật; một số mô phỏng hỏng ghi mới ở mức journal/sổ |
-| G2 E2E thật + nghiệp vụ | PARTIAL | APP thật → RC2 → APP qua cửa sổ UIA; task drain IndexedDB/Worker/Excel/Google; tác vụ dở dang lúc hết hạn; BC-30 trên dữ liệu đã lưu thật. Đã có (CI xanh `cd5bc2f`): E2E thu hồi phiên Electron đang chạy; E2E hết hạn giấy phép giữa phiên; hồi quy báo cáo so với production 2.7.0 |
-| G3 Bộ cài/upgrade/QA-prod | PARTIAL | Dựng ứng viên bằng khóa chính thức; TC-66/RC-59 chờ giấy phép máy thử; Repair |
-| G4 Full CI đúng SHA, không blocker | PARTIAL | Blocker ngoài môi trường: TC-66/RC-59; còn P1 áp dụng ở danh sách dưới |
-| G5 Merge/phát hành | NOT_RUN | KCS độc lập; quyền phát hành/ký |
+| G0 Manifest/baseline/quyền hạn | PARTIAL | Manifest đã ràng buộc nền production, phiên bản và SHA mã. Bàn giao PR #41. |
+| G1 Security/unit/integration/fault injection | PARTIAL | Qua các ca journal, dữ liệu hỏng, lỗi đĩa mô phỏng và kiểm quyền. Còn bằng chứng mất điện/thiết bị thật và tranh restore giữa tiến trình Electron. |
+| G2 E2E thật + nghiệp vụ | PARTIAL | Đã thêm các ca Repair, tác vụ nền, thu hồi phiên, hết hạn, RC2 và đối chiếu nghiệp vụ. Ghi mức bằng chứng từng dòng; cần hoàn thành các lượt Windows chưa đạt. |
+| G3 Bộ cài/upgrade/QA-prod | PARTIAL | EXE production 2.7.0 đã xác minh provenance. Windows QA kiểm Repair và đối chiếu trước/sau; thiếu nâng cấp chính thức TC-66/RC-59 và xác minh artifact ứng viên. |
+| G4 Full CI đúng SHA, không blocker | PARTIAL | Chờ đủ sáu job thành công trên đúng SHA cuối. Các check xanh cũ không thay được check mới. |
+| G5 Merge/phát hành | NOT_RUN | Đã có rà soát KCS độc lập đối với phần code và baseline. Còn xác minh artifact đúng SHA, quyền merge/phát hành và nghiệm thu Windows production. |
 
 P0/P1 còn mở (áp dụng): E2E Quên mật khẩu qua cửa sổ APP thật; task drain E2E (Excel/Worker/callback cũ); tác vụ dở dang lúc hết hạn; BC-30 trên dữ liệu thật qua nâng cấp (TC-66); hết dung lượng thật khi di chuyển dữ liệu. Đã đóng ở vòng 4: Repair, thu hồi phiên, hết hạn giữa phiên (khóa ghi), lỗi đĩa khi ghi sao lưu.
 

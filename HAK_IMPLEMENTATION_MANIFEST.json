@@ -7,11 +7,12 @@
     "baseBranch": "main",
     "baseSha": "d8c56a48574d76435ea39b8b0438855ce92de779",
     "workBranch": "claude/acceptance-docs",
-    "headSha": "d8c56a48574d76435ea39b8b0438855ce92de779 (main sau PR #40)",
+    "headSha": "bc7334823e46aee1ce6f21fc81408ef48c44b1a4",
     "pullRequest": "#41",
     "sourceVersion": "2.7.0",
     "targetVersion": "2.7.1",
-    "productionSha": "2715777a03c978ce644d3c7bd82a0412f8ecffa0"
+    "productionSha": "2715777a03c978ce644d3c7bd82a0412f8ecffa0",
+    "evidenceSha": "bc7334823e46aee1ce6f21fc81408ef48c44b1a4"
   },
   "permissions": {
     "commit": true,
@@ -251,16 +252,21 @@
         "runAttempt": 1,
         "result": "6/6 success",
         "note": "Đường cơ sở trước loạt sửa chốt nghiệm thu. Mỗi SHA mới cần CI riêng."
+      },
+      {
+        "sha": "bc7334823e46aee1ce6f21fc81408ef48c44b1a4",
+        "runId": 47050206652,
+        "result": "PARTIAL",
+        "url": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652"
       }
     ],
     "artifacts": []
   },
   "progress": {
     "blockers": [
-      "Nâng cấp từ bộ cài production 2.7.0 thật (TC-66/RC-59): cần phê duyệt ký bằng khóa HAK chính thức cho máy thử, CI không có.",
-      "KCS độc lập: không có Agent KCS; chỉ có code review/test tự động bổ sung (không phải KCS độc lập).",
-      "Recovery production: TẮT; bật cần quyết định phát hành + cutover/rollback (docs/HAK_RECOVERY_ACTIVATION_CHECKLIST.md).",
-      "Chưa: E2E hết hạn giữa phiên, tác vụ IndexedDB/Worker/Excel đang chạy khi đổi công ty trên Electron, Repair/cập nhật khi đang ghi dữ liệu/cài gián đoạn, tìm lại thư mục, đĩa đầy ở tầng hệ điều hành, Word, BC-30 trước/sau từng dòng."
+      "TC-66/RC-59: cần máy Windows thử đã kích hoạt bằng phản hồi HAK chính thức cho mã HAK4 của máy.",
+      "Cần đủ CI đúng SHA và kết quả xác minh artifact ứng viên trước khi nghiệm thu. Recovery production giữ TẮT.",
+      "Chưa chứng minh lỗi thiết bị thật, rollback khi mất điện giữa pha chép chương trình và các phạm vi còn PARTIAL trong ma trận."
     ],
     "decisions": [
       "Issuer chính thức: HAK-CapPhep-MoiApp.html (chủ dự án chọn)",
@@ -268,8 +274,8 @@
       "Danh mục app của issuer: baocaongay, xuathang",
       "Chưa giao quyền merge/release/tag/ký số"
     ],
-    "nextAction": "Chủ dự án duyệt giao thức khôi phục (V1.1 trong HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md) và phương án chuyển tiếp khỏi khôi phục HAKA4 của 2.6.1; thử tay Windows theo E2E_3_CONG_TY.md; nâng cấp từ production 2.6.1 cần giấy phép thật",
-    "summary": "Ma trận 210 tiêu chí tại SHA d8c56a4: PASS 38, PARTIAL 127, BLOCKED 2, NOT_RUN 30, N/A 13. Xem HAK_ACCEPTANCE_MATRIX.md."
+    "nextAction": "Bàn giao PR #41, chạy workflow release-installer.yml với publish=false sau khi sáu job trên đúng SHA đều thành công.",
+    "summary": "Ma trận 210 tiêu chí: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13."
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []

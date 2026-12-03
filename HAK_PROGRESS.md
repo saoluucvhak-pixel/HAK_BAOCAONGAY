@@ -1,12 +1,15 @@
 # HAK_PROGRESS — Báo cáo ngày HAK (Chuẩn Group V3.3)
 
-## Trạng thái hiện hành (2026-12-02)
-- Production: **V2.7.0** (`installer-v2.7.0-44.1`, SHA-256 `3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c`, chưa ký Authenticode). Main: `d8c56a4` (PR #35, #37, #38, #39, #40 đã gộp). CI 6 job xanh trên head PR #40 (`9398a4a`).
-- Đã tích hợp sau 2.7.0 (CHƯA có trong bộ cài nào): cập nhật giữ giấy phép (`keep-license`, từng công ty), so sánh MST đầy đủ, preflight bằng chứng cho dữ liệu cũ chưa có MST, khóa Registry (không trần thời gian, pid + thời điểm khởi chạy, fencing), theo dõi tác vụ của trang (fetch/IndexedDB/Worker/nghiệp vụ; hủy tác vụ đọc khi đóng), Backup Manifest v2 (ký chuẩn tắc, khóa nguồn gốc DPAPI, xuất/nhập khóa mã hóa), giao dịch khôi phục có nhật ký bền, Launcher (hạn giấy phép, chế độ, tìm kiếm, gia hạn/gỡ/đăng ký lại), E2E Electron thật (3 công ty, vai trò Single/Admin/Entry/View), RC-57 (HTML cấp phép chính thức → verifier C#), cờ `policy.recovery` mặc định TẮT.
-- Ma trận 210 tiêu chí (SHA `cd5bc2f`, CI 6/6 xanh): PASS 64, PARTIAL 113, BLOCKED 2, NOT_RUN 18, N/A 13 — xem `HAK_ACCEPTANCE_MATRIX.md` (mỗi dòng chưa đạt có điều kiện đóng).
-- Blocker NGOÀI môi trường: nâng cấp từ bộ cài production 2.7.0 thật (cần phê duyệt ký bằng khóa HAK chính thức cho máy thử). KCS độc lập: không có.
-- Việc kế tiếp: E2E hết hạn giữa phiên; tác vụ IndexedDB/Worker/Excel khi đổi công ty trên Electron; Repair/cập nhật khi đang ghi/cài gián đoạn; tìm lại thư mục; đĩa đầy ở tầng hệ điều hành; đối chiếu Word và BC-30; dựng + nghiệm thu bộ cài ứng viên (2.7.1) từ SHA cuối rồi xin phép phát hành.
-- Không tự merge/tag/ký/phát hành ngoài quyền được cấp.
+## Bàn giao candidate 2.7.1 (03/12/2026)
+
+SHA mã `bc7334823e46aee1ce6f21fc81408ef48c44b1a4` của PR #41. Bằng chứng đã kiểm tra trên SHA `bc7334823e46aee1ce6f21fc81408ef48c44b1a4`, [CI 47050206652](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652). Lượt này chưa đạt đủ sáu job; chỉ sử dụng bằng chứng của các bước đã hoàn thành, không chứng nhận SHA ứng viên.
+
+- Ma trận 210 tiêu chí: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13. Bằng chứng từng ca ở `HAK_ACCEPTANCE_MATRIX.md`.
+- Release gate xác minh lần chạy mới nhất theo SHA và từng job. Bảy hồi quy kiểm ca thiếu, đang chạy, thất bại và kết quả cũ.
+- Kiểm thử Windows QA đã hoàn thành các bước Repair, đổi ba công ty, kiểm vai trò/phiên và nâng cấp tương đương trên SHA bằng chứng. Hồ sơ riêng ghi phần E2E FSC RC2 chưa xác nhận.
+- Khoản vay sai schema hoặc trùng ID bị từ chối trước khi ghi. Fault injection bao phủ journal, snapshot, cutover và rollback. Các bài thử so bản gốc và số liệu nghiệp vụ.
+- Đã kiểm EXE production 2.7.0 bằng SHA-256 và chứng thực GitHub. TC-66/RC-59 còn chờ máy Windows thử và phản hồi HAK hợp lệ cho máy đó. Recovery production tắt.
+- Bàn giao PR #41. Trình tự build ứng viên dùng `release-installer.yml`, `publish=false`, khóa công khai HAK chính thức.
 
 ---
 _Phần dưới là lịch sử các vòng trước; số liệu và SHA trong đó có thể đã lỗi thời. Trạng thái hiện hành là phần ngay trên._

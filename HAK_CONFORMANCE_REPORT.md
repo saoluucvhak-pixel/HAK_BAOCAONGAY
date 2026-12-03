@@ -1,13 +1,18 @@
 # HAK_CONFORMANCE_REPORT — Báo cáo ngày HAK (Chuẩn Group V3.3)
 
-## Cập nhật theo SHA `d8c56a4` (main sau PR #40)
-Đối chiếu từng tiêu chí và bằng chứng: `HAK_ACCEPTANCE_MATRIX.md` (210 dòng; PASS 64, PARTIAL 113, BLOCKED 2, NOT_RUN 18, N/A 13). Nguyên tắc: PASS chỉ khi có test tự động xanh trên CI ở đúng mức yêu cầu; CI xanh không đồng nghĩa G0–G5 đạt; thiếu KCS độc lập và quyền phát hành giữ G5 ở NOT_RUN.
-Chỉnh các kết luận cũ: khóa Registry không còn trần thời gian; hết hạn tác vụ không phải hoàn thành; xác thực Install Admin không chứng minh nguồn gốc dữ liệu/backup; HMAC không đồng nghĩa manifest đầy đủ — các điểm này đã được sửa và kiểm thử ở PR #39/#40.
+## Bàn giao kiểm thử 2.7.1 (03/12/2026)
 
----
-_Phần dưới là lịch sử các vòng trước; số liệu và SHA trong đó có thể đã lỗi thời. Trạng thái hiện hành là phần ngay trên._
+SHA mã `bc7334823e46aee1ce6f21fc81408ef48c44b1a4` của PR #41. Bằng chứng đã kiểm tra trên SHA `bc7334823e46aee1ce6f21fc81408ef48c44b1a4`, [CI 47050206652](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652). Lượt này chưa đạt đủ sáu job; chỉ sử dụng bằng chứng của các bước đã hoàn thành, không chứng nhận SHA ứng viên.
 
-Đối chiếu từng yêu cầu của HAK Group Master Standard V3.3 với mã nguồn. **Không phải chứng nhận.** Mã: `c5d0365` (nhánh `claude/admiring-newton-5fwfib`, PR #35 draft). Trạng thái yêu cầu: Đạt / Một phần / Chưa đạt / Xung đột / Không áp dụng. Chi tiết từng test: [HAK_ACCEPTANCE_MATRIX.md](HAK_ACCEPTANCE_MATRIX.md); nhật ký và giới hạn: [HAK_PROGRESS.md](HAK_PROGRESS.md).
+- **Release gate:** Bảy ca hồi quy kiểm chứng lựa chọn job mới nhất trên đúng SHA và từ chối khi thiếu hoặc thất bại. Bản dựng ứng viên yêu cầu đủ CI xanh trước khi kích hoạt.
+- **Repair và bảo toàn dữ liệu:** Windows QA đối chiếu giấy phép, tài khoản, băm tệp, bản sao lưu và dòng/tổng báo cáo. Đã thử dừng Setup trước pha chép. Pha sao chép chương trình dở dang chưa có bằng chứng rollback toàn phần.
+- **Khôi phục và lỗi I/O:** 48 ca lỗi mô phỏng ở IndexedDB/filesystem. Tệp khoản vay sai schema và trùng mã bị chặn. Giữ trạng thái PARTIAL cho lỗi thiết bị vật lý và kiểm thử đồng thời chưa đạt mức giao thức.
+- **Nghiệp vụ:** Đối chiếu 2.7.0 chính thức theo từng dòng, tổng và file Excel/DOCX/PDF. Báo cáo sử dụng fixture được ký bằng khóa thử. TC-66/RC-59 và phần production thật của BC-30 vẫn cần thử trên Windows được cấp phép.
+- **KCS:** Rà soát chéo code và chứng thực baseline được thực hiện riêng. Bản ứng viên cần xác minh SHA và provenance trước khi chốt. Hồ sơ chưa đủ điều kiện merge/phát hành.
+
+Tổng ma trận: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13.
+
+## Đối chiếu lịch sử theo Chuẩn Group V3.3
 
 | Mục | Yêu cầu | Trạng thái | File / bằng chứng | Ghi chú |
 |---|---|---|---|---|
