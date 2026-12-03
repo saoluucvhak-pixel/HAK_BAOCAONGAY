@@ -54,8 +54,10 @@ for (const f of tracked) {
 // Workflow phát hành chỉ dùng khóa công khai.
 const rel = read('.github/workflows/release-installer.yml');
 assert.ok(!/HAK_LICENSE_QA/.test(rel), 'Workflow phát hành không được bật QA');
+const gate = read('desktop-app/scripts/verify-release-ci.mjs');
+assert.ok(/verify-release-ci\.mjs/.test(rel), 'Workflow phát hành gọi cổng CI xanh');
 for (const job of ['build-test', 'desktop-security-tests', 'desktop-windows-tests', 'desktop-upgrade-tests', 'desktop-production-equivalent-upgrade', 'desktop-production-mode-install'])
-  assert.ok(rel.includes('"' + job + '"'), 'Cổng phát hành đòi job CI xanh: ' + job);
-assert.ok(rel.includes('!= "6"'), 'Cổng phát hành đòi đủ 6 job CI');
+  assert.ok(gate.includes("'" + job + "'"), 'Cổng phát hành đòi job CI xanh: ' + job);
+assert.ok(/Đủ 6 job CI/.test(gate), 'Cổng phát hành đòi đủ 6 job CI');
 assert.ok(/write-build-info\.mjs/.test(rel) && /desktop-app\/release\/BUILD_INFO\.json/.test(rel), 'BUILD_INFO.json được ghi, kiểm tra nguồn gốc và nằm trong artifact bàn giao');
 console.log('OK qa/production separation');
