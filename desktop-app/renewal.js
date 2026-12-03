@@ -45,25 +45,28 @@ function createRenewal({ journal, registry, onPhase = () => {} }) {
     onPhase('RENEW:PREPARED');
     if (op.details.prevConfigSha) {
       fs.mkdirSync(journal.filesDir(op), { recursive: true });
-      fs.copyFileSync(p.config, snapshotOf(op));
+      atomicWrite(snapshotOf(op), fs.readFileSync(p.config));
       if (sha(snapshotOf(op)) !== op.details.prevConfigSha) throw new RegistryError('DATA_CORRUPTED', 'Bản chụp cấu hình công ty không khớp.');
     }
     return reach(op, 'STAGED');
   }
 
-  /** Hoàn nguyên cấu hình cũ (nếu đã bị ghi) và dọn file chờ đúng hash. Trả 'ok' hoặc 'config-not-restored' (cấu hình sẽ được dẫn xuất lại từ giấy phép khi mở app). */
+  /** Hoàn nguyên cấu hình cũ trước khi dọn file chờ. Lỗi ghi giữ bản chụp cho lần phục hồi sau. */
   function restoreFiles(op, item) {
     const p = pathsOf(item, op.target.session);
-    let result = 'ok';
     const want = op.details.prevConfigSha;
-    if (want && sha(p.config) !== want) {
-      try {
-        if (sha(snapshotOf(op)) !== want) throw new Error('snapshot');
-        atomicWrite(p.config, fs.readFileSync(snapshotOf(op), 'utf8'));
-      } catch { result = 'config-not-restored'; }
+    const phase = op.phase === 'RECOVERY_REQUIRED' ? op.details.lastPhase : op.phase;
+    if ((phase === 'COMMITTING' || phase === 'COMMITTED') && sha(p.config) !== want) {
+      if (want) {
+        const original = fs.readFileSync(snapshotOf(op));
+        if (crypto.createHash('sha256').update(original).digest('hex') !== want)
+          throw new RegistryError('DATA_CORRUPTED', 'Ảnh chụp cấu hình trước gia hạn không khớp.');
+        atomicWrite(p.config, original);
+      } else {
+        fs.rmSync(p.config, { force: true });
+      }
     }
     if (sha(p.pending) && sha(p.pending) === op.details.pendingSha) fs.rmSync(p.pending, { force: true });
-    return result;
   }
 
   /**
@@ -93,9 +96,13 @@ function createRenewal({ journal, registry, onPhase = () => {} }) {
       return 'rolled_forward';
     }
     if (current === prevLicenseSha) {
-      const restored = restoreFiles(op, item);
-      journal.close(op, 'FAILED', restored === 'ok' ? 'rolled_back' : 'rolled_back:' + restored);
-      journal.clearFiles(op);
+      try { restoreFiles(op, item); }
+      catch (error) {
+        journal.close(op, 'RECOVERY_REQUIRED', error.code || 'config-not-restored');
+        return 'recovery_required';
+      }
+      journal.close(op, 'FAILED', 'rolled_back');
+      try { journal.clearFiles(op); } catch { /* rollback đã ghi bền */ }
       return 'rolled_back';
     }
     journal.close(op, 'RECOVERY_REQUIRED', 'license-unexpected');

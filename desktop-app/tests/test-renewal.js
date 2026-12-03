@@ -135,15 +135,16 @@ for (const mutate of [(c) => fs.writeFileSync(c.files.license, 'LICENSE-LA'), (c
   void op;
 }
 
-// ---- Mất bản chụp khi cấu hình đã đổi: lùi, ghi chú rõ, không bịa cấu hình ----
+// ---- Mất bản chụp khi cấu hình đã đổi: cần phục hồi, không báo rollback thành công ----
 {
   const c = setup();
   const op = renewal(c).begin({ companyId: c.item.id, session: c.session });
   renewal(c).advance(op, 'VERIFIED'); renewal(c).advance(op, 'COMMITTING'); writeConfig(c);
   fs.rmSync(c.ws.journal.filesDir(op), { recursive: true });
-  assert.deepEqual(c.open().recover().results.map((r) => r.outcome), ['rolled_back']);
+  assert.deepEqual(c.open().recover().results.map((r) => r.outcome), ['recovery_required']);
   assert.equal(read(c.files.config), '{"TenCty":"Cty A moi"}');
-  assert.match(ops(c)[0].details.note, /config-not-restored/);
+  assert.equal(ops(c)[0].phase, 'RECOVERY_REQUIRED');
+  assert.equal(read(c.files.pending(c.session)), 'LICENSE-NEW');
 }
 
 // ---- Danh tính/đường dẫn trong journal không đáng tin ----
