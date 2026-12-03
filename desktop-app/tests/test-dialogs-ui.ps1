@@ -190,7 +190,13 @@ if ($ElectronPid -gt 0 -or $Rc2ExchangeDir) {
         }
         if (!$window) { Start-Sleep -Milliseconds 250 }
     }
-    if (!$window) { throw 'Không tìm thấy cửa sổ đăng nhập do Electron gọi.' }
+    if (!$window) {
+        $seen = @(Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $ElectronPid -or $_.ProcessId -eq $ElectronPid } | ForEach-Object {
+            $titles = @(Get-Windows $_.ProcessId | ForEach-Object { $_.Current.Name }) -join '|'
+            "$($_.ProcessId) $($_.Name) cha=$($_.ParentProcessId) cửa sổ=[$titles]"
+        })
+        throw ('Không tìm thấy cửa sổ đăng nhập do Electron gọi. Tiến trình thấy được: ' + ($seen -join '; '))
+    }
     try {
         Type-Into (Get-Edits $window)[0] 'HAK'
         $recovery = $null
