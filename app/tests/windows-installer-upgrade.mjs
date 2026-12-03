@@ -462,7 +462,8 @@ try {
   await beforeRepair.page.reload();
   await waitForReport(beforeRepair.page, false);
   assert.equal((await beforeRepair.page.evaluate(() => window.api.getAccountMode())).mode, 'account');
-  await seedLoans(beforeRepair.page);
+  // A registered workspace can override the CLI profile. The legacy workspace already contains the restored seed.
+  if (beforeRepair.appInfo.userData !== restored.appInfo.userData) await seedLoans(beforeRepair.page);
   repairNumbers = await snapshot(beforeRepair.page, true);
   assert(repairNumbers.nhapkeo.rows.length > 0 && repairNumbers.nhapkeo.totals.includes('3.600.000'));
   assert(repairNumbers.tienvay.rows.length > 0 && repairNumbers.tienvay.totals.includes('200.000.000'));
