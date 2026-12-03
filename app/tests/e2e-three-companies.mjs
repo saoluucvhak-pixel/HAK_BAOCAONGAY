@@ -67,6 +67,12 @@ const step = (message) => console.log('[e2e ' + new Date().toISOString().slice(1
 // Đóng ứng dụng có hạn 60 giây: treo khi đóng (cổng before-quit chờ tác vụ/hộp thoại) phải báo rõ chứ không đợi hết thời gian của cả bước.
 async function closeApp(electron, label) {
   step('đóng ' + label);
+  let openBoxes = 'không đọc được';
+  try {
+    openBoxes = await (await electron.firstWindow()).evaluate(() => JSON.stringify([...document.querySelectorAll('dialog[open], [role="dialog"], .modalOverlay.active')]
+      .map((box) => box.tagName + '#' + box.id + '.' + box.className)));
+  } catch { /* cửa sổ đã đóng */ }
+  step('khung nhập còn mở trước khi đóng: ' + openBoxes);
   const outcome = await Promise.race([electron.close().then(() => 'closed'), new Promise((resolve) => setTimeout(() => resolve('timeout'), 60_000))]);
   if (outcome === 'timeout') { spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' }); throw new Error('Ứng dụng không đóng được trong 60 giây (' + label + '): cổng before-quit đang chờ tác vụ hoặc hộp thoại.'); }
 }
