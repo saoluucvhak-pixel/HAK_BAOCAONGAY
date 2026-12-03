@@ -46,6 +46,7 @@ function setBusyMarker(busy) {
 }
 const tasks = createTaskRegistry({ onBusyChange: setBusyMarker });
 let rendererFormDirty = false;
+let rendererDirtyBoxes = '';
 const checkLicenseOnly = process.argv.includes('--hak-check-license');
 const workspaceRoot = path.join(process.env.LOCALAPPDATA || app.getPath('appData'), 'HAK', 'BaoCaoNgay');
 // Hàng rào Setup↔APP (TC-64): khi Setup đang cập nhật (system/setup.lock do Setup giữ, tiến trình còn sống đúng thời điểm khởi chạy) APP không mở và không ghi gì; đang chạy thì đóng bình thường
@@ -329,8 +330,8 @@ function guarded(channel, permission, handler, denied = (reason) => ({ ok: false
     try { return await handler(event, ...args); } finally { end(); }
   });
 }
-ipcMain.on('hak-form-dirty', (event, dirty) => {
-  if (app.isPackaged && event?.senderFrame && isTrustedAppUrl(event.senderFrame.url)) rendererFormDirty = dirty === true;
+ipcMain.on('hak-form-dirty', (event, dirty, boxes) => {
+  if (app.isPackaged && event?.senderFrame && isTrustedAppUrl(event.senderFrame.url)) { rendererFormDirty = dirty === true; rendererDirtyBoxes = String(boxes || '').slice(0, 300); }
 });
 
 // Khóa ghi dữ liệu cho vai trò chỉ xem (view) và cho phiên không xác định: preload hỏi đồng bộ trước khi trang chạy.
@@ -437,7 +438,7 @@ app.on('before-quit', (event) => {
   const hasWindow = !!mainWindow && !mainWindow.isDestroyed();
   if (allowQuit || !app.isPackaged || (!tasks.count() && !(hasWindow && rendererFormDirty))) return;
   event.preventDefault();
-  if (process.env.HAK_QA_LOG_QUIT_GATE === '1') console.error('[before-quit] chờ: tác vụ=' + JSON.stringify(tasks.names()) + ' form-chưa-lưu=' + rendererFormDirty);
+  if (process.env.HAK_QA_LOG_QUIT_GATE === '1') console.error('[before-quit] chờ: tác vụ=' + JSON.stringify(tasks.names()) + ' form-chưa-lưu=' + rendererFormDirty + ' khung=' + rendererDirtyBoxes);
   if (switching) return;
   switching = true;
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
