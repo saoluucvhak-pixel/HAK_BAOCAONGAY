@@ -402,6 +402,11 @@ jobs:
         with:
           ref: 3f14ccf13f48c3012b91488568130e9061a0ea47
           path: base
+      - uses: actions/checkout@v4
+        with:
+          # Mã nguồn của bản production 2.7.0 (installer-v2.7.0-44.1, commit phát hành): dùng làm bản nền tập dượt nâng cấp (khóa thử).
+          ref: 2715777a03c978ce644d3c7bd82a0412f8ecffa0
+          path: base270
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -411,6 +416,8 @@ jobs:
             desktop-app/package-lock.json
             base/app/package-lock.json
             base/desktop-app/package-lock.json
+            base270/app/package-lock.json
+            base270/desktop-app/package-lock.json
       - name: Generate a disposable issuer test key (public key only goes into the build)
         shell: pwsh
         run: |
@@ -439,6 +446,26 @@ jobs:
           $base = @(Get-ChildItem base/desktop-app/release -Filter '*.exe')
           if ($base.Count -ne 1) { throw 'Expected exactly one base installer.' }
           "HAK_PRODMODE_BASE=$($base[0].FullName)" >> $env:GITHUB_ENV
+      - name: Package the 2.7.0 source as a production-mode base installer (same test public key)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          Push-Location base270/app
+          npm ci
+          npm run build
+          npm run build:config
+          Copy-Item dist/index.html ../desktop-app/app/index.html -Force
+          Pop-Location
+          Push-Location base270/desktop-app
+          npm ci
+          npm run dist -- --publish never
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $policy = Get-Content build/license-policy.json -Raw | ConvertFrom-Json
+          if ($policy.qa) { throw 'Bản nền 2.7.0 production-mode không được bật chính sách QA.' }
+          Pop-Location
+          $base270 = @(Get-ChildItem base270/desktop-app/release -Filter '*.exe')
+          if ($base270.Count -ne 1) { throw 'Expected exactly one 2.7.0 base installer.' }
+          "HAK_PRODMODE_BASE270=$($base270[0].FullName)" >> $env:GITHUB_ENV
       - name: Build web template
         working-directory: app
         run: |
@@ -494,9 +521,9 @@ jobs:
         run: |
           $candidateSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:HAK_PRODMODE_INSTALLER).Hash.ToLowerInvariant()
           $sourceSha = (git rev-parse HEAD).Trim()
-          ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $env:HAK_PRODMODE_BASE -Candidate $env:HAK_PRODMODE_INSTALLER `
+          ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $env:HAK_PRODMODE_BASE270 -Candidate $env:HAK_PRODMODE_INSTALLER `
             -ExpectedCandidateSha256 $candidateSha -ExpectedSourceSha $sourceSha -IssuerPem $env:HAK_PRODMODE_PEM `
-            -ExpectedProductionVersion 2.6.1 -ExpectedCandidateVersion 2.7.1 -Rehearsal -Fixtures `
+            -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion 2.7.1 -Rehearsal -Fixtures `
             -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
       - name: Keep the rehearsal evidence
         if: always()

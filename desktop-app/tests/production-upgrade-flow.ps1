@@ -134,7 +134,10 @@ function Choose-BackupFolder([string]$folder) {
     $dialog = @(Tops (App-Pids) | Where-Object { $_.Current.Name -like '*Chọn thư mục sao lưu*' }) | Select-Object -First 1
     if (-not $dialog) { Start-Sleep -Milliseconds 500 }
   }
-  if (-not $dialog) { throw "Không thấy hộp thoại chọn thư mục sao lưu. Cửa sổ cấp trên: $((Tops (App-Pids) | ForEach-Object { '"' + $_.Current.Name + '"' }) -join ', ')" }
+  if (-not $dialog) {
+    $all = @($AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { '"' + $_.Current.Name + '" (pid ' + $_.Current.ProcessId + ', ' + $_.Current.ClassName + ')' })
+    throw "Không thấy hộp thoại chọn thư mục sao lưu. Tiến trình app: $((App-Pids) -join ','). Mọi cửa sổ cấp trên: $($all -join ' ; ')"
+  }
   Start-Sleep -Seconds 1
   [System.Windows.Forms.SendKeys]::SendWait($folder)
   Start-Sleep -Milliseconds 600
