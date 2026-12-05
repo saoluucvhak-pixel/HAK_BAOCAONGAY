@@ -135,31 +135,42 @@ function Node-Data([string[]]$arguments) {
   node $data @arguments @extra
   if ($LASTEXITCODE) { throw "production-upgrade-data.mjs $($arguments[0]) thất bại (mã $LASTEXITCODE)." }
 }
+function Find-FolderDialog() {
+  # Hộp thoại chọn thư mục của Windows là cửa sổ được sở hữu bởi cửa sổ chính nên nằm TRONG cây của cửa sổ chính (không phải con trực tiếp của màn hình): tìm cả hai nơi.
+  foreach ($top in (Tops (App-Pids))) {
+    if ($top.Current.Name -like '*Chọn thư mục sao lưu*') { return $top }
+    $hit = $top.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Chọn thư mục sao lưu')))
+    if ($hit) { return $hit }
+  }
+  $null
+}
 function Choose-BackupFolder([string]$folder) {
   New-Item -ItemType Directory -Force $folder | Out-Null
-  $deadline = (Get-Date).AddSeconds(90)
+  # Có thể có hộp thoại Windows Security (xác thực quản trị) trước; tiến trình nền answer-credui.ps1 trả lời nó.
+  $deadline = (Get-Date).AddSeconds(120)
   $dialog = $null
   while ((Get-Date) -lt $deadline -and -not $dialog) {
-    $dialog = @(Tops (App-Pids) | Where-Object { $_.Current.Name -like '*Chọn thư mục sao lưu*' }) | Select-Object -First 1
+    $dialog = Find-FolderDialog
     if (-not $dialog) { Start-Sleep -Milliseconds 500 }
   }
   if (-not $dialog) {
     $all = @($AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { '"' + $_.Current.Name + '" (pid ' + $_.Current.ProcessId + ', ' + $_.Current.ClassName + ')' })
     try { node $data status "$port" } catch { Write-Host "[chẩn đoán] không đọc được trạng thái giao diện: $($_.Exception.Message)" }
-    foreach ($log in @(Get-ChildItem $dataRoot, $roaming -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'audit|\.log$' -and $_.FullName -notmatch '\\(Cache|Code Cache|GPUCache|Local Storage|IndexedDB|Crashpad)\\' } | Select-Object -First 6)) {
-      Write-Host "[chẩn đoán] $($log.FullName):"; Get-Content $log.FullName -Tail 25 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    $_" }
-    }
     throw "Không thấy hộp thoại chọn thư mục sao lưu. Tiến trình app: $((App-Pids) -join ','). Mọi cửa sổ cấp trên: $($all -join ' ; ')"
   }
   Start-Sleep -Seconds 1
+  $edit = $dialog.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, '1152')))
+  if ($edit) { Click-Center $edit; Start-Sleep -Milliseconds 400 }
   [System.Windows.Forms.SendKeys]::SendWait($folder)
-  Start-Sleep -Milliseconds 600
-  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-  Start-Sleep -Seconds 3
-  $still = @(Tops (App-Pids) | Where-Object { $_.Current.Name -like '*Chọn thư mục sao lưu*' })
-  if ($still.Count) { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 3 }
-  $again = @(Tops (App-Pids) | Where-Object { $_.Current.Name -like '*Chọn thư mục sao lưu*' })
-  if ($again.Count) { throw "Hộp thoại chọn thư mục vẫn mở. Cây:`n$(Dump-Tree $again[0] | Out-String)" }
+  Start-Sleep -Milliseconds 800
+  $select = $dialog.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, '1')))
+  if ($select) { Win-Click $select } else { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+  $gone = $false
+  for ($i = 0; $i -lt 20 -and -not $gone; $i++) { Start-Sleep -Seconds 1; $gone = -not (Find-FolderDialog) }
+  if (-not $gone) { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 3; $gone = -not (Find-FolderDialog) }
+  if (-not $gone) { throw "Hộp thoại chọn thư mục vẫn mở sau khi chọn. Cây:`
+$(Dump-Tree (Find-FolderDialog) | Out-String)" }
+  Write-Host "[thư mục sao lưu] đã chọn $folder"
 }
 
 # ---------- lưu / khôi phục trạng thái (cùng một bản sao cho cả hai ca) ----------
