@@ -127,7 +127,8 @@ try {
     console.log('status: ' + JSON.stringify(texts));
     process.exit(0);
   }
-  if (flags.has('--fixtures')) { await fixtureRoutes(page); await page.reload(); }
+  // fexp dùng lại báo cáo vừa lập trong cùng lần chạy app: nạp lại trang sẽ làm mất kết quả.
+  if (flags.has('--fixtures') && command !== 'fexp') { await fixtureRoutes(page); await page.reload(); }
   await waitForData(page);
 
   if (command === 'seed') {
