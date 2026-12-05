@@ -80,6 +80,17 @@ function Drive-Wizard($setupProcess, [int]$seconds = 60) {
       # Trang "Who should this application be installed for?": phải chọn "Only for me" thì Next mới bật.
       $perUser = $w.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, '1202')))
       if ($perUser -and -not $script:perUserChosen) { Win-Click $perUser; $script:perUserChosen = $true; Start-Sleep -Milliseconds 800 }
+      # Trang cuối có ô "Run <tên ứng dụng>" mặc định bật: bỏ chọn để trình cài KHÔNG tự mở ứng dụng (ứng dụng tự mở sẽ ghi vào dữ liệu trước khi đối chiếu
+      # và chiếm khóa một bản chạy, làm ứng dụng mở lại với cổng gỡ lỗi bị chuyển vào tiến trình cũ).
+      foreach ($box in @($w.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::CheckBox))))) {
+        if ($box.Current.Name -like 'Run *') {
+          $toggle = $null
+          if ($box.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle) -and $toggle.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On) {
+            $toggle.Toggle(); Write-Host "[trình cài] đã bỏ chọn '$($box.Current.Name)'"
+            Start-Sleep -Milliseconds 500
+          }
+        }
+      }
       $button = $w.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, '1')))
       if ($button -and $button.Current.IsEnabled) {
         Win-Click $button

@@ -191,6 +191,7 @@ function Run-Case([string]$name, [bool]$silent) {
   $results.ca[$name] = $entry
   & pwsh @caseArgs
   $code = $LASTEXITCODE
+  Stop-App   # an toàn: đóng ứng dụng nếu trình cài tự mở trước khi mở lại với cổng gỡ lỗi
   $entry.tep = $(if ($code -eq 0) { 'PASS' } else { "FAIL (mã $code)" })
   Save-Results
   if ($code -ne 0) { throw "Ca ${name}: đối chiếu tệp/giấy phép sau nâng cấp thất bại." }
@@ -224,6 +225,7 @@ try {
   Install-Base
   $dir = App-Dir
   Write-Host "[bản nền] đã cài tại $dir"
+  Stop-App   # an toàn: nếu trình cài vẫn tự mở ứng dụng thì đóng trước khi mở lại với cổng gỡ lỗi
   $check = Start-Process -FilePath (App-Exe) -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
   if ($check.ExitCode -ne 0) { throw "Giấy phép bản nền không hợp lệ (mã $($check.ExitCode))." }
   # 2) Tạo dữ liệu, chọn thư mục sao lưu, sao lưu, chụp báo cáo "trước".
