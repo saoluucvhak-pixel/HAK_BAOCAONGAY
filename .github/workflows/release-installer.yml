@@ -91,6 +91,15 @@ jobs:
         if: ${{ inputs.dry_run }}
         shell: pwsh
         run: ./desktop-app/tests/test-owner-exchange.ps1 -Run $env:GITHUB_RUN_ID -Issue '${{ inputs.exchange_issue }}' -Expect 'THU-PHAN-HOI-GIA' -WaitMinutes 20
+      - name: Install poppler (pdftotext) for the Excel/Word/PDF export comparison
+        shell: pwsh
+        run: |
+          choco install poppler -y --no-progress | Out-Host
+          $exe = Get-ChildItem 'C:\ProgramData\chocolatey' -Recurse -Filter pdftotext.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Host '::warning::Không thấy pdftotext sau khi cài poppler; so PDF sẽ không chạy.'; exit 0 }
+          Add-Content -Path $env:GITHUB_PATH -Value $exe.DirectoryName
+          & $exe.FullName -v 2>&1 | Out-Host
+          $global:LASTEXITCODE = 0
       - name: Production upgrade acceptance (owner issues the HAK license through the Issue)
         if: ${{ !inputs.dry_run }}
         shell: pwsh

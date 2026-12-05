@@ -147,25 +147,25 @@ function Check-License([string]$label, [bool]$mustPass = $true) {
 }
 function Node-Data([string[]]$arguments) {
   $extra = @(); if ($Fixtures) { $extra += '--fixtures' }
-  node $data @arguments @extra
+  node $data @arguments @extra | Out-Host
   if ($LASTEXITCODE) { throw "production-upgrade-data.mjs $($arguments[0]) thất bại (mã $LASTEXITCODE)." }
 }
-function Find-FolderDialog() {
+function Find-FolderDialog([string]$title = 'Chọn thư mục sao lưu') {
   # Hộp thoại chọn thư mục của Windows là cửa sổ được sở hữu bởi cửa sổ chính nên nằm TRONG cây của cửa sổ chính (không phải con trực tiếp của màn hình): tìm cả hai nơi.
   foreach ($top in (Tops (App-Pids))) {
-    if ($top.Current.Name -like '*Chọn thư mục sao lưu*') { return $top }
-    $hit = $top.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Chọn thư mục sao lưu')))
+    if ($top.Current.Name -like "*$title*") { return $top }
+    $hit = $top.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $title)))
     if ($hit) { return $hit }
   }
   $null
 }
-function Choose-BackupFolder([string]$folder) {
+function Choose-BackupFolder([string]$folder, [string]$title = 'Chọn thư mục sao lưu') {
   New-Item -ItemType Directory -Force $folder | Out-Null
   # Có thể có hộp thoại Windows Security (xác thực quản trị) trước; tiến trình nền answer-credui.ps1 trả lời nó.
   $deadline = (Get-Date).AddSeconds(120)
   $dialog = $null
   while ((Get-Date) -lt $deadline -and -not $dialog) {
-    $dialog = Find-FolderDialog
+    $dialog = Find-FolderDialog $title
     if (-not $dialog) { Start-Sleep -Milliseconds 500 }
   }
   if (-not $dialog) {
@@ -181,10 +181,10 @@ function Choose-BackupFolder([string]$folder) {
   $select = $dialog.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, '1')))
   if ($select) { Win-Click $select } else { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
   $gone = $false
-  for ($i = 0; $i -lt 20 -and -not $gone; $i++) { Start-Sleep -Seconds 1; $gone = -not (Find-FolderDialog) }
-  if (-not $gone) { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 3; $gone = -not (Find-FolderDialog) }
+  for ($i = 0; $i -lt 20 -and -not $gone; $i++) { Start-Sleep -Seconds 1; $gone = -not (Find-FolderDialog $title) }
+  if (-not $gone) { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Seconds 3; $gone = -not (Find-FolderDialog $title) }
   if (-not $gone) { throw "Hộp thoại chọn thư mục vẫn mở sau khi chọn. Cây:`
-$(Dump-Tree (Find-FolderDialog) | Out-String)" }
+$(Dump-Tree (Find-FolderDialog $title) | Out-String)" }
   Write-Host "[thư mục sao lưu] đã chọn $folder"
 }
 
@@ -222,6 +222,16 @@ function Restore-State([string]$src) {
 }
 
 # ---------- chạy một ca nâng cấp ----------
+function Forestry-Export([string]$tag, [bool]$choose) {
+  # So Excel/Word/PDF kiểm lâm trước/sau nâng cấp (BC-30). Không làm hỏng kết luận hai ca: lỗi ở đây chỉ ghi vào báo cáo.
+  $dir = Join-Path $OutDir ('xuat-' + $tag)
+  if ($choose) {
+    Node-Data @('fgen', "$port", '--choose')
+    Choose-BackupFolder (Join-Path $work 'xuat-kiem-lam') 'Chọn thư mục lưu báo cáo kiểm lâm'
+  } else { Node-Data @('fgen', "$port") }
+  Node-Data @('fexp', "$port", $dir)
+  $dir
+}
 function Run-Case([string]$name, [bool]$silent) {
   $caseDir = Join-Path $OutDir $name; New-Item -ItemType Directory -Force $caseDir | Out-Null
   $caseArgs = @('-NoProfile', '-File', (Join-Path $here 'verify-production-upgrade.ps1'), '-Candidate', $Candidate, '-ExpectedCandidateSha256', $ExpectedCandidateSha256,
@@ -240,6 +250,14 @@ function Run-Case([string]$name, [bool]$silent) {
   # Mở lại app đã nâng cấp: cùng công ty, dữ liệu, báo cáo cùng kỳ.
   Start-App
   Node-Data @('snapshot', "$port", (Join-Path $caseDir 'sau.json'))
+  if ($exportBefore) {
+    try {
+      $after = Forestry-Export ('sau-' + $name) $false
+      node (Join-Path $here 'compare-exports.mjs') $exportBefore $after (Join-Path $caseDir 'so-sanh-xuat.json') | Tee-Object -FilePath (Join-Path $caseDir 'so-sanh-xuat.txt')
+      $entry.xuat = $(if ($LASTEXITCODE -eq 0) { 'PASS' } else { "FAIL (mã $LASTEXITCODE)" })
+    } catch { $entry.xuat = "NOT_RUN: $($_.Exception.Message)"; Write-Host "[xuất kiểm lâm] $($_.Exception.Message)" }
+  } else { $entry.xuat = 'NOT_RUN: không xuất được trước nâng cấp' }
+  Save-Results
   Stop-App
   node $data compare (Join-Path $OutDir 'truoc.json') (Join-Path $caseDir 'sau.json') | Tee-Object -FilePath (Join-Path $caseDir 'so-sanh.txt')
   $code = $LASTEXITCODE
@@ -275,6 +293,9 @@ try {
   Choose-BackupFolder (Join-Path $work 'sao-luu')
   Node-Data @('backup', "$port")
   Node-Data @('snapshot', "$port", (Join-Path $OutDir 'truoc.json'))
+  $exportBefore = $null
+  try { $exportBefore = Forestry-Export 'truoc' $true; Write-Host "[xuất kiểm lâm] đã xuất Excel/Word/PDF trước nâng cấp" }
+  catch { $results.xuat = "NOT_RUN: $($_.Exception.Message)"; Write-Host "[xuất kiểm lâm] KHÔNG xuất được trước nâng cấp: $($_.Exception.Message)" }
   Stop-App
   Check-License 'sau khi tạo dữ liệu và đóng app'
   $results.nenDaCaiDat = $true; Save-Results

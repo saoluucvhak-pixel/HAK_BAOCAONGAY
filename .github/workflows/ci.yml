@@ -515,6 +515,20 @@ jobs:
           } finally {
             Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($location) } | Stop-Process -Force -ErrorAction SilentlyContinue
           }
+      - name: Install poppler (pdftotext) for the Excel/Word/PDF export comparison
+        shell: pwsh
+        run: |
+          choco install poppler -y --no-progress | Out-Host
+          $exe = Get-ChildItem 'C:\ProgramData\chocolatey' -Recurse -Filter pdftotext.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Host '::warning::Không thấy pdftotext sau khi cài poppler; so PDF sẽ không chạy.'; exit 0 }
+          Add-Content -Path $env:GITHUB_PATH -Value $exe.DirectoryName
+          & $exe.FullName -v 2>&1 | Out-Host
+          $global:LASTEXITCODE = 0
+      - name: Self-test the export comparison tool (Excel/Word/PDF)
+        shell: pwsh
+        run: |
+          node desktop-app/tests/test-compare-exports.mjs
+          if ($LASTEXITCODE) { throw "Tự kiểm công cụ so xuất thất bại (mã $LASTEXITCODE)." }
       - name: Rehearse the production upgrade flow (test key) - base install, data, two upgrade cases, compare
         timeout-minutes: 35
         shell: pwsh

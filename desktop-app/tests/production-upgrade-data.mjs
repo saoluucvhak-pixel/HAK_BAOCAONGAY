@@ -2,10 +2,12 @@
 //   node production-upgrade-data.mjs seed <cổng> [--fixtures]            tạo khoản vay + số dư đầu kỳ, rồi bấm "Chọn thư mục sao lưu" (không chờ: hộp thoại Windows do UI Automation xử lý)
 //   node production-upgrade-data.mjs backup <cổng> [--fixtures]          bấm "Sao lưu dữ liệu" và in đường dẫn file đã lưu
 //   node production-upgrade-data.mjs snapshot <cổng> <ra.json> [--fixtures] [--period 2020-01-01..2030-12-31]
+//   node production-upgrade-data.mjs fgen <cổng> [--choose] [--year 2026]  lập báo cáo kiểm lâm (cả năm); --choose bấm "Chọn thư mục" (không chờ: hộp thoại do UI Automation xử lý)
+//   node production-upgrade-data.mjs fexp <cổng> <thư mục ra>             bấm xuất Excel, Word, PDF kiểm lâm rồi chép ra <thư mục>/forestry.{xlsx,docx,pdf}
 //   node production-upgrade-data.mjs compare <truoc.json> <sau.json>      so từng dòng và từng tổng; thoát 1 nếu khác
 // --fixtures: chặn các địa chỉ Google Sheet thử và trả CSV cố định (chỉ khi tập dượt bằng khóa thử). Không có cờ này thì app tải Sheet thật của công ty trong giấy phép.
 import { createRequire } from 'node:module';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,7 +44,7 @@ if (command === 'compare') {
 }
 
 const port = Number(positional[0]);
-if (!['seed', 'backup', 'snapshot', 'status'].includes(command) || !Number.isInteger(port) || port < 1024) {
+if (!['seed', 'backup', 'snapshot', 'status', 'fgen', 'fexp'].includes(command) || !Number.isInteger(port) || port < 1024) {
   console.error('Dùng: seed|backup|snapshot <cổng> … hoặc compare <truoc> <sau>'); process.exit(2);
 }
 const { chromium } = createRequire(path.resolve('app/package.json'))('playwright');
@@ -148,6 +150,41 @@ try {
     const status = await page.locator('#backupRestoreStatus').innerText();
     if (!/Đã lưu file sao lưu/.test(status)) throw new Error('Sao lưu không vào thư mục: ' + status);
     console.log('backup: ' + status);
+  }
+
+  if (command === 'fgen') {
+    const yearIndex = rest.indexOf('--year');
+    const year = yearIndex >= 0 ? rest[yearIndex + 1] : String(new Date().getFullYear());
+    await page.locator('[data-target="kiemlam"]').click();
+    await page.locator('#forestryForm select[name="periodType"]').selectOption('Y');
+    await page.locator('#forestryForm input[name="year"]').fill(year);
+    await page.locator('#forestryForm input[name="opening"]').fill('0');
+    await page.locator('#forestryForm [type="submit"]').click();
+    await page.waitForFunction(() => /^(Đã lập|Lỗi)/.test(document.querySelector('#forestryStatus')?.textContent || ''), null, { timeout: 120_000 });
+    const status = (await page.locator('#forestryStatus').innerText()).trim();
+    if (/^Lỗi/.test(status)) throw new Error('Không lập được báo cáo kiểm lâm: ' + status);
+    const tables = await page.locator('#forestryResults table').count();
+    console.log(`fgen: ${status.slice(0, 80)} | ${tables} bảng kết quả`);
+    if (flags.has('--choose')) await page.evaluate(() => { setTimeout(() => document.querySelector('#forestryChooseFolder').click(), 50); });
+  }
+
+  if (command === 'fexp') {
+    const out = positional[1];
+    if (!out) throw new Error('Thiếu thư mục ra.');
+    mkdirSync(out, { recursive: true });
+    await page.locator('[data-target="kiemlam"]').click();
+    const folder = (await page.locator('#forestryFolderPath').innerText()).trim();
+    if (!folder || /^Chọn thư mục/.test(folder)) throw new Error('Chưa chọn thư mục lưu báo cáo kiểm lâm: ' + folder);
+    for (const [id, ext] of [['forestryExport', 'xlsx'], ['forestryWord', 'docx'], ['forestryPdf', 'pdf']]) {
+      await page.evaluate(() => { document.querySelector('#forestryStatus').textContent = ''; });
+      await page.locator('#' + id).click();
+      await page.waitForFunction(() => /^(Đã lưu|Lỗi xuất)/.test(document.querySelector('#forestryStatus')?.textContent || ''), null, { timeout: 120_000 });
+      const status = (await page.locator('#forestryStatus').innerText()).trim();
+      const saved = /^Đã lưu (.+)$/.exec(status);
+      if (!saved) throw new Error('Xuất ' + ext + ' không thành công: ' + status);
+      copyFileSync(saved[1], path.join(out, 'forestry.' + ext));
+    }
+    console.log('fexp: đã chép Excel, Word, PDF vào ' + out);
   }
 
   if (command === 'snapshot') {
