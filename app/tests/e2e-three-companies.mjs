@@ -71,6 +71,16 @@ async function openConfigTab(page) {
   }
   await page.locator('#btnBackupData').waitFor({ state: 'visible', timeout: 10_000 });
 }
+// Như openConfigTab: trang vừa mở có thể chưa gắn xong trình xử lý tab, nên bấm lại cho đến khi tab khoản vay hiện.
+async function openLoanTab(page) {
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await page.locator('[data-target="nganhang"]').click();
+    await page.locator('[data-rtab="khoanvay"]').click({ timeout: 3_000 }).catch(() => null);
+    if (await page.locator('#btnLoanAdd').isVisible()) return;
+    await page.waitForTimeout(1000);
+  }
+  await page.locator('#btnLoanAdd').waitFor({ state: 'visible', timeout: 10_000 });
+}
 // 2) A → B → C → A trên Electron thật.
 const step = (message) => console.log('[e2e ' + new Date().toISOString().slice(11, 19) + '] ' + message);
 // Đóng ứng dụng có hạn 60 giây: treo khi đóng (cổng before-quit chờ tác vụ/hộp thoại) phải báo rõ chứ không đợi hết thời gian của cả bước.
@@ -231,8 +241,7 @@ let backupA = '';
     const answer = (title, response) => electron.evaluate((_electron, args) => { globalThis.__hakAnswer[args.title] = args.response; }, { title, response });
     const asked = () => electron.evaluate(() => globalThis.__hakAsked.splice(0));
     // D02: gõ dở vào biểu mẫu khoản vay → hỏi; "Ở lại để lưu" (0) không đổi; dữ liệu đang nhập còn nguyên.
-    await page.locator('[data-target="nganhang"]').click();
-    await page.locator('[data-rtab="khoanvay"]').click();
+    await openLoanTab(page);
     await page.locator('#btnLoanAdd').click();
     await page.locator('#loan_tongTienVay').click();
     await page.keyboard.type('12345');   // phím thật (sự kiện tin cậy); fill() chỉ phát sự kiện giả lập
@@ -347,8 +356,7 @@ let backupA = '';
     assert.equal(await page.evaluate(() => { window.hakReleaseWorker(); return window.hakWorkerResult; }), 135);
 
     // Bấm đúng nút nhập/xuất. Giữ điểm bất đồng bộ đầu vào/ra để thời điểm kiểm tra không phụ thuộc tốc độ runner.
-    await page.locator('[data-target="nganhang"]').click();
-    await page.locator('[data-rtab="khoanvay"]').click();
+    await openLoanTab(page);
     await page.evaluate(() => {
       const original = File.prototype.arrayBuffer;
       File.prototype.arrayBuffer = function (...args) {
