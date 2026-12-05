@@ -88,7 +88,7 @@ async function waitForData(page) {
   try {
     await page.waitForFunction(() => {
       const text = document.querySelector('#statusText')?.textContent || '';
-      return /Đã tải \d+ phiếu cân/.test(text) && !/Lỗi/.test(text);
+      return /Đã tải [\d.]+ phiếu cân/.test(text) && !/Lỗi/.test(text);
     }, null, { timeout: 90_000 });
   } catch (error) {
     // Chẩn đoán: in thông báo thật đang hiện để biết app kẹt ở đâu (không đổi dữ liệu).
