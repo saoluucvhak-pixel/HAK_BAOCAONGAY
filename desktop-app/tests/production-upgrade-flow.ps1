@@ -130,6 +130,14 @@ function Stop-App() {
   while ((Get-Date) -lt $deadline -and (App-Pids).Count) { Start-Sleep -Seconds 1 }
   if ((App-Pids).Count) { Write-Host '[đóng app] vẫn còn tiến trình sau 40 giây, buộc đóng.'; App-Pids | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 2 }
 }
+function Check-License([string]$label, [bool]$mustPass = $true) {
+  # Chạy đúng lệnh kiểm tra giấy phép của ứng dụng và in thông báo lỗi (để biết giấy phép hỏng ở bước nào).
+  $out = Join-Path $work ('check-' + [guid]::NewGuid().ToString('N') + '.txt')
+  $p = Start-Process -FilePath (App-Exe) -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError ($out + '.err')
+  $msg = ((Get-Content ($out + '.err') -ErrorAction SilentlyContinue) -join ' | ')
+  Write-Host "[giấy phép] $label : mã $($p.ExitCode) $msg"
+  if ($mustPass -and $p.ExitCode -ne 0) { throw "Giấy phép không hợp lệ ($label), mã $($p.ExitCode): $msg" }
+}
 function Node-Data([string[]]$arguments) {
   $extra = @(); if ($Fixtures) { $extra += '--fixtures' }
   node $data @arguments @extra
@@ -253,8 +261,7 @@ try {
   $dir = App-Dir
   Write-Host "[bản nền] đã cài tại $dir"
   Stop-App   # an toàn: nếu trình cài vẫn tự mở ứng dụng thì đóng trước khi mở lại với cổng gỡ lỗi
-  $check = Start-Process -FilePath (App-Exe) -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
-  if ($check.ExitCode -ne 0) { throw "Giấy phép bản nền không hợp lệ (mã $($check.ExitCode))." }
+  Check-License 'ngay sau khi cài bản nền'
   # 2) Tạo dữ liệu, chọn thư mục sao lưu, sao lưu, chụp báo cáo "trước".
   Start-App
   Node-Data @('seed', "$port")
@@ -262,10 +269,12 @@ try {
   Node-Data @('backup', "$port")
   Node-Data @('snapshot', "$port", (Join-Path $OutDir 'truoc.json'))
   Stop-App
+  Check-License 'sau khi tạo dữ liệu và đóng app'
   $results.nenDaCaiDat = $true; Save-Results
   # 3) Lưu trạng thái bản nền để cả hai ca xuất phát từ cùng một bản sao.
   $state = Join-Path $work 'trang-thai-nen'
   Save-State $state
+  Check-License 'sau khi lưu trạng thái'
   # 4) Ca 1: trình cài tương tác. Ca 2: cài im lặng, từ bản sao khôi phục.
   Run-Case 'ca1-giao-dien' $false
   Restore-State $state

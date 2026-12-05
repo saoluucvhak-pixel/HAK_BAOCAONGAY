@@ -88,8 +88,9 @@ function Snapshot() {
 $before = Installed
 if (-not $before) { throw 'Không thấy bản Báo cáo ngày đang cài trên máy này.' }
 if ($before.DisplayVersion -ne $ExpectedProductionVersion) { throw "Bản đang cài là $($before.DisplayVersion), không phải bản production $ExpectedProductionVersion cần nâng cấp." }
-$check = Start-Process -FilePath $before.Executable -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
-if ($check.ExitCode -ne 0) { throw "Bản production đang cài chưa có giấy phép hợp lệ (mã $($check.ExitCode)). Kích hoạt bằng phản hồi HAK trước khi nâng cấp." }
+$checkErr = Join-Path $OutDir 'kiem-tra-giay-phep-truoc.err'
+$check = Start-Process -FilePath $before.Executable -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden -RedirectStandardError $checkErr -RedirectStandardOutput (Join-Path $OutDir 'kiem-tra-giay-phep-truoc.out')
+if ($check.ExitCode -ne 0) { throw "Bản production đang cài chưa có giấy phép hợp lệ (mã $($check.ExitCode): $((Get-Content $checkErr -ErrorAction SilentlyContinue) -join ' | ')). Kích hoạt bằng phản hồi HAK trước khi nâng cấp." }
 $snapBefore = Snapshot
 if (-not ($snapBefore.companies | Where-Object { $_.license -and $_.accounts -and $_.data.Count -and $_.backup.Count })) {
   throw 'Máy thử cần ít nhất một công ty có giấy phép, tài khoản, dữ liệu và bản sao lưu trước khi nâng cấp.'
@@ -133,8 +134,9 @@ foreach ($company in $snapBefore.companies) {
   foreach ($file in $company.data.Keys) { if (-not $now.data.Contains($file)) { $problems += "Mất tệp dữ liệu $($company.mst): $file" } elseif ($now.data[$file] -ne $company.data[$file]) { $problems += "Tệp dữ liệu $($company.mst) bị đổi: $file" } }
 }
 foreach ($file in $snapBefore.defaultData.Keys) { if ($file -match 'companies\.json') { continue }; if (-not $snapAfter.defaultData.Contains($file)) { $problems += "Mất tệp: $file" } elseif ($snapAfter.defaultData[$file] -ne $snapBefore.defaultData[$file]) { $problems += "Tệp bị đổi: $file" } }
-$verify = Start-Process -FilePath $after.Executable -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
-if ($verify.ExitCode -ne 0) { $problems += "Giấy phép không hợp lệ sau nâng cấp (mã $($verify.ExitCode))." }
+$verifyErr = Join-Path $OutDir 'kiem-tra-giay-phep-sau.err'
+$verify = Start-Process -FilePath $after.Executable -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden -RedirectStandardError $verifyErr -RedirectStandardOutput (Join-Path $OutDir 'kiem-tra-giay-phep-sau.out')
+if ($verify.ExitCode -ne 0) { $problems += "Giấy phép không hợp lệ sau nâng cấp (mã $($verify.ExitCode): $((Get-Content $verifyErr -ErrorAction SilentlyContinue) -join ' | '))." }
 $report = [pscustomobject]@{ tapDuot = [bool]$Rehearsal; nguon = $before.DisplayVersion; dich = $after.DisplayVersion; silent = [bool]$Silent; candidateSha256 = $candidateHash; candidateSourceSha = $buildInfo.commit; vanDe = $problems; ketQua = $(if ($problems.Count) { 'FAIL' } else { 'PASS' }) }
 $report | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $OutDir 'bao-cao.json') -Encoding UTF8
 Write-Host ($report | ConvertTo-Json -Depth 4)
