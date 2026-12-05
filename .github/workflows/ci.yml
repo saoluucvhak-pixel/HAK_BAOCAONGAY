@@ -464,3 +464,19 @@ jobs:
         timeout-minutes: 20
         shell: pwsh
         run: ./desktop-app/tests/test-production-install.ps1 -Installer $env:HAK_PRODMODE_INSTALLER -IssuerPem $env:HAK_PRODMODE_PEM -BaseInstaller $env:HAK_PRODMODE_BASE
+      - name: Probe - drive the installed production-mode app renderer over CDP (Node inspect fuse is off)
+        timeout-minutes: 6
+        shell: pwsh
+        run: |
+          $location = $null
+          foreach ($item in @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like 'Báo cáo ngày*' -and $_.InstallLocation })) { if (Test-Path $item.InstallLocation) { $location = $item.InstallLocation; break } }
+          if (-not $location) { throw 'Không thấy thư mục cài đặt của bản production-mode.' }
+          $exe = @(Get-ChildItem $location -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(uninstall|HAK-License)' })
+          if ($exe.Count -ne 1) { throw "Cần đúng một tệp chạy chính trong $location, thấy $($exe.Count)." }
+          $app = Start-Process -FilePath $exe[0].FullName -ArgumentList '--hak-workspace=last', '--remote-debugging-port=9333' -PassThru
+          try {
+            node desktop-app/tests/probe-production-cdp.mjs 9333
+            if ($LASTEXITCODE) { throw "Thăm dò CDP thất bại (mã $LASTEXITCODE)." }
+          } finally {
+            Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($location) } | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
