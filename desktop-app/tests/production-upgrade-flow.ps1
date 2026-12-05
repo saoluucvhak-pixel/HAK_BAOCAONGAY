@@ -35,6 +35,7 @@ $port = 9333
 $env:HAK_FIXTURE_FILE = Join-Path $work 'fixtures.json'   # bộ dữ liệu thử cố định giữa trước/sau nâng cấp (chỉ dùng với -Fixtures)
 $uiaLib = Join-Path $here 'uia-lib.ps1'
 . $uiaLib
+. (Join-Path $here 'owner-exchange.ps1')
 $data = Join-Path $here 'production-upgrade-data.mjs'
 # Bản production đòi xác thực quản trị Windows (CredUI) khi đổi thư mục sao lưu, sao lưu...: đặt mật khẩu ngẫu nhiên dùng một lần cho tài khoản runner
 # (máy ảo dùng một lần, không in ra log) và chạy tiến trình nền trả lời hộp thoại đó.
@@ -79,26 +80,8 @@ function Get-Approval([string]$request, [string]$label) {
     if ($LASTEXITCODE) { throw "${label}: không tạo được phản hồi thử." }
     return [pscustomobject]@{ Response = (Get-Content (Join-Path $dir 'response.txt') -Raw).Trim(); SetupFile = (Join-Path $dir 'approved.haksetup') }
   }
-  # Chủ sở hữu cấp (đã đồng ý cho mã một lần đi qua GitHub Actions ở lần thử này): đăng yêu cầu, chờ bình luận phản hồi.
-  $since = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-  $body = "HAK-REQ|$ExchangeRun|$label|$request"
-  Write-Host "::notice title=HAK-REQ $label::$request"
-  gh api -X POST "repos/$env:GITHUB_REPOSITORY/issues/$ExchangeIssue/comments" -f body="$body" | Out-Null
-  if ($LASTEXITCODE) { throw "${label}: không đăng được yêu cầu HAK4 lên Issue #$ExchangeIssue." }
-  $prefix = "HAK-RESP|$ExchangeRun|$label|"
-  $deadline = (Get-Date).AddMinutes(50)
-  while ((Get-Date) -lt $deadline) {
-    $found = gh api "repos/$env:GITHUB_REPOSITORY/issues/$ExchangeIssue/comments?per_page=100&since=$since" --jq ".[] | select(.body | startswith(`"$prefix`")) | .body" 2>$null | Select-Object -First 1
-    if ($found) {
-      $parts = $found.Trim() -split '\|'
-      if ($parts.Count -ge 5) {
-        [IO.File]::WriteAllBytes((Join-Path $dir 'approved.haksetup'), [Convert]::FromBase64String($parts[4].Trim()))
-        return [pscustomobject]@{ Response = $parts[3].Trim(); SetupFile = (Join-Path $dir 'approved.haksetup') }
-      }
-    }
-    Start-Sleep -Seconds 15
-  }
-  throw "${label}: hết 50 phút chưa nhận phản hồi giấy phép."
+  # Chủ sở hữu cấp: đăng yêu cầu HAK4 lên Issue, chờ bình luận phản hồi (xem owner-exchange.ps1).
+  return Get-OwnerApproval -Request $request -Label $label -Run $ExchangeRun -Issue $ExchangeIssue -Dir $dir
 }
 
 function Activate-Setup($setupProcess, [string]$label, [bool]$optional = $false) {
