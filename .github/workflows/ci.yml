@@ -468,11 +468,19 @@ jobs:
         timeout-minutes: 6
         shell: pwsh
         run: |
-          # test-production-install.ps1 cài vào %RUNNER_TEMP%\hak-prodinstall-<guid>\installed (tham số /D) và giữ nguyên ứng dụng sau bước 'cài lại'.
-          $location = @(Get-ChildItem $env:RUNNER_TEMP -Directory -Filter 'hak-prodinstall-*' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | ForEach-Object { Join-Path $_.FullName 'installed' } | Where-Object { Test-Path $_ }) | Select-Object -First 1
-          if (-not $location) { throw 'Không thấy thư mục cài đặt của bản production-mode.' }
-          $exe = @(Get-ChildItem $location -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(uninstall|HAK-License)' })
-          if ($exe.Count -ne 1) { throw "Cần đúng một tệp chạy chính trong $location, thấy $($exe.Count)." }
+          # Thư mục thật do trình cài NSIS chọn (script cài đặt tự dò lại sau khi cài): tìm đệ quy tệp chạy chính ở các nơi thường gặp.
+          $found = @()
+          foreach ($root in @((Join-Path $env:LOCALAPPDATA 'Programs'), $env:RUNNER_TEMP, $env:ProgramFiles)) {
+            if (Test-Path $root) { $found += @(Get-ChildItem $root -Recurse -Depth 5 -Filter 'Báo cáo ngày.exe' -File -ErrorAction SilentlyContinue) }
+          }
+          Write-Host ('Tệp chạy tìm thấy: ' + (($found | ForEach-Object { $_.FullName }) -join ' ; '))
+          $location = $null
+          if ($found.Count) { $location = $found[0].DirectoryName }
+          if (-not $location) {
+            Get-ChildItem (Join-Path $env:RUNNER_TEMP 'hak-prodinstall-*') -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 60 | ForEach-Object { Write-Host $_.FullName }
+            throw 'Không thấy thư mục cài đặt của bản production-mode.'
+          }
+          $exe = @($found | Select-Object -First 1)
           $app = Start-Process -FilePath $exe[0].FullName -ArgumentList '--hak-workspace=last', '--remote-debugging-port=9333' -PassThru
           try {
             node desktop-app/tests/probe-production-cdp.mjs 9333
