@@ -70,7 +70,7 @@ async function connect() {
 function buildFixtureSheets() {
   const csvRows = genPhieuCan(3).map((row) => ({ ...row, 'Ngày cân 1': '15/6/2026', 'Ngày cân 2': '15/6/2026', 'Thành tiền': '1200000', 'KL hàng (KG)': '1000' }));
   const payments = genDNTT(csvRows, 2).map((row) => ({ ...row, 'Ngày thanh toán': '16/6/2026', 'Thành tiền': '500000' }));
-  const sources = { PhieuCan: csvRows, DNTT: payments, HDNCC: genHDNCC(payments), Hosokeo: genHosokeo(2) };
+  const sources = { PhieuCan: csvRows, DNTT: payments, HDNCC: genHDNCC(payments), Hosokeo: genHosokeo(2).map((row, index) => ({ ...row, 'Ngày nhập': index ? '2026-06-12' : '2026-06-03', 'Khối lượng (Tấn)': index ? '18.5' : '25' })) };
   return Object.fromEntries(Object.entries(sources).map(([key, rows]) => [`https://docs.google.com/spreadsheets/d/e/hak-prodmode-${key}/pub?output=csv`, toCSV(rows)]));
 }
 
@@ -81,8 +81,8 @@ async function fixtureRoutes(page) {
   if (file && existsSync(file)) sheets = JSON.parse(readFileSync(file, 'utf8'));
   else { sheets = buildFixtureSheets(); if (file) writeFileSync(file, JSON.stringify(sheets), 'utf8'); }
   const forestry = {
-    NL_PC_XH: toCSV([{ 'Ngày xuất': '10/6/2026', 'Khối lượng (Tấn)': '12.5', 'SỐ TKHQ': 'TK001' }, { 'Ngày xuất': '20/6/2026', 'Khối lượng (Tấn)': '8.25', 'SỐ TKHQ': 'TK002' }]),
-    NL_DH_XB: toCSV([{ 'Ngày đơn hàng': '5/6/2026', 'SỐ TKHQ': 'TK001', KL_BDMT: '6', 'ĐƠN GIÁ (USD)': '150' }, { 'Ngày đơn hàng': '18/6/2026', 'SỐ TKHQ': 'TK002', KL_BDMT: '4', 'ĐƠN GIÁ (USD)': '155' }]),
+    NL_PC_XH: toCSV([{ 'Ngày xuất': '2026-06-10', 'Khối lượng (Tấn)': '12.5', 'SỐ TKHQ': 'TK001' }, { 'Ngày xuất': '2026-06-20', 'Khối lượng (Tấn)': '8.25', 'SỐ TKHQ': 'TK002' }]),
+    NL_DH_XB: toCSV([{ 'Ngày đơn hàng': '2026-06-05', 'SỐ TKHQ': 'TK001', KL_BDMT: '6', 'ĐƠN GIÁ (USD)': '150' }, { 'Ngày đơn hàng': '2026-06-18', 'SỐ TKHQ': 'TK002', KL_BDMT: '4', 'ĐƠN GIÁ (USD)': '155' }]),
   };
   await page.context().route('https://docs.google.com/**', (route) => {
     const url = route.request().url();
