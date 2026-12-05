@@ -5,7 +5,7 @@
 //   node production-upgrade-data.mjs compare <truoc.json> <sau.json>      so từng dòng và từng tổng; thoát 1 nếu khác
 // --fixtures: chặn các địa chỉ Google Sheet thử và trả CSV cố định (chỉ khi tập dượt bằng khóa thử). Không có cờ này thì app tải Sheet thật của công ty trong giấy phép.
 import { createRequire } from 'node:module';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -65,11 +65,19 @@ async function connect() {
   throw new Error('Không gắn được vào cổng ' + port + ': ' + (last && last.message));
 }
 
-async function fixtureRoutes(page) {
+function buildFixtureSheets() {
   const csvRows = genPhieuCan(3).map((row) => ({ ...row, 'Ngày cân 1': '15/6/2026', 'Ngày cân 2': '15/6/2026', 'Thành tiền': '1200000', 'KL hàng (KG)': '1000' }));
   const payments = genDNTT(csvRows, 2).map((row) => ({ ...row, 'Ngày thanh toán': '16/6/2026', 'Thành tiền': '500000' }));
   const sources = { PhieuCan: csvRows, DNTT: payments, HDNCC: genHDNCC(payments), Hosokeo: genHosokeo(2) };
-  const sheets = Object.fromEntries(Object.entries(sources).map(([key, rows]) => [`https://docs.google.com/spreadsheets/d/e/hak-prodmode-${key}/pub?output=csv`, toCSV(rows)]));
+  return Object.fromEntries(Object.entries(sources).map(([key, rows]) => [`https://docs.google.com/spreadsheets/d/e/hak-prodmode-${key}/pub?output=csv`, toCSV(rows)]));
+}
+
+async function fixtureRoutes(page) {
+  // Bộ dữ liệu thử sinh bằng số ngẫu nhiên: PHẢI cố định giữa các lần gọi (trước/sau nâng cấp), nên sinh một lần rồi lưu vào HAK_FIXTURE_FILE.
+  const file = process.env.HAK_FIXTURE_FILE;
+  let sheets;
+  if (file && existsSync(file)) sheets = JSON.parse(readFileSync(file, 'utf8'));
+  else { sheets = buildFixtureSheets(); if (file) writeFileSync(file, JSON.stringify(sheets), 'utf8'); }
   await page.context().route('https://docs.google.com/**', (route) => {
     const body = sheets[route.request().url()];
     return body === undefined ? route.abort('internetdisconnected') : route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body });

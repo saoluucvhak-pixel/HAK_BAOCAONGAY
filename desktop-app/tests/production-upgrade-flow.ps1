@@ -32,6 +32,7 @@ $installDir = Join-Path $work 'installed'
 $dataRoot = Join-Path $env:LOCALAPPDATA 'HAK\BaoCaoNgay'
 $roaming = Join-Path $env:APPDATA 'baocaongay-desktop'
 $port = 9333
+$env:HAK_FIXTURE_FILE = Join-Path $work 'fixtures.json'   # bộ dữ liệu thử cố định giữa trước/sau nâng cấp (chỉ dùng với -Fixtures)
 $uiaLib = Join-Path $here 'uia-lib.ps1'
 . $uiaLib
 $data = Join-Path $here 'production-upgrade-data.mjs'
