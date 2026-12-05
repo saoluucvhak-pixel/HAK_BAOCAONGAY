@@ -468,8 +468,8 @@ jobs:
         timeout-minutes: 6
         shell: pwsh
         run: |
-          $location = $null
-          foreach ($item in @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -like 'Báo cáo ngày*' -and $_.InstallLocation })) { if (Test-Path $item.InstallLocation) { $location = $item.InstallLocation; break } }
+          # test-production-install.ps1 cài vào %RUNNER_TEMP%\hak-prodinstall-<guid>\installed (tham số /D) và giữ nguyên ứng dụng sau bước 'cài lại'.
+          $location = @(Get-ChildItem $env:RUNNER_TEMP -Directory -Filter 'hak-prodinstall-*' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | ForEach-Object { Join-Path $_.FullName 'installed' } | Where-Object { Test-Path $_ }) | Select-Object -First 1
           if (-not $location) { throw 'Không thấy thư mục cài đặt của bản production-mode.' }
           $exe = @(Get-ChildItem $location -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(uninstall|HAK-License)' })
           if ($exe.Count -ne 1) { throw "Cần đúng một tệp chạy chính trong $location, thấy $($exe.Count)." }
