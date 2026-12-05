@@ -30,10 +30,11 @@ SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng 
 | Chính sách bản dựng | `qa=false`, khóa HAK chính thức (x=`aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E`; SHA-256 của 32 byte khóa `d30874bf…07b34a`, khớp giá trị chủ sở hữu cấp), Recovery HAKR1 TẮT, không có biến môi trường QA |
 | Chứng thực GitHub | `gh attestation verify` đạt: người ký `release-installer.yml@refs/heads/claude/acceptance-docs`, SHA nguồn trên, run 47529431625, sự kiện `workflow_dispatch` |
 | Authenticode | NotSigned |
-| Chưa làm | Nâng cấp từ production 2.7.0 đã kích hoạt trên máy Windows thử (TC-66, RC-59) còn chờ. Bằng chứng QA dùng khóa thử chỉ chứng minh luồng QA. Chưa merge PR, chưa tạo tag, chưa phát hành công khai. Cần KCS độc lập kiểm tra SHA và artifact trên. |
+| Đã làm | Nâng cấp thật 05/12/2026 trên runner Windows cách ly, từ 2.7.0 production chính thức (SHA-256 `3f37a64a…298c`) kích hoạt bằng phản hồi HAK4/HAKA4 hợp lệ do chủ sở hữu cấp (khóa chính thức, không phải khóa thử, `tapDuot=false`), lên đúng EXE ứng viên 2.7.1 (SHA `560f688`, SHA-256 `543041a7…2172`): [run 47569361624](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47569361624) trên nhánh `0a23a70`. Hai ca cùng một bản sao 2.7.0: ca giao diện `ketQua=PASS`, ca cài im lặng `/S` `ketQua=PASS` (`vanDe` rỗng); sau mỗi ca mở lại app, giấy phép/tài khoản/công ty HOÀNG ANH KHÔI còn đúng, báo cáo/khoản vay/số dư đầu kỳ/sao lưu khớp. So từng dòng và từng tổng: 16 bảng, 521 dòng, 0 khác biệt trước/sau ở cả hai ca. |
+| Chưa làm | Chưa merge PR, chưa tạo tag, chưa phát hành công khai. Cần KCS độc lập kiểm tra SHA và artifact trên. |
 
-## 3. Nâng cấp production thật (TC-66, RC-59) — yêu cầu cấp giấy phép cho máy thử
-Trạng thái BLOCKED chờ chủ sở hữu. Bộ kiểm thử đã sẵn sàng (`verify-production-upgrade.ps1`, runbook, fixture nghiệp vụ). Máy thử Windows: cài bộ cài 2.7.0 chính thức (SHA-256 ở mục 1), chạy kích hoạt để sinh **yêu cầu HAK4**; chủ sở hữu chỉ cần cấp **phản hồi giấy phép hợp lệ** (HAKA4 + `.haksetup`) cho máy đó. Không cần và không được gửi khóa riêng, vault hay mật khẩu; không đưa dữ liệu thật hoặc giấy phép thật lên GitHub/CI.
+## 3. Nâng cấp production thật (TC-66, RC-59) — ĐÃ PASS (05/12/2026, run 47569361624)
+Bằng chứng ở bảng mục 2. Nội dung dưới đây là quy trình đã dùng. Bộ kiểm thử đã sẵn sàng (`verify-production-upgrade.ps1`, runbook, fixture nghiệp vụ). Máy thử Windows: cài bộ cài 2.7.0 chính thức (SHA-256 ở mục 1), chạy kích hoạt để sinh **yêu cầu HAK4**; chủ sở hữu chỉ cần cấp **phản hồi giấy phép hợp lệ** (HAKA4 + `.haksetup`) cho máy đó. Không cần và không được gửi khóa riêng, vault hay mật khẩu; không đưa dữ liệu thật hoặc giấy phép thật lên GitHub/CI.
 Trong thời gian chờ, các nhóm còn lại tiếp tục.
 
 ## 4. Migration và rollback (tóm tắt; chi tiết `DATABASE_MIGRATION.md`, `docs/PRODUCTION_UPGRADE_RUNBOOK.md`)
@@ -48,7 +49,7 @@ Trong thời gian chờ, các nhóm còn lại tiếp tục.
 | G0 Manifest/baseline/quyền hạn | PARTIAL | Manifest đã ràng buộc nền production, phiên bản và SHA mã. Bàn giao PR #41. |
 | G1 Security/unit/integration/fault injection | PARTIAL | Qua các ca journal, dữ liệu hỏng, lỗi đĩa mô phỏng và kiểm quyền. Còn bằng chứng mất điện/thiết bị thật và tranh restore giữa tiến trình Electron. |
 | G2 E2E thật + nghiệp vụ | PARTIAL | Đã thêm các ca Repair, tác vụ nền, thu hồi phiên, hết hạn, RC2 và đối chiếu nghiệp vụ. Ghi mức bằng chứng từng dòng; cần hoàn thành các lượt Windows chưa đạt. |
-| G3 Bộ cài/upgrade/QA-prod | PARTIAL | EXE production 2.7.0 đã xác minh provenance. Windows QA kiểm Repair và đối chiếu trước/sau; thiếu nâng cấp chính thức TC-66/RC-59 và xác minh artifact ứng viên. |
+| G3 Bộ cài/upgrade/QA-prod | PARTIAL | EXE production 2.7.0 đã xác minh provenance. Windows QA kiểm Repair và đối chiếu trước/sau; TC-66/RC-59 đã PASS (run 47569361624); còn KCS độc lập kiểm lại artifact/EXE. |
 | G4 Full CI đúng SHA, không blocker | PARTIAL | Chờ đủ sáu job thành công trên đúng SHA cuối. Các check xanh cũ không thay được check mới. |
 | G5 Merge/phát hành | NOT_RUN | Đã có rà soát KCS độc lập đối với phần code và baseline. Còn xác minh artifact đúng SHA, quyền merge/phát hành và nghiệm thu Windows production. |
 
