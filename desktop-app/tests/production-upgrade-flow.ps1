@@ -35,6 +35,15 @@ $port = 9333
 $uiaLib = Join-Path $here 'uia-lib.ps1'
 . $uiaLib
 $data = Join-Path $here 'production-upgrade-data.mjs'
+# Bản production đòi xác thực quản trị Windows (CredUI) khi đổi thư mục sao lưu, sao lưu...: đặt mật khẩu ngẫu nhiên dùng một lần cho tài khoản runner
+# (máy ảo dùng một lần, không in ra log) và chạy tiến trình nền trả lời hộp thoại đó.
+$credPassword = 'Aa1' + (-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ }))
+net user $env:USERNAME $credPassword | Out-Null
+if ($LASTEXITCODE) { throw 'Không đặt được mật khẩu thử cho tài khoản runner.' }
+$credStop = Join-Path $work 'credui-stop.flag'
+$env:HAK_CRED_PW = $credPassword
+$credWatcher = Start-Process -FilePath 'pwsh' -ArgumentList @('-NoProfile', '-File', (Join-Path $here 'answer-credui.ps1'), '-StopFile', $credStop) -PassThru -RedirectStandardOutput (Join-Path $work 'credui.log')
+Remove-Item Env:HAK_CRED_PW -ErrorAction SilentlyContinue
 $results = [ordered]@{ tapDuot = [bool]$Rehearsal; baseInstaller = [IO.Path]::GetFileName($BaseInstaller); candidateSha256 = $ExpectedCandidateSha256.ToLowerInvariant(); sourceSha = $ExpectedSourceSha; ca = [ordered]@{} }
 function Save-Results() { $results | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $OutDir 'ket-qua.json') -Encoding UTF8 }
 
@@ -128,7 +137,7 @@ function Node-Data([string[]]$arguments) {
 }
 function Choose-BackupFolder([string]$folder) {
   New-Item -ItemType Directory -Force $folder | Out-Null
-  $deadline = (Get-Date).AddSeconds(45)
+  $deadline = (Get-Date).AddSeconds(90)
   $dialog = $null
   while ((Get-Date) -lt $deadline -and -not $dialog) {
     $dialog = @(Tops (App-Pids) | Where-Object { $_.Current.Name -like '*Chọn thư mục sao lưu*' }) | Select-Object -First 1
@@ -254,5 +263,8 @@ try {
   try { foreach ($w in (Tops (@(HelperPids) + @(App-Pids)))) { Write-Host (Dump-Tree $w | Out-String) } } catch { Write-Host "[chẩn đoán] không in được cây cửa sổ: $($_.Exception.Message)" }
   throw
 } finally {
+  Set-Content -LiteralPath $credStop -Value 'stop'
+  if ($credWatcher -and -not $credWatcher.WaitForExit(8000)) { Stop-Process -Id $credWatcher.Id -Force -ErrorAction SilentlyContinue }
+  if (Test-Path (Join-Path $work 'credui.log')) { Write-Host ('[CredUI] ' + ((Get-Content (Join-Path $work 'credui.log') -ErrorAction SilentlyContinue) -join ' | ')) }
   Get-Process -Name HAK-License -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
