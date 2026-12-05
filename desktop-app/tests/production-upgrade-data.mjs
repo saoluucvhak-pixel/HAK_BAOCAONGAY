@@ -42,7 +42,7 @@ if (command === 'compare') {
 }
 
 const port = Number(positional[0]);
-if (!['seed', 'backup', 'snapshot'].includes(command) || !Number.isInteger(port) || port < 1024) {
+if (!['seed', 'backup', 'snapshot', 'status'].includes(command) || !Number.isInteger(port) || port < 1024) {
   console.error('Dùng: seed|backup|snapshot <cổng> … hoặc compare <truoc> <sau>'); process.exit(2);
 }
 const { chromium } = createRequire(path.resolve('app/package.json'))('playwright');
@@ -85,6 +85,17 @@ async function waitForData(page) {
 
 const { browser, page } = await connect();
 try {
+  if (command === 'status') {
+    // Chẩn đoán: in các dòng thông báo đang hiện trên giao diện (không đổi dữ liệu).
+    const texts = await page.evaluate(() => ({
+      backupStatus: document.querySelector('#backupRestoreStatus')?.textContent?.trim() || '',
+      backupFolder: document.querySelector('#backupFolderPath')?.textContent?.trim() || '',
+      status: document.querySelector('#statusText')?.textContent?.trim() || '',
+      toasts: [...document.querySelectorAll('#toastStack > *')].map((node) => node.textContent.trim()),
+    }));
+    console.log('status: ' + JSON.stringify(texts));
+    process.exit(0);
+  }
   if (flags.has('--fixtures')) { await fixtureRoutes(page); await page.reload(); }
   await waitForData(page);
 

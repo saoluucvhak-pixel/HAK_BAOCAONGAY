@@ -145,6 +145,10 @@ function Choose-BackupFolder([string]$folder) {
   }
   if (-not $dialog) {
     $all = @($AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { '"' + $_.Current.Name + '" (pid ' + $_.Current.ProcessId + ', ' + $_.Current.ClassName + ')' })
+    try { node $data status "$port" } catch { Write-Host "[chẩn đoán] không đọc được trạng thái giao diện: $($_.Exception.Message)" }
+    foreach ($log in @(Get-ChildItem $dataRoot, $roaming -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'audit|\.log$' -and $_.FullName -notmatch '\\(Cache|Code Cache|GPUCache|Local Storage|IndexedDB|Crashpad)\\' } | Select-Object -First 6)) {
+      Write-Host "[chẩn đoán] $($log.FullName):"; Get-Content $log.FullName -Tail 25 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    $_" }
+    }
     throw "Không thấy hộp thoại chọn thư mục sao lưu. Tiến trình app: $((App-Pids) -join ','). Mọi cửa sổ cấp trên: $($all -join ' ; ')"
   }
   Start-Sleep -Seconds 1
