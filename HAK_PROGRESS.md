@@ -10,6 +10,7 @@ SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng 
 - Khoản vay sai schema hoặc trùng ID bị từ chối trước khi ghi. Fault injection bao phủ journal, snapshot, cutover và rollback. Các bài thử so bản gốc và số liệu nghiệp vụ.
 - Đã kiểm EXE production 2.7.0 bằng SHA-256 và chứng thực GitHub. TC-66/RC-59 còn chờ máy Windows thử và phản hồi HAK hợp lệ cho máy đó. Recovery production tắt.
 - Bàn giao PR #41. Trình tự build ứng viên dùng `release-installer.yml`, `publish=false`, khóa công khai HAK chính thức.
+- **Ứng viên 2.7.1 đã dựng (05/12/2026)** từ SHA `560f6881471821c6a8cf7fce90d957480b2e107b`: [run 47529431625](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47529431625), CI sáu job xanh trên đúng SHA ([run 47088816070](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47088816070)). EXE SHA-256 `543041a7da7d4d783c889717978e4a5a4797fef3c41b6f4c1076b62bae212172`, đã đối chiếu với `SHA256SUMS.txt`, `BUILD_INFO.json`, `INSTALLER_SECURITY.json` và chứng thực GitHub; `qa=false`, Recovery tắt, khóa HAK chính thức. TC-66/RC-59 vẫn BLOCKED (chưa nâng cấp từ production 2.7.0 đã kích hoạt trên máy Windows thử), BC-30 PARTIAL. Chưa merge, chưa tag, chưa phát hành công khai; chờ KCS độc lập.
 
 ---
 _Phần dưới là lịch sử các vòng trước; số liệu và SHA trong đó có thể đã lỗi thời. Trạng thái hiện hành là phần ngay trên._

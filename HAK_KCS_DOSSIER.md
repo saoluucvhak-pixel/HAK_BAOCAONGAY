@@ -19,6 +19,19 @@ SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng 
 - Bằng chứng thay thế đã có trên CI mọi lượt (khóa thử, `qa=false`): job `desktop-production-mode-install` dựng và cài bộ cài production-mode bằng giao diện thật (cài mới, nâng cấp từ 2.6.1 production-mode, gỡ và cài lại giữ dữ liệu); job `build-test` kiểm helper bản production từ chối mọi lệnh QA kể cả khi đặt `HAK_QA_RECOVERY_PUBLIC_KEY`/`HAK_QA_INSTALL_AUTH`; `test-qa-prod-separation.mjs`.
 - Khi dựng ứng viên: kiểm `SHA256SUMS.txt`, `INSTALLER_SECURITY.json`, provenance, `verify-fuses`, `audit-installer.ps1` (đã nằm trong workflow), rồi chạy `desktop-app/tests/verify-production-source.ps1` và `verify-production-upgrade.ps1` theo `docs/PRODUCTION_UPGRADE_RUNBOOK.md`.
 
+### Artifact ứng viên 2.7.1 đã dựng (05/12/2026)
+| Mục | Giá trị |
+|---|---|
+| SHA nguồn đầy đủ | `560f6881471821c6a8cf7fce90d957480b2e107b` (PR #41, nhánh `claude/acceptance-docs`) |
+| CI sáu job trên đúng SHA | [run 47088816070](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47088816070): build-test, desktop-security-tests, desktop-windows-tests, desktop-upgrade-tests, desktop-production-equivalent-upgrade, desktop-production-mode-install đều xanh; nhật ký mỗi job xác nhận checkout đúng SHA này |
+| Lần dựng | [release-installer.yml run 47529431625](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47529431625), `publish=false`, artifact `BaoCaoNgay-installer` (id 15936662486, hết hạn sau 30 ngày) |
+| EXE | `Báo cáo ngày Setup 2.7.1.exe`, 127.455.955 byte |
+| SHA-256 EXE | `543041a7da7d4d783c889717978e4a5a4797fef3c41b6f4c1076b62bae212172` — tự tính lại, khớp `SHA256SUMS.txt`, `BUILD_INFO.json`, `INSTALLER_SECURITY.json` và ghép năm tệp `.part` |
+| Chính sách bản dựng | `qa=false`, khóa HAK chính thức (x=`aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E`; SHA-256 của 32 byte khóa `d30874bf…07b34a`, khớp giá trị chủ sở hữu cấp), Recovery HAKR1 TẮT, không có biến môi trường QA |
+| Chứng thực GitHub | `gh attestation verify` đạt: người ký `release-installer.yml@refs/heads/claude/acceptance-docs`, SHA nguồn trên, run 47529431625, sự kiện `workflow_dispatch` |
+| Authenticode | NotSigned |
+| Chưa làm | Nâng cấp từ production 2.7.0 đã kích hoạt trên máy Windows thử (TC-66, RC-59) còn chờ. Bằng chứng QA dùng khóa thử chỉ chứng minh luồng QA. Chưa merge PR, chưa tạo tag, chưa phát hành công khai. Cần KCS độc lập kiểm tra SHA và artifact trên. |
+
 ## 3. Nâng cấp production thật (TC-66, RC-59) — yêu cầu cấp giấy phép cho máy thử
 Trạng thái BLOCKED chờ chủ sở hữu. Bộ kiểm thử đã sẵn sàng (`verify-production-upgrade.ps1`, runbook, fixture nghiệp vụ). Máy thử Windows: cài bộ cài 2.7.0 chính thức (SHA-256 ở mục 1), chạy kích hoạt để sinh **yêu cầu HAK4**; chủ sở hữu chỉ cần cấp **phản hồi giấy phép hợp lệ** (HAKA4 + `.haksetup`) cho máy đó. Không cần và không được gửi khóa riêng, vault hay mật khẩu; không đưa dữ liệu thật hoặc giấy phép thật lên GitHub/CI.
 Trong thời gian chờ, các nhóm còn lại tiếp tục.
