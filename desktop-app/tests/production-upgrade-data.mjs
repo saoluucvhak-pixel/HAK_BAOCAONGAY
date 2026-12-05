@@ -85,10 +85,22 @@ async function fixtureRoutes(page) {
 }
 
 async function waitForData(page) {
-  await page.waitForFunction(() => {
-    const text = document.querySelector('#statusText')?.textContent || '';
-    return /Đã tải \d+ phiếu cân/.test(text) && !/Lỗi/.test(text);
-  }, null, { timeout: 90_000 });
+  try {
+    await page.waitForFunction(() => {
+      const text = document.querySelector('#statusText')?.textContent || '';
+      return /Đã tải \d+ phiếu cân/.test(text) && !/Lỗi/.test(text);
+    }, null, { timeout: 90_000 });
+  } catch (error) {
+    // Chẩn đoán: in thông báo thật đang hiện để biết app kẹt ở đâu (không đổi dữ liệu).
+    const seen = await page.evaluate(() => ({
+      url: location.href.slice(0, 120),
+      status: document.querySelector('#statusText')?.textContent?.trim() || '',
+      toasts: [...document.querySelectorAll('#toastStack > *')].map((node) => node.textContent.trim().slice(0, 200)),
+      body: (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 400),
+    })).catch((e) => ({ loi: String(e && e.message) }));
+    console.error('CHẨN ĐOÁN không tải được dữ liệu: ' + JSON.stringify(seen));
+    throw error;
+  }
 }
 
 const { browser, page } = await connect();
