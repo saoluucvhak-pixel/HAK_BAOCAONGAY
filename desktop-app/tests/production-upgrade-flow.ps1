@@ -44,6 +44,29 @@ $credStop = Join-Path $work 'credui-stop.flag'
 $env:HAK_CRED_PW = $credPassword
 $credWatcher = Start-Process -FilePath 'pwsh' -ArgumentList @('-NoProfile', '-File', (Join-Path $here 'answer-credui.ps1'), '-StopFile', $credStop) -PassThru -RedirectStandardOutput (Join-Path $work 'credui.log')
 Remove-Item Env:HAK_CRED_PW -ErrorAction SilentlyContinue
+# LƯU Ý (đã gặp trên CI): `net user` ĐẶT LẠI mật khẩu từ bên ngoài nên Windows không còn mở được khóa DPAPI cũ của người dùng sau lần xác thực mật khẩu mới đầu tiên
+# ("Key not valid for use in specified state", 0x8009000B) và mọi dữ liệu DPAPI tạo TRƯỚC lần xác thực đó (giấy phép, tài khoản) hỏng theo. Cách xử lý: thực hiện xác thực
+# quản trị "hy sinh" ngay bây giờ (trước khi cài/kích hoạt bản nền) để dữ liệu mã hóa tạo sau đó dùng khóa đã đồng bộ với mật khẩu mới, rồi tự kiểm DPAPI qua hai lần xác thực.
+$repoRoot = (Resolve-Path (Join-Path $here '..\..')).Path
+$authHelper = Join-Path $repoRoot 'desktop-app\build\license-bin\HAK-License.exe'
+function Step-Up([string]$label) {
+  if (-not (Test-Path -LiteralPath $authHelper)) { throw "Không thấy $authHelper để thực hiện xác thực quản trị." }
+  $p = Start-Process -FilePath $authHelper -ArgumentList 'install-auth', 'company.add' -PassThru -WindowStyle Hidden
+  if (-not $p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw "Xác thực quản trị ($label) không kết thúc sau 90 giây." }
+  if ($p.ExitCode -ne 0) { throw "Xác thực quản trị ($label) thất bại (mã $($p.ExitCode))." }
+  Write-Host "[xác thực quản trị] $label : đạt"
+}
+function Dpapi-Selftest() {
+  $file = Join-Path $work ('dpapi-' + [guid]::NewGuid().ToString('N') + '.bin')
+  pwsh -NoProfile -Command "Add-Type -AssemblyName System.Security; [IO.File]::WriteAllBytes('$file', [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes('hak'), `$null, 'CurrentUser'))"
+  if ($LASTEXITCODE) { throw 'DPAPI: không mã hóa được dữ liệu thử.' }
+  Step-Up 'lần 2, giữa lúc mã hóa và giải mã'
+  pwsh -NoProfile -Command "Add-Type -AssemblyName System.Security; [void][Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes('$file'), `$null, 'CurrentUser')"
+  if ($LASTEXITCODE) { throw 'DPAPI: dữ liệu mã hóa trước lần xác thực thứ hai không giải mã được. Không thể dùng xác thực quản trị trong luồng này.' }
+  Write-Host '[DPAPI] tự kiểm đạt: dữ liệu mã hóa vẫn giải mã được sau xác thực quản trị'
+}
+Step-Up 'hy sinh, đồng bộ khóa DPAPI với mật khẩu mới'
+Dpapi-Selftest
 $results = [ordered]@{ tapDuot = [bool]$Rehearsal; baseInstaller = [IO.Path]::GetFileName($BaseInstaller); candidateSha256 = $ExpectedCandidateSha256.ToLowerInvariant(); sourceSha = $ExpectedSourceSha; ca = [ordered]@{} }
 function Save-Results() { $results | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $OutDir 'ket-qua.json') -Encoding UTF8 }
 
