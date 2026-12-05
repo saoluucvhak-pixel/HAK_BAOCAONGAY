@@ -80,8 +80,17 @@ async function fixtureRoutes(page) {
   let sheets;
   if (file && existsSync(file)) sheets = JSON.parse(readFileSync(file, 'utf8'));
   else { sheets = buildFixtureSheets(); if (file) writeFileSync(file, JSON.stringify(sheets), 'utf8'); }
+  const forestry = {
+    NL_PC_XH: toCSV([{ 'Ngày xuất': '10/6/2026', 'Khối lượng (Tấn)': '12.5', 'SỐ TKHQ': 'TK001' }, { 'Ngày xuất': '20/6/2026', 'Khối lượng (Tấn)': '8.25', 'SỐ TKHQ': 'TK002' }]),
+    NL_DH_XB: toCSV([{ 'Ngày đơn hàng': '5/6/2026', 'SỐ TKHQ': 'TK001', KL_BDMT: '6', 'ĐƠN GIÁ (USD)': '150' }, { 'Ngày đơn hàng': '18/6/2026', 'SỐ TKHQ': 'TK002', KL_BDMT: '4', 'ĐƠN GIÁ (USD)': '155' }]),
+  };
   await page.context().route('https://docs.google.com/**', (route) => {
-    const body = sheets[route.request().url()];
+    const url = route.request().url();
+    if (url.includes('/hakprodmodexh/')) {
+      const sheet = new URL(url).searchParams.get('sheet');
+      return forestry[sheet] === undefined ? route.abort('internetdisconnected') : route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: forestry[sheet] });
+    }
+    const body = sheets[url];
     return body === undefined ? route.abort('internetdisconnected') : route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body });
   });
 }
