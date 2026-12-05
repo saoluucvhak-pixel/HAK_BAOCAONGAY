@@ -391,7 +391,7 @@ jobs:
   desktop-production-mode-install:
     # Bộ cài PRODUCTION-MODE (policy.qa=false, không lệnh QA; khóa ghim là khóa THỬ do CI sinh) cài bằng giao diện thật: cài mới, gỡ cài đặt, cài lại.
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 80
     permissions:
       contents: read
     steps:
@@ -488,3 +488,21 @@ jobs:
           } finally {
             Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($location) } | Stop-Process -Force -ErrorAction SilentlyContinue
           }
+      - name: Rehearse the production upgrade flow (test key) - base install, data, two upgrade cases, compare
+        timeout-minutes: 35
+        shell: pwsh
+        run: |
+          $candidateSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:HAK_PRODMODE_INSTALLER).Hash.ToLowerInvariant()
+          $sourceSha = (git rev-parse HEAD).Trim()
+          ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $env:HAK_PRODMODE_BASE -Candidate $env:HAK_PRODMODE_INSTALLER `
+            -ExpectedCandidateSha256 $candidateSha -ExpectedSourceSha $sourceSha -IssuerPem $env:HAK_PRODMODE_PEM `
+            -ExpectedProductionVersion 2.6.1 -ExpectedCandidateVersion 2.7.1 -Rehearsal -Fixtures `
+            -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
+      - name: Keep the rehearsal evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-upgrade-rehearsal
+          path: ${{ runner.temp }}/hak-upgrade-flow
+          if-no-files-found: ignore
+          retention-days: 14

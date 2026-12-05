@@ -8,21 +8,32 @@ param(
   [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedCandidateSha256,
   [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{40}$')][string]$ExpectedSourceSha,
   [switch]$Silent,
+  # Chỉ trên runner CI: dùng bộ cài dựng bằng KHÓA THỬ (không có BUILD_INFO chính thức). Kết quả TẬP DƯỢT, không dùng để đánh dấu đạt TC-66/RC-59.
+  [switch]$Rehearsal,
+  # Đường dẫn thư viện UI Automation (uia-lib.ps1): nếu có và không -Silent, script tự bấm các trang của trình cài tương tác.
+  [string]$WizardDriver = '',
   [string]$ExpectedProductionVersion = '2.7.0',
   [string]$ExpectedCandidateVersion = '2.7.1',
   [string]$OutDir = (Join-Path $env:TEMP ('hak-upgrade-report-' + (Get-Date -Format 'yyyyMMdd-HHmmss')))
 )
 $ErrorActionPreference = 'Stop'
 $Candidate = (Resolve-Path -LiteralPath $Candidate).Path
-$buildInfo = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $Candidate) 'BUILD_INFO.json') -Raw | ConvertFrom-Json
 $candidateHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Candidate).Hash.ToLowerInvariant()
 $officialKey = 'aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E'
-if ($candidateHash -ne $ExpectedCandidateSha256 -or $buildInfo.installer.sha256 -ne $candidateHash -or
-    $buildInfo.commit -ne $ExpectedSourceSha -or $buildInfo.version -ne $ExpectedCandidateVersion -or
-    $buildInfo.productId -ne 'com.hakgroup.baocaongay' -or $buildInfo.policy.qa -ne $false -or
-    $buildInfo.policy.recovery -ne $false -or $buildInfo.policy.publicKeyX -ne $officialKey -or
-    $buildInfo.checks.noQaEnvironment -ne $true) {
-  throw 'Ứng viên không khớp SHA, phiên bản hoặc chính sách chính thức trong BUILD_INFO.json.'
+if ($Rehearsal) {
+  if ($env:GITHUB_ACTIONS -ne 'true') { throw '-Rehearsal chỉ được dùng trên runner CI.' }
+  Write-Host '=== TẬP DƯỢT (khóa thử): bỏ kiểm BUILD_INFO chính thức; kết quả KHÔNG dùng để đánh dấu đạt ca production ==='
+  if ($candidateHash -ne $ExpectedCandidateSha256.ToLowerInvariant()) { throw 'SHA-256 của bộ cài tập dượt không khớp giá trị mong đợi.' }
+  $buildInfo = [pscustomobject]@{ commit = $ExpectedSourceSha }
+} else {
+  $buildInfo = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $Candidate) 'BUILD_INFO.json') -Raw | ConvertFrom-Json
+  if ($candidateHash -ne $ExpectedCandidateSha256 -or $buildInfo.installer.sha256 -ne $candidateHash -or
+      $buildInfo.commit -ne $ExpectedSourceSha -or $buildInfo.version -ne $ExpectedCandidateVersion -or
+      $buildInfo.productId -ne 'com.hakgroup.baocaongay' -or $buildInfo.policy.qa -ne $false -or
+      $buildInfo.policy.recovery -ne $false -or $buildInfo.policy.publicKeyX -ne $officialKey -or
+      $buildInfo.checks.noQaEnvironment -ne $true) {
+    throw 'Ứng viên không khớp SHA, phiên bản hoặc chính sách chính thức trong BUILD_INFO.json.'
+  }
 }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $root = Join-Path $env:LOCALAPPDATA 'HAK\BaoCaoNgay'
@@ -86,7 +97,15 @@ if (-not ($snapBefore.companies | Where-Object { $_.license -and $_.accounts -an
 $snapBefore | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $OutDir 'truoc.json') -Encoding UTF8
 Write-Host "Trước nâng cấp: $($snapBefore.companies.Count) công ty; giấy phép mặc định $($snapBefore.defaultLicense.Substring(0, [Math]::Min(12, $snapBefore.defaultLicense.Length)))…"
 $args = @(); if ($Silent) { $args = @('/S') }
-$setup = Start-Process -FilePath $Candidate -ArgumentList $args -PassThru -Wait
+if ($WizardDriver -and -not $Silent) {
+  # Trình cài tương tác: nạp thư viện UI Automation và bấm lần lượt các trang tới khi trình cài thoát.
+  . $WizardDriver
+  $setup = Start-Process -FilePath $Candidate -PassThru
+  Drive-Wizard $setup 240
+  $setup.WaitForExit()
+} else {
+  $setup = Start-Process -FilePath $Candidate -ArgumentList $args -PassThru -Wait
+}
 if ($setup.ExitCode -eq 33) { throw 'Bộ cài từ chối vì ứng dụng/giao dịch đang ghi dữ liệu (mã 33). Đóng ứng dụng bình thường rồi thử lại.' }
 if ($setup.ExitCode -ne 0) { throw "Bộ cài thoát với mã $($setup.ExitCode)." }
 $after = Installed
@@ -116,7 +135,7 @@ foreach ($company in $snapBefore.companies) {
 foreach ($file in $snapBefore.defaultData.Keys) { if ($file -match 'companies\.json') { continue }; if (-not $snapAfter.defaultData.Contains($file)) { $problems += "Mất tệp: $file" } elseif ($snapAfter.defaultData[$file] -ne $snapBefore.defaultData[$file]) { $problems += "Tệp bị đổi: $file" } }
 $verify = Start-Process -FilePath $after.Executable -ArgumentList '--hak-check-license' -Wait -PassThru -WindowStyle Hidden
 if ($verify.ExitCode -ne 0) { $problems += "Giấy phép không hợp lệ sau nâng cấp (mã $($verify.ExitCode))." }
-$report = [pscustomobject]@{ nguon = $before.DisplayVersion; dich = $after.DisplayVersion; silent = [bool]$Silent; candidateSha256 = $candidateHash; candidateSourceSha = $buildInfo.commit; vanDe = $problems; ketQua = $(if ($problems.Count) { 'FAIL' } else { 'PASS' }) }
+$report = [pscustomobject]@{ tapDuot = [bool]$Rehearsal; nguon = $before.DisplayVersion; dich = $after.DisplayVersion; silent = [bool]$Silent; candidateSha256 = $candidateHash; candidateSourceSha = $buildInfo.commit; vanDe = $problems; ketQua = $(if ($problems.Count) { 'FAIL' } else { 'PASS' }) }
 $report | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $OutDir 'bao-cao.json') -Encoding UTF8
 Write-Host ($report | ConvertTo-Json -Depth 4)
 if ($problems.Count) { throw "Nâng cấp từ production làm đổi dữ liệu/giấy phép: $($problems -join '; ')" }

@@ -1,0 +1,154 @@
+// Điều khiển giao diện bản PRODUCTION (không có --inspect) qua cổng gỡ lỗi Chromium để tạo dữ liệu thử, sao lưu, chụp bảng báo cáo và so trước/sau nâng cấp.
+//   node production-upgrade-data.mjs seed <cổng> [--fixtures]            tạo khoản vay + số dư đầu kỳ, rồi bấm "Chọn thư mục sao lưu" (không chờ: hộp thoại Windows do UI Automation xử lý)
+//   node production-upgrade-data.mjs backup <cổng> [--fixtures]          bấm "Sao lưu dữ liệu" và in đường dẫn file đã lưu
+//   node production-upgrade-data.mjs snapshot <cổng> <ra.json> [--fixtures] [--period 2020-01-01..2030-12-31]
+//   node production-upgrade-data.mjs compare <truoc.json> <sau.json>      so từng dòng và từng tổng; thoát 1 nếu khác
+// --fixtures: chặn các địa chỉ Google Sheet thử và trả CSV cố định (chỉ khi tập dượt bằng khóa thử). Không có cờ này thì app tải Sheet thật của công ty trong giấy phép.
+import { createRequire } from 'node:module';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const [command, ...rest] = process.argv.slice(2);
+const flags = new Set(rest.filter((item) => item.startsWith('--') && !item.includes('..')));
+const positional = rest.filter((item) => !item.startsWith('--'));
+const periodArg = rest.find((item, index) => rest[index - 1] === '--period') || '2020-01-01..2030-12-31';
+const [periodFrom, periodTo] = periodArg.split('..');
+
+if (command === 'compare') {
+  const [beforeFile, afterFile] = positional;
+  const before = JSON.parse(readFileSync(beforeFile, 'utf8'));
+  const after = JSON.parse(readFileSync(afterFile, 'utf8'));
+  const problems = [];
+  const keys = new Set([...Object.keys(before.tables), ...Object.keys(after.tables)]);
+  for (const key of keys) {
+    const a = before.tables[key], b = after.tables[key];
+    if (!a || !b) { problems.push(`Bảng ${key}: thiếu ở ${a ? 'sau' : 'trước'} nâng cấp.`); continue; }
+    if (JSON.stringify(a.head) !== JSON.stringify(b.head)) problems.push(`Bảng ${key}: tiêu đề cột khác.`);
+    if (a.rows.length !== b.rows.length) problems.push(`Bảng ${key}: số dòng ${a.rows.length} → ${b.rows.length}.`);
+    for (let i = 0; i < Math.max(a.rows.length, b.rows.length); i++) {
+      if (JSON.stringify(a.rows[i]) !== JSON.stringify(b.rows[i])) { problems.push(`Bảng ${key}: dòng ${i + 1} khác: ${JSON.stringify(a.rows[i])} → ${JSON.stringify(b.rows[i])}`); break; }
+    }
+    if (JSON.stringify(a.totals) !== JSON.stringify(b.totals)) problems.push(`Bảng ${key}: dòng tổng khác: ${JSON.stringify(a.totals)} → ${JSON.stringify(b.totals)}`);
+  }
+  for (const field of ['loanSummary', 'openingCurrent', 'company', 'status']) {
+    if (before[field] !== after[field]) problems.push(`${field}: "${before[field]}" → "${after[field]}"`);
+  }
+  const rows = Object.values(before.tables).reduce((sum, table) => sum + table.rows.length, 0);
+  console.log(JSON.stringify({ bang: keys.size, tongSoDong: rows, vanDe: problems }, null, 2));
+  if (!rows) { console.error('Không có dòng báo cáo nào để so sánh (dữ liệu trống).'); process.exit(1); }
+  process.exit(problems.length ? 1 : 0);
+}
+
+const port = Number(positional[0]);
+if (!['seed', 'backup', 'snapshot'].includes(command) || !Number.isInteger(port) || port < 1024) {
+  console.error('Dùng: seed|backup|snapshot <cổng> … hoặc compare <truoc> <sau>'); process.exit(2);
+}
+const { chromium } = createRequire(path.resolve('app/package.json'))('playwright');
+const { genDNTT, genHosokeo, genHDNCC, genPhieuCan, toCSV } = await import(new URL('../../app/tests/fixtures.mjs', import.meta.url));
+
+async function connect() {
+  const deadline = Date.now() + 90_000;
+  let last = null;
+  while (Date.now() < deadline) {
+    try {
+      const browser = await chromium.connectOverCDP('http://127.0.0.1:' + port, { timeout: 5_000 });
+      let pages = browser.contexts().flatMap((context) => context.pages());
+      for (let i = 0; i < 60 && !pages.length; i++) { await new Promise((r) => setTimeout(r, 1_000)); pages = browser.contexts().flatMap((context) => context.pages()); }
+      const page = pages.find((candidate) => /report\.html|index\.html/.test(candidate.url())) || pages[0];
+      if (!page) throw new Error('Không có trang nào.');
+      page.setDefaultTimeout(30_000);
+      return { browser, page };
+    } catch (error) { last = error; await new Promise((r) => setTimeout(r, 1_500)); }
+  }
+  throw new Error('Không gắn được vào cổng ' + port + ': ' + (last && last.message));
+}
+
+async function fixtureRoutes(page) {
+  const csvRows = genPhieuCan(3).map((row) => ({ ...row, 'Ngày cân 1': '15/6/2026', 'Ngày cân 2': '15/6/2026', 'Thành tiền': '1200000', 'KL hàng (KG)': '1000' }));
+  const payments = genDNTT(csvRows, 2).map((row) => ({ ...row, 'Ngày thanh toán': '16/6/2026', 'Thành tiền': '500000' }));
+  const sources = { PhieuCan: csvRows, DNTT: payments, HDNCC: genHDNCC(payments), Hosokeo: genHosokeo(2) };
+  const sheets = Object.fromEntries(Object.entries(sources).map(([key, rows]) => [`https://docs.google.com/spreadsheets/d/e/hak-prodmode-${key}/pub?output=csv`, toCSV(rows)]));
+  await page.context().route('https://docs.google.com/**', (route) => {
+    const body = sheets[route.request().url()];
+    return body === undefined ? route.abort('internetdisconnected') : route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body });
+  });
+}
+
+async function waitForData(page) {
+  await page.waitForFunction(() => {
+    const text = document.querySelector('#statusText')?.textContent || '';
+    return /Đã tải \d+ phiếu cân/.test(text) && !/Lỗi/.test(text);
+  }, null, { timeout: 90_000 });
+}
+
+const { browser, page } = await connect();
+try {
+  if (flags.has('--fixtures')) { await fixtureRoutes(page); await page.reload(); }
+  await waitForData(page);
+
+  if (command === 'seed') {
+    await page.locator('[data-target="nganhang"]').click();
+    await page.locator('[data-rtab="khoanvay"]').click();
+    await page.locator('#btnLoanAdd').click();
+    await page.locator('#loan_ngayHachToan').fill('15/06/2026');
+    await page.locator('#loan_tongTienVay').fill('200000000');
+    await page.locator('#btnLoanSave').click();
+    await page.waitForFunction(() => document.querySelector('#loanSummary').textContent.includes('1 khoản vay'));
+    await page.locator('[data-rtab="tienvay"]').click();
+    await page.locator('#tvOpening summary').click();
+    await page.locator('#tvOpNgay').fill('01/06/2026');
+    await page.locator('#tvOpTien').fill('3000000');
+    await page.locator('#btnTvOpSave').click();
+    await page.waitForFunction(() => document.querySelector('#tvOpCurrent').textContent.includes('3.000.000'));
+    await page.locator('[data-target="cauhinh"]').click();
+    // Không chờ: hộp thoại chọn thư mục của Windows mở ra và do UI Automation điều khiển ở tiến trình PowerShell.
+    await page.evaluate(() => { setTimeout(() => document.querySelector('#btnChooseBackupFolder').click(), 50); });
+    console.log('seed: đã tạo khoản vay + số dư đầu kỳ và bấm Chọn thư mục sao lưu');
+  }
+
+  if (command === 'backup') {
+    await page.locator('[data-target="cauhinh"]').click();
+    const folder = await page.locator('#backupFolderPath').innerText();
+    if (!folder || /Chưa chọn/.test(folder)) throw new Error('Chưa có thư mục sao lưu: ' + folder);
+    await page.locator('#btnBackupData').click();
+    await page.waitForFunction(() => /Đã lưu file sao lưu|Lỗi|Không lưu được/.test(document.querySelector('#backupRestoreStatus').textContent), null, { timeout: 60_000 });
+    const status = await page.locator('#backupRestoreStatus').innerText();
+    if (!/Đã lưu file sao lưu/.test(status)) throw new Error('Sao lưu không vào thư mục: ' + status);
+    console.log('backup: ' + status);
+  }
+
+  if (command === 'snapshot') {
+    const out = positional[1];
+    if (!out) throw new Error('Thiếu đường dẫn tệp ra.');
+    await page.locator('[data-target="baocao"]').click();
+    await page.locator('#fFrom').fill(periodFrom);
+    await page.locator('#fTo').fill(periodTo);
+    await page.locator('#btnLapBC').click();
+    await page.waitForFunction(() => document.querySelector('#tbl-nhapkeo')?.tHead, null, { timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    const tables = await page.evaluate(() => {
+      const keys = ['nhapkeo', 'xecho', 'thanhtoan', 'congno', 'hotro', 'trogia', 'tonghoptro', 'hoahong', 'tonghop', 'bklsct', 'bklsth', 'tautonghop', 'tienvay', 'thtt', 'tndn', 'pnk'];
+      const text = (table, selector) => [...table.querySelectorAll(selector)].map((row) => [...row.cells].map((cell) => cell.textContent.trim()));
+      return Object.fromEntries(keys.map((key) => {
+        const table = document.querySelector(`#tbl-${key}`);
+        if (!table?.tHead) throw new Error('Thiếu bảng báo cáo ' + key);
+        return [key, { head: text(table, 'thead tr'), rows: text(table, 'tbody tr'), totals: text(table, 'tfoot tr') }];
+      }));
+    });
+    await page.locator('[data-target="nganhang"]').click();
+    await page.locator('[data-rtab="khoanvay"]').click();
+    const loanSummary = (await page.locator('#loanSummary').innerText()).trim();
+    await page.locator('[data-rtab="tienvay"]').click();
+    const openingCurrent = (await page.locator('#tvOpCurrent').innerText()).trim();
+    const result = {
+      period: periodArg, company: await page.title(), status: (await page.locator('#statusText').innerText()).replace(/\d{2}:\d{2}[^|]*$/, '').trim(),
+      loanSummary, openingCurrent, tables,
+    };
+    writeFileSync(out, JSON.stringify(result, null, 2), 'utf8');
+    console.log(`snapshot: ${Object.keys(tables).length} bảng, ${Object.values(tables).reduce((n, t) => n + t.rows.length, 0)} dòng, "${loanSummary}", đầu kỳ "${openingCurrent}" → ${out}`);
+  }
+} finally {
+  await browser.close().catch(() => {});
+}
