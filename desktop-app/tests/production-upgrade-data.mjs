@@ -163,18 +163,33 @@ try {
   }
 
   if (command === 'fgen') {
-    const yearIndex = rest.indexOf('--year');
-    const year = yearIndex >= 0 ? rest[yearIndex + 1] : String(new Date().getFullYear());
+    // Cả năm sinh PDF vượt giới hạn 50 MB của app trên dữ liệu thật, nên lập theo THÁNG. --month auto: chọn tháng gần nhất (12→1) có từ 20 dòng bảng trở lên, không có thì tháng nhiều dòng nhất.
+    const valueOf = (name, fallback) => { const index = rest.indexOf(name); return index >= 0 ? rest[index + 1] : fallback; };
+    const year = valueOf('--year', String(new Date().getFullYear()));
+    const monthArg = valueOf('--month', 'auto');
+    const candidates = monthArg === 'auto' ? [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1] : [Number(monthArg)];
     await page.locator('[data-target="kiemlam"]').click();
-    await page.locator('#forestryForm select[name="periodType"]').selectOption('Y');
+    await page.locator('#forestryForm select[name="periodType"]').selectOption('M');
     await page.locator('#forestryForm input[name="year"]').fill(year);
     await page.locator('#forestryForm input[name="opening"]').fill('0');
-    await page.locator('#forestryForm [type="submit"]').click();
-    await page.waitForFunction(() => /^(Đã lập|Lỗi)/.test(document.querySelector('#forestryStatus')?.textContent || ''), null, { timeout: 120_000 });
-    const status = (await page.locator('#forestryStatus').innerText()).trim();
-    if (/^Lỗi/.test(status)) throw new Error('Không lập được báo cáo kiểm lâm: ' + status);
+    async function generate(month) {
+      await page.locator('#forestryForm select[name="periodIndex"]').selectOption(String(month));
+      await page.evaluate(() => { document.querySelector('#forestryStatus').textContent = ''; });
+      await page.locator('#forestryForm [type="submit"]').click();
+      await page.waitForFunction(() => /^(Đã lập|Lỗi)/.test(document.querySelector('#forestryStatus')?.textContent || ''), null, { timeout: 120_000 });
+      const status = (await page.locator('#forestryStatus').innerText()).trim();
+      if (/^Lỗi/.test(status)) throw new Error('Không lập được báo cáo kiểm lâm: ' + status);
+      return { status, rows: await page.locator('#forestryResults tbody tr').count() };
+    }
+    let chosen = null, best = null;
+    for (const month of candidates) {
+      const made = await generate(month);
+      if (!best || made.rows > best.rows) best = { month, ...made };
+      if (made.rows >= 20) { chosen = { month, ...made }; break; }
+    }
+    if (!chosen) { chosen = best; if (candidates.length > 1 && best.month !== candidates[candidates.length - 1]) chosen = { ...best, ...(await generate(best.month)) , month: best.month }; }
     const tables = await page.locator('#forestryResults table').count();
-    console.log(`fgen: ${status.slice(0, 80)} | ${tables} bảng kết quả`);
+    console.log(`fgen: tháng ${chosen.month}/${year}: ${chosen.status.slice(0, 40)} | ${tables} bảng, ${chosen.rows} dòng`);
     if (flags.has('--choose')) await page.evaluate(() => { setTimeout(() => document.querySelector('#forestryChooseFolder').click(), 50); });
   }
 
