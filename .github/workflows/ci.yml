@@ -86,6 +86,14 @@ jobs:
       - run: node desktop-app/tests/test-storage-switch-sequence.js
       - run: node desktop-app/tests/test-storage-journal-faults.js
       - run: node desktop-app/tests/test-storage-legacy-v1-policy.js
+      # Rà soát nhóm A (docs/evidence/audit-A.md): TC-02/22/23 (gỡ/đăng ký lại/nạp chéo giấy phép), TC-28/24 (bề mặt bí mật, thư mục tạm, OAuth), TC-13 (SIGKILL thật), TC-19 (đĩa đầy thật bằng tmpfs).
+      - run: node desktop-app/tests/test-storage-remove-reattach.js
+      - run: node desktop-app/tests/test-no-secret-surface.js
+      - run: node desktop-app/tests/test-storage-sigkill-sweep.js
+      - name: TC-19 real ENOSPC (tmpfs mounted with sudo)
+        env:
+          HAK_REQUIRE_REAL_ENOSPC: '1'
+        run: node desktop-app/tests/test-storage-real-enospc.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
       - run: node desktop-app/tests/test-security-config.js
@@ -123,6 +131,13 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node desktop-app/tests/test-storage-journal-faults.js
         if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-remove-reattach.js
+        if: ${{ !cancelled() }}
+      - name: TC-18/TC-19 on real NTFS volumes (VHD via diskpart; disk full and drive removal)
+        shell: pwsh
+        timeout-minutes: 10
+        if: ${{ !cancelled() }}
+        run: ./desktop-app/tests/test-storage-vhd.ps1
 
   desktop-windows-tests:
     runs-on: windows-latest

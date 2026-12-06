@@ -363,6 +363,33 @@ async function run() {
   await start();
   assert.equal(fs.existsSync(path.join(tmp, 'pending-split.json')), false);
 
+  // TC-36 (rà soát nhóm A): dữ liệu cũ CHƯA có MST và chỉ trùng tên (không có bằng chứng thứ hai): KHÔNG tự gán MST của giấy phép, KHÔNG mở báo cáo,
+  // giữ nguyên dữ liệu cũ, ghi audit LEGACY_MST_BIND_REFUSED/RECOVERY_REQUIRED và không hỏi xác thực gán MST (preflight chỉ đọc chạy trước).
+  // LƯU Ý (phát hiện khi rà soát): thông báo "recovery_required" được xếp vào pendingNotice nhưng ứng dụng thoát trước khi tạo cửa sổ nên người dùng không thấy giải thích;
+  // test này cố ý KHÔNG khẳng định thông báo hiện ra (xem docs/evidence/audit-A.md, mục phát hiện).
+  {
+    const auditDir = path.join(tmp, 'audit');
+    const refusals = () => fs.readdirSync(auditDir).map((name) => fs.readFileSync(path.join(auditDir, name), 'utf8')).join('')
+      .split('\n').filter((line) => line.includes('LEGACY_MST_BIND_REFUSED') && line.includes('RECOVERY_REQUIRED')).length;
+    profile.MST = '0400000002';
+    fs.writeFileSync(config, JSON.stringify({ TenCty: profile.TenCty, MST: '' }));
+    const savedLocal = fs.readFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'utf8');
+    installAuthAsked.length = 0;
+    const quitsBefore = quits, refusedBefore = refusals();
+    await start();
+    assert.deepEqual(loaded, [], 'không mở báo cáo dưới giấy phép chưa xác minh được dữ liệu');
+    assert.equal(quits, quitsBefore + 1, 'ứng dụng dừng, không tiếp tục mở');
+    assert.equal(refusals(), refusedBefore + 1, 'từ chối gán MST được ghi audit LEGACY_MST_BIND_REFUSED/RECOVERY_REQUIRED');
+    assert.deepEqual(installAuthAsked, [], 'chưa đủ bằng chứng nên không xin xác thực gán MST (legacy.mst-bind)');
+    assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).MST, '', 'KHÔNG tự gán MST vào dữ liệu cũ');
+    assert.equal(fs.readFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'utf8'), savedLocal, 'dữ liệu cũ không đổi');
+    delete profile.MST;
+    fs.writeFileSync(config, JSON.stringify(profile));   // trả về trạng thái như sau khi ghi từ giấy phép, rồi mở lại bình thường cho các bước sau
+    notices.length = 0;
+    await start();
+    assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).TenCty, profile.TenCty);
+  }
+
   let trusted = { sender: reportContents, senderFrame: { url: pathToFileURL(report).href } };
   const refreshTrusted = () => { trusted = { sender: reportContents, senderFrame: { url: pathToFileURL(report).href } }; };
   const untrusted = { senderFrame: { url: 'https://untrusted.example/' } };

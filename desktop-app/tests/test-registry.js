@@ -291,5 +291,42 @@ throwsCode(() => normalizeMst(401447476), 'INVALID_MST'); // kiểu số mất s
   assert.equal(fs.existsSync(path.join(root, 'companies.json.lock')), false);
 }
 
+// ---- TC-21 (CHỈ chạy trên Windows thật: job desktop-windows-tests/desktop-storage-windows): junction và phân biệt hoa/thường ----
+// Trên Linux khối này bị bỏ qua; ghi nhận ở docs/evidence/audit-A.md là bằng chứng Windows CHƯA chạy cho tới khi CI Windows xanh trên SHA chứa khối này.
+if (process.platform === 'win32') {
+  const { reg } = fresh();
+  const base = dir('jn');
+  fs.mkdirSync(base, { recursive: true });
+  const first = reg.add({ mst: '0100000070', ten: 'J', dataDir: base });
+  // Junction (reparse point) trỏ vào thư mục dữ liệu: không đi qua được, kể cả đường dẫn con chưa tồn tại.
+  const junction = path.join(tmp, 'junction' + ++n);
+  fs.symlinkSync(base, junction, 'junction');
+  throwsCode(() => canonicalize(junction), 'PATH_INVALID');
+  throwsCode(() => reg.add({ mst: '0100000071', ten: 'K', dataDir: path.join(junction, 'x') }), 'PATH_INVALID');
+  throwsCode(() => reg.checkBackupFolder(first.id, junction), 'PATH_INVALID');
+  // Junction treo (đích đã bị xóa) vẫn bị từ chối.
+  const gone = dir('gone');
+  fs.mkdirSync(gone);
+  const hanging = path.join(tmp, 'junction-treo' + ++n);
+  fs.symlinkSync(gone, hanging, 'junction');
+  fs.rmdirSync(gone);
+  throwsCode(() => canonicalize(hanging), 'PATH_INVALID');
+  // Thư mục dữ liệu đã đăng ký bị thay bằng junction sau đó: kiểm lại trước ghi phải từ chối.
+  const swapDir = dir('swap');
+  const swapped = reg.add({ mst: '0100000072', ten: 'S', dataDir: swapDir });
+  fs.mkdirSync(swapDir, { recursive: true });
+  assert.equal(reg.revalidate(swapped.id), true);
+  fs.rmSync(swapDir, { recursive: true, force: true });
+  fs.symlinkSync(base, swapDir, 'junction');
+  throwsCode(() => reg.revalidate(swapped.id), 'PATH_INVALID');
+  // Phân biệt hoa/thường: Windows không phân biệt, cùng một thư mục viết khác hoa/thường vẫn là trùng/chồng lấn.
+  const upper = base.toUpperCase();
+  assert.notEqual(upper, base, 'đường dẫn thử phải khác về hoa/thường');
+  assert.equal(fs.existsSync(upper), true, 'Windows phải coi hai cách viết là cùng một thư mục');
+  throwsCode(() => reg.add({ mst: '0100000073', ten: 'U', dataDir: upper }), 'DATA_DIR_CONFLICT');
+  throwsCode(() => reg.add({ mst: '0100000073', ten: 'U', dataDir: path.join(upper, 'CON-MOI') }), 'DATA_DIR_CONFLICT');
+  throwsCode(() => reg.checkBackupFolder(swapped.id, path.join(base.toLowerCase(), 'sao-luu')), 'DATA_DIR_CONFLICT');
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('PASS: registry v2 — MST, trùng MST, tombstone, LKG, hỏng/schema, migration v1, đường dẫn, khóa ghi.');

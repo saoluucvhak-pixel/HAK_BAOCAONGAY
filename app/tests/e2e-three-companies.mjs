@@ -225,6 +225,49 @@ let backupA = '';
     assert.match(await page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/, 'khôi phục đúng công ty A phải được chấp nhận');
   } finally { await closeApp(electron, 'cuối bước'); }
 }
+// 3b) TC-12/TC-34 trên Electron thật: bản sao lưu KHÁC SẢN PHẨM, bị SỬA NỘI DUNG (cùng kích thước) và có SCHEMA MỚI HƠN đều bị chặn TRƯỚC khi thay dữ liệu.
+// Mỗi biến thể là bản sao của bản sao lưu hợp lệ của A (cùng tên tệp, manifest sửa tương ứng) chọn qua ô "Khôi phục dữ liệu"; dữ liệu đang có của A phải còn nguyên.
+{
+  const variant = (label, edit) => {
+    const folder = path.join(tmp, 'bien-the-' + label);
+    mkdirSync(folder, { recursive: true });
+    const file = path.join(folder, path.basename(backupA));
+    const edited = edit(readFileSync(backupA), JSON.parse(readFileSync(backupA + '.manifest.json', 'utf8')));
+    writeFileSync(file, edited.body);
+    writeFileSync(file + '.manifest.json', JSON.stringify(edited.manifest));
+    return file;
+  };
+  const variants = [
+    ['khác sản phẩm (TC-12)', variant('san-pham', (body, manifest) => ({ body, manifest: { ...manifest, productId: 'com.hakgroup.khac' } }))],
+    ['nội dung bị sửa, cùng kích thước (TC-34)', variant('noi-dung', (body, manifest) => {
+      const text = body.toString('utf8');
+      const at = text.search(/[a-pr-z]{4}/);
+      assert(at >= 0, 'tệp sao lưu phải có chuỗi chữ thường để sửa');
+      const edited = Buffer.from(text.slice(0, at) + 'qqqq' + text.slice(at + 4), 'utf8');
+      assert.equal(edited.length, body.length); assert.notDeepEqual(edited, body);
+      return { body: edited, manifest };
+    })],
+    ['schema sao lưu mới hơn (TC-34)', variant('schema', (body, manifest) => ({ body, manifest: { ...manifest, backupFormatVersion: 3 } }))],
+  ];
+  const { electron, page } = await open(COMPANIES[0]);
+  try {
+    await openConfigTab(page);
+    await electron.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }); });   // mọi hộp xác nhận: chọn Hủy
+    await page.evaluate(() => localStorage.setItem('hak-e2e-marker', 'truoc-khi-thu-khoi-phuc-xau'));
+    for (const [label, file] of variants) {
+      await page.evaluate(() => { document.querySelector('#backupRestoreStatus').textContent = ''; });
+      await page.locator('#btnRestoreDataInput').setInputFiles(file);
+      await page.waitForFunction(() => /Không khôi phục được|Đã khôi phục/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
+      const status = await page.locator('#backupRestoreStatus').textContent();
+      assert.match(status, /Không khôi phục được/, label + ': phải bị chặn. Trang báo: ' + status.slice(0, 300));
+      assert.doesNotMatch(status, /Đã khôi phục/, label);
+      assert.equal(await page.evaluate(() => localStorage.getItem('hak-e2e-marker')), 'truoc-khi-thu-khoi-phuc-xau', label + ': bị chặn trước khi thay dữ liệu, dữ liệu đang có của A không đổi');
+      assert.equal(await page.evaluate(() => localStorage.getItem('hak-e2e-owner')), 'A', label + ': dữ liệu A còn nguyên');
+    }
+    await page.evaluate(() => localStorage.removeItem('hak-e2e-marker'));
+  } finally { await closeApp(electron, 'cuối bước'); }
+  seen.push('khôi phục bản sao lưu khác sản phẩm / sửa nội dung / schema mới hơn bị chặn trước khi thay dữ liệu (TC-12, TC-34)');
+}
 // 4) Task drain trên Electron thật (HAK_TASK_DRAIN_STANDARD D02/D06): form nhập dở và tác vụ đang chạy chặn việc đổi công ty.
 {
   const { electron, page } = await open(COMPANIES[2]);
