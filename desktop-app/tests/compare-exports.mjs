@@ -69,12 +69,16 @@ export async function readDocx(file) {
   };
 }
 
+// Chữ "In lúc hh:mm:ss" trên PDF luôn đổi theo giờ xuất: cờ --ignore-print-time che các mốc giờ này (chỉ che chữ giờ hh:mm[:ss], không che số liệu).
+export const options = { ignorePrintTime: false };
+const maskTime = (text) => (options.ignorePrintTime && /^\d{1,2}:\d{2}(:\d{2})?$/.test(text) ? '<GIO>' : text);
+
 export function readPdf(file) {
   const out = execFileSync('pdftotext', ['-bbox', file, '-'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   const pages = [...out.matchAll(/<page width="([\d.]+)" height="([\d.]+)">([\s\S]*?)<\/page>/g)].map((match) => ({
     size: [Math.round(Number(match[1])), Math.round(Number(match[2]))],
     words: [...match[3].matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([\s\S]*?)<\/word>/g)].map((word) =>
-      [Math.round(Number(word[1]) * 10) / 10, Math.round(Number(word[2]) * 10) / 10, word[5]]),
+      [Math.round(Number(word[1]) * 10) / 10, Math.round(Number(word[2]) * 10) / 10, maskTime(word[5])]),
   }));
   const info = execFileSync('pdfinfo', [file], { encoding: 'utf8' });
   const bytes = readFileSync(file);
@@ -136,8 +140,9 @@ export async function readSet(dir) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const [beforeDir, afterDir, outFile] = process.argv.slice(2).filter((a) => a !== '--dirs');
+  const [beforeDir, afterDir, outFile] = process.argv.slice(2).filter((a) => a !== '--dirs' && a !== '--ignore-print-time');
   if (!beforeDir || !afterDir) { console.error('Dùng: compare-exports.mjs <trước> <sau> [ra.json]'); process.exit(2); }
+  if (process.argv.includes('--ignore-print-time')) options.ignorePrintTime = true;
   if (process.argv.includes('--dirs')) {
     const { files, problems } = await compareDirs(beforeDir, afterDir);
     const result = { soTep: Object.keys(files).length, tep: files, vanDe: problems, ketQua: problems.length || !Object.keys(files).length ? 'FAIL' : 'PASS' };

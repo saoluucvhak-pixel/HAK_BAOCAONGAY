@@ -4,6 +4,11 @@
 //   node production-upgrade-data.mjs snapshot <cổng> <ra.json> [--fixtures] [--period 2020-01-01..2030-12-31]
 //   node production-upgrade-data.mjs fgen <cổng> [--choose] [--year 2026]  lập báo cáo kiểm lâm (cả năm); --choose bấm "Chọn thư mục" (không chờ: hộp thoại do UI Automation xử lý)
 //   node production-upgrade-data.mjs fexp <cổng> <thư mục ra>             bấm xuất Excel, Word, PDF kiểm lâm rồi chép ra <thư mục>/forestry.{xlsx,docx,pdf}
+//   node production-upgrade-data.mjs xlist <cổng>                         liệt kê mọi nút xuất thật đang có trong DOM và đối chiếu với export-catalog.mjs (nút thiếu/thừa)
+//   node production-upgrade-data.mjs xexp <cổng> <thư mục ra> [--group bang,tonghop,nganhang,wo,tndn|all] [--fixtures | --source-fixtures] [--period a..b]
+//        --source-fixtures: dùng khi chạy Electron từ mã nguồn (cấu hình công ty trong repo): chặn Sheet bằng CSV giả cố định
+//        bấm từng nút xuất ngoài kiểm lâm và BẮT tệp tải xuống bằng CDP Browser.setDownloadBehavior (Electron tải thẳng vào thư mục chỉ định, KHÔNG hiện hộp thoại Lưu native), rồi ghi <thư mục ra>/<tên>.<đuôi> và manifest.json (tên, byte, trạng thái)
+//        Chạy được trên Electron chạy từ mã nguồn (không đóng gói). Trên EXE đóng gói: cùng cơ chế CDP nhưng CHƯA kiểm chứng ở đây.
 //   node production-upgrade-data.mjs compare <truoc.json> <sau.json>      so từng dòng và từng tổng; thoát 1 nếu khác
 // --fixtures: chặn các địa chỉ Google Sheet thử và trả CSV cố định (chỉ khi tập dượt bằng khóa thử). Không có cờ này thì app tải Sheet thật của công ty trong giấy phép.
 import { createRequire } from 'node:module';
@@ -44,7 +49,7 @@ if (command === 'compare') {
 }
 
 const port = Number(positional[0]);
-if (!['seed', 'backup', 'snapshot', 'status', 'fgen', 'fexp'].includes(command) || !Number.isInteger(port) || port < 1024) {
+if (!['seed', 'backup', 'snapshot', 'status', 'fgen', 'fexp', 'xlist', 'xexp'].includes(command) || !Number.isInteger(port) || port < 1024) {
   console.error('Dùng: seed|backup|snapshot <cổng> … hoặc compare <truoc> <sau>'); process.exit(2);
 }
 const { chromium } = createRequire(path.resolve('app/package.json'))('playwright');
@@ -95,6 +100,18 @@ async function fixtureRoutes(page) {
   });
 }
 
+// Bản chạy từ mã nguồn dùng cấu hình công ty có sẵn trong repo (địa chỉ Sheet thật): chặn đúng bốn mã Sheet đó và trả CSV giả cố định (hạt giống 777 như test-export-golden). KHÔNG chạm Internet.
+async function sourceFixtureRoutes(page) {
+  const seeded = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  Math.random = seeded(777);
+  const pc = genPhieuCan(45), dn = genDNTT(pc, 20), hd = genHDNCC(dn), hk = genHosokeo(12);
+  const csv = { tytjQLj: toCSV(pc), zPk2i: toCSV(dn), wW_a10: toCSV(hd), esmF7s: toCSV(hk) };
+  await page.context().route('https://docs.google.com/**', (route) => {
+    const key = Object.keys(csv).find((id) => route.request().url().includes(id));
+    return route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: key ? csv[key] : '' });
+  });
+}
+
 async function waitForData(page) {
   try {
     await page.waitForFunction(() => {
@@ -128,7 +145,13 @@ try {
     process.exit(0);
   }
   // fexp dùng lại báo cáo vừa lập trong cùng lần chạy app: nạp lại trang sẽ làm mất kết quả.
-  if (flags.has('--fixtures') && command !== 'fexp') { await fixtureRoutes(page); await page.reload(); }
+  if (flags.has('--source-fixtures')) { await sourceFixtureRoutes(page); await page.reload(); }
+  else if (flags.has('--fixtures') && command !== 'fexp' && command !== 'xlist') { await fixtureRoutes(page); await page.reload(); }
+  if (command === 'xlist') {
+    const found = await page.evaluate(() => [...document.querySelectorAll('button[id], button[data-act]')].map((b) => (b.id ? '#' + b.id : '[data-act="' + b.dataset.act + '"]')).filter((x) => /pdf|excel|export|word|backup|template|print|tau|wo|tndn|pnk|loan/i.test(x)));
+    console.log('xlist: ' + JSON.stringify([...new Set(found)]));
+    process.exit(0);
+  }
   await waitForData(page);
 
   if (command === 'seed') {
@@ -167,13 +190,15 @@ try {
     const valueOf = (name, fallback) => { const index = rest.indexOf(name); return index >= 0 ? rest[index + 1] : fallback; };
     const year = valueOf('--year', String(new Date().getFullYear()));
     const monthArg = valueOf('--month', 'auto');
-    const candidates = monthArg === 'auto' ? [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1] : [Number(monthArg)];
+    const ptypeArg = valueOf('--ptype', 'M');
+    const candidates = ptypeArg === 'Y' ? [1] : monthArg === 'auto' ? (ptypeArg === 'Q' ? [4, 3, 2, 1] : [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]) : [Number(monthArg)];
     await page.locator('[data-target="kiemlam"]').click();
-    await page.locator('#forestryForm select[name="periodType"]').selectOption('M');
+    const ptype = valueOf('--ptype', 'M');
+    await page.locator('#forestryForm select[name="periodType"]').selectOption(ptype);
     await page.locator('#forestryForm input[name="year"]').fill(year);
     await page.locator('#forestryForm input[name="opening"]').fill('0');
     async function generate(month) {
-      await page.locator('#forestryForm select[name="periodIndex"]').selectOption(String(month));
+      if (ptype !== 'Y') await page.locator('#forestryForm select[name="periodIndex"]').selectOption(String(month));
       await page.evaluate(() => { document.querySelector('#forestryStatus').textContent = ''; });
       await page.locator('#forestryForm [type="submit"]').click();
       await page.waitForFunction(() => /^(Đã lập|Lỗi)/.test(document.querySelector('#forestryStatus')?.textContent || ''), null, { timeout: 120_000 });
@@ -210,6 +235,57 @@ try {
       copyFileSync(saved[1], path.join(out, 'forestry.' + ext));
     }
     console.log('fexp: đã chép Excel, Word, PDF vào ' + out);
+  }
+
+  if (command === 'xexp') {
+    const out = positional[1];
+    if (!out) throw new Error('Thiếu thư mục ra.');
+    mkdirSync(out, { recursive: true });
+    const { GROUPS, GROUP_NAMES } = await import('./export-catalog.mjs');
+    const groupArg = rest[rest.indexOf('--group') + 1];
+    const wanted = rest.includes('--group') && groupArg !== 'all' ? groupArg.split(',') : GROUP_NAMES;
+    for (const name of wanted) if (!GROUPS[name]) throw new Error('Nhóm không có: ' + name + ' (có: ' + GROUP_NAMES.join(', ') + ')');
+    await page.locator('[data-target="baocao"]').click();
+    await page.locator('#fFrom').fill(periodFrom);
+    await page.locator('#fTo').fill(periodTo);
+    await page.locator('#btnLapBC').click();
+    await page.waitForFunction(() => document.querySelector('#tbl-nhapkeo')?.tHead, null, { timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    const cdp = await page.context().newCDPSession(page);
+    const events = [];
+    cdp.on('Browser.downloadWillBegin', (e) => events.push({ type: 'begin', name: e.suggestedFilename, guid: e.guid }));
+    cdp.on('Browser.downloadProgress', (e) => events.push({ type: 'progress', state: e.state, guid: e.guid, bytes: e.receivedBytes }));
+    const manifest = [];
+    for (const name of wanted) {
+      for (const action of GROUPS[name]) {
+        const dir = path.join(out, '.dl-' + action.id.replace(/\W/g, '_'));
+        mkdirSync(dir, { recursive: true });
+        // allow + downloadPath: Chromium ghi thẳng vào thư mục này, nên hộp thoại Lưu của Electron (will-download → setSaveDialogOptions) không bao giờ hiện.
+        await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: path.resolve(dir), eventsEnabled: true });
+        events.length = 0;
+        const entry = { id: action.id, group: name, ok: false };
+        try {
+          for (const selector of action.steps) { await page.evaluate((q) => document.querySelector(q).click(), selector); await page.waitForTimeout(150); }
+          await page.waitForFunction(() => true);
+          const deadline = Date.now() + 90_000;
+          while (Date.now() < deadline && !events.some((e) => e.type === 'progress' && (e.state === 'completed' || e.state === 'canceled'))) await new Promise((r) => setTimeout(r, 200));
+          const begin = events.find((e) => e.type === 'begin');
+          const end = events.find((e) => e.type === 'progress' && (e.state === 'completed' || e.state === 'canceled'));
+          if (!begin || !end || end.state !== 'completed') throw new Error(!begin ? 'không có tệp tải xuống (nút lỗi hoặc không có dữ liệu): ' + (await page.locator('#statusText').innerText()).slice(0, 160) : 'tải xuống ' + (end ? end.state : 'quá hạn'));
+          const saved = path.join(dir, begin.name);
+          copyFileSync(saved, path.join(out, action.id));
+          Object.assign(entry, { ok: true, suggested: begin.name, bytes: end.bytes });
+        } catch (error) { entry.error = String(error.message).slice(0, 200); }
+        manifest.push(entry);
+        console.log((entry.ok ? 'OK   ' : 'FAIL ') + action.id.padEnd(20) + (entry.ok ? entry.bytes + ' B  ' + entry.suggested : entry.error));
+        await page.evaluate(() => { document.querySelectorAll('.modalOverlay.active').forEach((m) => m.classList.remove('active')); });
+        await page.waitForTimeout(400);
+      }
+    }
+    writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
+    const failed = manifest.filter((m) => !m.ok);
+    console.log(`xexp: ${manifest.length - failed.length}/${manifest.length} tệp bắt được → ${out}`);
+    if (failed.length) process.exitCode = 1;
   }
 
   if (command === 'snapshot') {
