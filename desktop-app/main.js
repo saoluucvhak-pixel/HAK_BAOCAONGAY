@@ -658,7 +658,7 @@ function runLicense(command, args = [], workspace = activeWorkspace) {
   const helper = verifiedHelper();
   // Node's windowsHide also starts the child's first window hidden (SW_HIDE), so the
   // interactive WinForms dialogs must not use it or they wait invisibly for input.
-  const interactive = /^(enroll|login$|step-up$|manage-users$|install-auth$|configure-account$|choose-workspace$|new-workspace$)/.test(command);
+  const interactive = /^(enroll|login$|step-up$|manage-users$|install-auth$|configure-account$|choose-workspace$|new-workspace$|choose-removed$|prompt-text$)/.test(command);
   return execLicense(helper, [command, ...args], { windowsHide: !interactive, timeout: interactive ? 0 : 45000, env: workspaceEnv(workspace) });
 }
 
