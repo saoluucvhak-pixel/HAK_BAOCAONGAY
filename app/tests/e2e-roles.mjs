@@ -218,6 +218,61 @@ for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], [
     step('hết hạn giữa phiên đạt');
   } finally { await close(electron); }
 }
+// 5b) TC-04: khi công ty E đã HẾT HẠN (khóa ghi ở bước 5), các công ty khác của cùng bản cài vẫn chạy bình thường: mỗi công ty một tiến trình/giấy phép riêng.
+{
+  const { electron, page } = await open('S');
+  try {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'direct', 'Single sau khi E hết hạn: vẫn chế độ direct');
+    assert.deepEqual(await writeStorage(page), { local: 'ok', idb: 'ok' }, 'Single (còn hạn) ghi được dữ liệu khi công ty E đã hết hạn');
+    assert.equal((await electron.evaluate(() => globalThis.__asked)).some((title) => /Giấy phép không còn hợp lệ/.test(title)), false, 'công ty còn hạn không hiện hộp thoại hết hạn của công ty khác');
+  } finally { await close(electron); }
+}
+{
+  const { electron, page } = await open('M', { user: 'quantri', password: 'Moi-pass-9-xx' });
+  try {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'account', 'Account sau khi E hết hạn: đăng nhập được');
+    assert.deepEqual(await writeStorage(page), { local: 'ok', idb: 'ok' }, 'Account (còn hạn) ghi được dữ liệu khi công ty E đã hết hạn');
+    step('công ty khác chạy bình thường khi E đã hết hạn (TC-04)');
+  } finally { await close(electron); }
+}
+// 5c) TC-65 (phần vai trò): chuỗi S → M(View) → S → M(Admin) → S → M(Entry), mỗi lần một tiến trình Electron mới: dữ liệu theo công ty, quyền theo vai trò, không rò sang nhau.
+{
+  const MARK = 'hak-roles-chuoi';
+  const pids = [];
+  const mark = (page) => page.evaluate((key) => localStorage.getItem(key), MARK);
+  const turn = async (key, login, check) => {
+    const { electron, page } = await open(key, login);
+    try { pids.push(electron.process().pid); await check(page); } finally { await close(electron); }
+  };
+  await turn('S', {}, async (page) => {
+    assert.equal(await mark(page), null, 'S lần đầu: chưa có dấu');
+    await page.evaluate((key) => localStorage.setItem(key, 'cua-S'), MARK);
+  });
+  await turn('M', { user: 'xemthoi', password: 'Xem-thoi-pass-1' }, async (page) => {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'account');
+    assert.equal(await mark(page), null, 'M(View) không thấy dữ liệu của S');
+    assert.equal((await writeStorage(page)).local, 'NotAllowedError', 'M(View) bị khóa ghi dù S (Single) ghi được');
+  });
+  await turn('S', {}, async (page) => {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'direct', 'S quay lại: vẫn Single, không mang vai trò View của M');
+    assert.equal(await mark(page), 'cua-S', 'S quay lại: dữ liệu còn nguyên');
+    assert.equal((await writeStorage(page)).local, 'ok', 'S quay lại: ghi được (không mang khóa ghi của View)');
+  });
+  await turn('M', { user: 'quantri', password: 'Moi-pass-9-xx' }, async (page) => {
+    assert.equal(await mark(page), null, 'M(Admin) không thấy dữ liệu của S');
+    await page.evaluate((key) => localStorage.setItem(key, 'cua-M'), MARK);
+  });
+  await turn('S', {}, async (page) => {
+    assert.equal(await mark(page), 'cua-S', 'S quay lại lần hai: không bị M ghi đè');
+  });
+  await turn('M', { user: 'nhaplieu', password: 'Nhap-lieu-pass-1' }, async (page) => {
+    assert.equal(await mark(page), 'cua-M', 'M(Entry): cùng công ty M nên thấy dữ liệu Admin đã ghi');
+    assert.equal((await writeStorage(page)).local, 'ok', 'M(Entry) ghi được');
+    assert(denied(await page.evaluate(() => window.api.chooseBackupFolder())), 'M(Entry) vẫn bị từ chối đổi thư mục sao lưu (quyền theo vai trò, không theo lần mở trước)');
+  });
+  assert.equal(new Set(pids).size, pids.length, 'mỗi lượt là một tiến trình Electron mới (PID khác nhau): ' + pids.join(','));
+  step('chuỗi S→M(View)→S→M(Admin)→S→M(Entry) đạt (TC-65)');
+}
 // 3) Đăng nhập sai không vào được.
 {
   step('đăng nhập sai');
