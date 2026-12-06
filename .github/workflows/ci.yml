@@ -75,6 +75,7 @@ jobs:
       - run: node desktop-app/tests/test-backup-binding.js
       - run: node desktop-app/tests/test-workspaces.js
       - run: node desktop-app/tests/test-helper-dialogs.js
+      - run: node desktop-app/tests/test-helper-lifecycle.js
       - run: node desktop-app/tests/test-multi-company.js
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
@@ -159,6 +160,7 @@ jobs:
       - run: node desktop-app/tests/test-backup-binding.js
       - run: node desktop-app/tests/test-workspaces.js
       - run: node desktop-app/tests/test-helper-dialogs.js
+      - run: node desktop-app/tests/test-helper-lifecycle.js
       - run: node desktop-app/tests/test-multi-company.js
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
