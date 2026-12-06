@@ -33,19 +33,37 @@ Tất cả chạy trong `desktop-app/tests` (Node v22.23.5) trừ khi nêu khác
 4. `test-storage-journal-faults.js` — PASS.
 5. `test-storage-windows-fence-race.mjs` — NOT_RUN (cần runner Windows; chỉ kiểm cú pháp bằng `node --check`). Lệnh CI cần thêm (sau bước build helper, cùng điều kiện `HAK_QA_LICENSE_DIR` với test-install-guard): `node desktop-app/tests/test-storage-windows-fence-race.mjs`. Các test Linux 1–4 chạy bằng `node desktop-app/tests/<tên>`.
 
-## Phát hiện
-1. KHOẢNG TRỐNG THIẾT KẾ (đã đặc tả bằng test, chưa sửa mã): hạ cấp manifest v2→v1. Người có quyền ghi vào thư mục sao lưu có thể sửa dữ liệu, tính lại sha256/size, đổi `backupFormatVersion` về 1 và xóa `provenance`; `read()` trả `ok:true` (nguồn "legacy-manifest", không đòi Install Admin). Cùng MST vẫn bắt buộc nên không ghi chéo công ty, nhưng chữ ký HMAC bị vô hiệu. Cần chủ sở hữu quyết định chính sách (ví dụ: kho đã từng tạo bản v2 thì chỉ nhận v1 sau Install Admin). Test in dòng `KNOWN_GAP`, không fail.
-2. NGHI VẤN TRONG MÃ C# (chưa kiểm chứng, không có dotnet trên máy này): `SetupFence` acquire trong `licensing/Program.cs`: hai Setup cùng thấy lock cũ có thể cùng xóa, và Setup thứ hai có thể xóa lock MỚI vừa tạo bởi Setup thứ nhất (TOCTOU). `test-storage-windows-fence-race.mjs` được viết để bắt đúng điều này trên CI. Chưa sửa mã.
-3. Quan sát: nếu việc nhả khóa danh mục (`rmSync companies.json.lock`) lỗi, khóa còn lại mang pid của tiến trình còn sống nên các thao tác danh mục sau đó trong cùng phiên báo `DATA_LOCKED` cho tới khi khởi động lại (khi đó pid chết nên khóa tự hết hiệu lực). Không mất dữ liệu; mức thấp.
+## Cập nhật lần 2 (STORAGE-FIX): đã SỬA MÃ, trạng thái thật sau sửa
 
-## Đề xuất cập nhật trạng thái (KHÔNG áp dụng)
-- TC-19: giữ PARTIAL (thêm bằng chứng lỗi manifest/khóa; vẫn thiếu đĩa đầy/mất ổ thật).
-- BC-R06/BC-DATA01: giữ PARTIAL; nêu rõ giới hạn hạ cấp v2→v1.
-- TC-64: giữ PASS có điều kiện Windows CI; nếu `test-storage-windows-fence-race.mjs` xanh trên CI thì bằng chứng bổ sung, nếu đỏ thì hạ về PARTIAL và sửa `SetupFence`.
-- TC-65, TC-38, TC-18, TC-21: không đổi (cần Windows/Electron).
+Mỗi sửa là một commit riêng kèm hồi quy; các test mới/đã sửa chạy trong CI (job Linux `desktop-security-tests`; test Windows chạy trong job có bước "Race six real Setups").
+
+| # | Lỗi | Sửa | Test (đỏ trên mã cũ, xanh sau sửa) |
+|---|---|---|---|
+| 1 | Hạ cấp manifest v2→v1: người chỉ có quyền ghi thư mục sao lưu sửa dữ liệu, tính lại hash, đổi `backupFormatVersion=1`, xóa `provenance` thì `read()` ok:true không cần Install Admin | `desktop-app/backup-folder.js`: kho dữ liệu đã có khóa nguồn gốc (`backup-provenance.key` nằm ở userData, ngoài thư mục sao lưu; tạo trước bản v2 đầu tiên, không bị xóa) thì manifest v1 trả `BACKUP_DOWNGRADE`, chỉ đi qua hộp xác nhận + Install Admin (`AUTH_REQUIRED` nếu thiếu). Kho CHƯA từng có v2 vẫn đọc v1 như cũ. Khóa hỏng cũng không mở đường hạ cấp. | `test-storage-backup-faults.js` mục 6/6b (KNOWN_GAP thành assertion); `test-backup-binding.js` cập nhật theo chính sách mới (v1 thật khi kho đã có v2: xác nhận + Install Admin; kho chưa có v2: như cũ). |
+| 2 | `SetupFence` (C#) TOCTOU: hai Setup cùng thấy lock cũ, Setup 2 `File.Delete` sau khi Setup 1 đã tạo lock mới thì xóa nhầm lock mới; lock đang bị mở để ghi bị coi là hỏng; tiến trình quyền cao không đọc được `StartTime`/`HasExited` bị coi là đã chết | `licensing/Program.cs`: mutex hệ điều hành tuần tự hóa giành/thu hồi (không tạo được mutex thì vẫn an toàn nhờ `CreateNew`); thu hồi lock cũ bằng đổi tên nguyên tử sang tên duy nhất, đọc lại, chỉ xóa nếu nội dung đúng bản đã xét, nếu khác thì trả về chỗ cũ (không bao giờ xóa lock đã đổi nội dung); lock bị mở = sống; tồn tại nhưng không đọc được thời điểm khởi chạy = sống. | `test-storage-windows-fence-race.mjs` (6 Setup x 8 vòng, kể cả lock cũ) đã XANH trên CI Windows TRƯỚC khi sửa (cửa sổ tranh chấp quá hẹp, test KHÔNG tái hiện được lỗi); lỗi xác định bằng đọc mã. Mở rộng test: pid tái sử dụng, lock rỗng/hỏng, chủ sống không bị thu hồi, không để lại `.stale-*`. |
+| 3 | `app-busy.json` và `companies.json.lock` chỉ kiểm pid sống: pid tái sử dụng chặn cài mãi | `main.js` ghi thêm `startMs` vào dấu bận; `install-guard` so thời điểm khởi chạy (dấu cũ không có `startMs` vẫn chặn theo pid, fail closed) | `test-storage-windows-fence-race.mjs` mục 4 (chỉ chạy trên CI Windows) |
+| 4 | Lỗi nhả khóa `companies.json.lock`: `rmSync` lỗi làm giao dịch ĐÃ commit ném lỗi và để khóa mang pid+thời điểm khởi chạy của chính tiến trình sống, mọi thao tác sau báo `DATA_LOCKED` đến khi khởi động lại | `registry.js`: `release` không ném lỗi; `acquire` nhận ra khóa mồ côi của chính mình (không nằm trong tập khóa đang giữ thật trong tiến trình) và dọn bằng đổi tên + kiểm lại nội dung. Khóa giữ thật (kể cả registry khác cùng tiến trình) và của tiến trình khác không bị chiếm. | `test-storage-lock-orphan.js` (đỏ trên mã cũ) |
+| 5 | BIND_LEGACY_MST: nếu dọn bản chụp lỗi sau CLEANED thì `abortLegacyBind` đóng giao dịch ĐÃ hoàn tất thành `FAILED not_applied` trong khi cấu hình MỚI vẫn giữ (lệch journal/dữ liệu). Tìm ra nhờ quét lỗi ghi từng lần gọi. | `workspaces.js`: dọn bản chụp lỗi không ném; `settleLegacyBind` coi CLEANED là hoàn tất, không đụng. | `test-storage-journal-faults.js`: thêm quét RENEW_LICENSE (43 điểm lỗi) và BIND_LEGACY_MST (38 điểm) (đỏ trên mã cũ ở BIND) |
+| 6 | DATA_DIR_MISSING nằm trong `main.js` (Electron) nên không test được | Tách `workspaces.dataDirDecision` (hàm thuần, hành vi không đổi), `main.js` gọi hàm này | `test-storage-data-dir-missing.js`: không tạo dữ liệu trắng, không ghi gì, thêm công ty mới dùng thư mục mặc định, cắm lại thì dữ liệu nguyên |
+
+Retention: đã grep `Retention|retention|lưu giữ|xoay vòng|giữ N bản` trong mọi `HAK_*.md`, `docs/`, `app/HUONG_DAN.md`, `DATABASE_MIGRATION.md`: KHÔNG có yêu cầu retention nào cho thư mục sao lưu (chỉ `HAK_PROGRESS.md` ghi "retention/dọn journal đã CLEANED chưa làm", là journal, không phải sao lưu). `app/HUONG_DAN.md` ghi lưu trữ hồ sơ "không tự xóa". Nên KHÔNG cài retention (tránh tự bịa đặc tả; tự xóa sao lưu là rủi ro mất dữ liệu). Cần chủ sở hữu quyết định nếu muốn có.
+
+Giới hạn còn lại của chống hạ cấp: kho CHƯA từng tạo bản v2 (chưa có khóa) vẫn nhận manifest v1 giả mạo; người có quyền ghi userData (xóa khóa và dấu) vượt qua được, vì cùng mức tin cậy với chính khóa nguồn gốc (đã ghi ở BC-R06: không bảo vệ trước người có toàn quyền hệ điều hành).
+
+## Phát hiện (lần 1, đã xử lý ở trên)
+1. [ĐÃ SỬA, xem bảng #1] KHOẢNG TRỐNG THIẾT KẾ: hạ cấp manifest v2→v1. Người có quyền ghi vào thư mục sao lưu có thể sửa dữ liệu, tính lại sha256/size, đổi `backupFormatVersion` về 1 và xóa `provenance`; `read()` trả `ok:true` (nguồn "legacy-manifest", không đòi Install Admin). Cùng MST vẫn bắt buộc nên không ghi chéo công ty, nhưng chữ ký HMAC bị vô hiệu. Cần chủ sở hữu quyết định chính sách (ví dụ: kho đã từng tạo bản v2 thì chỉ nhận v1 sau Install Admin). Test in dòng `KNOWN_GAP`, không fail.
+2. [ĐÃ GIA CỐ, xem bảng #2; test cũ không tái hiện được] NGHI VẤN TRONG MÃ C#: `SetupFence` acquire trong `licensing/Program.cs`: hai Setup cùng thấy lock cũ có thể cùng xóa, và Setup thứ hai có thể xóa lock MỚI vừa tạo bởi Setup thứ nhất (TOCTOU). `test-storage-windows-fence-race.mjs` được viết để bắt đúng điều này trên CI. 
+3. [ĐÃ SỬA, xem bảng #4] Quan sát: nếu việc nhả khóa danh mục (`rmSync companies.json.lock`) lỗi, khóa còn lại mang pid của tiến trình còn sống nên các thao tác danh mục sau đó trong cùng phiên báo `DATA_LOCKED` cho tới khi khởi động lại (khi đó pid chết nên khóa tự hết hiệu lực). Không mất dữ liệu; mức thấp.
+
+## Đề xuất cập nhật trạng thái (KHÔNG áp dụng; chờ kết quả CI cuối)
+- BC-R06 / BC-DATA01: giữ PARTIAL nhưng bỏ giới hạn "hạ cấp v2→v1"; còn thiếu: danh sách phạm vi nhiều tệp, kho chưa từng có v2.
+- BC-R01 (khóa Registry): giữ PASS; bằng chứng bổ sung `test-storage-lock-orphan.js`.
+- TC-64: PASS giữ nguyên; bằng chứng bổ sung là `test-storage-windows-fence-race.mjs` xanh trên CI Windows sau gia cố (xem báo cáo CI).
+- TC-13/58/48: PASS/PARTIAL giữ; bằng chứng bổ sung quét lỗi từng lần ghi cho CREATE/RELINK/REMOVE/RENEW_LICENSE/BIND_LEGACY_MST (đã tìm và sửa 1 lỗi thật).
+- TC-18: PARTIAL giữ (đã test quyết định DATA_DIR_MISSING ở tầng mã; rút ổ thật/Electron vẫn cần Windows).
+- TC-19: PARTIAL giữ (đĩa đầy thật chưa làm được). TC-65, TC-38, TC-21: không đổi.
 
 ## Chưa làm
-- Quét lỗi theo từng lần ghi cho BIND_LEGACY_MST và RENEW_LICENSE (thời gian; mẫu quét đã có để nhân rộng).
 - Đĩa đầy thật, mất ổ thật, mất điện thật, khóa tệp Windows (open handle), Setup.exe thật: cần Windows/thiết bị.
-- Retention: không có mã retention ở `desktop-app/backup-folder.js`; không có gì để kiểm. Cần quyết định có yêu cầu hay không.
-- Không sửa mã sản phẩm, workflow hay các test bị cấm.
+- Retention: không có yêu cầu trong tiêu chuẩn/ma trận, không cài (xem trên).
+- Các test STORAGE Linux chưa chạy trong job Windows (dùng SIGKILL/liên kết cứng kiểu Linux); chỉ chạy ở job Linux.
