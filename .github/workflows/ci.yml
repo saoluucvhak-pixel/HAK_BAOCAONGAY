@@ -95,6 +95,34 @@ jobs:
       - run: node desktop-app/tests/test-compare-backups.mjs
       - run: node desktop-app/tests/test-fuses.js
 
+  desktop-storage-windows:
+    # STORAGE trên Windows thật (NTFS): các test Node của kho dữ liệu/sao lưu/journal + ca đặc thù Windows (khóa tệp, ACL, VHD, tiến trình giữa pha). Mỗi test một bước để một lỗi không che lỗi khác.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node desktop-app/tests/test-storage-backup-faults.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-legacy-v1-policy.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-lock-orphan.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-data-dir-missing.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-install-fence.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-switch-sequence.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-journal-faults.js
+        if: ${{ !cancelled() }}
+
   desktop-windows-tests:
     runs-on: windows-latest
     steps:
