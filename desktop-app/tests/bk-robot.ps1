@@ -178,6 +178,13 @@ function Find-Nested($dialog, [string]$title) {
   foreach ($top in (Root-Children)) {
     if ($pids -contains $top.Current.ProcessId -and $top.Current.ClassName -eq '#32770' -and $top.Current.Name -ne $title) { return $top }
   }
+  # Hộp con có thể nằm trong cây UIA của cửa sổ chính của app (cửa sổ được sở hữu), không phải của hộp thoại.
+  foreach ($top in (Root-Children)) {
+    if ($pids -notcontains $top.Current.ProcessId) { continue }
+    foreach ($e in @($top.FindAll($TS::Descendants, (New-Object $PC($AE::ClassNameProperty, '#32770'))))) {
+      if ($e.Current.Name -ne $title) { return $e }
+    }
+  }
   $null
 }
 function Set-FileName($dialog, [string]$text) {
@@ -358,7 +365,17 @@ function Handle-StepUp() {
     if (-not $still) { return }
     $action = Next-Action $script:ctl 'stepup'
     Log-Event 'stepup' $action.action @{ round = $round }
-    if ($action.action -eq 'cancel') { [void](Press (By-Name $window 'Hủy')); Start-Sleep -Milliseconds 1500; continue }
+    if ($action.action -eq 'cancel') {
+      [void](Press (By-Name $window 'Hủy'))
+      # Chờ hộp đóng hẳn (tối đa 10 giây) để không lấy nhầm thêm một hành động của ca kế tiếp khi hộp còn tồn tại thoáng chốc.
+      $closeBy = (Get-Date).AddSeconds(10)
+      do {
+        Start-Sleep -Milliseconds 250
+        $open = $false
+        foreach ($top in (Root-Children)) { if ($helpers -contains $top.Current.ProcessId -and $top.Current.Name -eq 'Xác nhận quản trị') { $open = $true; break } }
+      } while ($open -and (Get-Date) -lt $closeBy)
+      continue
+    }
     $edits = @($window.FindAll($TS::Descendants, $ANYC) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' } | Sort-Object { $_.Current.BoundingRectangle.Top })
     if ($edits.Count -lt 2) { Log-Event 'stepup' 'no-edit'; return }
     Click-Center $edits[1]; Start-Sleep -Milliseconds 300
