@@ -151,16 +151,17 @@ function Find-Nested($dialog, [string]$title) {
   $null
 }
 function Set-FileName($dialog, [string]$text) {
+  # Ô tên tệp của hộp thoại chuẩn Windows: điều khiển có mã 1001 (Lưu/Mở) hoặc 1152 (Chọn thư mục); UIA có thể xếp loại Pane (lớp Edit) hoặc ComboBox chứa Edit.
+  # TUYỆT ĐỐI không dùng "ô Edit đầu tiên" vì đó là ô Search Box của hộp thoại.
   $edit = $null
   foreach ($id in @('1001', '1152', '1148')) {
     $candidate = By-Id $dialog $id
-    if ($candidate) {
-      if ($candidate.Current.ControlType -eq $CT::Edit) { $edit = $candidate; break }
-      $inner = $candidate.FindFirst($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, $CT::Edit)))
-      if ($inner) { $edit = $inner; break }
-    }
+    if (-not $candidate) { continue }
+    if ($candidate.Current.ControlType -eq $CT::Edit -or $candidate.Current.ClassName -eq 'Edit') { $edit = $candidate; break }
+    $inner = $candidate.FindFirst($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, $CT::Edit)))
+    if ($inner) { $edit = $inner; break }
+    $edit = $candidate; break
   }
-  if (-not $edit) { $edit = $dialog.FindFirst($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, $CT::Edit))) }
   if (-not $edit) { Dump-Once 'file-dialog-no-edit' $dialog; throw 'Không thấy ô tên tệp trong hộp thoại.' }
   $pattern = $null
   if ($edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) {
@@ -169,10 +170,13 @@ function Set-FileName($dialog, [string]$text) {
   }
   try { $edit.SetFocus() } catch { Click-Center $edit }
   Start-Sleep -Milliseconds 300
+  Click-Center $edit; Start-Sleep -Milliseconds 300
   [System.Windows.Forms.SendKeys]::SendWait('^a')
   [System.Windows.Forms.SendKeys]::SendWait((Escape-Keys $text))
-  Start-Sleep -Milliseconds 400
-  'sendkeys'
+  Start-Sleep -Milliseconds 500
+  $verified = ''
+  if ($edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { try { $verified = if ($pattern.Current.Value -eq $text) { '-đã-đọc-lại-khớp' } else { '-ĐỌC-LẠI-KHÔNG-KHỚP' } } catch { } }
+  'sendkeys' + $verified
 }
 function Handle-FileDialog([string]$kind, [string]$title) {
   $dialog = Find-Titled $title
