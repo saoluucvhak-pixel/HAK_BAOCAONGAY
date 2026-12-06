@@ -1,4 +1,4 @@
-# Robot UI Automation nền cho ca BKX (xuất/nhập khóa sao lưu) trên runner CI: trả lời các hộp thoại THẬT theo kịch bản do trình điều khiển node ghi vào tệp điều khiển.
+﻿# Robot UI Automation nền cho ca BKX (xuất/nhập khóa sao lưu) trên runner CI: trả lời các hộp thoại THẬT theo kịch bản do trình điều khiển node ghi vào tệp điều khiển.
 # Hộp thoại xử lý: (1) Windows Security/CredUI của xác thực quản trị bản cài; (2) hộp thoại Lưu / Mở tệp / Chọn thư mục native của Windows; (3) hộp thoại hỏi mật khẩu của HAK-License
 # (WinForms); (4) hộp thoại con (xác nhận ghi đè, báo đường dẫn sai). KHÔNG sửa sản phẩm, KHÔNG có cổng gỡ lỗi: chỉ thao tác như người dùng qua UI Automation.
 # Mật khẩu CredUI lấy từ biến môi trường HAK_CRED_PW (giá trị ngẫu nhiên dùng một lần của runner). Mật khẩu bảo vệ khóa do kịch bản đưa vào tệp điều khiển (ngẫu nhiên, dùng một lần).
@@ -153,6 +153,7 @@ function Find-Nested($dialog, [string]$title) {
 function Set-FileName($dialog, [string]$text) {
   # Ô tên tệp của hộp thoại chuẩn Windows: điều khiển có mã 1001 (Lưu/Mở) hoặc 1152 (Chọn thư mục); UIA có thể xếp loại Pane (lớp Edit) hoặc ComboBox chứa Edit.
   # TUYỆT ĐỐI không dùng "ô Edit đầu tiên" vì đó là ô Search Box của hộp thoại.
+  # Không dùng ValuePattern.SetValue vì IFileDialog không cập nhật trạng thái chọn nội bộ nếu không có phím nhập thật.
   $edit = $null
   foreach ($id in @('1001', '1152', '1148')) {
     $candidate = By-Id $dialog $id
@@ -164,18 +165,23 @@ function Set-FileName($dialog, [string]$text) {
   }
   if (-not $edit) { Dump-Once 'file-dialog-no-edit' $dialog; throw 'Không thấy ô tên tệp trong hộp thoại.' }
   $pattern = $null
-  if ($edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) {
-    try { $pattern.SetValue($text) } catch { }
-    if ($pattern.Current.Value -eq $text) { return 'value-pattern' }
+  $hasVal = $edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)
+  for ($try = 0; $try -lt 2; $try++) {
+    Click-Center $edit; Start-Sleep -Milliseconds 350
+    [System.Windows.Forms.SendKeys]::SendWait('^a')
+    Start-Sleep -Milliseconds 100
+    [System.Windows.Forms.SendKeys]::SendWait((Escape-Keys $text))
+    Start-Sleep -Milliseconds 600
+    if ($hasVal) {
+      try {
+        if ($pattern.Current.Value -eq $text) { return 'sendkeys-đã-đọc-lại-khớp' }
+      } catch { }
+    } else {
+      return 'sendkeys'
+    }
   }
-  try { $edit.SetFocus() } catch { Click-Center $edit }
-  Start-Sleep -Milliseconds 300
-  Click-Center $edit; Start-Sleep -Milliseconds 300
-  [System.Windows.Forms.SendKeys]::SendWait('^a')
-  [System.Windows.Forms.SendKeys]::SendWait((Escape-Keys $text))
-  Start-Sleep -Milliseconds 500
   $verified = ''
-  if ($edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) { try { $verified = if ($pattern.Current.Value -eq $text) { '-đã-đọc-lại-khớp' } else { '-ĐỌC-LẠI-KHÔNG-KHỚP' } } catch { } }
+  if ($hasVal) { try { $verified = if ($pattern.Current.Value -eq $text) { '-đã-đọc-lại-khớp' } else { '-ĐỌC-LẠI-KHÔNG-KHỚP' } } catch { } }
   'sendkeys' + $verified
 }
 function Handle-FileDialog([string]$kind, [string]$title) {
@@ -194,14 +200,21 @@ function Handle-FileDialog([string]$kind, [string]$title) {
     $how = Set-FileName $dialog $text
     Log-Event $kind 'file-name-set' @{ how = $how; name = (Split-Path $text -Leaf) }
     $accept = By-Id $dialog '1'
-    if (-not $accept) { Dump-Once ($kind + '-no-accept') $dialog; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') } else { [void](Press $accept) }
+    if (-not $accept) { Dump-Once ($kind + '-no-accept') $dialog; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') } else { Click-Center $accept }
   }
   $deadline = (Get-Date).AddSeconds(25)
   $invalidSeen = $false
   $pressed = Get-Date
+  $retriedEnter = $false
   while ((Get-Date) -lt $deadline) {
     $dialog = Find-Titled $title
     if (-not $dialog) { return }
+    if ($kind -eq 'folder' -and -not $retriedEnter -and ((Get-Date) - $pressed).TotalSeconds -gt 5) {
+      $retriedEnter = $true
+      [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+      Start-Sleep -Milliseconds 600
+      continue
+    }
     if ($action.action -eq 'invalid' -and ((Get-Date) - $pressed).TotalSeconds -gt 7) {
       # Chốt an toàn: hộp thoại con có thể không lộ ra trong cây UIA; đóng bằng ESC rồi hủy hộp Lưu để không kẹt app.
       Log-Event $kind 'invalid-watchdog'

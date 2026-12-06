@@ -184,8 +184,9 @@ try {
       await sleep(4000);
       const made = await runData('backup');
       if (made.code !== 0) return { pass: false, actual: 'backup lỗi mã ' + made.code };
+      const uiFolder = await page.locator('#backupFolderPath').innerText().catch(() => '');
       const files = listDir(folderDialogPath).filter((n) => /^BaoCaoNgay_Backup_.*\.json$/.test(n));
-      if (files.length < 1) return { pass: false, actual: 'Không thấy tệp sao lưu trong thư mục đã chọn: ' + listDir(folderDialogPath).join(',') };
+      if (files.length < 1) return { pass: false, actual: `Không thấy tệp sao lưu trong thư mục đã chọn (UI="${uiFolder}", target="${folderDialogPath}"): ` + listDir(folderDialogPath).join(',') };
       backupDir = folderDialogPath; backupName = files[0];
       manifest = JSON.parse(fs.readFileSync(path.join(backupDir, backupName + '.manifest.json'), 'utf8'));
       const keys = walkFind(SEARCH_ROOTS, 'backup-provenance.key');

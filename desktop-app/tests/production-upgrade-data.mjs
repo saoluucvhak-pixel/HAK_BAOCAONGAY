@@ -221,6 +221,8 @@ try {
   if (command === 'fexp') {
     const out = positional[1];
     if (!out) throw new Error('Thiếu thư mục ra.');
+    const prefixIdx = rest.indexOf('--prefix');
+    const prefix = prefixIdx >= 0 && rest[prefixIdx + 1] ? rest[prefixIdx + 1] : 'forestry';
     mkdirSync(out, { recursive: true });
     await page.locator('[data-target="kiemlam"]').click();
     const folder = (await page.locator('#forestryFolderPath').innerText()).trim();
@@ -232,9 +234,9 @@ try {
       const status = (await page.locator('#forestryStatus').innerText()).trim();
       const saved = /^Đã lưu (.+)$/.exec(status);
       if (!saved) throw new Error('Xuất ' + ext + ' không thành công: ' + status);
-      copyFileSync(saved[1], path.join(out, 'forestry.' + ext));
+      copyFileSync(saved[1], path.join(out, prefix + '.' + ext));
     }
-    console.log('fexp: đã chép Excel, Word, PDF vào ' + out);
+    console.log(`fexp (${prefix}): đã chép Excel, Word, PDF vào ` + out);
   }
 
   if (command === 'xexp') {

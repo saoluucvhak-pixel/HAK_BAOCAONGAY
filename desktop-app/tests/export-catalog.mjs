@@ -1,6 +1,6 @@
 // Danh mục nút xuất của app (khớp docs/BAO_CAO_DANH_MUC_NUT_XUAT.md) để driver CDP bấm từng nút và bắt tệp tải xuống.
 // Mỗi mục: id (tên tệp ra), group, ext, steps (các bộ chọn bấm lần lượt; nút trong hộp thoại cần mở hộp thoại trước).
-export const TABLE_KEYS = ['nhapkeo', 'xecho', 'thanhtoan', 'congno', 'hotro', 'trogia', 'tonghoptro', 'hoahong', 'tonghop', 'bklsct', 'bklsth', 'tautonghop', 'tienvay'];
+export const TABLE_KEYS = ['nhapkeo', 'xecho', 'thanhtoan', 'congno', 'hotro', 'trogia', 'tonghoptro', 'hoahong', 'tonghop', 'bklsct', 'bklsth', 'tautonghop', 'tienvay', 'thtt'];
 export const GROUPS = {
   bang: TABLE_KEYS.flatMap((key) => [
     { id: key + '.xlsx', ext: 'xlsx', steps: [`[data-tools="${key}"] [data-act="excel"]`] },
@@ -23,7 +23,9 @@ export const GROUPS = {
   tndn: [
     { id: 'TNDN.pdf', ext: 'pdf', steps: ['#btnTNDNModal', '#btnBankPdf'] },
     { id: 'TNDN.xlsx', ext: 'xlsx', steps: ['#btnTNDNModal', '#btnBankExcel'] },
+    { id: 'tndn-bang.xlsx', ext: 'xlsx', steps: ['[data-tools="tndn"] [data-act="excel"]'] },
     { id: 'PNK.pdf', ext: 'pdf', steps: ['#btnPNKModal', '#btnBankPdf'] },
+    { id: 'pnk-bang.xlsx', ext: 'xlsx', steps: ['[data-tools="pnk"] [data-act="excel"]'] },
   ],
 };
 export const GROUP_NAMES = Object.keys(GROUPS);

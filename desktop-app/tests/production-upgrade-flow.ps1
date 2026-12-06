@@ -1,4 +1,4 @@
-# Luồng nghiệm thu NÂNG CẤP production trên runner CI (TC-66 / RC-59 / BC-30): cài bản nền bằng giao diện thật + kích hoạt, tạo dữ liệu qua giao diện,
+﻿# Luồng nghiệm thu NÂNG CẤP production trên runner CI (TC-66 / RC-59 / BC-30): cài bản nền bằng giao diện thật + kích hoạt, tạo dữ liệu qua giao diện,
 # lưu trạng thái, rồi chạy HAI ca nâng cấp từ cùng một trạng thái (ca 1: trình cài tương tác; ca 2: cài im lặng /S), mỗi ca đối chiếu tệp (verify-production-upgrade.ps1)
 # và đối chiếu từng dòng/tổng của báo cáo cùng kỳ trước/sau (production-upgrade-data.mjs).
 #
@@ -223,13 +223,20 @@ function Restore-State([string]$src) {
 
 # ---------- chạy một ca nâng cấp ----------
 function Forestry-Export([string]$tag, [bool]$choose) {
-  # So Excel/Word/PDF kiểm lâm trước/sau nâng cấp (BC-30). Không làm hỏng kết luận hai ca: lỗi ở đây chỉ ghi vào báo cáo.
+  # So Excel/Word/PDF kiểm lâm (và toàn bộ nút xuất khi chạy -Fixtures) trước/sau nâng cấp (BC-30, EXPORT-WIN). Không làm hỏng kết luận hai ca: lỗi ở đây chỉ ghi vào báo cáo.
   $dir = Join-Path $OutDir ('xuat-' + $tag)
   if ($choose) {
     Node-Data @('fgen', "$port", '--choose')
     Choose-BackupFolder (Join-Path $work 'xuat-kiem-lam') 'Chọn thư mục lưu báo cáo kiểm lâm'
   } else { Node-Data @('fgen', "$port") }
   Node-Data @('fexp', "$port", $dir)
+  if ($Fixtures) {
+    Node-Data @('fgen', "$port", '--ptype', 'Q')
+    Node-Data @('fexp', "$port", $dir, '--prefix', 'forestry-Q')
+    Node-Data @('fgen', "$port", '--ptype', 'Y')
+    Node-Data @('fexp', "$port", $dir, '--prefix', 'forestry-Y')
+    Node-Data @('xexp', "$port", $dir, '--group', 'all')
+  }
   $dir
 }
 function Run-Case([string]$name, [bool]$silent) {
@@ -253,7 +260,11 @@ function Run-Case([string]$name, [bool]$silent) {
   if ($exportBefore) {
     try {
       $after = Forestry-Export ('sau-' + $name) $false
-      node (Join-Path $here 'compare-exports.mjs') $exportBefore $after (Join-Path $caseDir 'so-sanh-xuat.json') | Tee-Object -FilePath (Join-Path $caseDir 'so-sanh-xuat.txt')
+      if ($Fixtures) {
+        node (Join-Path $here 'compare-exports.mjs') $exportBefore $after (Join-Path $caseDir 'so-sanh-xuat.json') --dirs --ignore-print-time | Tee-Object -FilePath (Join-Path $caseDir 'so-sanh-xuat.txt')
+      } else {
+        node (Join-Path $here 'compare-exports.mjs') $exportBefore $after (Join-Path $caseDir 'so-sanh-xuat.json') | Tee-Object -FilePath (Join-Path $caseDir 'so-sanh-xuat.txt')
+      }
       $entry.xuat = $(if ($LASTEXITCODE -eq 0) { 'PASS' } else { "FAIL (mã $LASTEXITCODE)" })
     } catch { $entry.xuat = "NOT_RUN: $($_.Exception.Message)"; Write-Host "[xuất kiểm lâm] $($_.Exception.Message)" }
   } else { $entry.xuat = 'NOT_RUN: không xuất được trước nâng cấp' }
