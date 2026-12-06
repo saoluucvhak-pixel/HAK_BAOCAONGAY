@@ -15,7 +15,7 @@
     "evidenceSha": "4dc5968b0e2ad6886c338cd25607fcb2d30c30bc",
     "latestGreenCiSha": "33290a829d011e0b1e714700c6a9dd10a30cc597",
     "latestGreenCiRun": "47652994246",
-    "note": "CI chín job xanh trên latestGreenCiSha (06/12/2026) gồm BKX 32/32 và BKX-Q 9/9. EXE ứng viên cuối dựng ở release-installer run 47654754897 (nguồn 3e06288, mã sản phẩm trùng 33290a8), SHA-256 56788d2e823a1c266cacb0444662cb5d64fe0eae7e7488055fe30572a85f5997; chưa chạy nâng cấp 2.7.0→2.7.1 trên EXE này."
+    "note": "CI chín job xanh trên latestGreenCiSha (06/12/2026) gồm BKX 32/32 và BKX-Q 9/9. EXE ứng viên cuối dựng ở release-installer run 47665588252 (nguồn 487c11b), SHA-256 7d8eb173f527d9a32023edfc90ee9e887b80f4e03ccccd277c2342b044d6e1b0; CI chín job xanh run 47663642544; chưa chạy nâng cấp 2.7.0→2.7.1 trên EXE này (TC-66/RC-59 giữ PARTIAL)."
   },
   "permissions": {
     "commit": true,

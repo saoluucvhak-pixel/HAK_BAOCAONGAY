@@ -6,6 +6,9 @@
 
 Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
 
+### Sửa (đợt này)
+- **TC-36**: khi dữ liệu cũ chưa xác minh được công ty (`recovery_required`), ứng dụng hiện hộp giải thích trước khi thoát (trước đó thông báo không bao giờ hiện). **`prompt-text`/`choose-removed`** của helper là lệnh tương tác (trần 10 phút, dừng khi app thoát); móc dọn helper đăng ký một lần.
+
 ### Thêm (đợt này)
 - **Kiểm thử xuất/nhập khóa sao lưu (BKX)**: robot UIA xử lý hộp thoại Lưu/Mở native, hộp xác nhận ghi đè và hộp lỗi đường dẫn (phân biệt hộp con theo window handle); 32/32 ca export và Q00–Q08 vai trò đạt trên CI #403.
 - **Đổi công ty an toàn** (V3.3 §12): mỗi thao tác đang chạy ở main được ghi vào sổ tác vụ; "Chọn công ty khác…" chờ chúng xong (tối đa 15 giây mỗi lần), hết hạn thì hỏi *Chờ thêm* hoặc *Hủy đổi công ty* (không ép dừng); nếu còn biểu mẫu nhập dở (form/hộp thoại) thì hỏi *Ở lại để lưu* hoặc *Bỏ thay đổi và đổi công ty*.
