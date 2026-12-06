@@ -21,6 +21,7 @@ using System; using System.Runtime.InteropServices;
 public static class BkMouse {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
@@ -28,7 +29,13 @@ public static class BkMouse {
     IntPtr root = GetAncestor(hWnd, 2);
     if (root != IntPtr.Zero) SetForegroundWindow(root);
     System.Threading.Thread.Sleep(80);
-    // PostMessage (bất đồng bộ): BM_CLICK bằng SendMessage chặn tới khi hộp con (xác nhận ghi đè, đường dẫn sai) đóng, mà chính robot phải đóng nó.
+    SendMessage(hWnd, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+  }
+  // Nút của hộp thoại file native: PostMessage (bất đồng bộ), vì BM_CLICK đồng bộ chặn tới khi hộp con (xác nhận ghi đè, đường dẫn sai) đóng mà chính robot phải đóng nó.
+  public static void BmPost(IntPtr hWnd) {
+    IntPtr root = GetAncestor(hWnd, 2);
+    if (root != IntPtr.Zero) SetForegroundWindow(root);
+    System.Threading.Thread.Sleep(80);
     PostMessage(hWnd, 0x00F5, IntPtr.Zero, IntPtr.Zero);
     System.Threading.Thread.Sleep(150);
   }
@@ -42,6 +49,7 @@ $script:gen = -1
 $script:used = @{ cred = 0; save = 0; open = 0; folder = 0; prompt = 0; msgbox = 0; stepup = 0 }
 $script:seq = 0
 $script:dumped = @{}
+$script:topDumped = $false
 $promptTitles = @('Mật khẩu bảo vệ khóa', 'Nhập lại mật khẩu', 'Mật khẩu của tệp khóa')
 
 function Log-Event([string]$kind, [string]$action, [hashtable]$extra = @{}) {
@@ -98,7 +106,7 @@ function Find-Titled([string]$title) {
 function Click-Center($element) { $r = $element.Current.BoundingRectangle; [BkMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
 function Win-Click($element) {
   $handle = $element.Current.NativeWindowHandle
-  if ($handle) { [BkMouse]::BmClick([IntPtr]$handle) } else { Click-Center $element }
+  if ($handle) { [BkMouse]::BmPost([IntPtr]$handle) } else { Click-Center $element }
 }
 function Press($element) {
   if (-not $element) { return $false }
@@ -227,6 +235,7 @@ function Handle-FileDialog([string]$kind, [string]$title) {
   $deadline = (Get-Date).AddSeconds(25)
   $invalidSeen = $false
   $pressed = Get-Date
+  $script:topDumped = $false
   $retriedEnter = $false
   while ((Get-Date) -lt $deadline) {
     $dialog = Find-Titled $title
@@ -244,6 +253,12 @@ function Handle-FileDialog([string]$kind, [string]$title) {
       $dialog = Find-Titled $title
       if ($dialog) { $cancel = By-WinButton $dialog '2'; if ($cancel) { [void](Win-Click $cancel) } }
       $pressed = Get-Date
+    }
+    if (((Get-Date) - $pressed).TotalSeconds -gt 3 -and -not $script:topDumped) {
+      $script:topDumped = $true
+      $pidsNow = App-Pids
+      $rows = @(Root-Children | Where-Object { $pidsNow -contains $_.Current.ProcessId } | ForEach-Object { '[' + $_.Current.ClassName + '] "' + $_.Current.Name + '" pid=' + $_.Current.ProcessId })
+      Log-Event $kind 'toplevel' @{ windows = ($rows -join ' | ') }
     }
     $nested = Find-Nested $dialog $title
     if ($nested) {
