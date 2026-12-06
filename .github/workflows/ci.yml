@@ -77,6 +77,7 @@ jobs:
       - run: node desktop-app/tests/test-helper-dialogs.js
       - run: node desktop-app/tests/test-helper-lifecycle.js
       - run: node desktop-app/tests/test-multi-company.js
+      - run: node desktop-app/tests/test-isolation-abca.js
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-registry-lock-processes.js
@@ -162,6 +163,7 @@ jobs:
       - run: node desktop-app/tests/test-helper-dialogs.js
       - run: node desktop-app/tests/test-helper-lifecycle.js
       - run: node desktop-app/tests/test-multi-company.js
+      - run: node desktop-app/tests/test-isolation-abca.js
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-registry-lock-processes.js

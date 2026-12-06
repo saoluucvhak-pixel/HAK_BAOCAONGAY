@@ -520,6 +520,122 @@ try {
 }
 console.log('Repair: ứng dụng mở lại với tài khoản và giấy phép cũ; dữ liệu, sao lưu, từng dòng và tổng nghiệp vụ khớp.');
 
+// Cài lại ĐÈ lên bản cài nguyên vẹn: cùng một EXE chạy im lặng (/S) HAI lần liên tiếp, không hỏng tệp nào trước đó (khác Repair ở trên, nơi app.asar bị cắt cụt).
+// Giữ nguyên: databaseId/danh mục công ty, dữ liệu nghiệp vụ (IndexedDB, Local Storage), tài khoản, giấy phép, cấu hình, bản sao lưu, mốc đồng hồ, mục gỡ cài đặt trong sổ đăng ký
+// và chính chương trình đã cài. Chỉ thêm kiểm tra: không nới hay đổi bất kỳ khẳng định nào ở trên.
+console.log('Cài lại đè (cùng EXE, im lặng, hai lần) lên bản cài nguyên vẹn: dữ liệu, tài khoản, giấy phép, sao lưu, danh mục, sổ đăng ký.');
+{
+  const rootDir = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay');
+  // Toàn bộ cây dữ liệu của hồ sơ đang dùng (trừ nhật ký/audit và thư mục hàng rào `system`, nơi Setup được phép ghi tạm). Ứng dụng đã đóng nên không còn ai ghi.
+  async function treeDigest(dir) {
+    const digests = {};
+    async function visit(current) {
+      for (const item of await readdir(current, { withFileTypes: true })) {
+        const full = path.join(current, item.name);
+        const relative = path.relative(dir, full);
+        const first = relative.split(path.sep)[0];
+        if (/^system$/i.test(first) || /^audit$/i.test(first) || /\.log$/i.test(item.name) || /audit/i.test(item.name)) continue;
+        if (item.isDirectory()) await visit(full);
+        else if (item.isFile()) digests[relative] = await sha256(full);
+      }
+    }
+    await visit(dir);
+    return digests;
+  }
+  async function stableTree(dir) {
+    // Chờ tiến trình Chromium vừa đóng ghi nốt (nếu còn): hai lần chụp liên tiếp phải giống nhau mới coi là mốc ổn định.
+    let previous = await treeDigest(dir);
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await delay(1000);
+      const next = await treeDigest(dir);
+      if (JSON.stringify(next) === JSON.stringify(previous)) return next;
+      previous = next;
+    }
+    throw new Error('Cây dữ liệu không ổn định sau khi đóng ứng dụng (còn tiến trình ghi): không thể lấy mốc so sánh.');
+  }
+  function diff(before, after) {
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort();
+    return keys.filter((key) => before[key] !== after[key]).map((key) => (key in after ? (key in before ? 'ĐỔI ' : 'THÊM ') : 'MẤT ') + key);
+  }
+  function uninstallEntries() {
+    // Với -Command, PowerShell ghép mọi đối số sau đó vào câu lệnh (không có $args): nhúng đường dẫn vào chuỗi, nhân đôi dấu nháy đơn.
+    const command = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $loc='" + installDir.replaceAll("'", "''") + "'.TrimEnd('\\'); "
+      + "foreach($hive in 'HKCU:','HKLM:'){ $key=$hive+'\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'; if(Test-Path $key){ "
+      + "Get-ChildItem $key | ForEach-Object { $p=Get-ItemProperty $_.PSPath; if($p.InstallLocation -and $p.InstallLocation.TrimEnd('\\') -ieq $loc){ "
+      + "'{0}|{1}|{2}|{3}|{4}' -f $hive,$_.PSChildName,$p.DisplayVersion,$p.InstallLocation,$p.UninstallString } } } }";
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', timeout: 60_000 });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, 'Đọc mục gỡ cài đặt trong sổ đăng ký: ' + result.stderr);
+    return result.stdout.split(/\r?\n/).filter(Boolean).sort();
+  }
+  async function companyIdentity() {
+    // databaseId của từng hồ sơ: trong danh mục công ty (companies.json, nếu đã có) và trong hak-binding.json của thư mục dữ liệu.
+    const identity = {};
+    for (const [label, file] of [['registry', path.join(rootDir, 'companies.json')], ['binding', path.join(repairDataDir, 'hak-binding.json')],
+      ['binding-root', path.join(rootDir, 'hak-binding.json')]]) {
+      if (!existsSync(file)) { identity[label] = null; continue; }
+      const parsed = JSON.parse(await readFile(file, 'utf8'));
+      identity[label] = label === 'registry' ? (parsed.items || []).map((item) => ({ id: item.id, databaseId: item.databaseId, mst: item.mst })) : { databaseId: parsed.databaseId, mst: parsed.mst };
+    }
+    return identity;
+  }
+  const rootFiles = ['companies.json', 'companies.json.lkg', 'workspaces.json', 'license.haklic', 'account.hakaccount', 'company-config.json', path.join('license', 'clock.json')]
+    .map((name) => path.join(rootDir, name));
+  async function rootDigest() {
+    const digests = {};
+    for (const file of rootFiles) digests[path.relative(rootDir, file)] = existsSync(file) ? await sha256(file) : null;
+    return digests;
+  }
+  const afterRepairBackup = path.join(dir, 'after-repair.json');
+  const keep = [...durableFiles, afterRepairBackup];
+  const baseline = {
+    tree: await stableTree(repairDataDir),
+    durable: await dataHashes(repairDataDir, keep),
+    root: await rootDigest(),
+    identity: await companyIdentity(),
+    entries: uninstallEntries(),
+    program: { asar: await sha256(asar), exe: await sha256(await installedExecutable()) }
+  };
+  assert(baseline.entries.length >= 1, 'Bản cài phải có mục gỡ cài đặt trong sổ đăng ký trỏ tới thư mục cài.');
+  assert(baseline.root['license.haklic'], 'Phải có giấy phép trước khi cài lại.');
+  assert.equal(baseline.program.asar, programBefore.asar, 'Mốc chương trình trước khi cài lại bằng mốc đã Repair.');
+  console.log('[cài lại đè] mốc: ' + Object.keys(baseline.tree).length + ' tệp dữ liệu, ' + baseline.entries.length + ' mục sổ đăng ký, danh mục/định danh: ' + JSON.stringify(baseline.identity));
+
+  for (const round of [1, 2]) {
+    install(candidate);   // cùng EXE, /S, mã thoát 0; giấy phép đang hợp lệ nên không cần phê duyệt mới
+    assert(!existsSync(fence), 'Cài lại đè lần ' + round + ' phải nhả hàng rào Setup.');
+    const label = 'Cài lại đè lần ' + round;
+    assert.deepEqual(await rootDigest(), baseline.root, label + ' giữ SHA-256 giấy phép, tài khoản, cấu hình, danh mục công ty, mốc đồng hồ.');
+    assert.deepEqual(await companyIdentity(), baseline.identity, label + ' giữ databaseId/MST của từng hồ sơ.');
+    assert.deepEqual(await dataHashes(repairDataDir, keep), baseline.durable, label + ' giữ SHA-256 dữ liệu trình duyệt, giấy phép, tài khoản, cấu hình và từng bản sao lưu.');
+    const tree = await treeDigest(repairDataDir);
+    assert.deepEqual(diff(baseline.tree, tree), [], label + ' không được thêm/mất/đổi tệp nào trong thư mục dữ liệu.');
+    assert.deepEqual(uninstallEntries(), baseline.entries, label + ' giữ nguyên mục gỡ cài đặt (phiên bản, thư mục, trình gỡ).');
+    assert.equal(await sha256(asar), baseline.program.asar, label + ' cho ra cùng app.asar.');
+    assert.equal(await sha256(await installedExecutable()), baseline.program.exe, label + ' cho ra cùng tệp chạy chính.');
+    // Không chạy --hak-check-license trong vòng lặp: lệnh đó ghi mốc đồng hồ và làm đổi clock.json, che mất việc kiểm Setup lần sau.
+  }
+  verifyRun(await installedExecutable(), 0);
+  // Mở lại ứng dụng thật: cùng tài khoản đăng nhập, từng dòng/tổng nghiệp vụ và nội dung sao lưu khớp với trước Repair.
+  const reinstalled = await openInstalled(true, repairProfile, 'allow', repairLogin);
+  try {
+    assert.equal(reinstalled.appInfo.version, expectedVersion);
+    assert.equal(reinstalled.appInfo.userData, repairDataDir, 'Cài lại đè không đổi thư mục dữ liệu đang dùng.');
+    await reinstalled.page.reload();
+    await waitForReport(reinstalled.page, true);
+    assert.equal((await reinstalled.page.evaluate(() => window.api.getAccountMode())).mode, 'account');
+    assert.deepEqual(await snapshot(reinstalled.page, true), repairNumbers, 'Cài lại đè giữ nguyên từng dòng và tổng cộng của Nhập keo, Công nợ và Tiền vay.');
+    const backupReinstalled = path.join(dir, 'after-reinstall.json');
+    await saveBackup(reinstalled.electron, reinstalled.page, backupReinstalled);
+    const comparison = compareBackups(JSON.parse(await readFile(repairBackup, 'utf8')), JSON.parse(await readFile(backupReinstalled, 'utf8')), { allow: ['exportedAt'] });
+    assert(comparison.identical, 'Cài lại đè làm đổi nội dung bản sao lưu: ' + JSON.stringify(comparison.differences));
+    for (const file of keep) assert.equal(await sha256(file), baseline.durable[file], 'Bản sao lưu cũ giữ nguyên từng byte: ' + path.basename(file));
+  } finally {
+    await reinstalled.electron.close();
+  }
+  console.log('Cài lại đè hai lần: giữ databaseId, dữ liệu nghiệp vụ, tài khoản, giấy phép, bản sao lưu, danh mục, mốc đồng hồ, sổ đăng ký; ứng dụng mở lại khớp từng dòng.');
+}
+
 // TC-64: bộ cài KHÔNG chạy khi còn giao dịch dữ liệu chưa kết thúc; không xóa journal; khi xong thì cài được.
 {
   const operations = path.join(process.env.LOCALAPPDATA, 'HAK', 'BaoCaoNgay', 'system', 'operations');
