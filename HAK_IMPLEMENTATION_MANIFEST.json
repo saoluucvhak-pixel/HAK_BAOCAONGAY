@@ -15,7 +15,7 @@
     "evidenceSha": "4dc5968b0e2ad6886c338cd25607fcb2d30c30bc",
     "latestGreenCiSha": "33290a829d011e0b1e714700c6a9dd10a30cc597",
     "latestGreenCiRun": "47652994246",
-    "note": "CI chín job xanh trên latestGreenCiSha (06/12/2026) gồm BKX 32/32 và BKX-Q 9/9. Artifact ứng viên 2.7.1 dựng từ 560f688 có trước các thay đổi main.js nên phải dựng lại."
+    "note": "CI chín job xanh trên latestGreenCiSha (06/12/2026) gồm BKX 32/32 và BKX-Q 9/9. EXE ứng viên cuối dựng ở release-installer run 47654754897 (nguồn 3e06288, mã sản phẩm trùng 33290a8), SHA-256 56788d2e823a1c266cacb0444662cb5d64fe0eae7e7488055fe30572a85f5997; chưa chạy nâng cấp 2.7.0→2.7.1 trên EXE này."
   },
   "permissions": {
     "commit": true,
