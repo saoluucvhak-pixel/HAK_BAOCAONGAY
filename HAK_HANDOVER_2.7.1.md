@@ -4,7 +4,7 @@ Lập ngày 2026-12-06. Chỉ ghi các kết quả đã được xác minh trự
 
 ## 1. Trạng thái tại thời điểm bàn giao
 - Repository: `saoluucvhak-pixel/HAK_BAOCAONGAY`. Nhánh: `claude/acceptance-docs` (PR #41, Issue #36).
-- HEAD đã push: `b8ba5ac`. CI đang chạy: run `47647410396` (job BKX export `146075410243`, roles `146075410354`).
+- Mã nguồn đã **9/9 job xanh** trên SHA `33290a8` ([CI 47652994246](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47652994246)): `desktop-backup-key-export` 32/32 ca (BKX-00..31), `desktop-backup-key-roles` 9/9 ca; không FAIL/NOT_RUN. Các commit sau đó chỉ là tài liệu (hồ sơ nghiệm thu, biên bản).
 - Phiên bản, Product ID, App ID, khóa công khai, HAK V4 giữ nguyên. Recovery `HAKR1`/`HAKRA1` production TẮT. Chưa merge `main`, chưa tag, chưa ký, chưa publish.
 
 ## 2. Các thay đổi trong phiên này (theo thứ tự)
@@ -18,13 +18,16 @@ Lập ngày 2026-12-06. Chỉ ghi các kết quả đã được xác minh trự
 | `fdbfa2f` | Robot bấm nút bằng `PostMessage` (bất đồng bộ) — làm hỏng nút WinForms (Q02) | Harness (một phần đã hoàn nguyên) |
 | `975c1e5` | `SendMessage` đồng bộ cho nút WinForms; `PostMessage` chỉ cho hộp thoại file native; thêm sự kiện `toplevel` để chẩn đoán | Harness |
 | `b8ba5ac` | `Find-Nested` tìm hộp con trong cây UIA cửa sổ chính; `Handle-StepUp` chờ hộp đóng hẳn sau Hủy | Harness |
+| `9442db5` | Nút hộp con Windows có id `CommandButton_N`; `Handle-StepUp` đọc lại tệp điều khiển mỗi vòng | Harness |
+| `33290a8` | `Find-Nested` phân biệt hộp con bằng handle cửa sổ (Windows đặt tiêu đề hộp báo lỗi trùng tiêu đề hộp Lưu) → **9/9 xanh** | Harness |
 
 ## 3. Kết quả CI đã xác minh
 - **`7f04e07`** (job BKX export `146045320706`): BKX-00..10 và 15..25 đạt trên Windows thật, gồm hộp mật khẩu xuất/nhập khóa, mật khẩu không khớp/quá ngắn, xuất thành công, giải mã đúng, khóa bị sửa bị từ chối, không rò rỉ. BKX-11..14 quá hạn do lỗi robot (xem 4).
 - **`desktop-backup-key-roles`** đạt trên `7f04e07` và `f2a0cd1`.
 - **`fdbfa2f`** (export `146059050667`): 30 ca đạt; BKX-12, 13 và **BKX-26..31 đạt**; chỉ BKX-11 và BKX-14 fail. Roles (`146059050689`): chỉ Q02 fail.
 - **`975c1e5`** (export `146066884660`, roles `146066884589`): export vẫn 30 đạt, BKX-11/14 fail; roles Q02 fail. Bảy job còn lại đạt.
-- **`b8ba5ac`**: `desktop-security-tests`, `desktop-storage-windows`, `desktop-windows-tests` đạt; các job còn lại **đang chạy**, chưa có kết luận.
+- `b8ba5ac`: roles Q02 đạt, Q03 fail (hàng đợi step-up cũ). `9442db5`: 8/9, roles 9/9, export 31/32 (chỉ BKX-14).
+- **`33290a8` (run 47652994246): 9/9 job xanh**, export 32/32, roles 9/9.
 - Local: `test-helper-dialogs`, `test-workspaces`, `test-company-change`, `test-template-refresh` đạt.
 
 ## 4. Lỗi đã tìm thấy
@@ -37,8 +40,8 @@ Lập ngày 2026-12-06. Chỉ ghi các kết quả đã được xác minh trự
 - Q02: hộp "Xác nhận quản trị" còn tồn tại thoáng chốc sau Hủy, robot lấy nhầm hành động (`stepup unexpected index=1`).
 
 ## 5. Việc còn lại (theo thứ tự)
-1. **Đọc kết quả `b8ba5ac`:** lấy id job bằng `gh api "repos/saoluucvhak-pixel/HAK_BAOCAONGAY/commits/b8ba5ac/check-runs?per_page=100"`, rồi `gh api repos/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/jobs/<id>/logs > file` và lọc `BKX-.. PASS|FAIL|NOT_RUN`. Tải artifact bị proxy chặn; log job đọc được (log job đang chạy chưa đọc được). Nếu BKX-11/14 còn fail, đọc sự kiện `toplevel`/`nested` trong robot.log để biết hộp con thật là cửa sổ nào rồi sửa `Find-Nested`.
-2. **Khi 9/9 xanh trên SHA cuối** mới cập nhật hồ sơ (không nâng PASS khi thiếu bằng chứng):
+1. **(Đã xong)** Đọc kết quả `33290a8`: 9/9 xanh. Cách đọc log khi cần: lấy id job bằng `gh api "repos/saoluucvhak-pixel/HAK_BAOCAONGAY/commits/b8ba5ac/check-runs?per_page=100"`, rồi `gh api repos/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/jobs/<id>/logs > file` và lọc `BKX-.. PASS|FAIL|NOT_RUN`. Tải artifact bị proxy chặn; log job đọc được (log job đang chạy chưa đọc được). Nếu BKX-11/14 còn fail, đọc sự kiện `toplevel`/`nested` trong robot.log để biết hộp con thật là cửa sổ nào rồi sửa `Find-Nested`.
+2. **Hồ sơ đã được cập nhật (06/12/2026)** theo SHA `33290a8`: dossier dòng 4 (PASS 72/PARTIAL 109/NOT_RUN 16/N/A 13, script đếm báo không lệch), ghi chú SHA/CI/BKX ở dossier, ma trận (G4), progress, conformance, manifest (`latestGreenCiSha`), changelog, `docs/BAO_CAO_DANH_MUC_NUT_XUAT.md` (mục 43). **Chưa nâng PASS dòng ma trận nào.** Còn lại (không nâng PASS khi thiếu bằng chứng):
    - `HAK_KCS_DOSSIER.md` dòng 4: đổi thành `PASS 72, PARTIAL 109, NOT_RUN 16, N/A 13` (210 tiêu chí; `APP-01` PARTIAL tính riêng). Số hiện ghi (PASS 75, PARTIAL 104, BLOCKED 2) lệch bảng. Kiểm bằng `node scripts/check-acceptance-counts.mjs .`.
    - SHA/CI đầu trang còn ghim `6f94dcd`, `4dc5968`, CI `47086141735`, `560f688`: `HAK_ACCEPTANCE_MATRIX.md` (dòng 5, 22, 23, 85, 194, 244, 252, 257), `HAK_KCS_DOSSIER.md` (4, 25, 33–35), `HAK_PROGRESS.md` (5, 13), `HAK_CONFORMANCE_REPORT.md` (5), `HAK_IMPLEMENTATION_MANIFEST.json` (8, 10, 15, 263–267).
    - Ghi bằng chứng BKX vào ma trận: dòng 303 (BC-R06), 322, 82 (TC-46); rà lại dòng 58, 59 (TC-22/23) và 306 (BC-R09) đang ghi "chưa có giao diện gỡ/đăng ký lại/gia hạn từ Launcher" trong khi mã đã có.

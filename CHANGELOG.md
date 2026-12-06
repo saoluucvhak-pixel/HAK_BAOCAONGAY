@@ -7,6 +7,7 @@
 Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
 
 ### Thêm (đợt này)
+- **Hộp mật khẩu khóa sao lưu và hộp "Gỡ công ty" hiện đúng** (sửa lỗi): `prompt-text` và `choose-removed` trước đó chạy ẩn và bị dừng sau 45 giây; nay chạy tương tác, có trần 10 phút và bị dừng khi ứng dụng thoát (không để tiến trình mồ côi). Có test hồi quy `test-helper-dialogs.js` và ca BKX trên Windows thật.
 - **Đổi công ty an toàn** (V3.3 §12): mỗi thao tác đang chạy ở main được ghi vào sổ tác vụ; "Chọn công ty khác…" chờ chúng xong (tối đa 15 giây mỗi lần), hết hạn thì hỏi *Chờ thêm* hoặc *Hủy đổi công ty* (không ép dừng); nếu còn biểu mẫu nhập dở (form/hộp thoại) thì hỏi *Ở lại để lưu* hoặc *Bỏ thay đổi và đổi công ty*.
 - **HAKR1 không chạy trong production**: bản phát hành dùng lại đường khôi phục mật khẩu của 2.6.1 (HAK4/HAKA4); HAKR1 chỉ còn ở bản QA của CI; issuer mặc định từ chối `HAKR1 (yêu cầu)`. `install_admin` đã gỡ.
 - NSIS: `warningsAsErrors` đặt tường minh.

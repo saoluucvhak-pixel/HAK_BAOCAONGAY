@@ -12,7 +12,10 @@
     "sourceVersion": "2.7.0",
     "targetVersion": "2.7.1",
     "productionSha": "2715777a03c978ce644d3c7bd82a0412f8ecffa0",
-    "evidenceSha": "4dc5968b0e2ad6886c338cd25607fcb2d30c30bc"
+    "evidenceSha": "4dc5968b0e2ad6886c338cd25607fcb2d30c30bc",
+    "latestGreenCiSha": "33290a829d011e0b1e714700c6a9dd10a30cc597",
+    "latestGreenCiRun": "47652994246",
+    "note": "CI chín job xanh trên latestGreenCiSha (06/12/2026) gồm BKX 32/32 và BKX-Q 9/9. Artifact ứng viên 2.7.1 dựng từ 560f688 có trước các thay đổi main.js nên phải dựng lại."
   },
   "permissions": {
     "commit": true,

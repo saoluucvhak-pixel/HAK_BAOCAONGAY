@@ -9,7 +9,7 @@ Nhãn bằng chứng dùng trong tài liệu: **[MN]** kiểm thử mã nguồn 
 |---|---|---|
 | Tải qua trình duyệt | `app/src/utils/dom-utils.js` `downloadBlob` (thẻ `<a download>`) và `doc.save()` của jsPDF qua `export-runner.js` `savePdf` | Web: thư mục Tải xuống. Desktop: `desktop-app/main.js:224` `will-download` gọi `setSaveDialogOptions` nên hiện hộp thoại Lưu native. |
 | Lưu thẳng vào thư mục đã chọn (chỉ bản desktop đóng gói) | `desktop-app/forestry-export.js` (kiểm lâm), `backup-folder.js` (sao lưu), IPC `forestry-export-save`, `backup-folder-save` | `guarded()` bắt buộc `app.isPackaged`, nên bản chạy từ mã nguồn rơi về đường tải qua trình duyệt. Ghi tệp tạm `.part` rồi đặt tên (từ commit sửa lỗi ghi cụt). |
-| Hộp thoại lưu native thật | `main.js:490` `showSaveDialog` (khóa sao lưu `.hakbackupkey`, kèm hỏi mật khẩu) | Chỉ điều khiển được bằng UI Automation (nhóm khác). |
+| Hộp thoại lưu native thật | `main.js:490` `showSaveDialog` (khóa sao lưu `.hakbackupkey`, kèm hỏi mật khẩu) | Đã điều khiển bằng UI Automation trên Windows thật (BKX, CI 47652994246). |
 
 ## Bảng nút xuất
 
@@ -30,7 +30,7 @@ Nhãn bằng chứng dùng trong tài liệu: **[MN]** kiểm thử mã nguồn 
 | 40 | Báo cáo kiểm lâm Word | docx | `forestryWord` | `#forestryWord` | như trên | như trên |
 | 41 | Báo cáo kiểm lâm PDF | pdf | `forestry-pdf.js` | `#forestryPdf` | như trên | như trên; lệnh `fgen --ptype M/Q/Y` lập tháng/quý/năm |
 | 42 | Sao lưu dữ liệu | json | `backup-restore.js` `backupData` | `#btnBackupData` | bản đóng gói: IPC vào thư mục sao lưu; nếu không: tải | lệnh `backup` có sẵn (bản đóng gói) |
-| 43 | Xuất khóa sao lưu | .hakbackupkey | `main.js` `backup-key-export` | `#btnExportBackupKey` | hộp thoại Lưu native + mật khẩu | [CHƯA] cần UI Automation (nhóm khác) |
+| 43 | Xuất khóa sao lưu | .hakbackupkey | `main.js` `backup-key-export` | `#btnExportBackupKey` | hộp thoại Lưu native + mật khẩu | [EM] đã điều khiển bằng UI Automation trên Windows thật (BKX-00..31, CI 47652994246) |
 | 44 | In bảng (hộp thoại in) | giấy/PDF hệ điều hành | `print-sheet.js` `window.print()` | `[data-act="print"]` | hộp thoại in | [CHƯA] không phải tệp do app ghi; chỉ kiểm bố cục in: test-print-blankpage, test-print-total-row |
 | 45 | Tạo tệp cấu hình công ty `BaoCaoNgay_<tên>.html` | html | `app/config.html` | trang config.html (công cụ quản trị) | tải | ngoài báo cáo ngày; kiểm qua test:config |
 | - | Xuất theo Tàu `#btnTauModal` | không xuất tệp | `components/tau-modal.js` | gán tàu cho dòng BKLS | không | không áp dụng |
