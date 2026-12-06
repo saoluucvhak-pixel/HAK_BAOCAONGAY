@@ -100,6 +100,15 @@ function Press($element) {
   Click-Center $element; return $true
 }
 function By-Id($root, [string]$id) { $root.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, $id))) }
+function By-WinButton($root, [string]$id) {
+  $cond = New-Object System.Windows.Automation.AndCondition(
+    (New-Object $PC($AE::AutomationIdProperty, $id)),
+    (New-Object $PC($AE::ClassNameProperty, 'Button'))
+  )
+  $hit = $root.FindFirst($TS::Descendants, $cond)
+  if ($hit) { return $hit }
+  $root.FindFirst($TS::Children, (New-Object $PC($AE::AutomationIdProperty, $id)))
+}
 function By-Name($root, [string]$name) { $root.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name))) }
 function Escape-Keys([string]$text) { ($text.ToCharArray() | ForEach-Object { if ('+^%~(){}[]'.Contains([string]$_)) { '{' + $_ + '}' } else { [string]$_ } }) -join '' }
 
@@ -196,14 +205,14 @@ function Handle-FileDialog([string]$kind, [string]$title) {
   Dump-Once ($kind + '-first') $dialog
   Log-Event $kind $action.action @{ title = $title }
   if ($action.action -eq 'cancel') {
-    $cancel = By-Id $dialog '2'
+    $cancel = By-WinButton $dialog '2'
     if (-not $cancel) { $cancel = By-Name $dialog 'Cancel' }
-    [void](Press $cancel)
+    [void](Win-Click $cancel)
   } else {
     $text = if ($action.action -eq 'invalid') { 'Q:\khong-co-thu-muc\khong-ghi-duoc.hakbackupkey' } else { [string]$action.path }
     $how = Set-FileName $dialog $text
     Log-Event $kind 'file-name-set' @{ how = $how; name = (Split-Path $text -Leaf) }
-    $accept = By-Id $dialog '1'
+    $accept = By-WinButton $dialog '1'
     if (-not $accept) { Dump-Once ($kind + '-no-accept') $dialog; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') } else { Win-Click $accept }
   }
   $deadline = (Get-Date).AddSeconds(25)
@@ -224,7 +233,7 @@ function Handle-FileDialog([string]$kind, [string]$title) {
       Log-Event $kind 'invalid-watchdog'
       [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 600
       $dialog = Find-Titled $title
-      if ($dialog) { $cancel = By-Id $dialog '2'; if ($cancel) { [void](Press $cancel) } }
+      if ($dialog) { $cancel = By-WinButton $dialog '2'; if ($cancel) { [void](Win-Click $cancel) } }
       $pressed = Get-Date
     }
     $nested = Find-Nested $dialog $title
@@ -243,7 +252,7 @@ function Handle-FileDialog([string]$kind, [string]$title) {
         if ($action.action -eq 'invalid') { $invalidSeen = $true }
       }
       Start-Sleep -Milliseconds 800
-      if ($invalidSeen) { $cancel = By-Id $dialog '2'; if ($cancel) { [void](Press $cancel) }; $invalidSeen = $false }
+      if ($invalidSeen) { $cancel = By-WinButton $dialog '2'; if ($cancel) { [void](Win-Click $cancel) }; $invalidSeen = $false }
     }
     Start-Sleep -Milliseconds 500
   }
