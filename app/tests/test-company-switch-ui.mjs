@@ -36,6 +36,8 @@ try {
   });
   await desktop.goto(pathToFileURL(file).href);
   const button = desktop.locator('#btnSwitchCompany');
+  // Nút do JS bật sau khi tải trang: chờ hiện thay vì kiểm tra ngay (tránh lỗi đua thời gian).
+  await button.waitFor({ state: 'visible', timeout: 10_000 });
   assert(await button.isVisible(), 'app desktop có nút Đổi công ty ở thanh bên');
   assert.match(await desktop.locator('#brandCompanyName').textContent(), /CÔNG TY TEST/, 'tên công ty hiện ngay trên nút');
   await button.click();
