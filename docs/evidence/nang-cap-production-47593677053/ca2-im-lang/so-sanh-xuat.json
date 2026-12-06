@@ -1,0 +1,35 @@
+{
+  "tomTat": {
+    "excel": {
+      "sheets": [
+        {
+          "dong": 178,
+          "cot": 18,
+          "oSo": 591,
+          "tong": 288094.136
+        },
+        {
+          "dong": 14,
+          "cot": 11,
+          "oSo": 0,
+          "tong": 0
+        }
+      ]
+    },
+    "word": {
+      "doan": 3064,
+      "bang": 6,
+      "dongBang": 175,
+      "ngatTrang": 0,
+      "khoiChuKy": 4
+    },
+    "pdf": {
+      "trang": 9,
+      "chu": 3920,
+      "khoiChuKy": 0
+    }
+  },
+  "vanDe": [],
+  "ketQua": "PASS",
+  "canhBao": ""
+}

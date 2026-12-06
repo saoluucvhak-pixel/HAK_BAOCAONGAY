@@ -1,0 +1,22 @@
+{
+  "tapDuot": false,
+  "baseInstaller": "Bao.cao.ngay.Setup.2.7.0.exe",
+  "candidateSha256": "543041a7da7d4d783c889717978e4a5a4797fef3c41b6f4c1076b62bae212172",
+  "sourceSha": "560f6881471821c6a8cf7fce90d957480b2e107b",
+  "ca": {
+    "ca1-giao-dien": {
+      "kieu": "giao-dien",
+      "tep": "PASS",
+      "bao": "PASS",
+      "xuat": "PASS"
+    },
+    "ca2-im-lang": {
+      "kieu": "cai-im-lang",
+      "tep": "PASS",
+      "bao": "PASS",
+      "xuat": "PASS"
+    }
+  },
+  "nenDaCaiDat": true,
+  "ketLuan": "PASS"
+}

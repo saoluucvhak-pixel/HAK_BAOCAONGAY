@@ -19,6 +19,10 @@ on:
         description: Với production_upgrade - chỉ tải và xác minh bản 2.7.0, ứng viên, chứng thực, dựng công cụ xác thực và thử cơ chế trao đổi Issue bằng yêu cầu giả; không cài gì
         type: boolean
         default: false
+      allow_public_exchange:
+        description: CHỈ KHI chủ sở hữu cho phép riêng từng lượt. Mặc định tắt vì Issue/Actions log là công khai; lượt production phải dùng kênh riêng.
+        type: boolean
+        default: false
       exchange_issue:
         description: Số Issue trao đổi yêu cầu HAK4 và phản hồi giấy phép (chỉ với production_upgrade)
         type: string
@@ -56,6 +60,12 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Refuse the public exchange unless the owner allowed it for this run
+        if: ${{ !inputs.allow_public_exchange && !inputs.dry_run }}
+        shell: pwsh
+        run: |
+          Write-Host '::error::Trao đổi mã kích hoạt qua Issue/Actions log là công khai. Chủ sở hữu đã yêu cầu dùng kênh riêng: đặt allow_public_exchange=true chỉ khi được cho phép riêng cho lượt này.'
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -110,6 +120,18 @@ jobs:
             -ExpectedCandidateSha256 '${{ inputs.candidate_sha256 }}' -ExpectedSourceSha '${{ inputs.candidate_source_sha }}' `
             -ExchangeIssue '${{ inputs.exchange_issue }}' -ExchangeRun $env:GITHUB_RUN_ID `
             -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion 2.7.1 -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
+      - name: Remove raw business data from the evidence (keep hashes)
+        if: always()
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow'
+          if (Test-Path $dir) {
+            $raw = @(Get-ChildItem $dir -Recurse -File | Where-Object { $_.Name -in 'truoc.json', 'sau.json' -or $_.FullName -match '[\\/]xuat-[^\\/]+[\\/]' })
+            $lines = $raw | ForEach-Object { (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.FullName.Substring($dir.Length + 1) }
+            if ($lines) { Set-Content -LiteralPath (Join-Path $dir 'SHA256-DU-LIEU-THO.txt') -Value $lines -Encoding utf8 }
+            $raw | Remove-Item -Force
+            Write-Host "Đã bỏ $($raw.Count) tệp dữ liệu thô khỏi bằng chứng (giữ băm SHA-256)."
+          }
       - name: Keep the acceptance evidence
         if: always()
         uses: actions/upload-artifact@v4
