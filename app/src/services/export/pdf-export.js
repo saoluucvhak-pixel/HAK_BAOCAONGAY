@@ -55,7 +55,7 @@ export function forcePdfMoneyColumnWidths(doc, body, foot, moneyColIndexes, colu
 }
 export async function exportPDF(key){
   var st = TABLES[key]; if (!st) return;
-  var doc = new libs.jsPDF({ orientation: 'landscape', unit:'mm', format:'a4' });
+  var doc = new libs.jsPDF({ orientation: 'landscape', unit:'mm', format:'a4', compress:true });
   ensurePdfFont(doc); // nhúng font Roboto (hỗ trợ dấu tiếng Việt) — tránh lỗi font khi xuất PDF
   var pageW = doc.internal.pageSize.getWidth();
   doc.setFont('Roboto','bold'); doc.setFontSize(13); doc.setTextColor.apply(doc, BRAND.companyRGB);

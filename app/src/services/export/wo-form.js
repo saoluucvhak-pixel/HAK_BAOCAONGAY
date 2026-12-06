@@ -225,7 +225,7 @@ export async function exportWOExcel(){
   return true;
 }
 function buildWOPdf(rows, info){
-  var doc = new libs.jsPDF({ orientation: 'landscape' });
+  var doc = new libs.jsPDF({ orientation: 'landscape', compress:true });
   ensurePdfFont(doc);
   var pageW = doc.internal.pageSize.getWidth();
   doc.setFont('Roboto','bold'); doc.setFontSize(12); doc.setTextColor.apply(doc, BRAND.companyRGB);

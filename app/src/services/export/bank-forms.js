@@ -282,7 +282,7 @@ export async function exportTNDNExcel(){
   return true;
 }
 function buildTNDNPdf(rows, info, ngayMax){
-  var doc = new libs.jsPDF({ orientation:'landscape' });
+  var doc = new libs.jsPDF({ orientation:'landscape', compress:true });
   ensurePdfFont(doc);
   var pageW = doc.internal.pageSize.getWidth();
   doc.setFont('Roboto','normal'); doc.setFontSize(7.5); doc.setTextColor(60,60,60);
@@ -337,7 +337,7 @@ export async function exportTNDNPDF(){
    (vd 105 → "Một trăm lẻ năm", 21000 → "Hai mươi mốt nghìn"). Đã kiểm thử khớp 100% với
    7 giá trị "Số tiền bằng chữ" có sẵn trong file PHIEUNHAPKHO gốc — xem VALIDATION.md §6. */
 async function buildPNKPdf(rows, info){
-  var doc = new libs.jsPDF({ orientation:'portrait' });
+  var doc = new libs.jsPDF({ orientation:'portrait', compress:true });
   ensurePdfFont(doc);
   var pageW = doc.internal.pageSize.getWidth(), pageH = doc.internal.pageSize.getHeight();
   const displayRows = rows.map((row) => [
