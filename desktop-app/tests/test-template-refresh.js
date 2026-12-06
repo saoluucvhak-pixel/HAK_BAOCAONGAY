@@ -751,6 +751,16 @@ async function run() {
   assert.equal((await handlers['open-config'](trusted)).ok, false);
   assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).PhieuCan, profile.PhieuCan);
 
+  const savedConfigBefore = fs.readFileSync(config, 'utf8');
+  // LC-10: giấy phép thiếu trường bắt buộc (tên, phiếu cân, đề nghị thanh toán) bị main từ chối; cấu hình cũ giữ nguyên.
+  for (const [field, pattern] of [['TenCty', /Tên công ty/], ['PhieuCan', /Phiếu cân/], ['DNTT', /Đề nghị thanh toán/]]) {
+    pending = { ...profile, [field]: '   ' };
+    const rejected = await handlers['open-config'](trusted);
+    assert.equal(rejected.ok, false, 'thiếu ' + field + ' phải bị từ chối');
+    assert.match(rejected.error, pattern, 'thông báo cho ' + field);
+    assert.deepEqual(JSON.parse(fs.readFileSync(config, 'utf8')), JSON.parse(savedConfigBefore), 'thiếu ' + field + ': cấu hình cũ không đổi');
+  }
+
   pending = { ...profile, DiaChi: 'Địa chỉ mới' };
   failCommit = true;
   assert.equal((await handlers['open-config'](trusted)).ok, false);
