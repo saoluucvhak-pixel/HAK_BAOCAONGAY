@@ -23,7 +23,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'journal.js'), path.join(appDir, 'journal.js'));
-for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renderer-task-guard.js', 'renewal.js', 'expiry-warning.js', 'task-registry.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
+for (const name of ['authz.js', 'audit.js', 'readonly-guard.js', 'renderer-task-guard.js', 'renewal.js', 'expiry-warning.js', 'task-registry.js', 'setup-fence.js']) fs.copyFileSync(path.join(__dirname, '..', name), path.join(appDir, name));
 fs.copyFileSync(path.join(__dirname, '..', 'app', 'source-validator.js'), path.join(appDir, 'app', 'source-validator.js'));
 const html = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
 fs.writeFileSync(template, html);
@@ -65,6 +65,9 @@ const installAuthDenied = new Set(); // mục đích bị từ chối riêng (c�
 let clockAnomaly = false;
 let enrollDelayMs = 0; // làm chậm lệnh enroll-change để hai lần gia hạn thật sự chồng lên nhau
 let licenseDaysLeft = 400; // số ngày còn lại mà lệnh expiry giả lập trả về
+let holdLicenseCheck = false;
+let pendingLicenseCheck;
+let accountRevoked = false;
 let checkFailure = null; // lỗi giả lập của lệnh check (kiểm tra định kỳ trong phiên)
 let messageBoxResponse = 0;
 let messageBoxHook = null;
@@ -124,6 +127,11 @@ Module._load = function (name) {
       commands.push({ command, id });
       switch (command) {
         case 'check':
+          if (holdLicenseCheck) {
+            holdLicenseCheck = false;
+            pendingLicenseCheck = () => callback(null, { stdout: encode(active) });
+            return;
+          }
           if (checkFailure) {
             callback(Object.assign(new Error('Command failed'), checkFailure));
             return;
@@ -133,6 +141,10 @@ Module._load = function (name) {
             return;
           }
           callback(null, { stdout: active ? encode(active) : '' });
+          return;
+        case 'session-check':
+          if (accountRevoked) callback(Object.assign(new Error('Credential changed'), { code: 1 }));
+          else callback(null, { stdout: '' });
           return;
         case 'login':
           if (!allowLogin) {
@@ -351,6 +363,36 @@ async function run() {
   await start();
   assert.equal(fs.existsSync(path.join(tmp, 'pending-split.json')), false);
 
+  // TC-36 (rà soát nhóm A): dữ liệu cũ CHƯA có MST và chỉ trùng tên (không có bằng chứng thứ hai): KHÔNG tự gán MST của giấy phép, KHÔNG mở báo cáo,
+  // giữ nguyên dữ liệu cũ, ghi audit LEGACY_MST_BIND_REFUSED/RECOVERY_REQUIRED và không hỏi xác thực gán MST (preflight chỉ đọc chạy trước).
+  // Người dùng PHẢI thấy giải thích "recovery_required" trước khi ứng dụng dừng (lỗi đã sửa: trước đây thông báo chỉ được xếp hàng chờ cửa sổ chính, mà ứng dụng thoát trước khi tạo cửa sổ).
+  {
+    const auditDir = path.join(tmp, 'audit');
+    const refusals = () => fs.readdirSync(auditDir).map((name) => fs.readFileSync(path.join(auditDir, name), 'utf8')).join('')
+      .split('\n').filter((line) => line.includes('LEGACY_MST_BIND_REFUSED') && line.includes('RECOVERY_REQUIRED')).length;
+    profile.MST = '0400000002';
+    fs.writeFileSync(config, JSON.stringify({ TenCty: profile.TenCty, MST: '' }));
+    const savedLocal = fs.readFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'utf8');
+    installAuthAsked.length = 0;
+    notices.length = 0;
+    const quitsBefore = quits, refusedBefore = refusals();
+    await start();
+    const explained = notices.filter((n) => n && /recovery_required/.test(String(n.detail || '')) && /Chưa xác minh được dữ liệu cũ/.test(String(n.title || '')));
+    assert.equal(explained.length, 1, 'người dùng thấy đúng một thông báo giải thích recovery_required trước khi ứng dụng dừng');
+    assert.deepEqual(explained[0].buttons, ['Đã hiểu']);
+    assert.deepEqual(loaded, [], 'không mở báo cáo dưới giấy phép chưa xác minh được dữ liệu');
+    assert.equal(quits, quitsBefore + 1, 'ứng dụng dừng, không tiếp tục mở');
+    assert.equal(refusals(), refusedBefore + 1, 'từ chối gán MST được ghi audit LEGACY_MST_BIND_REFUSED/RECOVERY_REQUIRED');
+    assert.deepEqual(installAuthAsked, [], 'chưa đủ bằng chứng nên không xin xác thực gán MST (legacy.mst-bind)');
+    assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).MST, '', 'KHÔNG tự gán MST vào dữ liệu cũ');
+    assert.equal(fs.readFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'utf8'), savedLocal, 'dữ liệu cũ không đổi');
+    delete profile.MST;
+    fs.writeFileSync(config, JSON.stringify(profile));   // trả về trạng thái như sau khi ghi từ giấy phép, rồi mở lại bình thường cho các bước sau
+    notices.length = 0;
+    await start();
+    assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).TenCty, profile.TenCty);
+  }
+
   let trusted = { sender: reportContents, senderFrame: { url: pathToFileURL(report).href } };
   const refreshTrusted = () => { trusted = { sender: reportContents, senderFrame: { url: pathToFileURL(report).href } }; };
   const untrusted = { senderFrame: { url: 'https://untrusted.example/' } };
@@ -458,8 +500,9 @@ async function run() {
   }
 
   // Kiểm tra giấy phép/đồng hồ định kỳ TRONG phiên (V3.3 §06/§07.1, TC-47).
-  assert.equal(intervals.length, 1, 'có bộ kiểm tra định kỳ trong phiên');
+  assert.equal(intervals.length, 2, 'bộ kiểm tra định kỳ trong phiên + bộ theo dõi hàng rào Setup');
   assert.equal(intervals[0].ms, 5 * 60 * 1000);
+  assert.equal(intervals[1].ms, 1500, 'theo dõi hàng rào Setup mỗi 1,5 giây');
   // Lỗi giấy phép có thông báo được kiểm lại một lần sau 2 giây (tệp có thể đang bị khóa tạm) trước khi khóa phiên.
   const tick = async () => { intervals[0].fn(); await new Promise((resolve) => setTimeout(resolve, checkFailure && checkFailure.code === 1 && checkFailure.stderr ? 2400 : 60)); };
   const writeDenied = async () => { const r = await handlers['backup-folder-save'](trusted, {}); return r.ok === false && /Giấy phép không còn hợp lệ/.test(r.error || ''); };
@@ -506,6 +549,31 @@ async function run() {
   await tick();
   assert.equal(reloads, reloadsClock + 1, 'giờ đúng trở lại: tự mở lại, tải lại trang');
   assert.equal(await writeDenied(), false);
+  // Không để kết quả kiểm giấy phép đến muộn mở lại phiên đã bị thu hồi.
+  accountMode = 'account';
+  const identityBeforeRace = accountIdentity;
+  accountIdentity = { ...accountIdentity, epoch: 'a'.repeat(16) };
+  await start(); refreshTrusted();
+  checkFailure = { code: 32, stderr: 'CLOCK_ANOMALY' };
+  await tick();
+  assert.equal(sessionRole(trusted).readOnly, true);
+  checkFailure = null;
+  holdLicenseCheck = true;
+  await tick();
+  assert.equal(typeof pendingLicenseCheck, 'function');
+  const reloadsBeforeRevocation = reloads;
+  accountRevoked = true;
+  await new Promise((resolve) => setTimeout(resolve, 1050));
+  assert.equal((await handlers['account-mode'](trusted)).ok, false);
+  pendingLicenseCheck();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(reloads, reloadsBeforeRevocation, 'kết quả cũ không được tải lại để bỏ khóa');
+  assert.equal(sessionRole(trusted).readOnly, true, 'phiên đã thu hồi phải giữ quyền chỉ đọc');
+  accountRevoked = false;
+  accountIdentity = identityBeforeRace;
+  accountMode = 'direct';
+  await start(); refreshTrusted();
+
   // e) Chọn "Đóng ứng dụng" khi hết hạn: thoát.
   checkFailure = { code: 1, stderr: 'Giấy phép đã hết hạn hoặc chưa có hiệu lực.' };
   messageBoxResponse = 1; // "Đóng ứng dụng"
@@ -685,6 +753,16 @@ async function run() {
   pending = { ...profile, PhieuCan: 'http://localhost/private' };
   assert.equal((await handlers['open-config'](trusted)).ok, false);
   assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).PhieuCan, profile.PhieuCan);
+
+  const savedConfigBefore = fs.readFileSync(config, 'utf8');
+  // LC-10: giấy phép thiếu trường bắt buộc (tên, phiếu cân, đề nghị thanh toán) bị main từ chối; cấu hình cũ giữ nguyên.
+  for (const [field, pattern] of [['TenCty', /Tên công ty/], ['PhieuCan', /Phiếu cân/], ['DNTT', /Đề nghị thanh toán/]]) {
+    pending = { ...profile, [field]: '   ' };
+    const rejected = await handlers['open-config'](trusted);
+    assert.equal(rejected.ok, false, 'thiếu ' + field + ' phải bị từ chối');
+    assert.match(rejected.error, pattern, 'thông báo cho ' + field);
+    assert.deepEqual(JSON.parse(fs.readFileSync(config, 'utf8')), JSON.parse(savedConfigBefore), 'thiếu ' + field + ': cấu hình cũ không đổi');
+  }
 
   pending = { ...profile, DiaChi: 'Địa chỉ mới' };
   failCommit = true;

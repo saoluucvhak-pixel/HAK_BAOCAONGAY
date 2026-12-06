@@ -215,6 +215,30 @@ export function setOpening(value) {
   }, META_STORE);
 }
 
+/** Xác minh toàn bộ hồ sơ trước khi thay kho. Mã trùng trong tệp phải bị từ chối. */
+export function validateLoanBackup(backup, year) {
+  if (!backup || !Array.isArray(backup.rows) || ![1, SOPHU_SCHEMA, LOAN_SCHEMA].includes(backup.schema)) {
+    throw new Error('Phần khoản vay trong file sao lưu không đúng định dạng.');
+  }
+  const hasIds = rows => rows.every(row => row && typeof row.id === 'string' && row.id.length > 0) &&
+    new Set(rows.map(row => row.id)).size === rows.length;
+  if (!hasIds(backup.rows)) throw new Error('Phần khoản vay chứa mã thiếu hoặc trùng.');
+  if (year && backup.schema !== LOAN_SCHEMA) throw new Error('Khoản vay trong bản sao lưu năm không hợp lệ.');
+  if (backup.schema === LOAN_SCHEMA && backup.rows.some(row => row.schema !== LOAN_SCHEMA ||
+    typeof row.ngayHachToan !== 'string' || !Number.isFinite(row.tongTienVay) || !validateLoan(row).ok ||
+    (year && !row.ngayHachToan.startsWith(year + '-')))) {
+    throw new Error('Khoản vay trong bản sao lưu không hợp lệ.');
+  }
+  const soPhu = backup.schema === SOPHU_SCHEMA ? backup : backup.soPhuCu;
+  if (soPhu && (soPhu.schema !== SOPHU_SCHEMA || !Array.isArray(soPhu.rows) || !hasIds(soPhu.rows))) {
+    throw new Error('Phần sổ phụ cũ trong file sao lưu không đúng định dạng.');
+  }
+  const op = backup.soDuDauSo;
+  if (op != null && (typeof op.ngay !== 'string' || !Number.isFinite(op.soTien))) {
+    throw new Error('Phần số dư đầu kỳ trong file sao lưu không đúng định dạng.');
+  }
+}
+
 /**
  * Khôi phục từ file sao lưu: thay toàn bộ khoản vay bằng đúng nội dung file (1 giao dịch). Trả số khoản vay.
  * - schema 3: khoản vay 3 cột (+ `soPhuCu` nếu có ⇒ thay luôn kho sổ phụ cũ).
@@ -223,17 +247,14 @@ export function setOpening(value) {
  * - Có trường `soDuDauSo` (kể cả null) ⇒ thay số dư đầu kỳ nhập tay; file không có trường này (bản trước)
  *   ⇒ GIỮ NGUYÊN số dư đang có.
  */
-export function restoreLoans(backup) {
-  if (!backup || !Array.isArray(backup.rows)) return Promise.reject(new Error('Phần "khoản vay" trong file sao lưu không đúng định dạng.'));
-  if (backup.schema === 1) return tx('readwrite', (store) => { backup.rows.forEach((r) => { if (r && r.id) store.put(r); }); return 0; }, LEGACY_STORE);
-  if (backup.schema !== LOAN_SCHEMA && backup.schema !== SOPHU_SCHEMA) return Promise.reject(new Error('Phần "khoản vay" trong file sao lưu có phiên bản lạ (' + backup.schema + ').'));
+export async function restoreLoans(backup) {
+  validateLoanBackup(backup);
+  if (backup.schema === 1) return tx('readwrite', (store) => { backup.rows.forEach((r) => store.put(r)); return 0; }, LEGACY_STORE);
   const soPhu = backup.schema === SOPHU_SCHEMA ? backup : backup.soPhuCu;
-  if (soPhu && (soPhu.schema !== SOPHU_SCHEMA || !Array.isArray(soPhu.rows))) return Promise.reject(new Error('Phần "sổ phụ cũ" trong file sao lưu không đúng định dạng.'));
-  const rows = backup.schema === LOAN_SCHEMA ? backup.rows.filter((r) => r && r.id && r.schema === LOAN_SCHEMA)
+  const rows = backup.schema === LOAN_SCHEMA ? backup.rows
     : backup.rows.map((r) => convertSoPhuRecord(r)).filter(Boolean);
   const hasOpening = Object.hasOwn(backup, 'soDuDauSo');
   const op = backup.soDuDauSo;
-  if (hasOpening && op != null && (typeof op.ngay !== 'string' || typeof op.soTien !== 'number')) return Promise.reject(new Error('Phần "số dư đầu kỳ" trong file sao lưu không đúng định dạng.'));
   return tx('readwrite', (stores) => {
     stores[STORE].clear();
     rows.forEach((r) => stores[STORE].put(r));
@@ -268,13 +289,9 @@ export function restoreLoanStores(snapshot) {
 }
 
 /** Khôi phục các khoản vay của một năm trong cùng giao dịch, giữ các khoản hiện có ngoài năm. */
-export function restoreLoansForYear(backup, year) {
+export async function restoreLoansForYear(backup, year) {
+  validateLoanBackup(backup, year);
   const rows = backup.rows;
-  if (backup.schema !== LOAN_SCHEMA || rows.some(row => !row || typeof row.id !== 'string' || !row.id ||
-      row.schema !== LOAN_SCHEMA || (typeof row.ngayHachToan !== 'string' || !row.ngayHachToan.startsWith(year + '-')) ||
-      !Number.isFinite(row.tongTienVay))) {
-    return Promise.reject(new Error('Khoản vay trong bản sao lưu năm không hợp lệ.'));
-  }
   return tx('readwrite', (store, abort) => {
     const lookup = store.getAll();
     lookup.onsuccess = () => {

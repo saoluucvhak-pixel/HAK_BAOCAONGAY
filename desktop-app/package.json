@@ -1,6 +1,6 @@
 {
   "name": "baocaongay-desktop",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "description": "Ứng dụng desktop Báo cáo ngày - HAK Group (chọn/đổi công ty ngay trong app)",
   "main": "main.js",
   "author": "HAK Group",
@@ -29,6 +29,7 @@
       "backup-folder.js",
       "workspaces.js",
       "registry.js",
+      "setup-fence.js",
       "journal.js",
       "task-registry.js",
       "renewal.js",

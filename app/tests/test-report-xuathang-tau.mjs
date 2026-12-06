@@ -2,6 +2,7 @@
 // computeXuatHang02 (BKLS tổng hợp), computeTauTongHop (tổng hợp theo tàu). Không cần trình duyệt.
 // Mọi số kỳ vọng được tính tay từ dữ liệu nhỏ trong file này, KHÔNG lấy từ chính kết quả của hàm.
 import { computeXuatHang01, computeXuatHang02, computeTauTongHop } from '../src/services/report-service.js';
+import { assignTau, loadTauAssignments } from '../src/services/tau-assignment.js';
 import { dateKey } from '../src/utils/date-utils.js';
 
 let pass = 0, fail = 0;
@@ -147,6 +148,28 @@ check('Tàu TH: đầu vào rỗng / toàn dòng không tàu → rỗng, tổng 
   return a.rows.length === 0 && a.totalKL === 0 && a.totalTT === 0 && a.totalDong === 0 && b.rows.length === 0;
 })());
 check('Tàu TH: không sửa dữ liệu đầu vào', rowsTay.length === 4 && rowsTay[0]['Tàu'] === 'TX' && !('soDong' in rowsTay[0]) && JSON.stringify([hosokeo, hdmbByKey, tauAs]) === snapshot);
+
+// Exercise the write path directly, including a deliberate second shipment for an already allocated BKLS.
+const saved = new Map();
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+  getItem: (key) => saved.get(key) ?? null,
+  setItem: (key, value) => saved.set(key, value),
+} });
+const firstAllocation = assignTau(['S1', 'S2'], 'Tàu A', 'Khách A');
+const conflictingAllocation = assignTau(['S1', 'S1', 'S3'], 'Tàu B', 'Khách B');
+const assignments = loadTauAssignments();
+check('BC-14: ghi lượt đầu và từ chối hai lần thử gán lại S1 sang tàu B',
+  firstAllocation.saved && eq(firstAllocation.assigned, ['S1', 'S2']) &&
+  conflictingAllocation.saved && eq(conflictingAllocation.skipped, ['S1', 'S1']) && eq(conflictingAllocation.assigned, ['S3']));
+check('BC-14: mỗi hồ sơ chỉ xuất hiện một lần trong dữ liệu gán đã lưu',
+  eq(Object.keys(assignments).sort(), ['S1', 'S2', 'S3']) && assignments.S1.tau === 'Tàu A' && assignments.S3.tau === 'Tàu B');
+const allocatedRows = computeXuatHang01(hosokeo, hdmbByKey, K('2026-06-01'), K('2026-06-30'), assignments).rows;
+const allocatedTotals = computeTauTongHop(allocatedRows, assignments);
+check('BC-14: tổng hợp từ dữ liệu đã lưu đúng 3 dòng, 19,5 tấn và 23.500.000 đồng',
+  eq([allocatedTotals.totalDong, allocatedTotals.totalKL, allocatedTotals.totalTT], [3, 19.5, 23500000]));
+check('BC-14: mỗi tàu giữ đúng số dòng, khối lượng và tiền, không tính lại S1 cho tàu B',
+  eq(allocatedTotals.rows.map((row) => [row['Tàu'], row['Số dòng BKLS'], row['Khối lượng_Tấn'], row['Tổng thanh toán']]).sort(),
+    [['Tàu A', 2, 15.5, 15500000], ['Tàu B', 1, 4, 8000000]]));
 
 console.log('\n=== RESULT: ' + pass + ' passed, ' + fail + ' failed ===');
 process.exit(fail ? 1 : 0);

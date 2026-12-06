@@ -40,7 +40,7 @@ try {
   foreach ($expected in @('Công ty An Phát', 'MST 0100000002', 'Giấy phép đến', 'còn 10 ngày', 'một người sử dụng', 'đăng nhập tài khoản', 'Không tìm thấy thư mục này')) {
     if ($all -notlike "*$expected*") { throw "Thiếu chữ '$expected'. Có: $all" }
   }
-  foreach ($name in @('Mở dữ liệu', 'Thêm công ty…', 'Gia hạn', 'Gỡ', 'Đã gỡ…', 'Thoát')) {
+  foreach ($name in @('Mở dữ liệu', 'Thêm công ty…', 'Gia hạn', 'Gỡ', 'Đã gỡ…', 'Tìm lại…', 'Thoát')) {
     if (-not $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name)))) { throw "Thiếu nút '$name'." }
   }
   # Tìm kiếm: gõ MST của công ty C → các công ty khác biến mất khỏi danh sách.
@@ -70,3 +70,72 @@ try {
   if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
   Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 }
+
+# ---- Phần 2 (rà soát nhóm A, TC-22/TC-23): hộp thoại THẬT "Công ty đã gỡ" (đăng ký lại) và hộp nhập MST xác nhận gỡ, điều khiển bằng chuột/phím thật. ----
+# Đây là phần giao diện của hai đường REMOVE/REREGISTER mà main.js (runLauncherAction) gọi; phần dữ liệu/identity do test-storage-remove-reattach.js kiểm ở tầng workspaces.
+function Start-Dialog([string]$Command, $Payload, [string]$TitlePattern) {
+  $dir = Join-Path $env:RUNNER_TEMP ('hak-launcher2-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $dir | Out-Null
+  $json = Join-Path $dir 'in.json'; [IO.File]::WriteAllText($json, ($Payload | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding $false))
+  $out = Join-Path $dir 'out.txt'
+  $p = Start-Process -FilePath $helper -ArgumentList @($Command, $json) -PassThru -RedirectStandardOutput $out
+  $w = $null
+  for ($n = 0; $n -lt 100 -and -not $w; $n++) {
+    foreach ($top in $AE::RootElement.FindAll($TS::Children, (New-Object $PC($AE::ProcessIdProperty, $p.Id)))) { if ($top.Current.Name -like $TitlePattern) { $w = $top } }
+    if (-not $w) { Start-Sleep -Milliseconds 300 }
+  }
+  if (-not $w) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw "Không thấy cửa sổ '$TitlePattern'." }
+  [pscustomobject]@{ Process = $p; Window = $w; Out = $out; Dir = $dir }
+}
+function Find-ByName($dialog, [string]$Name) { $dialog.Window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $Name))) }
+function Click-Element($element) { $r = $element.Current.BoundingRectangle; [LauncherMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
+function Read-Answer($dialog) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content $dialog.Out -Raw).Trim())) }
+function Stop-Dialog($dialog) { if (-not $dialog.Process.HasExited) { Stop-Process -Id $dialog.Process.Id -Force }; Remove-Item -Recurse -Force $dialog.Dir -ErrorAction SilentlyContinue }
+$goneList = @{ lastId = ''; items = @(
+  @{ id = 'r1'; name = 'Công ty Hoa Sen'; mst = '0100000011'; dataDir = 'D:\Du-lieu\HoaSen'; lastOpened = ''; missing = $false },
+  @{ id = 'r2'; name = 'Công ty Kim Ngân'; mst = '0100000012'; dataDir = 'D:\Du-lieu\KimNgan'; lastOpened = ''; missing = $false }) }
+$dialog = $null
+try {
+  # 2a) Chọn công ty đã gỡ rồi "Đăng ký lại": trả đúng REREGISTER:<id>; chưa chọn mà bấm thì không đóng/không trả gì.
+  $dialog = Start-Dialog 'choose-removed' $goneList '*Công ty đã gỡ*'
+  $shown = (@($dialog.Window.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | ForEach-Object { $_.Current.Name })) -join ' | '
+  foreach ($expected in @('Công ty Hoa Sen', 'MST 0100000011', 'Công ty Kim Ngân', 'D:\Du-lieu\KimNgan', 'vẫn còn nguyên dữ liệu')) { if ($shown -notlike "*$expected*") { throw "Hộp 'Công ty đã gỡ' thiếu chữ '$expected'. Có: $shown" } }
+  foreach ($name in @('Đăng ký lại', 'Quay lại')) { if (-not (Find-ByName $dialog $name)) { throw "Thiếu nút '$name'." } }
+  Click-Element (Find-ByName $dialog 'Đăng ký lại'); Start-Sleep -Milliseconds 800
+  if ($dialog.Process.HasExited) { throw 'Chưa chọn công ty mà bấm "Đăng ký lại" thì hộp thoại không được đóng/trả kết quả.' }
+  Click-Element (Find-ByName $dialog 'Công ty Kim Ngân'); Start-Sleep -Milliseconds 500
+  Click-Element (Find-ByName $dialog 'Đăng ký lại')
+  if (-not $dialog.Process.WaitForExit(15000)) { throw 'Hộp thoại không đóng sau khi chọn rồi bấm Đăng ký lại.' }
+  if ($dialog.Process.ExitCode -ne 0) { throw "Mã thoát phải 0, nhận $($dialog.Process.ExitCode)." }
+  $answer = Read-Answer $dialog
+  if ($answer -ne 'REREGISTER:r2') { throw "Kết quả phải là REREGISTER:r2, nhận '$answer'." }
+  Stop-Dialog $dialog
+  # 2b) "Quay lại": không trả công ty nào (mã thoát 1 = hủy), main.js quay về màn chọn công ty.
+  $dialog = Start-Dialog 'choose-removed' $goneList '*Công ty đã gỡ*'
+  Click-Element (Find-ByName $dialog 'Quay lại')
+  if (-not $dialog.Process.WaitForExit(15000)) { throw 'Hộp thoại không đóng sau khi bấm Quay lại.' }
+  if ($dialog.Process.ExitCode -ne 1) { throw "Quay lại phải thoát mã 1, nhận $($dialog.Process.ExitCode)." }
+  Stop-Dialog $dialog
+  # 2c) Hộp xác nhận gỡ: hiện đúng lời nhắc có MST, trả đúng chữ đã gõ khi "Xác nhận", mã 1 khi "Hủy".
+  $ask = @{ title = 'Gỡ công ty'; message = 'Dữ liệu, giấy phép và sao lưu được giữ nguyên; chỉ gỡ khỏi danh sách. Gõ lại đúng mã số thuế "0100000012" của "Công ty Kim Ngân" để xác nhận.'; secret = $false }
+  $dialog = Start-Dialog 'prompt-text' $ask '*Gỡ công ty*'
+  $shown = (@($dialog.Window.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | ForEach-Object { $_.Current.Name })) -join ' | '
+  if ($shown -notlike '*0100000012*' -or $shown -notlike '*được giữ nguyên*') { throw "Hộp xác nhận gỡ thiếu lời nhắc. Có: $shown" }
+  $edit = @($dialog.Window.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' }) | Select-Object -First 1
+  if (-not $edit) { throw 'Không thấy ô nhập MST.' }
+  Click-Element $edit; Start-Sleep -Milliseconds 400
+  [System.Windows.Forms.SendKeys]::SendWait('0100000012'); Start-Sleep -Milliseconds 500
+  Click-Element (Find-ByName $dialog 'Xác nhận')
+  if (-not $dialog.Process.WaitForExit(15000)) { throw 'Hộp xác nhận không đóng sau khi bấm Xác nhận.' }
+  $typed = Read-Answer $dialog
+  if ($typed -ne '0100000012') { throw "Chữ trả về phải là MST đã gõ, nhận '$typed'." }
+  Stop-Dialog $dialog
+  $dialog = Start-Dialog 'prompt-text' $ask '*Gỡ công ty*'
+  Click-Element (Find-ByName $dialog 'Hủy')
+  if (-not $dialog.Process.WaitForExit(15000)) { throw 'Hộp xác nhận không đóng sau khi bấm Hủy.' }
+  if ($dialog.Process.ExitCode -ne 1) { throw "Hủy phải thoát mã 1, nhận $($dialog.Process.ExitCode)." }
+  Write-Host 'PASS: hộp thoại gỡ/đăng ký lại công ty — danh sách công ty đã gỡ, chọn rồi Đăng ký lại trả REREGISTER:<id>, Quay lại/Hủy trả mã 1, hộp gõ lại MST trả đúng chữ đã gõ.'
+} catch {
+  Write-Host "LỖI: $($_.Exception.Message)"
+  try { if ($dialog) { foreach ($top in $AE::RootElement.FindAll($TS::Children, (New-Object $PC($AE::ProcessIdProperty, $dialog.Process.Id)))) { Write-Host (Dump-Tree $top | Out-String) } } } catch { }
+  throw
+} finally { if ($dialog) { Stop-Dialog $dialog } }

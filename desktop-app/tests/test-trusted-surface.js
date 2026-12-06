@@ -53,7 +53,7 @@ assert(!/items\.length === 1 && !items\[0\]\.missing\) return items\[0\]/.test(m
 assert(main.includes("'license-status'") && (main.match(/'license-status'/g) || []).length === 1, 'trạng thái giấy phép của mọi công ty lấy bằng MỘT lần chạy helper');
 assert(/wanted === 'last'/.test(main), 'mở công ty gần nhất chỉ khi có tham số tường minh');
 const launcher = main.slice(main.indexOf('async function runLauncherAction'), main.indexOf('async function startApp'));
-for (const required of ["authorizeInstall('company.remove')", "authorizeInstall('license.update')", 'confirmMst: typed', 'workspaces.reattachCompany(id)', 'workspaces.verifyBinding(entry)', "workspaces.renewal.begin", 'workspaces.assertCompatible(entry, next)']) assert(launcher.includes(required), 'hành động Launcher phải có: ' + required);
+for (const required of ["authorizeInstall('company.remove')", "authorizeInstall('license.update')", "authorizeInstall('config.paths')", 'workspaces.relinkCompany(id', 'confirmMst: typed', 'workspaces.reattachCompany(id)', 'workspaces.verifyBinding(entry)', "workspaces.renewal.begin", 'workspaces.assertCompatible(entry, next)']) assert(launcher.includes(required), 'hành động Launcher phải có: ' + required);
 assert(!/authorizeInstall\('company\.switch'\)/.test(main), 'đổi/chọn công ty không đòi Install Admin');
 const picker = main.slice(main.indexOf('function pickWorkspaceSync'), main.indexOf("let activeWorkspace = {"));
 assert(!picker.includes('authorizeInstall'), 'màn chọn công ty không xác thực Install Admin chỉ để chọn');

@@ -35,4 +35,13 @@ const only04 = new Uint8Array(forestryPdf({ jsPDF }, forestryPrintPages([{ name:
 assert.equal(new TextDecoder().decode(only04.slice(0, 5)), '%PDF-', 'báo cáo không có dòng dữ liệu vẫn tạo được PDF');
 const empty = new Uint8Array(forestryPdf({ jsPDF }, []));
 assert.equal(new TextDecoder().decode(empty.slice(0, 5)), '%PDF-', 'không có trang nào vẫn tạo được PDF hợp lệ');
+// Hồi quy PDF 50 MB: PDF phải được nén, và báo cáo cỡ cả năm (nhiều nghìn dòng Mẫu 04) phải còn xa giới hạn 50 MB của desktop.
+assert(new TextDecoder('latin1').decode(bytes).includes('/FlateDecode'), 'PDF kiểm lâm phải nén luồng nội dung (FlateDecode)');
+const manyRows = Array.from({ length: 6000 }, (_, i) => { const r = [...row04]; r[0] = i + 1; return r; });
+const bigPages = forestryPrintPages([{ name: 'RP_MAU04', rows: manyRows }], options);
+const bigBytes = new Uint8Array(forestryPdf({ jsPDF }, bigPages));
+const bigPageCount = (new TextDecoder('latin1').decode(bigBytes).match(/\/Type\s*\/Page[^s]/g) || []).length;
+assert(bigPageCount >= 100, 'báo cáo thử đủ lớn (nhiều trang): ' + bigPageCount);
+assert(bigBytes.length / bigPageCount < 30 * 1024, 'mỗi trang PDF phải nhỏ hơn 30 KB sau khi nén: ' + Math.round(bigBytes.length / bigPageCount) + ' B');
+assert(bigBytes.length < 25 * 1024 * 1024, 'PDF cỡ cả năm phải dưới nửa giới hạn 50 MB: ' + bigBytes.length);
 console.log('PASS: PDF kiểm lâm — mẫu 04, 14, 29, trang rỗng, ' + pageCount + ' trang.');

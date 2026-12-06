@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>HAK - Công cụ trao đổi cho người cấp phép (OFFLINE)</title>
+<style>
+  :root { --bg:#f6f7f9; --fg:#14181f; --card:#fff; --bd:#c9ced6; --acc:#0b5cab; --ok:#0a7a33; --bad:#b3261e; --warn:#8a5a00; --mut:#5a6270; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#12151a; --fg:#e8ebf0; --card:#1b2028; --bd:#3a4250; --acc:#6aaeff; --ok:#5fd68a; --bad:#ff8a80; --warn:#ffcb6b; --mut:#9aa3b2; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:8px 0 4px; } h2 { font-size:16px; margin:0 0 8px; }
+  section { background:var(--card); border:1px solid var(--bd); border-radius:8px; padding:14px 16px; margin:14px 0; }
+  label { display:block; font-weight:600; margin:10px 0 4px; } .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+  input,textarea { width:100%; box-sizing:border-box; padding:7px 8px; border:1px solid var(--bd); border-radius:6px; background:var(--bg); color:var(--fg); font:13px/1.4 ui-monospace,Consolas,monospace; }
+  textarea { min-height:90px; resize:vertical; word-break:break-all; }
+  button { padding:8px 14px; margin:8px 8px 0 0; border:1px solid var(--acc); background:var(--acc); color:#fff; border-radius:6px; font:600 14px system-ui; cursor:pointer; }
+  button.sec { background:transparent; color:var(--acc); } button.danger { background:var(--bad); border-color:var(--bad); }
+  @media (prefers-color-scheme: dark) { button { color:#0b1220; } button.sec { color:var(--acc); } }
+  .note { color:var(--mut); font-size:13px; } .ok { color:var(--ok); font-weight:600; } .bad { color:var(--bad); font-weight:600; } .warn { color:var(--warn); font-weight:600; }
+  .fp { font:600 16px ui-monospace,Consolas,monospace; letter-spacing:.5px; word-break:break-all; }
+  table { border-collapse:collapse; width:100%; font-size:14px; } td { border-bottom:1px solid var(--bd); padding:4px 6px; vertical-align:top; word-break:break-all; } td:first-child { width:38%; color:var(--mut); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+<h1>HAK - Công cụ trao đổi cho người cấp phép (OFFLINE)</h1>
+<p class="note">Tệp này tự chứa, <b>không gọi mạng</b> (CSP chặn mọi kết nối) và không lưu gì lên trình duyệt/đĩa. Khóa riêng của bạn chỉ nằm trong bộ nhớ trang này và trong tệp do bạn tự tải về. Đóng/tải lại trang là mất mọi thứ trong bộ nhớ. Nên mở bằng máy cá nhân của người cấp phép, ngắt mạng nếu muốn.</p>
+<p id="browserWarn" class="bad hidden"></p>
+
+<section>
+  <h2>1. Danh tính trao đổi của tôi (người cấp phép)</h2>
+  <p class="note">Khóa trao đổi RIÊNG cho kênh này (X25519 + Ed25519), <b>không phải</b> khóa cấp phép HAK. Chỉ cần tạo một lần cho mỗi phiên thử.</p>
+  <button id="btnGen">Tạo danh tính mới</button>
+  <button id="btnLoadKey" class="sec">Nạp khóa riêng đã dán bên dưới</button>
+  <input type="file" id="fileKey" class="hidden" accept=".key,text/plain">
+  <button id="btnPickKey" class="sec">Mở tệp .key…</button>
+  <label for="keyIn">Khóa riêng (dán nội dung tệp .key; KHÔNG gửi cho ai)</label>
+  <textarea id="keyIn" spellcheck="false" autocomplete="off" placeholder="chuỗi gồm hai phần cách nhau dấu chấm"></textarea>
+  <div id="myBox" class="hidden">
+    <label>Định danh CÔNG KHAI của tôi (gửi cho người vận hành)</label>
+    <textarea id="myId" readonly spellcheck="false" style="min-height:60px"></textarea>
+    <label>Fingerprint của tôi (ĐỌC cho người vận hành qua kênh khác: điện thoại/gặp trực tiếp)</label>
+    <div class="fp" id="myFp"></div>
+    <button id="btnSaveKey" class="sec">Tải khóa riêng về (giữ kín)</button>
+    <button id="btnSaveId" class="sec">Tải định danh công khai về</button>
+  </div>
+</section>
+
+<section>
+  <h2>2. Mở gói yêu cầu từ runner</h2>
+  <label for="pkt">Gói yêu cầu (dán JSON do runner tạo)</label>
+  <textarea id="pkt" spellcheck="false" autocomplete="off"></textarea>
+  <button id="btnPreview" class="sec">Xem tiêu đề (CHƯA xác thực, chỉ để đối chiếu)</button>
+  <pre id="preview" class="note" style="white-space:pre-wrap;word-break:break-all"></pre>
+  <p class="note">Nhập các giá trị mà người vận hành đã đọc cho bạn qua kênh KHÁC. Công cụ chỉ mở gói nếu mọi giá trị khớp và chữ ký hợp lệ.</p>
+  <div class="row">
+    <div><label for="inProduct">productId</label><input id="inProduct" autocomplete="off"></div>
+    <div><label for="inRun">runId</label><input id="inRun" autocomplete="off"></div>
+    <div><label for="inAttempt">attempt</label><input id="inAttempt" autocomplete="off" inputmode="numeric"></div>
+    <div><label for="inSession">sessionId</label><input id="inSession" autocomplete="off"></div>
+    <div><label for="inPurpose">purpose</label><input id="inPurpose" autocomplete="off"></div>
+  </div>
+  <label for="inSenderFp">Fingerprint khóa phiên của runner (do người vận hành đọc qua kênh khác)</label>
+  <input id="inSenderFp" autocomplete="off" placeholder="64 ký tự hex, có thể cách nhóm 4">
+  <button id="btnOpen">Xác thực và mở yêu cầu</button>
+  <div id="reqInfo" class="hidden">
+    <p class="ok">Chữ ký của runner hợp lệ, gói đúng người nhận, đúng ràng buộc.</p>
+    <table>
+      <tr><td>Fingerprint runner (đã ghim)</td><td id="rFp" class="fp"></td></tr>
+      <tr><td>productId / runId / attempt</td><td id="rBind"></td></tr>
+      <tr><td>sessionId / purpose</td><td id="rBind2"></td></tr>
+      <tr><td>Hết hạn gói</td><td id="rExp"></td></tr>
+      <tr><td>Nonce yêu cầu (ref phản hồi)</td><td id="rNonce"></td></tr>
+    </table>
+    <label for="reqBody">Nội dung yêu cầu (mã yêu cầu của app) - chỉ hiển thị tại đây</label>
+    <textarea id="reqBody" readonly spellcheck="false"></textarea>
+  </div>
+</section>
+
+<section>
+  <h2>3. Đóng gói phản hồi giấy phép (mã hóa + ký)</h2>
+  <p class="note">Tự cấp giấy phép bằng quy trình HAK hiện có (ngoài công cụ này), rồi dán kết quả (<code>HAKA4…</code> và/hoặc nội dung <code>.haksetup</code> dạng văn bản/base64) vào đây.</p>
+  <label for="respIn">Phản hồi giấy phép</label>
+  <textarea id="respIn" spellcheck="false" autocomplete="off"></textarea>
+  <input type="file" id="fileResp" class="hidden">
+  <button id="btnPickResp" class="sec">Mở tệp văn bản…</button>
+  <label for="inRunnerFp2">Nhắc lại fingerprint runner để chắc chắn (tùy chọn, nên điền)</label>
+  <input id="inRunnerFp2" autocomplete="off">
+  <button id="btnSeal">Mã hóa + ký gói phản hồi</button>
+  <label for="respOut">Gói phản hồi (chuyển lại cho runner qua kênh KHÔNG công khai)</label>
+  <textarea id="respOut" readonly spellcheck="false"></textarea>
+  <button id="btnCopy" class="sec">Sao chép</button>
+  <button id="btnDlResp" class="sec">Tải về resp.hakx</button>
+</section>
+
+<section>
+  <button id="btnWipe" class="danger">Xóa mọi thứ khỏi bộ nhớ trang</button>
+  <p id="status" role="status" class="note"></p>
+</section>
+</main>
+
+<script>
+'use strict';
+(() => {
+  const VERSION = 2, MAX_TTL = 900, DEFAULT_TTL = 300;
+  const ID_RE = /^[A-Za-z0-9._-]{1,64}$/, B64U_RE = /^[A-Za-z0-9_-]+$/;
+  const te = new TextEncoder();
+  const $ = (id) => document.getElementById(id);
+  const subtle = crypto.subtle;
+
+  // ---------- tiện ích ----------
+  const b64u = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  function fromB64u(text, len, what) {
+    if (typeof text !== 'string' || !text || !B64U_RE.test(text)) throw new Error(`${what} không hợp lệ`);
+    const pad = text.length % 4 === 0 ? '' : '='.repeat(4 - (text.length % 4));
+    let bin; try { bin = atob(text.replace(/-/g, '+').replace(/_/g, '/') + pad); } catch { throw new Error(`${what} không hợp lệ`); }
+    const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    if (b64u(u) !== text || (len && u.length !== len)) throw new Error(`${what} không hợp lệ`);
+    return u;
+  }
+  const cat = (...parts) => { const n = parts.reduce((a, p) => a + p.length, 0), o = new Uint8Array(n); let k = 0; for (const p of parts) { o.set(p, k); k += p.length; } return o; };
+  const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const sha256 = async (u) => new Uint8Array(await subtle.digest('SHA-256', u));
+  const normFp = (s) => String(s || '').replace(/[\s:-]/g, '').toLowerCase();
+  const fmtFp = (h) => h.match(/.{1,4}/g).join(' ');
+  const ctEq = (a, b) => { if (a.length !== b.length || !a.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+  const say = (msg, cls) => { const s = $('status'); s.textContent = msg; s.className = cls || 'note'; };
+
+  // ---------- danh tính ----------
+  const FP_CTX = te.encode('hak-exchange-id-v2\0'), SIG_CTX = te.encode('hak-exchange-sig-v2\0');
+  function parsePublicId(id) {
+    const p = String(id || '').trim().split('.');
+    if (p.length !== 3 || p[0] !== 'HAKID1') throw new Error('định danh công khai không hợp lệ');
+    return { enc: fromB64u(p[1], 32, 'khóa mã hóa'), sig: fromB64u(p[2], 32, 'khóa ký') };
+  }
+  async function fingerprintOf(publicId) { const { enc, sig } = parsePublicId(publicId); return hex(await sha256(cat(FP_CTX, enc, sig))); }
+  async function loadPrivate(text) {
+    const parts = String(text || '').trim().split('.');
+    if (parts.length !== 2) throw new Error('khóa riêng không hợp lệ');
+    let encPriv, sigPriv;
+    try {
+      encPriv = await subtle.importKey('pkcs8', fromB64u(parts[0], null, 'khóa riêng'), { name: 'X25519' }, true, ['deriveBits']);
+      sigPriv = await subtle.importKey('pkcs8', fromB64u(parts[1], null, 'khóa riêng'), { name: 'Ed25519' }, true, ['sign']);
+    } catch { throw new Error('khóa riêng không hợp lệ'); }
+    const pub = async (k) => b64u(fromB64u((await subtle.exportKey('jwk', k)).x, 32, 'jwk'));
+    const publicId = `HAKID1.${await pub(encPriv)}.${await pub(sigPriv)}`;
+    return { encPriv, sigPriv, text: parts.join('.'), publicId, fp: await fingerprintOf(publicId) };
+  }
+  async function generateIdentity() {
+    const e = await subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']);
+    const s = await subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+    const text = `${b64u(await subtle.exportKey('pkcs8', e.privateKey))}.${b64u(await subtle.exportKey('pkcs8', s.privateKey))}`;
+    return loadPrivate(text);
+  }
+
+  // ---------- gói tin (khớp exchange.mjs v2) ----------
+  const aadOf = (p) => te.encode(JSON.stringify([p.v, p.kind, p.productId, p.runId, p.attempt, p.sessionId, p.purpose, p.exp, p.nonce, p.ref, p.rfp, p.sid, p.eph]));
+  const sigMessage = (p, iv, tag, ct) => { const aad = aadOf(p), len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, aad.length); return cat(SIG_CTX, len, aad, iv, tag, ct); };
+  const hkdfInfo = (kind, rfp, sfp) => te.encode(`hak-exchange-v2|${kind}|${rfp}|${sfp}`);
+  async function deriveKey(sharedBits, p, sfp) {
+    const k = await subtle.importKey('raw', sharedBits, 'HKDF', false, ['deriveBits']);
+    return new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: fromB64u(p.nonce, 16, 'nonce'), info: hkdfInfo(p.kind, p.rfp, sfp) }, k, 256));
+  }
+  const importEncPub = (raw) => subtle.importKey('raw', raw, { name: 'X25519' }, false, []);
+  function checkBinding(b) {
+    if (!ID_RE.test(b.productId || '')) throw new Error('productId không hợp lệ');
+    if (!ID_RE.test(b.runId || '')) throw new Error('runId không hợp lệ');
+    if (!Number.isInteger(b.attempt) || b.attempt < 1 || b.attempt > 1000) throw new Error('attempt không hợp lệ');
+    if (!ID_RE.test(b.sessionId || '')) throw new Error('sessionId không hợp lệ');
+    if (!ID_RE.test(b.purpose || '')) throw new Error('purpose không hợp lệ');
+  }
+  async function seal(o) { // o: {kind, me, recipientPublicId, expectedRecipientFp, productId.., plaintext(Uint8Array), ref?, ttl?}
+    checkBinding(o);
+    const rfp = await fingerprintOf(o.recipientPublicId);
+    if (!ctEq(rfp, normFp(o.expectedRecipientFp))) throw new Error('định danh người nhận không khớp fingerprint đã xác minh');
+    const ttl = o.ttl || DEFAULT_TTL; if (ttl < 1 || ttl > MAX_TTL) throw new Error('ttl không hợp lệ');
+    if (o.kind === 'response') fromB64u(o.ref, 16, 'ref');
+    const sid = o.me.publicId, sfp = o.me.fp;
+    const eph = await subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']);
+    const p = { v: VERSION, kind: o.kind, productId: o.productId, runId: o.runId, attempt: o.attempt, sessionId: o.sessionId, purpose: o.purpose,
+      exp: Math.floor(Date.now() / 1000) + ttl, nonce: b64u(crypto.getRandomValues(new Uint8Array(16))), ref: o.kind === 'response' ? o.ref : null, rfp, sid,
+      eph: b64u(await subtle.exportKey('raw', eph.publicKey)) };
+    const shared = await subtle.deriveBits({ name: 'X25519', public: await importEncPub(parsePublicId(o.recipientPublicId).enc) }, eph.privateKey, 256);
+    const key = await deriveKey(shared, p, sfp);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const aes = await subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt']);
+    const full = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aadOf(p), tagLength: 128 }, aes, o.plaintext));
+    const ct = full.slice(0, full.length - 16), tag = full.slice(full.length - 16);
+    p.iv = b64u(iv); p.ct = b64u(ct); p.tag = b64u(tag);
+    p.sig = b64u(await subtle.sign('Ed25519', o.me.sigPriv, sigMessage(p, iv, tag, ct)));
+    key.fill(0);
+    return JSON.stringify(p);
+  }
+  const ledger = new Set(); // CHỈ trong bộ nhớ trang (không lưu); chặn dán lại cùng gói trong phiên này
+  async function open(o) { // o: {packet, me, expectedSenderFp, productId.., kind}
+    let p; try { p = JSON.parse(o.packet); } catch { throw new Error('gói không phải JSON hợp lệ'); }
+    if (!p || typeof p !== 'object' || p.v !== VERSION) throw new Error('phiên bản gói không hỗ trợ (cần v2)');
+    if (p.kind !== o.kind) throw new Error('sai loại gói');
+    fromB64u(p.nonce, 16, 'nonce'); fromB64u(p.eph, 32, 'eph'); const iv = fromB64u(p.iv, 12, 'iv'), tag = fromB64u(p.tag, 16, 'tag'), ct = fromB64u(p.ct, null, 'ct'), sig = fromB64u(p.sig, 64, 'sig');
+    if (typeof p.rfp !== 'string' || !/^[0-9a-f]{64}$/.test(p.rfp)) throw new Error('rfp không hợp lệ');
+    if (!Number.isInteger(p.exp)) throw new Error('exp không hợp lệ');
+    const sender = parsePublicId(p.sid);
+    checkBinding(o);
+    if (p.productId !== o.productId || p.runId !== o.runId || p.attempt !== o.attempt || p.sessionId !== o.sessionId) throw new Error('KHÔNG KHỚP productId/runId/attempt/sessionId so với giá trị bạn nhập');
+    if (p.purpose !== o.purpose) throw new Error('KHÔNG KHỚP purpose');
+    if (p.ref !== null) throw new Error('yêu cầu không được có ref');
+    if (!ctEq(p.rfp, o.me.fp)) throw new Error('gói này không dành cho danh tính của bạn (fingerprint người nhận khác)');
+    const sfp = await fingerprintOf(p.sid);
+    if (!ctEq(sfp, normFp(o.expectedSenderFp))) throw new Error('NGƯỜI GỬI không khớp fingerprint bạn đã xác minh ngoài kênh');
+    const vk = await subtle.importKey('raw', sender.sig, { name: 'Ed25519' }, false, ['verify']);
+    if (!(await subtle.verify('Ed25519', vk, sig, sigMessage(p, iv, tag, ct)))) throw new Error('CHỮ KÝ người gửi không hợp lệ: gói bị sửa hoặc giả mạo');
+    const now = Math.floor(Date.now() / 1000);
+    if (p.exp <= now) throw new Error('gói đã hết hạn');
+    if (p.exp > now + MAX_TTL) throw new Error('hạn hiệu lực vượt mức cho phép');
+    const lk = `${p.kind}:${p.nonce}`; if (ledger.has(lk)) throw new Error('gói này đã được mở trong phiên trang này (chống phát lại)');
+    const shared = await subtle.deriveBits({ name: 'X25519', public: await importEncPub(fromB64u(p.eph, 32, 'eph')) }, o.me.encPriv, 256);
+    const key = await deriveKey(shared, p, sfp);
+    let plain;
+    try {
+      const aes = await subtle.importKey('raw', key, 'AES-GCM', false, ['decrypt']);
+      plain = new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aadOf(p), tagLength: 128 }, aes, cat(ct, tag)));
+    } catch { throw new Error('gói bị sửa hoặc không giải mã được'); } finally { key.fill(0); }
+    ledger.add(lk);
+    return { plain, nonce: p.nonce, exp: p.exp, senderId: p.sid, senderFp: sfp };
+  }
+
+  // ---------- trạng thái & giao diện ----------
+  let me = null, req = null, timer = null;
+  const download = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  const readTextFile = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { try { res(new TextDecoder('utf-8', { fatal: true }).decode(r.result)); } catch { rej(new Error('tệp không phải văn bản UTF-8')); } }; r.onerror = () => rej(new Error('không đọc được tệp')); r.readAsArrayBuffer(file); });
+  async function setMe(m) { me = m; $('myBox').classList.remove('hidden'); $('myId').value = m.publicId; $('myFp').textContent = fmtFp(m.fp); $('keyIn').value = m.text; }
+  const guard = (fn) => async () => { try { await fn(); } catch (e) { say('LỖI: ' + e.message, 'bad'); } };
+
+  async function featureCheck() {
+    const miss = [];
+    try { await subtle.generateKey({ name: 'X25519' }, true, ['deriveBits']); } catch { miss.push('X25519'); }
+    try { await subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']); } catch { miss.push('Ed25519'); }
+    if (miss.length) { const w = $('browserWarn'); w.textContent = `Trình duyệt này thiếu WebCrypto ${miss.join(' + ')}. Dùng Chrome/Edge 133 trở lên, Firefox 129 trở lên, hoặc Safari 17 trở lên (bản mới). Công cụ không hoạt động khi chưa đủ.`; w.classList.remove('hidden'); document.querySelectorAll('button').forEach((b) => { if (b.id !== 'btnWipe') b.disabled = true; }); return false; }
+    return true;
+  }
+
+  $('btnGen').onclick = guard(async () => { await setMe(await generateIdentity()); say('Đã tạo danh tính. Hãy tải khóa riêng về và đọc fingerprint cho người vận hành qua kênh khác.', 'ok'); });
+  $('btnLoadKey').onclick = guard(async () => { await setMe(await loadPrivate($('keyIn').value)); say('Đã nạp khóa riêng.', 'ok'); });
+  $('btnPickKey').onclick = () => $('fileKey').click();
+  $('fileKey').onchange = guard(async () => { const f = $('fileKey').files[0]; if (!f) return; $('keyIn').value = (await readTextFile(f)).trim(); await setMe(await loadPrivate($('keyIn').value)); say('Đã nạp khóa riêng từ tệp.', 'ok'); });
+  $('btnSaveKey').onclick = () => { if (me) download('owner.key', me.text + '\n'); };
+  $('btnSaveId').onclick = () => { if (me) download('owner.id', me.publicId + '\n'); };
+
+  $('btnPreview').onclick = guard(async () => {
+    let p; try { p = JSON.parse($('pkt').value); } catch { throw new Error('gói không phải JSON hợp lệ'); }
+    const sfp = await fingerprintOf(p.sid);
+    $('preview').textContent = `CHƯA XÁC THỰC - chỉ để đối chiếu với điều người vận hành đọc cho bạn:\nloại: ${p.kind}\nproductId: ${p.productId}\nrunId: ${p.runId}\nattempt: ${p.attempt}\nsessionId: ${p.sessionId}\npurpose: ${p.purpose}\nhết hạn: ${new Date(p.exp * 1000).toISOString()}\nfingerprint người gửi (tự khai): ${fmtFp(sfp)}\nfingerprint người nhận: ${fmtFp(String(p.rfp))}`;
+    say('Đối chiếu từng dòng với người vận hành qua kênh khác, rồi nhập vào ô bên dưới.');
+  });
+  $('btnOpen').onclick = guard(async () => {
+    if (!me) throw new Error('chưa có danh tính của bạn (mục 1)');
+    const r = await open({ packet: $('pkt').value, kind: 'request', me, expectedSenderFp: $('inSenderFp').value, productId: $('inProduct').value.trim(), runId: $('inRun').value.trim(), attempt: Number($('inAttempt').value), sessionId: $('inSession').value.trim(), purpose: $('inPurpose').value.trim() });
+    req = { nonce: r.nonce, senderId: r.senderId, senderFp: r.senderFp, productId: $('inProduct').value.trim(), runId: $('inRun').value.trim(), attempt: Number($('inAttempt').value), sessionId: $('inSession').value.trim(), purpose: $('inPurpose').value.trim(), exp: r.exp };
+    let body; try { body = new TextDecoder('utf-8', { fatal: true }).decode(r.plain); } catch { body = 'base64:' + b64u(r.plain); }
+    r.plain.fill(0);
+    $('rFp').textContent = fmtFp(req.senderFp); $('rBind').textContent = `${req.productId} / ${req.runId} / ${req.attempt}`; $('rBind2').textContent = `${req.sessionId} / ${req.purpose}`; $('rNonce').textContent = req.nonce;
+    const tick = () => { const left = req.exp - Math.floor(Date.now() / 1000); $('rExp').textContent = left > 0 ? `${new Date(req.exp * 1000).toLocaleString()} (còn ${left} giây)` : 'ĐÃ HẾT HẠN'; };
+    tick(); clearInterval(timer); timer = setInterval(tick, 1000);
+    $('reqBody').value = body; $('reqInfo').classList.remove('hidden');
+    say('Đã mở yêu cầu. Nếu fingerprint/runId/sessionId trên đây khớp điều người vận hành xác nhận, hãy cấp phép rồi sang mục 3.', 'ok');
+  });
+  $('btnPickResp').onclick = () => $('fileResp').click();
+  $('fileResp').onchange = guard(async () => { const f = $('fileResp').files[0]; if (f) $('respIn').value = await readTextFile(f); });
+  $('btnSeal').onclick = guard(async () => {
+    if (!me) throw new Error('chưa có danh tính của bạn (mục 1)');
+    if (!req) throw new Error('chưa mở yêu cầu nào (mục 2)');
+    const extra = normFp($('inRunnerFp2').value);
+    if (extra && !ctEq(extra, req.senderFp)) throw new Error('fingerprint runner nhập lại KHÔNG khớp runner đã xác thực');
+    if (req.exp <= Math.floor(Date.now() / 1000)) throw new Error('yêu cầu đã hết hạn, hãy bảo runner tạo yêu cầu mới');
+    const text = $('respIn').value; if (!text.trim()) throw new Error('chưa dán phản hồi giấy phép');
+    $('respOut').value = await seal({ kind: 'response', me, recipientPublicId: req.senderId, expectedRecipientFp: req.senderFp, productId: req.productId, runId: req.runId, attempt: req.attempt, sessionId: req.sessionId, purpose: req.purpose, ref: req.nonce, plaintext: te.encode(text) });
+    say('Đã mã hóa + ký gói phản hồi (hiệu lực ' + DEFAULT_TTL + ' giây). Chuyển cho runner qua kênh không công khai.', 'ok');
+  });
+  $('btnCopy').onclick = guard(async () => { await navigator.clipboard.writeText($('respOut').value); say('Đã sao chép.', 'ok'); });
+  $('btnDlResp').onclick = () => { if ($('respOut').value) download('resp.hakx', $('respOut').value); };
+  $('btnWipe').onclick = () => {
+    me = null; req = null; ledger.clear(); clearInterval(timer);
+    for (const id of ['keyIn', 'myId', 'pkt', 'preview', 'reqBody', 'respIn', 'respOut', 'inProduct', 'inRun', 'inAttempt', 'inSession', 'inPurpose', 'inSenderFp', 'inRunnerFp2']) { const e = $(id); if ('value' in e) e.value = ''; else e.textContent = ''; }
+    $('myBox').classList.add('hidden'); $('reqInfo').classList.add('hidden'); $('myFp').textContent = '';
+    say('Đã xóa khỏi bộ nhớ trang. Nên đóng thẻ này; tệp .key đã tải về do bạn tự giữ/xóa.', 'ok');
+  };
+  featureCheck();
+})();
+</script>
+</body>
+</html>

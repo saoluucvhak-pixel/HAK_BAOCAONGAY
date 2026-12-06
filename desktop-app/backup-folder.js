@@ -5,6 +5,7 @@
 // companyId, mst, databaseId, appVersion, createdAt UTC, backupType, files[{path,size,sha256}]). File sao lưu giữ nguyên định dạng cũ nên
 // bản web và bản cũ vẫn đọc được. Khi khôi phục qua read(): khác sản phẩm/MST bị từ chối; cùng MST khác databaseId cần xác nhận thay thế;
 // manifest thiếu/hỏng/schema mới hơn, hash hoặc kích thước lệch → từ chối. Checksum chỉ phát hiện hỏng, không chứng minh nguồn gốc.
+// v1 (không chữ ký) luôn qua luồng legacy (xác nhận + Install Admin), kể cả kho chưa từng có v2. Giới hạn: không có trust anchor độc lập nên không chống được người có toàn quyền hệ điều hành.
 // Không truyền `identity` thì không có manifest (chỉ dùng cho kiểm thử cũ; main.js luôn truyền).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -156,7 +157,20 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     if (data.length !== entry.size || sha256(data) !== entry.sha256) {
       return fail('BACKUP_INVALID', 'Bản sao lưu đã bị thay đổi hoặc hỏng (kích thước/mã kiểm tra không khớp), không dùng để khôi phục.');
     }
-    let origin = 'legacy-manifest';   // v1: có manifest nhưng không có nguồn gốc mật mã
+    let origin = 'verified';
+    const replace = !current.databaseId || manifest.databaseId !== current.databaseId;
+    if (manifest.backupFormatVersion < 2) {
+      // CHÍNH SÁCH LEGACY V1 (chủ sở hữu chốt): v1 hợp lệ vẫn khôi phục được nhưng KHÔNG mặc định coi là đã xác minh nguồn gốc (checksum chỉ phát hiện hỏng).
+      // Mọi manifest v1 qua luồng legacy: hộp xác nhận + Install Admin, KỂ CẢ kho chưa từng tạo v2. Định danh (sản phẩm/MST ở trên) vẫn bắt buộc khớp; databaseId lệch vẫn cần xác nhận thay thế.
+      // Kho đã có khóa nguồn gốc (kể cả khóa hỏng) = BACKUP_DOWNGRADE (có thể là bản bị sửa rồi hạ cấp); chưa có khóa = BACKUP_LEGACY_V1. Cả hai cùng một luồng.
+      const keyState = readKey().state;
+      const result = fail(keyState !== 'missing' ? 'BACKUP_DOWNGRADE' : 'BACKUP_LEGACY_V1',
+        keyState !== 'missing'
+          ? 'Bản sao lưu ghi theo định dạng cũ (không có chữ ký nguồn gốc) trong khi dữ liệu này đã dùng sao lưu có chữ ký. Không thể phân biệt bản cũ thật với bản bị sửa nên cần xác nhận quản trị bản cài.'
+          : 'Bản sao lưu định dạng cũ (v1) không có chữ ký nguồn gốc nên chưa xác minh được ai tạo ra. Cần xác nhận và xác thực quản trị bản cài.');
+      result.replace = replace;
+      return result;
+    }
     if (manifest.backupFormatVersion >= 2) {
       const p = manifest.provenance;
       if (!p || p.alg !== 'HMAC-SHA256' || !/^[0-9a-f]{32}$/.test(String(p.keyId)) || !/^[0-9a-f]{64}$/.test(String(p.mac))) {
@@ -169,7 +183,7 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
         origin = 'verified';
       } else origin = 'foreign';   // tạo ở kho dữ liệu khác (máy khác/khóa khác): không chứng minh được nguồn gốc
     }
-    return { ok: true, replace: !current.databaseId || manifest.databaseId !== current.databaseId, manifest, origin };
+    return { ok: true, replace, manifest, origin };
   }
 
   function existsEntry(target) {
@@ -280,16 +294,20 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
 
   async function release(target, name, raw, legacyConfirm) {
     const checked = verify(target, name, raw);
-    if (!checked.ok && !(legacyConfirm && checked.code === 'BACKUP_UNVERIFIED')) {
+    const legacyV1 = checked.code === 'BACKUP_DOWNGRADE' || checked.code === 'BACKUP_LEGACY_V1';
+    if (!checked.ok && !(legacyV1 || (legacyConfirm && checked.code === 'BACKUP_UNVERIFIED'))) {
       note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: checked.code });
       return checked;
     }
     const current = identity();
     if (!checked.ok) {
+      const downgrade = checked.code === 'BACKUP_DOWNGRADE', v1 = legacyV1;
       const answer = await dialog.showMessageBox(getWindow(), {
-        type: 'warning', title: 'Bản sao lưu cũ chưa xác minh được công ty',
-        message: 'File này không có thông tin định danh công ty (tạo bởi bản cũ).',
-        detail: 'Ứng dụng KHÔNG thể kiểm tra file thuộc công ty nào. Khôi phục sẽ ghi đè dữ liệu của công ty đang mở:\n' +
+        type: 'warning', title: v1 ? 'Bản sao lưu định dạng cũ, không có chữ ký' : 'Bản sao lưu cũ chưa xác minh được công ty',
+        message: downgrade ? 'File này theo định dạng cũ (không có chữ ký nguồn gốc) nhưng dữ liệu này đã dùng sao lưu có chữ ký.'
+          : v1 ? 'File này theo định dạng cũ (v1), không có chữ ký nguồn gốc nên chưa xác minh được ai tạo ra.' : 'File này không có thông tin định danh công ty (tạo bởi bản cũ).',
+        detail: (v1 ? 'Ứng dụng KHÔNG thể phân biệt bản cũ thật với bản đã bị sửa nội dung. Khôi phục sẽ ghi đè dữ liệu của công ty đang mở:\n'
+          : 'Ứng dụng KHÔNG thể kiểm tra file thuộc công ty nào. Khôi phục sẽ ghi đè dữ liệu của công ty đang mở:\n') +
           (current.name ? current.name : '(chưa có tên)') + (current.mst ? ' — MST ' + current.mst : '') + '\n\nChỉ tiếp tục nếu bạn chắc chắn file này là của đúng công ty này.',
         buttons: ['Hủy', 'Tôi chắc chắn, tiếp tục'], defaultId: 0, cancelId: 0, noLink: true,
       });
@@ -298,7 +316,20 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
         return fail('OPERATION_CANCELLED', 'Đã hủy khôi phục.');
       }
       if (!(await requireInstallAuth('LEGACY'))) return fail('AUTH_REQUIRED', 'Cần xác thực quản trị bản cài để khôi phục bản sao lưu chưa xác minh được nguồn gốc.');
-      note({ action: 'LEGACY_BACKUP_ACCEPTED', result: 'OK' });
+      note({ action: downgrade ? 'DOWNGRADED_BACKUP_ACCEPTED' : v1 ? 'LEGACY_V1_BACKUP_ACCEPTED' : 'LEGACY_BACKUP_ACCEPTED', result: 'OK' });
+      if (v1 && checked.replace) {
+        // Định danh vẫn phải khớp: cùng MST nhưng khác databaseId thì chỉ khôi phục khi xác nhận rõ là THAY THẾ dữ liệu hiện tại.
+        const replaceAnswer = await dialog.showMessageBox(getWindow(), {
+          type: 'warning', title: 'Xác nhận thay thế dữ liệu', message: 'Bản sao lưu này thuộc cùng công ty nhưng là một bộ dữ liệu khác.',
+          detail: 'Khôi phục sẽ THAY THẾ dữ liệu đang có của công ty này bằng nội dung trong bản sao lưu. Dữ liệu hiện tại có thể mất nếu chưa được sao lưu.\n\nChỉ tiếp tục nếu bạn chắc chắn.',
+          buttons: ['Hủy', 'Thay thế dữ liệu'], defaultId: 0, cancelId: 0, noLink: true,
+        });
+        if (!replaceAnswer || replaceAnswer.response !== 1) {
+          note({ action: 'RESTORE_REJECTED', result: 'DENIED', errorCode: 'OPERATION_CANCELLED' });
+          return fail('OPERATION_CANCELLED', 'Đã hủy khôi phục.');
+        }
+        note({ action: 'RESTORE_REPLACE_CONFIRMED', result: 'OK' });
+      }
       return { ok: true, verified: false };
     }
     if (checked.origin === 'foreign') {
@@ -311,7 +342,7 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
       // Nguồn gốc ngoài kho này: người dùng bấm xác nhận KHÔNG đủ; phải qua xác thực quản trị bản cài.
       if (!(await requireInstallAuth('FOREIGN'))) return fail('AUTH_REQUIRED', 'Bản sao lưu này không do kho dữ liệu hiện tại tạo ra. Cần xác thực quản trị bản cài để khôi phục.');
       note({ action: 'RESTORE_FOREIGN_ORIGIN_AUTHORIZED', result: 'OK' });
-    } else if (checked.origin === 'legacy-manifest') note({ action: 'RESTORE_ORIGIN_LEGACY_MANIFEST', result: 'OK' });
+    }
     if (checked.replace) {
       // Cùng MST nhưng khác dòng dữ liệu (databaseId): phải được xác nhận rõ là sẽ THAY THẾ dữ liệu hiện tại.
       const answer = await dialog.showMessageBox(getWindow(), {

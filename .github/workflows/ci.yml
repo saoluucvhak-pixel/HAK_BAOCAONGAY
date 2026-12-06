@@ -12,6 +12,8 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -41,6 +43,10 @@ jobs:
       - run: node tests/test-license-admin-moiapp.mjs
       - run: node tests/test-renderer-task-guard.mjs
       - run: node tests/test-restore-journal.mjs
+      - name: Offline owner exchange HTML - cross-compatibility with Node (real Chromium)
+        run: HAK_REQUIRE_BROWSER=1 node ../desktop-app/tests/exchange/test-html-compat.mjs
+      - name: Business regression against the production 2.7.0 source (BC-30, row-by-row)
+        run: node tests/regression-baseline-production.mjs
       - run: npm audit --audit-level=high
       - name: Audit Electron and packaging dependencies
         working-directory: desktop-app
@@ -50,24 +56,48 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       # Test Electron main bằng mock, không cần khởi chạy GUI.
       - run: node desktop-app/tests/test-template-refresh.js
       - run: node desktop-app/tests/test-source-validator.js
+      - run: node desktop-app/tests/test-company-config-matrix.js
       - run: node desktop-app/tests/test-forestry-export-folder.js
+      - run: node desktop-app/tests/test-export-catalog.mjs
       - run: node desktop-app/tests/test-company-change.js
       - run: node desktop-app/tests/test-qa-prod-separation.mjs
+      - run: node desktop-app/tests/test-build-info.mjs
+      - run: node --test desktop-app/tests/test-release-ci.mjs
       - run: node desktop-app/tests/test-backup-folder.js
       - run: node desktop-app/tests/test-backup-binding.js
       - run: node desktop-app/tests/test-workspaces.js
+      - run: node desktop-app/tests/test-helper-dialogs.js
+      - run: node desktop-app/tests/test-helper-lifecycle.js
       - run: node desktop-app/tests/test-multi-company.js
+      - run: node desktop-app/tests/test-isolation-abca.js
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-registry-lock-processes.js
       - run: node desktop-app/tests/test-trusted-surface.js
       - run: node desktop-app/tests/test-journal.js
+      - run: node desktop-app/tests/test-storage-backup-faults.js
+      - run: node desktop-app/tests/test-storage-lock-orphan.js
+      - run: node desktop-app/tests/test-storage-data-dir-missing.js
+      - run: node desktop-app/tests/test-storage-install-fence.js
+      - run: node desktop-app/tests/test-storage-switch-sequence.js
+      - run: node desktop-app/tests/test-storage-journal-faults.js
+      - run: node desktop-app/tests/test-storage-legacy-v1-policy.js
+      # Rà soát nhóm A (docs/evidence/audit-A.md): TC-02/22/23 (gỡ/đăng ký lại/nạp chéo giấy phép), TC-28/24 (bề mặt bí mật, thư mục tạm, OAuth), TC-13 (SIGKILL thật), TC-19 (đĩa đầy thật bằng tmpfs).
+      - run: node desktop-app/tests/test-storage-remove-reattach.js
+      - run: node desktop-app/tests/test-no-secret-surface.js
+      - run: node desktop-app/tests/test-storage-sigkill-sweep.js
+      - name: TC-19 real ENOSPC (tmpfs mounted with sudo)
+        env:
+          HAK_REQUIRE_REAL_ENOSPC: '1'
+        run: node desktop-app/tests/test-storage-real-enospc.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
       - run: node desktop-app/tests/test-security-config.js
@@ -78,21 +108,62 @@ jobs:
       - run: node desktop-app/tests/test-compare-backups.mjs
       - run: node desktop-app/tests/test-fuses.js
 
+  desktop-storage-windows:
+    # STORAGE trên Windows thật (NTFS): các test Node của kho dữ liệu/sao lưu/journal + ca đặc thù Windows (khóa tệp, ACL, VHD, tiến trình giữa pha). Mỗi test một bước để một lỗi không che lỗi khác.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node desktop-app/tests/test-storage-backup-faults.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-legacy-v1-policy.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-lock-orphan.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-data-dir-missing.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-install-fence.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-switch-sequence.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-journal-faults.js
+        if: ${{ !cancelled() }}
+      - run: node desktop-app/tests/test-storage-remove-reattach.js
+        if: ${{ !cancelled() }}
+      - name: TC-18/TC-19 on real NTFS volumes (VHD via diskpart; disk full and drive removal)
+        shell: pwsh
+        timeout-minutes: 10
+        if: ${{ !cancelled() }}
+        run: ./desktop-app/tests/test-storage-vhd.ps1
+
   desktop-windows-tests:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: node desktop-app/tests/test-template-refresh.js
       - run: node desktop-app/tests/test-source-validator.js
+      - run: node desktop-app/tests/test-company-config-matrix.js
       - run: node desktop-app/tests/test-forestry-export-folder.js
       - run: node desktop-app/tests/test-company-change.js
       - run: node desktop-app/tests/test-backup-folder.js
       - run: node desktop-app/tests/test-backup-binding.js
       - run: node desktop-app/tests/test-workspaces.js
+      - run: node desktop-app/tests/test-helper-dialogs.js
+      - run: node desktop-app/tests/test-helper-lifecycle.js
       - run: node desktop-app/tests/test-multi-company.js
+      - run: node desktop-app/tests/test-isolation-abca.js
       - run: node desktop-app/tests/test-recovery-protocol-draft.mjs
       - run: node desktop-app/tests/test-registry.js
       - run: node desktop-app/tests/test-registry-lock-processes.js
@@ -127,11 +198,14 @@ jobs:
             if ($LASTEXITCODE -ne 1) { throw "$command must reject an invalid session id with exit code 1 (got $LASTEXITCODE)" }
           }
           # Bản dựng này KHÔNG dùng chính sách QA (giống bản phát hành): mọi lệnh QA phải không tồn tại (rơi xuống Usage, mã 2)...
+          # Khóa công khai khôi phục QA (RC2) KHÔNG được có hiệu lực trong bản production: đặt biến môi trường vẫn không mở lệnh QA nào.
+          $env:HAK_QA_RECOVERY_PUBLIC_KEY = ('A' * 43)
           foreach ($qa in @(@('enable-account-qa', 'u', 'p'), @('login-qa', 'u', 'p'), @('prepare-reset-qa', 'x', 'company_admin'), @('accept-reset-qa', 'a', 'b', 'company_admin'), @('recover-reset-qa'), @('hakr1-vector-qa', 'x'),
                             @('check-other-machine-qa'), @('prepare-install-qa', 'x'), @('accept-install-qa', 'a', 'b'), @('install-auth-credential-qa', 'a', 'b', 'c'))) {
             & $helper @qa 2>$null
             if ($LASTEXITCODE -ne 2) { throw "QA command $($qa[0]) must not exist outside a QA policy build (exit $LASTEXITCODE)" }
           }
+          Remove-Item Env:HAK_QA_RECOVERY_PUBLIC_KEY -ErrorAction SilentlyContinue
           # ...và biến HAK_QA_INSTALL_AUTH không được bỏ qua xác thực Windows (mã 0 nghĩa là đã bỏ qua). Hộp thoại thật không thể hiện trên runner:
           # tiến trình hoặc thoát lỗi hoặc còn chờ (bị dừng sau 20 giây); cả hai đều chứng tỏ KHÔNG có đường bỏ qua.
           $env:HAK_QA_INSTALL_AUTH = 'allow'
@@ -155,11 +229,13 @@ jobs:
 
   desktop-upgrade-tests:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -188,9 +264,12 @@ jobs:
         run: |
           npm ci
           # Bản QA: chỉ bật --inspect để Playwright điều khiển được app; RunAsNode vẫn tắt như bản phát hành.
-          npm run dist -- --publish never --config.electronFuses.enableNodeCliInspectArguments=true
+          npm run dist -- --publish never --config.electronFuses.enableNodeCliInspectArguments=true 2>&1 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'electron-builder-nsis.log')
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node scripts/verify-fuses.mjs release/win-unpacked --qa
+      - name: Verify the NSIS build ran with -WX and printed no warnings (TC-27)
+        timeout-minutes: 2
+        run: node desktop-app/tests/test-nsis-wx.mjs (Join-Path $env:RUNNER_TEMP 'electron-builder-nsis.log')
       - name: Fetch the published legacy installer
         env:
           GH_TOKEN: ${{ github.token }}
@@ -237,13 +316,41 @@ jobs:
       - name: Verify password recovery by license
         timeout-minutes: 4
         run: node desktop-app/tests/test-password-recovery.mjs
+      - name: Verify recovery clock rollback, clock loss and expired license (RC-26, RC-27, RC-44)
+        timeout-minutes: 6
+        run: node desktop-app/tests/test-recovery-qa-gaps.mjs
+      - name: Verify license company fields reach the C# helper (TC-41)
+        timeout-minutes: 8
+        run: node desktop-app/tests/test-license-company-fields.mjs
       - name: Verify keep-license across several companies
         run: node desktop-app/tests/test-keep-license.mjs
-      - name: Verify the official issuer HTML against the real C# recovery verifier (test key)
-        working-directory: app
+      - name: Syntax-check the production upgrade kit scripts
+        shell: pwsh
         run: |
-          npx playwright install chromium
-          node tests/windows-moiapp-recovery-csharp.mjs
+          foreach ($file in @('desktop-app/tests/verify-production-upgrade.ps1', 'desktop-app/tests/verify-production-source.ps1', 'desktop-app/tests/test-launcher-ui.ps1', 'desktop-app/tests/production-upgrade-flow.ps1', 'desktop-app/tests/uia-lib.ps1', 'desktop-app/tests/answer-credui.ps1', 'desktop-app/tests/owner-exchange.ps1', 'desktop-app/tests/test-owner-exchange.ps1')) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors.Count) { $errors | ForEach-Object { Write-Host "$file : $($_.Message) (dòng $($_.Extent.StartLineNumber))" }; throw "Lỗi cú pháp trong $file" }
+          }
+      - name: Verify the install guard (TC-64)
+        run: node desktop-app/tests/test-install-guard.mjs
+      - name: Race six real Setups for the fence (TC-64, STORAGE)
+        run: node desktop-app/tests/test-storage-windows-fence-race.mjs
+      - name: Locate the browser for Windows recovery QA
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', 'C:\Program Files\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$edge) { throw 'Không tìm thấy Microsoft Edge trên runner.' }
+          "CHROMIUM_PATH=$edge" >> $env:GITHUB_ENV
+      - name: Verify the official issuer HTML against the real C# recovery verifier (test key)
+        timeout-minutes: 4
+        working-directory: app
+        run: node tests/windows-moiapp-recovery-csharp.mjs
+      - name: Verify FSC RC2, C# and the real Electron recovery flow (test keys)
+        timeout-minutes: 7
+        working-directory: app
+        run: node tests/windows-license-center-rc2-recovery.mjs
       - name: Verify License Center V2.0 RC1 against the real C# verifier (test key)
         timeout-minutes: 6
         shell: pwsh
@@ -287,6 +394,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/checkout@v4
         with:
           ref: 3f14ccf13f48c3012b91488568130e9061a0ea47
@@ -354,15 +463,22 @@ jobs:
   desktop-production-mode-install:
     # Bộ cài PRODUCTION-MODE (policy.qa=false, không lệnh QA; khóa ghim là khóa THỬ do CI sinh) cài bằng giao diện thật: cài mới, gỡ cài đặt, cài lại.
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 80
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/checkout@v4
         with:
           ref: 3f14ccf13f48c3012b91488568130e9061a0ea47
           path: base
+      - uses: actions/checkout@v4
+        with:
+          # Mã nguồn của bản production 2.7.0 (installer-v2.7.0-44.1, commit phát hành): dùng làm bản nền tập dượt nâng cấp (khóa thử).
+          ref: 2715777a03c978ce644d3c7bd82a0412f8ecffa0
+          path: base270
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -372,6 +488,8 @@ jobs:
             desktop-app/package-lock.json
             base/app/package-lock.json
             base/desktop-app/package-lock.json
+            base270/app/package-lock.json
+            base270/desktop-app/package-lock.json
       - name: Generate a disposable issuer test key (public key only goes into the build)
         shell: pwsh
         run: |
@@ -400,6 +518,26 @@ jobs:
           $base = @(Get-ChildItem base/desktop-app/release -Filter '*.exe')
           if ($base.Count -ne 1) { throw 'Expected exactly one base installer.' }
           "HAK_PRODMODE_BASE=$($base[0].FullName)" >> $env:GITHUB_ENV
+      - name: Package the 2.7.0 source as a production-mode base installer (same test public key)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          Push-Location base270/app
+          npm ci
+          npm run build
+          npm run build:config
+          Copy-Item dist/index.html ../desktop-app/app/index.html -Force
+          Pop-Location
+          Push-Location base270/desktop-app
+          npm ci
+          npm run dist -- --publish never
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $policy = Get-Content build/license-policy.json -Raw | ConvertFrom-Json
+          if ($policy.qa) { throw 'Bản nền 2.7.0 production-mode không được bật chính sách QA.' }
+          Pop-Location
+          $base270 = @(Get-ChildItem base270/desktop-app/release -Filter '*.exe')
+          if ($base270.Count -ne 1) { throw 'Expected exactly one 2.7.0 base installer.' }
+          "HAK_PRODMODE_BASE270=$($base270[0].FullName)" >> $env:GITHUB_ENV
       - name: Build web template
         working-directory: app
         run: |
@@ -425,3 +563,217 @@ jobs:
         timeout-minutes: 20
         shell: pwsh
         run: ./desktop-app/tests/test-production-install.ps1 -Installer $env:HAK_PRODMODE_INSTALLER -IssuerPem $env:HAK_PRODMODE_PEM -BaseInstaller $env:HAK_PRODMODE_BASE
+      - name: Probe - drive the installed production-mode app renderer over CDP (Node inspect fuse is off)
+        timeout-minutes: 6
+        shell: pwsh
+        run: |
+          # Thư mục thật do trình cài NSIS chọn (script cài đặt tự dò lại sau khi cài): tìm đệ quy tệp chạy chính ở các nơi thường gặp.
+          $found = @()
+          foreach ($root in @((Join-Path $env:LOCALAPPDATA 'Programs'), $env:RUNNER_TEMP, $env:ProgramFiles)) {
+            if (Test-Path $root) { $found += @(Get-ChildItem $root -Recurse -Depth 5 -Filter 'Báo cáo ngày.exe' -File -ErrorAction SilentlyContinue) }
+          }
+          Write-Host ('Tệp chạy tìm thấy: ' + (($found | ForEach-Object { $_.FullName }) -join ' ; '))
+          $location = $null
+          if ($found.Count) { $location = $found[0].DirectoryName }
+          if (-not $location) {
+            Get-ChildItem (Join-Path $env:RUNNER_TEMP 'hak-prodinstall-*') -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -First 60 | ForEach-Object { Write-Host $_.FullName }
+            throw 'Không thấy thư mục cài đặt của bản production-mode.'
+          }
+          $exe = @($found | Select-Object -First 1)
+          $app = Start-Process -FilePath $exe[0].FullName -ArgumentList '--hak-workspace=last', '--remote-debugging-port=9333' -PassThru
+          try {
+            node desktop-app/tests/probe-production-cdp.mjs 9333
+            if ($LASTEXITCODE) { throw "Thăm dò CDP thất bại (mã $LASTEXITCODE)." }
+          } finally {
+            Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($location) } | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
+      - name: Install poppler (pdftotext) for the Excel/Word/PDF export comparison
+        shell: pwsh
+        run: |
+          choco install poppler -y --no-progress | Out-Host
+          $exe = Get-ChildItem 'C:\ProgramData\chocolatey' -Recurse -Filter pdftotext.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Host '::warning::Không thấy pdftotext sau khi cài poppler; so PDF sẽ không chạy.'; exit 0 }
+          Add-Content -Path $env:GITHUB_PATH -Value $exe.DirectoryName
+          & $exe.FullName -v 2>&1 | Out-Host
+          $global:LASTEXITCODE = 0
+      - name: Self-test the export comparison tool (Excel/Word/PDF)
+        shell: pwsh
+        run: |
+          node desktop-app/tests/test-compare-exports.mjs
+          if ($LASTEXITCODE) { throw "Tự kiểm công cụ so xuất thất bại (mã $LASTEXITCODE)." }
+          node desktop-app/tests/test-compare-exports-dirs.mjs
+          if ($LASTEXITCODE) { throw "Tự kiểm so thư mục xuất thất bại (mã $LASTEXITCODE)." }
+          node desktop-app/tests/test-forestry-export-failures.js
+          if ($LASTEXITCODE) { throw "Test lỗi ghi báo cáo kiểm lâm thất bại (mã $LASTEXITCODE)." }
+      - name: Self-test the encrypted exchange tool (synthetic data only)
+        shell: pwsh
+        run: |
+          node desktop-app/tests/exchange/test-exchange.mjs
+          if ($LASTEXITCODE) { throw "Tự kiểm công cụ trao đổi mã hóa thất bại (mã $LASTEXITCODE)." }
+      - name: Verify the exchange tool is not packaged in production, and no private key is in the repo
+        shell: pwsh
+        run: |
+          node desktop-app/tests/exchange/test-not-in-production.mjs
+          if ($LASTEXITCODE) { throw "Công cụ trao đổi có thể lọt vào gói production (mã $LASTEXITCODE)." }
+          node desktop-app/tests/exchange/test-repo-secrets.mjs
+          if ($LASTEXITCODE) { throw "Quét khóa riêng trong repo thất bại (mã $LASTEXITCODE)." }
+      - name: Rehearse the production upgrade flow (test key) - base install, data, two upgrade cases, compare
+        timeout-minutes: 35
+        shell: pwsh
+        run: |
+          $candidateSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:HAK_PRODMODE_INSTALLER).Hash.ToLowerInvariant()
+          $sourceSha = (git rev-parse HEAD).Trim()
+          ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $env:HAK_PRODMODE_BASE270 -Candidate $env:HAK_PRODMODE_INSTALLER `
+            -ExpectedCandidateSha256 $candidateSha -ExpectedSourceSha $sourceSha -IssuerPem $env:HAK_PRODMODE_PEM `
+            -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion 2.7.1 -Rehearsal -Fixtures `
+            -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
+      - name: Keep the rehearsal evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-upgrade-rehearsal
+          path: ${{ runner.temp }}/hak-upgrade-flow
+          if-no-files-found: ignore
+          retention-days: 14
+
+  desktop-backup-key-export:
+    # Ca BKX "Xuất khóa sao lưu" trên ỨNG DỤNG ĐÃ CÀI: bộ cài PRODUCTION-MODE (policy.qa=false, khóa phát hành THỬ do CI sinh) cài bằng giao diện thật, rồi robot UI Automation
+    # trả lời hộp thoại thật (Windows Security, Lưu/Mở tệp native, hỏi mật khẩu). Nhãn bằng chứng: EXE production-mode đóng gói + khóa thử; KHÔNG phải giấy phép production thật.
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop-app/package-lock.json
+      - name: Self-test the backup-key library against the real product code
+        run: node desktop-app/tests/test-backup-key-lib.mjs
+      - name: Syntax-check the BKX scripts
+        shell: pwsh
+        run: |
+          foreach ($file in @('desktop-app/tests/bk-robot.ps1', 'desktop-app/tests/test-backup-key-export.ps1')) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors.Count) { $errors | ForEach-Object { Write-Host "$file : $($_.Message) (dòng $($_.Extent.StartLineNumber))" }; throw "Lỗi cú pháp trong $file" }
+          }
+          node --check desktop-app/tests/test-backup-key-export.mjs
+          if ($LASTEXITCODE) { throw 'Lỗi cú pháp test-backup-key-export.mjs' }
+      - name: Generate a disposable issuer test key (public key only goes into the build)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'hak-bkx-key'
+          New-Item -ItemType Directory $dir | Out-Null
+          node -e "const c=require('node:crypto');const k=c.generateKeyPairSync('ed25519');require('node:fs').writeFileSync(process.argv[1]+'/issuer.pem',k.privateKey.export({format:'pem',type:'pkcs8'}));require('node:fs').writeFileSync(process.argv[1]+'/public.jwk',JSON.stringify(k.publicKey.export({format:'jwk'})))" $dir
+          "HAK_BKX_PEM=$(Join-Path $dir 'issuer.pem')" >> $env:GITHUB_ENV
+          "HAK_LICENSE_PUBLIC_KEY=$(Get-Content (Join-Path $dir 'public.jwk') -Raw)" >> $env:GITHUB_ENV
+      - name: Build web template
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+          npm run build:config
+          Copy-Item dist/index.html ../desktop-app/app/index.html -Force
+          node scripts/verify-build.mjs
+      - name: Package the production-mode installer (QA policy off, test public key)
+        working-directory: desktop-app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm run dist -- --publish never
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $policy = Get-Content build/license-policy.json -Raw | ConvertFrom-Json
+          if ($policy.qa) { throw 'Bản dựng production-mode không được bật chính sách QA.' }
+          $new = @(Get-ChildItem release -Filter '*.exe')
+          if ($new.Count -ne 1) { throw 'Expected exactly one installer.' }
+          "HAK_BKX_INSTALLER=$($new[0].FullName)" >> $env:GITHUB_ENV
+      - name: Drive "Export backup key" on the installed app (BKX cases, real native dialogs)
+        timeout-minutes: 45
+        shell: pwsh
+        run: |
+          $candidateSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:HAK_BKX_INSTALLER).Hash.ToLowerInvariant()
+          $sourceSha = (git rev-parse HEAD).Trim()
+          ./desktop-app/tests/test-backup-key-export.ps1 -Candidate $env:HAK_BKX_INSTALLER -IssuerPem $env:HAK_BKX_PEM `
+            -ExpectedCandidateSha256 $candidateSha -ExpectedSourceSha $sourceSha -OutDir (Join-Path $env:RUNNER_TEMP 'hak-bkx-out')
+      - name: Keep the BKX evidence (metadata only; no keys, no passwords)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-key-export-evidence
+          path: ${{ runner.temp }}/hak-bkx-out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  desktop-backup-key-roles:
+    # Ca BKX-Q: xuất khóa sao lưu theo VAI TRÒ (admin step-up thật, entry/view bị từ chối) và A→B trên bản đóng gói QA (policy.qa=true) + hộp thoại native thật qua UI Automation.
+    # Nhãn bằng chứng: QA EXE đóng gói, KHÔNG phải EXE production.
+    runs-on: windows-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop-app/package-lock.json
+      - name: Syntax-check the BKX-Q scripts
+        shell: pwsh
+        run: |
+          foreach ($file in @('desktop-app/tests/bk-robot.ps1', 'desktop-app/tests/test-backup-key-roles.ps1')) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors.Count) { $errors | ForEach-Object { Write-Host "$file : $($_.Message) (dòng $($_.Extent.StartLineNumber))" }; throw "Lỗi cú pháp trong $file" }
+          }
+          node --check desktop-app/tests/test-backup-key-roles.mjs
+          if ($LASTEXITCODE) { throw 'Lỗi cú pháp test-backup-key-roles.mjs' }
+      - name: Build web template
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+          npm run build:config
+          Copy-Item dist/index.html ../desktop-app/app/index.html -Force
+          node scripts/verify-build.mjs
+      - name: Prepare the temporary test directory
+        run: |
+          $fixtureDir = Join-Path $env:RUNNER_TEMP 'hak-license-qa'
+          New-Item -ItemType Directory $fixtureDir | Out-Null
+          "HAK_LICENSE_QA=1" >> $env:GITHUB_ENV
+          "HAK_QA_LICENSE_DIR=$fixtureDir" >> $env:GITHUB_ENV
+      - name: Package the QA build (Playwright can attach; RunAsNode stays off)
+        working-directory: desktop-app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm run dist -- --publish never --config.electronFuses.enableNodeCliInspectArguments=true
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node scripts/verify-fuses.mjs release/win-unpacked --qa
+      - name: Drive "Export backup key" by role and company (BKX-Q cases, real native dialogs)
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $sourceSha = (git rev-parse HEAD).Trim()
+          ./desktop-app/tests/test-backup-key-roles.ps1 -OutDir (Join-Path $env:RUNNER_TEMP 'hak-bkxq-out') -SourceSha $sourceSha
+      - name: Keep the BKX-Q evidence (metadata only; no keys, no passwords)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-key-roles-evidence
+          path: ${{ runner.temp }}/hak-bkxq-out
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,5 +1,22 @@
 # HAK_PROGRESS — Báo cáo ngày HAK (Chuẩn Group V3.3)
 
+## Bàn giao candidate 2.7.1 (03/12/2026)
+
+SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `4dc5968b0e2ad6886c338cd25607fcb2d30c30bc`, [CI 47086141735](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47086141735): cả sáu job xanh. Đây là CI xanh trên đúng SHA bằng chứng; commit tài liệu đi sau là thay đổi mới và cần CI riêng, và CI xanh không đồng nghĩa G0–G5 đạt.
+
+- **EXE ứng viên cuối (06/12/2026):** [run 47665588252](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47665588252), nguồn `487c11b73290f10ddaab42d3f93043f6aa124a9f` (mã sản phẩm cuối, gồm sửa TC-36 và `runLicense` tương tác), `publish=false`, QA OFF, khóa công khai HAK chính thức, Recovery OFF; artifact `BaoCaoNgay-installer`; SHA-256 EXE `7d8eb173f527d9a32023edfc90ee9e887b80f4e03ccccd277c2342b044d6e1b0` (attestation xác minh qua API). CI chín job xanh trên cùng SHA (run 47663642544). EXE trước đó (run 47654754897, `56788d2e…`) chỉ là lịch sử, KHÔNG dùng làm ứng viên. Chưa chạy nâng cấp 2.7.0→2.7.1 trên EXE này: cần bản 2.7.0 kích hoạt qua kênh riêng của chủ sở hữu; kết quả nâng cấp trước đó (run 47569361624, EXE `560f688`) chỉ là bằng chứng lịch sử.
+- BKX (06/12/2026): [CI #403 run 47652994246](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47652994246) trên SHA `33290a8`: 9/9 job xanh; job export 32/32 BKX (BKX-11 và BKX-14 đạt; BKX-29 đạt về không để helper mồ côi); job vai trò Q00–Q08 đạt (Q06, Q07 đạt). EXE ứng viên cuối chưa dựng; nâng cấp 2.7.0→2.7.1 trên EXE cuối chưa chạy.
+- Ma trận 210 tiêu chí (đếm bằng script từ bảng, 2026-12-06): PASS 67, PARTIAL 118, NOT_RUN 12, N/A 13, FAIL 0, BLOCKED 0. Bằng chứng từng ca ở `HAK_ACCEPTANCE_MATRIX.md`; 5 mục (TC-35, LC-24, LC-42, RC-48, RC-50) hạ PARTIAL sau rà soát.
+- Release gate xác minh lần chạy mới nhất theo SHA và từng job. Bảy hồi quy kiểm ca thiếu, đang chạy, thất bại và kết quả cũ.
+- Kiểm thử Windows QA đã hoàn thành các bước Repair, đổi ba công ty, kiểm vai trò/phiên và nâng cấp tương đương trên SHA bằng chứng. Hồ sơ riêng ghi phần E2E FSC RC2 chưa xác nhận.
+- Khoản vay sai schema hoặc trùng ID bị từ chối trước khi ghi. Fault injection bao phủ journal, snapshot, cutover và rollback. Các bài thử so bản gốc và số liệu nghiệp vụ.
+- Đã kiểm EXE production 2.7.0 bằng SHA-256 và chứng thực GitHub. TC-66/RC-59 **PASS** (05/12/2026): nâng cấp thật từ 2.7.0 production kích hoạt bằng phản hồi HAK hợp lệ lên EXE ứng viên 2.7.1, cả ca giao diện và ca im lặng, 16 bảng/521 dòng không khác biệt ([run 47569361624](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47569361624)). BC-30 **PARTIAL** (phần kiểm lâm 12/2026 và 16 bảng đã đạt 06/12/2026; còn các nút xuất khác): so Excel/Word/PDF kiểm lâm 12/2026 và 16 bảng báo cáo trước/sau nâng cấp, cả hai ca, 0 khác biệt ([run 47593677053](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47593677053)). Recovery production tắt.
+- Bàn giao PR #41. Trình tự build ứng viên dùng `release-installer.yml`, `publish=false`, khóa công khai HAK chính thức.
+- **Ứng viên 2.7.1 đã dựng (05/12/2026)** từ SHA `560f6881471821c6a8cf7fce90d957480b2e107b`: [run 47529431625](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47529431625), CI sáu job xanh trên đúng SHA ([run 47088816070](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47088816070)). EXE SHA-256 `543041a7da7d4d783c889717978e4a5a4797fef3c41b6f4c1076b62bae212172`, đã đối chiếu với `SHA256SUMS.txt`, `BUILD_INFO.json`, `INSTALLER_SECURITY.json` và chứng thực GitHub; `qa=false`, Recovery tắt, khóa HAK chính thức. TC-66/RC-59 vẫn BLOCKED (chưa nâng cấp từ production 2.7.0 đã kích hoạt trên máy Windows thử), BC-30 PARTIAL. Chưa merge, chưa tag, chưa phát hành công khai; chờ KCS độc lập.
+
+---
+_Phần dưới là lịch sử các vòng trước; số liệu và SHA trong đó có thể đã lỗi thời. Trạng thái hiện hành là phần ngay trên._
+
 Cập nhật: 2026-11-30 · Repo saoluucvhak-pixel/HAK_BAOCAONGAY · base/head xác minh: `4e994de` (= origin/main) · nhánh làm việc `claude/admiring-newton-5fwfib` · PR: chưa có
 Quyền: chỉ khảo sát + build/test cục bộ. Commit/push/PR/merge/release **chưa được giao rõ** → chưa làm. Trạng thái: **PARTIAL** (G0 đang làm; Registry v2 đã triển khai, chưa nghiệm thu G1/G2/G3).
 

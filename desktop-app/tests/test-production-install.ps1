@@ -159,7 +159,7 @@ function Install-Interactive([string]$label, [string]$file = $Installer, [bool]$
   if ($setup.ExitCode -ne 0) { throw "${label}: mã thoát của trình cài là $($setup.ExitCode)." }
   $script:installDir = Resolve-InstallDir
   Write-Host "[cài đặt] thư mục: $script:installDir"
-  Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($installDir) } | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process -ErrorAction SilentlyContinue | Where-Object { $p = $_.Path; $p -and $p.StartsWith($installDir) } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 function Main-Exe() {
   $exe = @(Get-ChildItem $installDir -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(uninstall|HAK-License)' })

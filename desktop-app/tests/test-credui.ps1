@@ -18,8 +18,8 @@ $TS = [System.Windows.Automation.TreeScope]
 $PC = [System.Windows.Automation.PropertyCondition]
 $helper = Join-Path $PWD 'desktop-app/build/license-bin/HAK-License.exe'
 if (!(Test-Path $helper)) { throw "Không thấy $helper." }
-$password = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ })
-$wrong = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ })
+$password = 'Aa1' + (-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ }))   # luôn đủ chữ hoa, chữ thường, chữ số theo chính sách mật khẩu của runner
+$wrong = 'Aa1' + (-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ }))   # luôn đủ chữ hoa, chữ thường, chữ số theo chính sách mật khẩu của runner
 net user $env:USERNAME $password | Out-Null
 if ($LASTEXITCODE) { throw 'Không đặt được mật khẩu thử cho tài khoản runner.' }
 

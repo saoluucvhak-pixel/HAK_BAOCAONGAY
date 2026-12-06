@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright';
 import { packSetup, response } from '../../desktop-app/tests/ed25519-fixtures.mjs';
+import { issueGrant } from '../../docs/recovery-protocol-draft/hakr1-prototype.mjs';
 
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL('../../desktop-app/', import.meta.url));
@@ -26,17 +27,18 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'hak-roles-'));
 const local = path.join(tmp, 'local'), roaming = path.join(tmp, 'roaming'), docs = path.join(tmp, 'docs');
 const rootDir = path.join(local, 'HAK', 'BaoCaoNgay');
 for (const dir of [local, roaming, docs, rootDir]) mkdirSync(dir, { recursive: true });
-const baseEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_DRAIN_TIMEOUT_MS: '2000' };
+const baseEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_DRAIN_TIMEOUT_MS: '2000', HAK_SESSION_CHECK_MS: '5000' };
 delete baseEnv.HAK_QA_LOGIN_USER; delete baseEnv.HAK_QA_LOGIN_PASSWORD;
 const COMPANIES = [
   { key: 'S', TenCty: 'Công ty Single', MST: '0401000011', SDT: '0255 3 888 881', MaHS: '4401220091', account: false },
   { key: 'M', TenCty: 'Công ty Account', MST: '0401000012', SDT: '0255 3 888 882', MaHS: '4401220092', account: true },
 ].map((c) => ({ ...c, DiaChi: 'Đắk Lắk', DiaChiThuMua: 'Krông Pắc', PhieuCan: 'https://docs.google.com/spreadsheets/d/e/roles-' + c.key + '-pc/pub?output=csv', DNTT: 'https://docs.google.com/spreadsheets/d/e/roles-' + c.key + '-dn/pub?output=csv' }));
+const EXPIRING = { key: 'E', TenCty: 'Công ty Hết hạn', MST: '0401000013', SDT: '0255 3 888 883', MaHS: '4401220093', account: false, ttl: 150, DiaChi: 'Đắk Lắk', DiaChiThuMua: 'Krông Pắc', PhieuCan: 'https://docs.google.com/spreadsheets/d/e/roles-E-pc/pub?output=csv', DNTT: 'https://docs.google.com/spreadsheets/d/e/roles-E-dntt/pub?output=csv' };
 const run = (args, env) => { const r = spawnSync(helper, args, { encoding: 'utf8', timeout: 60_000, env }); assert.equal(r.status, 0, args[0] + ': ' + r.stderr + r.stdout); };
 
 const ws = createWorkspaces({ rootDir, defaultDataDir: roaming, documentsDir: docs });
 const ids = {};
-for (const company of COMPANIES) {
+function provision(company) {
   const staging = path.join(tmp, 'staging-' + company.key);
   mkdirSync(staging);
   const env = { ...baseEnv, HAK_WORKSPACE_DIR: staging };
@@ -44,7 +46,7 @@ for (const company of COMPANIES) {
   const { device } = JSON.parse(readFileSync(path.join(staging, 'device.json'), 'utf8'));
   const now = Math.floor(Date.now() / 1000);
   const { MST, TenCty, DiaChi, SDT, DiaChiThuMua, MaHS, PhieuCan, DNTT } = company;
-  writeFileSync(path.join(staging, 'a.haksetup'), JSON.stringify(packSetup(issuer, device, { TenCty, DiaChi, MST, SDT, DiaChiThuMua, MaHS, PhieuCan, DNTT }, { issuedAt: now - 60, expiresAt: now + 365 * 86400 })));
+  writeFileSync(path.join(staging, 'a.haksetup'), JSON.stringify(packSetup(issuer, device, { TenCty, DiaChi, MST, SDT, DiaChiThuMua, MaHS, PhieuCan, DNTT }, { issuedAt: now - 60, expiresAt: now + (company.ttl || 365 * 86400) })));
   writeFileSync(path.join(staging, 'a.txt'), response(issuer, device));
   run(['accept-install-qa', path.join(staging, 'a.haksetup'), path.join(staging, 'a.txt')], env);
   if (company.account) {
@@ -58,6 +60,7 @@ for (const company of COMPANIES) {
   for (const extra of readdirSync(staging).filter((name) => /^account/i.test(name) || name === 'auth-audit.log')) cpSync(path.join(staging, extra), path.join(docs, company.key, extra));
   ids[company.key] = made.entry;
 }
+for (const company of COMPANIES) provision(company);
 
 async function open(key, { user = '', password = '', installAuth = 'allow' } = {}) {
   step('mở ' + key + (user ? ' bằng ' + user : ' (Single)'));
@@ -69,7 +72,7 @@ async function open(key, { user = '', password = '', installAuth = 'allow' } = {
   page.setDefaultTimeout(30_000);
   await page.context().route('https://docs.google.com/**', (route) => route.abort('internetdisconnected'));
   await page.waitForLoadState('domcontentloaded');
-  await electron.evaluate(({ dialog }) => { globalThis.__asked = []; dialog.showMessageBox = async (_w, options) => { globalThis.__asked.push(options.title); return { response: 1 }; }; dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }); dialog.showSaveDialog = async () => ({ canceled: true }); });   // mọi hộp xác nhận: chọn nút thứ hai (Ở lại/Hủy)
+  await electron.evaluate(({ dialog }) => { globalThis.__asked = []; dialog.showMessageBox = async (_w, options) => { globalThis.__asked.push(options.title); return { response: /Giấy phép không còn hợp lệ/.test(options.title || '') ? options.buttons.length - 1 : 1 }; }; dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] }); dialog.showSaveDialog = async () => ({ canceled: true }); });   // mọi hộp xác nhận: chọn nút thứ hai (Ở lại/Hủy)
   return { electron, page };
 }
 async function close(electron) {
@@ -108,6 +111,31 @@ const writeStorage = (page) => page.evaluate(async () => {
     assert.equal(picked.canceled, true);
   } finally { await close(electron); }
 }
+// 1b) Hàng rào Setup↔APP (TC-64) trên Electron thật: lock của Setup còn sống ⇒ APP không mở (mã 34) và không đổi dữ liệu; APP đang chạy gặp lock ⇒ tự đóng bình thường; lock hết hiệu lực ⇒ mở lại được.
+{
+  const { processStartMs } = require(path.join(root, 'registry.js'));
+  const lockFile = path.join(rootDir, 'system', 'setup.lock');
+  mkdirSync(path.dirname(lockFile), { recursive: true });
+  const fakeSetup = spawnSync(process.execPath, ['-e', ''], {});   // đảm bảo node chạy được
+  assert.equal(fakeSetup.status, 0);
+  const { spawn } = await import('node:child_process');
+  const holder = spawn(process.execPath, ['-e', 'setTimeout(()=>{},120000)'], { stdio: 'ignore' });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  writeFileSync(lockFile, JSON.stringify({ pid: holder.pid, startMs: processStartMs(holder.pid) }));
+  const dataBefore = readFileSync(path.join(docs, 'S', 'company-config.json'), 'utf8');
+  const blocked = spawnSync(exe, ['--hak-workspace=' + ids.S.id], { env: baseEnv, timeout: 45_000, encoding: 'utf8' });
+  assert.equal(blocked.status, 34, 'APP không mở khi Setup đang cập nhật (mã 34): ' + blocked.status + blocked.stderr);
+  assert.equal(readFileSync(path.join(docs, 'S', 'company-config.json'), 'utf8'), dataBefore, 'APP bị chặn không đổi dữ liệu');
+  rmSync(lockFile);
+  const { electron } = await open('S', { installAuth: 'allow' });
+  try {
+    const exited = new Promise((resolve) => electron.process().once('exit', (code) => resolve(code)));
+    writeFileSync(lockFile, JSON.stringify({ pid: holder.pid, startMs: processStartMs(holder.pid) }));
+    const code = await Promise.race([exited, new Promise((resolve) => setTimeout(() => resolve('timeout'), 40_000))]);
+    assert.notEqual(code, 'timeout', 'APP đang chạy phải tự đóng khi Setup giành hàng rào');
+  } finally { rmSync(lockFile, { force: true }); holder.kill('SIGKILL'); spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' }); }
+  step('hàng rào Setup đạt');
+}
 // 2) Account: ba vai trò đăng nhập thật.
 for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], ['nhaplieu', 'Nhap-lieu-pass-1', 'entry'], ['xemthoi', 'Xem-thoi-pass-1', 'view']]) {
   const { electron, page } = await open('M', { user, password });
@@ -129,6 +157,121 @@ for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], [
     assert.equal(stay.canceled, true); assert.notEqual(stay.reason, 'AUTH_REQUIRED', role + ': đổi công ty không đòi xác thực quản trị bản cài');
     step(role + ' đạt');
   } finally { await close(electron); }
+}
+
+// 4) Thu hồi phiên Electron ĐANG CHẠY (V3.3 Nhóm A): đặt lại mật khẩu quản trị bằng Recovery QA (HAKRA1 cấp bằng khóa thử) khi APP đang mở ⇒ phiên cũ bị đóng ở trusted Main.
+{
+  const { electron, page } = await open('M', { user: 'quantri', password: 'Quan-tri-pass-1' });
+  try {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'account', 'trước reset: phiên admin hoạt động');
+    assert.deepEqual(await writeStorage(page), { local: 'ok', idb: 'ok' });
+    const original = await page.evaluate(() => localStorage.getItem('baocaongay_dmdl'));
+    const recovery = { ...baseEnv, HAK_WORKSPACE_DIR: ids.M.licenseDir, HAK_COMPANY_ID: ids.M.id, HAK_DATABASE_ID: ids.M.databaseId, HAK_QA_COMPANY_MST: '0401000012' };
+    const requestFile = path.join(tmp, 'revoke-request.txt'), grantFile = path.join(tmp, 'revoke-grant.txt');
+    run(['prepare-reset-qa', requestFile, 'COMPANY_ADMIN'], recovery);
+    const grant = issueGrant({ privateKey: issuer, now: Math.floor(Date.now() / 1000), ledger: new Map(), approvedProducts: ['com.hakgroup.baocaongay'], requester: { verified: true, reason: 'CI: kiểm thử thu hồi phiên', channel: 'ci' } }, readFileSync(requestFile, 'utf8'));
+    writeFileSync(grantFile, grant);
+    run(['accept-reset-qa', grantFile, 'Moi-pass-9-xx', 'COMPANY_ADMIN'], recovery);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const after = await page.evaluate(() => window.api.getAccountMode());
+    assert.equal(after.ok, false, 'sau reset: phiên cũ bị thu hồi, thao tác có quyền bị từ chối ở Main: ' + JSON.stringify(after));
+    assert(denied(await page.evaluate(() => window.api.switchCompany())), 'sau reset: đổi công ty bằng phiên cũ cũng bị từ chối');
+    assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' }, 'renderer đang mở phải khóa ghi cả Local Storage và IndexedDB');
+    assert.equal(await page.evaluate(() => localStorage.getItem('baocaongay_dmdl')), original, 'bản ghi đã lưu trong phiên cũ giữ nguyên');
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' }, 'tải lại trang vẫn không cấp quyền ghi cho phiên đã thu hồi');
+    step('thu hồi phiên đang chạy và khóa ghi renderer đạt');
+  } finally { await close(electron); }
+}
+{
+  const { electron, page } = await open('M', { user: 'quantri', password: 'Moi-pass-9-xx' });
+  try { assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'account', 'đăng nhập mới bằng mật khẩu mới có phiên hợp lệ'); } finally { await close(electron); }
+  const old = spawnSync(helper, ['login'], { encoding: 'utf8', timeout: 30_000, env: { ...baseEnv, HAK_QA_LOGIN_USER: 'quantri', HAK_QA_LOGIN_PASSWORD: 'Quan-tri-pass-1', HAK_WORKSPACE_DIR: ids.M.licenseDir } });
+  assert.notEqual(old.status, 0, 'mật khẩu cũ không còn đăng nhập được');
+  step('đăng nhập mật khẩu mới/cũ đạt');
+}
+// 5) Giấy phép HẾT HẠN GIỮA PHIÊN: phiên đang mở bị khóa ghi (chỉ xem/gia hạn); dữ liệu đã lưu được giữ nguyên; không báo thành công giả.
+{
+  provision(EXPIRING);
+  const { electron, page } = await open('E');
+  try {
+    const before = await writeStorage(page);
+    assert.equal(before.local, 'ok', 'trước hạn: ghi được dữ liệu');
+    await page.evaluate(() => localStorage.setItem('hak-roles-saved', 'du-lieu-da-luu'));
+    step('chờ giấy phép hết hạn giữa phiên');
+    const deadline = Date.now() + 240_000;
+    let blocked = false;
+    while (Date.now() < deadline && !blocked) {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      blocked = (await writeStorage(page)).local === 'NotAllowedError';
+    }
+    assert.equal(blocked, true, 'sau khi hết hạn: ghi dữ liệu mới bị chặn (khóa chỉ xem)');
+    assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' });
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' }, 'tải lại trang không gỡ khóa ghi khi giấy phép hết hạn');
+    assert.equal(await page.evaluate(() => localStorage.getItem('hak-roles-saved')), 'du-lieu-da-luu', 'dữ liệu đã lưu trước hạn được giữ nguyên, vẫn đọc được');
+    assert((await electron.evaluate(() => globalThis.__asked)).some((title) => /Giấy phép không còn hợp lệ/.test(title)), 'hộp thoại hết hạn được hiển thị');
+    const mode = await page.evaluate(() => window.api.getAccountMode());
+    assert.equal(mode.ok, true, 'xem báo cáo vẫn được (report.view nằm trong quyền chỉ xem)');
+    step('hết hạn giữa phiên đạt');
+  } finally { await close(electron); }
+}
+// 5b) TC-04: khi công ty E đã HẾT HẠN (khóa ghi ở bước 5), các công ty khác của cùng bản cài vẫn chạy bình thường: mỗi công ty một tiến trình/giấy phép riêng.
+{
+  const { electron, page } = await open('S');
+  try {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'direct', 'Single sau khi E hết hạn: vẫn chế độ direct');
+    assert.deepEqual(await writeStorage(page), { local: 'ok', idb: 'ok' }, 'Single (còn hạn) ghi được dữ liệu khi công ty E đã hết hạn');
+    assert.equal((await electron.evaluate(() => globalThis.__asked)).some((title) => /Giấy phép không còn hợp lệ/.test(title)), false, 'công ty còn hạn không hiện hộp thoại hết hạn của công ty khác');
+  } finally { await close(electron); }
+}
+{
+  const { electron, page } = await open('M', { user: 'quantri', password: 'Moi-pass-9-xx' });
+  try {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'account', 'Account sau khi E hết hạn: đăng nhập được');
+    assert.deepEqual(await writeStorage(page), { local: 'ok', idb: 'ok' }, 'Account (còn hạn) ghi được dữ liệu khi công ty E đã hết hạn');
+    step('công ty khác chạy bình thường khi E đã hết hạn (TC-04)');
+  } finally { await close(electron); }
+}
+// 5c) TC-65 (phần vai trò): chuỗi S → M(View) → S → M(Admin) → S → M(Entry), mỗi lần một tiến trình Electron mới: dữ liệu theo công ty, quyền theo vai trò, không rò sang nhau.
+{
+  const MARK = 'hak-roles-chuoi';
+  const pids = [];
+  const mark = (page) => page.evaluate((key) => localStorage.getItem(key), MARK);
+  const turn = async (key, login, check) => {
+    const { electron, page } = await open(key, login);
+    try { pids.push(electron.process().pid); await check(page); } finally { await close(electron); }
+  };
+  await turn('S', {}, async (page) => {
+    assert.equal(await mark(page), null, 'S lần đầu: chưa có dấu');
+    await page.evaluate((key) => localStorage.setItem(key, 'cua-S'), MARK);
+  });
+  await turn('M', { user: 'xemthoi', password: 'Xem-thoi-pass-1' }, async (page) => {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'account');
+    assert.equal(await mark(page), null, 'M(View) không thấy dữ liệu của S');
+    assert.equal((await writeStorage(page)).local, 'NotAllowedError', 'M(View) bị khóa ghi dù S (Single) ghi được');
+  });
+  await turn('S', {}, async (page) => {
+    assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'direct', 'S quay lại: vẫn Single, không mang vai trò View của M');
+    assert.equal(await mark(page), 'cua-S', 'S quay lại: dữ liệu còn nguyên');
+    assert.equal((await writeStorage(page)).local, 'ok', 'S quay lại: ghi được (không mang khóa ghi của View)');
+  });
+  await turn('M', { user: 'quantri', password: 'Moi-pass-9-xx' }, async (page) => {
+    assert.equal(await mark(page), null, 'M(Admin) không thấy dữ liệu của S');
+    await page.evaluate((key) => localStorage.setItem(key, 'cua-M'), MARK);
+  });
+  await turn('S', {}, async (page) => {
+    assert.equal(await mark(page), 'cua-S', 'S quay lại lần hai: không bị M ghi đè');
+  });
+  await turn('M', { user: 'nhaplieu', password: 'Nhap-lieu-pass-1' }, async (page) => {
+    assert.equal(await mark(page), 'cua-M', 'M(Entry): cùng công ty M nên thấy dữ liệu Admin đã ghi');
+    assert.equal((await writeStorage(page)).local, 'ok', 'M(Entry) ghi được');
+    assert(denied(await page.evaluate(() => window.api.chooseBackupFolder())), 'M(Entry) vẫn bị từ chối đổi thư mục sao lưu (quyền theo vai trò, không theo lần mở trước)');
+  });
+  assert.equal(new Set(pids).size, pids.length, 'mỗi lượt là một tiến trình Electron mới (PID khác nhau): ' + pids.join(','));
+  step('chuỗi S→M(View)→S→M(Admin)→S→M(Entry) đạt (TC-65)');
 }
 // 3) Đăng nhập sai không vào được.
 {

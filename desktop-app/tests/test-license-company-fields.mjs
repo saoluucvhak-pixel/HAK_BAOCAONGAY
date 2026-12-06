@@ -1,0 +1,75 @@
+// TC-41 (phía C#): helper HAK-License.exe THẬT (bản QA) kiểm trường bắt buộc/tùy chọn của thông tin công ty khi nhận giấy phép (Program.ValidateCompany).
+//  - tùy chọn rỗng (HDNCC, Hosokeo, XuatHang, MST, SDT, DiaChi...) → nhận giấy phép, có license.haklic;
+//  - bắt buộc thiếu (TenCty, PhieuCan, DNTT) → từ chối, nêu đúng trường, KHÔNG ghi license.haklic;
+//  - tùy chọn có giá trị nhưng sai (HDNCC http, Hosokeo ngoài docs.google.com, XuatHang không phải cả file) → từ chối.
+// Mỗi ca dùng một thư mục hồ sơ riêng (HAK_WORKSPACE_DIR) và một yêu cầu cài mới (phiên chờ bị tiêu thụ sau mỗi lần nhận).
+// Chỉ chạy trên runner Windows của CI (cần HAK_QA_LICENSE_DIR có khóa cấp phép thử). Bản đối chiếu phía main (Node): test-company-config-matrix.js.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createPrivateKey } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { packSetup, response } from './ed25519-fixtures.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const qaDir = process.env.HAK_QA_LICENSE_DIR;
+if (process.env.GITHUB_ACTIONS !== 'true' || process.platform !== 'win32' || !qaDir) throw new Error('Chỉ dùng để thử trên runner Windows của CI.');
+const helper = path.join(root, 'build', 'license-bin', 'HAK-License.exe');
+const issuer = createPrivateKey(readFileSync(path.join(qaDir, 'issuer-qa.pem')));
+const work = mkdtempSync(path.join(tmpdir(), 'hak-company-fields-'));
+const baseEnv = { ...process.env };
+for (const name of ['HAK_QA_CRASH_AT', 'HAK_QA_APPLY_DELAY_S', 'HAK_WORKSPACE_DIR']) delete baseEnv[name];
+const run = (args, ws) => spawnSync(helper, args, { encoding: 'utf8', timeout: 60_000, env: { ...baseEnv, HAK_WORKSPACE_DIR: ws } });
+
+const sheet = (name) => 'https://docs.google.com/spreadsheets/d/e/' + name + '/pub?output=csv';
+const required = { TenCty: 'Công ty thử trường', PhieuCan: sheet('FIELDS-PC'), DNTT: sheet('FIELDS-DN') };
+const wholeSheet = 'https://docs.google.com/spreadsheets/d/1AbCdEf_-123/edit?usp=sharing';
+let counter = 0;
+function accept(company) {
+  const ws = path.join(work, 'ws-' + (++counter));
+  mkdirSync(ws, { recursive: true });
+  const request = path.join(ws, 'device.json');
+  const prepared = run(['prepare-install-qa', request], ws);
+  assert.equal(prepared.status, 0, 'prepare-install-qa: ' + prepared.stderr + prepared.stdout);
+  const { device } = JSON.parse(readFileSync(request, 'utf8'));
+  const now = Math.floor(Date.now() / 1000);
+  const setup = path.join(ws, 'a.haksetup'), reply = path.join(ws, 'a.txt');
+  writeFileSync(setup, JSON.stringify(packSetup(issuer, device, company, { issuedAt: now - 60, expiresAt: now + 86400 })));
+  writeFileSync(reply, response(issuer, device));
+  const result = run(['accept-install-qa', setup, reply], ws);
+  return { result, licensed: existsSync(path.join(ws, 'license.haklic')), text: (result.stderr || '') + (result.stdout || '') };
+}
+const accepted = (company, label) => {
+  const out = accept(company);
+  assert.equal(out.result.status, 0, label + ' phải được nhận: ' + out.text);
+  assert.equal(out.licensed, true, label + ': có license.haklic');
+};
+const rejected = (company, label, message) => {
+  const out = accept(company);
+  assert.notEqual(out.result.status, 0, label + ' phải bị từ chối');
+  assert.equal(out.licensed, false, label + ': KHÔNG được ghi license.haklic');
+  assert.match(out.text, message, label + ': nêu đúng trường: ' + out.text);
+};
+
+try {
+  accepted(required, 'chỉ ba trường bắt buộc (mọi trường tùy chọn thiếu)');
+  accepted({ ...required, HDNCC: '', Hosokeo: '', XuatHang: '', MST: '', SDT: '', DiaChi: '', DiaChiThuMua: '', MaHS: '', NhaMay: '' }, 'mọi trường tùy chọn rỗng');
+  accepted({ ...required, HDNCC: sheet('FIELDS-HD'), Hosokeo: sheet('FIELDS-HS'), XuatHang: wholeSheet, MST: '0401000001' }, 'tùy chọn có giá trị hợp lệ');
+
+  rejected({ ...required, TenCty: '' }, 'TenCty rỗng', /Tên công ty/);
+  rejected({ ...required, TenCty: '   ' }, 'TenCty khoảng trắng', /Tên công ty/);
+  const noName = { ...required }; delete noName.TenCty;
+  rejected(noName, 'TenCty thiếu', /Tên công ty/);
+  for (const [key, label] of [['PhieuCan', 'Phiếu cân'], ['DNTT', 'Đề nghị thanh toán']]) {
+    rejected({ ...required, [key]: '' }, key + ' rỗng', new RegExp(label));
+    const missing = { ...required }; delete missing[key];
+    rejected(missing, key + ' thiếu', new RegExp(label));
+    rejected({ ...required, [key]: 'http://docs.google.com/spreadsheets/d/e/X/pub?output=csv' }, key + ' dùng http', new RegExp(label));
+  }
+  rejected({ ...required, HDNCC: 'http://docs.google.com/spreadsheets/d/e/X/pub?output=csv' }, 'HDNCC dùng http', /Hợp đồng NCC/);
+  rejected({ ...required, Hosokeo: 'https://evil.example/spreadsheets/d/e/X/pub?output=csv' }, 'Hosokeo ngoài docs.google.com', /Hồ sơ keo/);
+  rejected({ ...required, XuatHang: sheet('FIELDS-XH') }, 'XuatHang không phải liên kết cả file', /Xuất hàng/);
+  console.log('PASS: trường công ty ở helper C# thật — tùy chọn rỗng được nhận, bắt buộc thiếu/rỗng bị từ chối và không ghi giấy phép, tùy chọn sai URL bị từ chối.');
+} finally { rmSync(work, { recursive: true, force: true }); }

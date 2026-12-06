@@ -28,6 +28,9 @@ for (const m of prog.matchAll(/args\[0\] == "([a-z-]+-qa)"/g)) {
 }
 assert.match(prog, /string qaUser = policy\.qa \? Environment\.GetEnvironmentVariable\("HAK_QA_LOGIN_USER"\) : null;/, 'đăng nhập bằng biến môi trường chỉ ở bản QA');
 assert.equal((prog.match(/HAK_QA_LOGIN_USER/g) || []).length, 1, 'biến đăng nhập QA chỉ đọc một lần, sau cổng policy.qa');
+assert.match(prog, /policy\.qa \? Environment\.GetEnvironmentVariable\("HAK_QA_RECOVERY_PUBLIC_KEY"\) : null/, 'khóa công khai QA của RC2 chỉ ghim ở bản QA');
+assert.equal((prog.match(/GetEnvironmentVariable\("HAK_QA_RECOVERY_PUBLIC_KEY"\)/g) || []).length, 1);
+assert(!/Hakr1\.VerifyGrant\([^)]*policy\.publicKey/.test(prog), 'mọi nơi xác minh HAKRA1 dùng RecoveryKey(policy)');
 assert.match(prog, /if \(policy\.qa \|\| policy\.recovery\) RecoverInterruptedReset\(\)/);
 assert.match(prog, /if \(!policy\.qa && !policy\.recovery\) return RecoverPasswordLegacy/);
 assert.match(prog, /RecoverPasswordLegacy/);
@@ -51,4 +54,27 @@ for (const f of tracked) {
 // Workflow phát hành chỉ dùng khóa công khai.
 const rel = read('.github/workflows/release-installer.yml');
 assert.ok(!/HAK_LICENSE_QA/.test(rel), 'Workflow phát hành không được bật QA');
+const gate = read('desktop-app/scripts/verify-release-ci.mjs');
+const ci = read('.github/workflows/ci.yml');
+const candidateJobs = ['build-test', 'desktop-security-tests', 'desktop-windows-tests',
+  'desktop-upgrade-tests', 'desktop-production-equivalent-upgrade', 'desktop-production-mode-install'];
+for (const job of candidateJobs) {
+  const body = ci.split('  ' + job + ':\n')[1];
+  assert.ok(body?.split('      - uses: actions/checkout@v4\n')[1]
+    ?.startsWith('        with:\n          ref: ${{ github.event.pull_request.head.sha || github.sha }}\n'),
+  'CI phải checkout SHA thật của PR thay vì merge ref: ' + job);
+}
+
+assert.ok(/verify-release-ci\.mjs/.test(rel), 'Workflow phát hành gọi cổng CI xanh');
+for (const job of ['build-test', 'desktop-security-tests', 'desktop-windows-tests', 'desktop-upgrade-tests', 'desktop-production-equivalent-upgrade', 'desktop-production-mode-install'])
+  assert.ok(gate.includes("'" + job + "'"), 'Cổng phát hành đòi job CI xanh: ' + job);
+assert.ok(/Đủ 6 job CI/.test(gate), 'Cổng phát hành đòi đủ 6 job CI');
+const checkCi = 'node desktop-app/scripts/verify-release-ci.mjs';
+const prepare = rel.split('      - name: Require green CI on this exact commit before publishing\n')[1]?.split('      - name:')[0];
+const publish = rel.split('      - name: Publish Setup and save admin HTML as a draft\n')[1];
+assert.ok(prepare?.includes('if: inputs.publish') && prepare.includes(checkCi),
+  'Yêu cầu CI đúng SHA trước khi dựng bản phát hành');
+assert.ok(publish?.includes('if: inputs.publish && github.ref') && publish.includes(checkCi + ' || exit 1') &&
+  publish.indexOf(checkCi) < publish.indexOf('gh release create '), 'Kiểm lại CI đúng SHA trước mọi thao tác publish');
+assert.ok(/write-build-info\.mjs/.test(rel) && /desktop-app\/release\/BUILD_INFO\.json/.test(rel), 'BUILD_INFO.json được ghi, kiểm tra nguồn gốc và nằm trong artifact bàn giao');
 console.log('OK qa/production separation');

@@ -10,7 +10,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright';
+import XLSX from 'xlsx';
 import { packSetup, response } from '../../desktop-app/tests/ed25519-fixtures.mjs';
+import { checkBusinessScope } from './e2e-business-workspaces.mjs';
 
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL('../../desktop-app/', import.meta.url));
@@ -26,7 +28,7 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'hak-e2e3-'));
 const local = path.join(tmp, 'local'), roaming = path.join(tmp, 'roaming'), docs = path.join(tmp, 'docs');
 const rootDir = path.join(local, 'HAK', 'BaoCaoNgay');
 for (const dir of [local, roaming, docs, rootDir]) mkdirSync(dir, { recursive: true });
-const baseEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_DRAIN_TIMEOUT_MS: '2000' };
+const baseEnv = { ...process.env, LOCALAPPDATA: local, APPDATA: roaming, HAK_QA_INSTALL_AUTH: 'allow', HAK_DRAIN_TIMEOUT_MS: '2000', HAK_QA_LOG_QUIT_GATE: '1' };
 const sheet = (key, name) => 'https://docs.google.com/spreadsheets/d/e/e2e3-' + key + '-' + name + '/pub?output=csv';
 const COMPANIES = ['A', 'B', 'C'].map((key, index) => ({
   key, TenCty: 'Công ty E2E ' + key, DiaChi: 'Đắk Lắk', MST: '040100000' + (index + 1), SDT: '0255 3 888 88' + index,
@@ -60,11 +62,36 @@ for (const company of COMPANIES) {
 }
 assert.equal(new Set(Object.values(ids).map((entry) => entry.dataDir)).size, 3);
 
+// Trang vừa mở có thể chưa gắn xong trình xử lý tab: bấm lại cho đến khi tab cấu hình hiện (nút sao lưu nhìn thấy được).
+async function openConfigTab(page) {
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await page.locator('[data-target="cauhinh"]').click();
+    if (await page.locator('#btnBackupData').isVisible()) return;
+    await page.waitForTimeout(1000);
+  }
+  await page.locator('#btnBackupData').waitFor({ state: 'visible', timeout: 10_000 });
+}
+// Như openConfigTab: trang vừa mở có thể chưa gắn xong trình xử lý tab, nên bấm lại cho đến khi tab khoản vay hiện.
+async function openLoanTab(page) {
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await page.locator('[data-target="nganhang"]').click();
+    await page.locator('[data-rtab="khoanvay"]').click({ timeout: 3_000 }).catch(() => null);
+    if (await page.locator('#btnLoanAdd').isVisible()) return;
+    await page.waitForTimeout(1000);
+  }
+  await page.locator('#btnLoanAdd').waitFor({ state: 'visible', timeout: 10_000 });
+}
 // 2) A → B → C → A trên Electron thật.
 const step = (message) => console.log('[e2e ' + new Date().toISOString().slice(11, 19) + '] ' + message);
 // Đóng ứng dụng có hạn 60 giây: treo khi đóng (cổng before-quit chờ tác vụ/hộp thoại) phải báo rõ chứ không đợi hết thời gian của cả bước.
 async function closeApp(electron, label) {
   step('đóng ' + label);
+  let openBoxes = 'không đọc được';
+  try {
+    openBoxes = await (await electron.firstWindow()).evaluate(() => JSON.stringify([...document.querySelectorAll('dialog[open], [role="dialog"], .modalOverlay.active')]
+      .map((box) => box.tagName + '#' + box.id + '.' + box.className)));
+  } catch { /* cửa sổ đã đóng */ }
+  step('khung nhập còn mở trước khi đóng: ' + openBoxes);
   const outcome = await Promise.race([electron.close().then(() => 'closed'), new Promise((resolve) => setTimeout(() => resolve('timeout'), 60_000))]);
   if (outcome === 'timeout') { spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' }); throw new Error('Ứng dụng không đóng được trong 60 giây (' + label + '): cổng before-quit đang chờ tác vụ hoặc hộp thoại.'); }
 }
@@ -94,7 +121,25 @@ const idb = (page, action, value) => page.evaluate(async ({ action, value }) => 
   return result ?? null;
 }, { action, value });
 
+// BC-27: bộ nhớ offline (IndexedDB 'baocaongay-offline', khóa theo URL) của công ty này KHÔNG được trả dữ liệu do công ty khác lưu, kể cả khi hai công ty dùng cùng URL Sheet.
+const SHARED_URL = 'https://docs.google.com/spreadsheets/d/e/e2e3-shared/pub?output=csv';
+const offlineCache = (page, action, owner, requestedUrl = SHARED_URL) => page.evaluate(async ({ action, owner, url }) => {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('baocaongay-offline', 1);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('sheets')) request.result.createObjectStore('sheets', { keyPath: 'url' }); };
+    request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+  });
+  const result = await new Promise((resolve, reject) => {
+    const store = db.transaction('sheets', action === 'put' ? 'readwrite' : 'readonly').objectStore('sheets');
+    const request = action === 'put' ? store.put({ url, name: 'chung', text: 'csv-cua-' + owner, savedAt: new Date().toISOString(), schema: 1 }) : store.get(url);
+    request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return action === 'get' ? (result ? result.text : null) : true;
+}, { action, owner, url: requestedUrl });
+
 const seen = [];
+const businessBaselines = new Map();
 for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
   const company = COMPANIES.find((item) => item.key === key);
   const { electron, page, info } = await open(company);
@@ -105,6 +150,8 @@ for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
     const config = JSON.parse(readFileSync(path.join(folder, 'company-config.json'), 'utf8'));
     assert.equal(config.TenCty, company.TenCty, key + ': cấu hình công ty đúng giấy phép');
     assert.equal(String(config.MST || '').replace(/\D/g, ''), company.MST.replace(/\D/g, ''));
+    assert.equal(config.PhieuCan, company.PhieuCan);
+    assert.equal(config.DNTT, company.DNTT);
     const local = await page.evaluate(() => localStorage.getItem('hak-e2e-owner'));
     const stored = await idb(page, 'get');
     if (step < 3) {
@@ -112,19 +159,28 @@ for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
       assert.equal(stored, null, key + ': IndexedDB phải trống (không thấy dữ liệu công ty khác)');
       await page.evaluate((owner) => localStorage.setItem('hak-e2e-owner', owner), key);
       await idb(page, 'put', key);
+      assert.equal(await offlineCache(page, 'get'), null, key + ': bộ nhớ offline không có dữ liệu của công ty khác (BC-27)');
+      await offlineCache(page, 'put', key);
+      assert.equal(await offlineCache(page, 'get'), 'csv-cua-' + key);
     } else {
       assert.equal(local, 'A', 'Quay lại A: Local Storage còn nguyên');
       assert.equal(stored, 'A', 'Quay lại A: IndexedDB còn nguyên');
+      assert.equal(await offlineCache(page, 'get'), 'csv-cua-A', 'Quay lại A: bộ nhớ offline của A còn nguyên và không bị B/C ghi đè (BC-27)');
     }
+    const baseline = businessBaselines.get(key);
+    const snapshot = await checkBusinessScope(page, company, { baseline, otherCompanies: COMPANIES });
+    if (!baseline) businessBaselines.set(key, snapshot);
     seen.push(key + ' → userData ' + path.basename(info.userData));
   } finally { await closeApp(electron, 'cuối bước'); }
 }
 // Dữ liệu từng công ty vẫn ở đúng thư mục sau cả chuỗi chuyển đổi: B và C không bị ghi đè bởi A.
 for (const key of ['B', 'C']) {
-  const { electron, page } = await open(COMPANIES.find((item) => item.key === key));
+  const company = COMPANIES.find((item) => item.key === key);
+  const { electron, page } = await open(company);
   try {
     assert.equal(await page.evaluate(() => localStorage.getItem('hak-e2e-owner')), key, key + ': dữ liệu giữ nguyên sau chuỗi A→B→C→A');
     assert.equal(await idb(page, 'get'), key);
+    await checkBusinessScope(page, company, { baseline: businessBaselines.get(key), otherCompanies: COMPANIES });
   } finally { await closeApp(electron, 'cuối bước'); }
 }
 // 3) Sao lưu/khôi phục chéo công ty trên Electron thật (TC-11/12/34): bản sao lưu của A bị chặn khi khôi phục vào B; vào đúng A thì được.
@@ -136,7 +192,7 @@ let backupA = '';
 {
   const { electron, page } = await open(COMPANIES[0]);
   try {
-    await page.locator('[data-target="cauhinh"]').click();
+    await openConfigTab(page);
     await page.locator('#btnBackupData').click();
     await page.waitForFunction(() => /^(Đã|Lỗi)/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
     const text = await page.locator('#backupRestoreStatus').textContent();
@@ -152,7 +208,7 @@ let backupA = '';
 {
   const { electron, page } = await open(COMPANIES[1]);
   try {
-    await page.locator('[data-target="cauhinh"]').click();
+    await openConfigTab(page);
     await electron.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }); });   // mọi hộp xác nhận: chọn Hủy
     await page.locator('#btnRestoreDataInput').setInputFiles(backupA);
     await page.waitForFunction(() => /Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
@@ -163,11 +219,54 @@ let backupA = '';
 {
   const { electron, page } = await open(COMPANIES[0]);
   try {
-    await page.locator('[data-target="cauhinh"]').click();
+    await openConfigTab(page);
     await page.locator('#btnRestoreDataInput').setInputFiles(backupA);
     await page.waitForFunction(() => /Đã khôi phục|Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
     assert.match(await page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/, 'khôi phục đúng công ty A phải được chấp nhận');
   } finally { await closeApp(electron, 'cuối bước'); }
+}
+// 3b) TC-12/TC-34 trên Electron thật: bản sao lưu KHÁC SẢN PHẨM, bị SỬA NỘI DUNG (cùng kích thước) và có SCHEMA MỚI HƠN đều bị chặn TRƯỚC khi thay dữ liệu.
+// Mỗi biến thể là bản sao của bản sao lưu hợp lệ của A (cùng tên tệp, manifest sửa tương ứng) chọn qua ô "Khôi phục dữ liệu"; dữ liệu đang có của A phải còn nguyên.
+{
+  const variant = (label, edit) => {
+    const folder = path.join(tmp, 'bien-the-' + label);
+    mkdirSync(folder, { recursive: true });
+    const file = path.join(folder, path.basename(backupA));
+    const edited = edit(readFileSync(backupA), JSON.parse(readFileSync(backupA + '.manifest.json', 'utf8')));
+    writeFileSync(file, edited.body);
+    writeFileSync(file + '.manifest.json', JSON.stringify(edited.manifest));
+    return file;
+  };
+  const variants = [
+    ['khác sản phẩm (TC-12)', variant('san-pham', (body, manifest) => ({ body, manifest: { ...manifest, productId: 'com.hakgroup.khac' } }))],
+    ['nội dung bị sửa, cùng kích thước (TC-34)', variant('noi-dung', (body, manifest) => {
+      const text = body.toString('utf8');
+      const at = text.search(/[a-pr-z]{4}/);
+      assert(at >= 0, 'tệp sao lưu phải có chuỗi chữ thường để sửa');
+      const edited = Buffer.from(text.slice(0, at) + 'qqqq' + text.slice(at + 4), 'utf8');
+      assert.equal(edited.length, body.length); assert.notDeepEqual(edited, body);
+      return { body: edited, manifest };
+    })],
+    ['schema sao lưu mới hơn (TC-34)', variant('schema', (body, manifest) => ({ body, manifest: { ...manifest, backupFormatVersion: 3 } }))],
+  ];
+  const { electron, page } = await open(COMPANIES[0]);
+  try {
+    await openConfigTab(page);
+    await electron.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }); });   // mọi hộp xác nhận: chọn Hủy
+    await page.evaluate(() => localStorage.setItem('hak-e2e-marker', 'truoc-khi-thu-khoi-phuc-xau'));
+    for (const [label, file] of variants) {
+      await page.evaluate(() => { document.querySelector('#backupRestoreStatus').textContent = ''; });
+      await page.locator('#btnRestoreDataInput').setInputFiles(file);
+      await page.waitForFunction(() => /Không khôi phục được|Đã khôi phục/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
+      const status = await page.locator('#backupRestoreStatus').textContent();
+      assert.match(status, /Không khôi phục được/, label + ': phải bị chặn. Trang báo: ' + status.slice(0, 300));
+      assert.doesNotMatch(status, /Đã khôi phục/, label);
+      assert.equal(await page.evaluate(() => localStorage.getItem('hak-e2e-marker')), 'truoc-khi-thu-khoi-phuc-xau', label + ': bị chặn trước khi thay dữ liệu, dữ liệu đang có của A không đổi');
+      assert.equal(await page.evaluate(() => localStorage.getItem('hak-e2e-owner')), 'A', label + ': dữ liệu A còn nguyên');
+    }
+    await page.evaluate(() => localStorage.removeItem('hak-e2e-marker'));
+  } finally { await closeApp(electron, 'cuối bước'); }
+  seen.push('khôi phục bản sao lưu khác sản phẩm / sửa nội dung / schema mới hơn bị chặn trước khi thay dữ liệu (TC-12, TC-34)');
 }
 // 4) Task drain trên Electron thật (HAK_TASK_DRAIN_STANDARD D02/D06): form nhập dở và tác vụ đang chạy chặn việc đổi công ty.
 {
@@ -185,8 +284,7 @@ let backupA = '';
     const answer = (title, response) => electron.evaluate((_electron, args) => { globalThis.__hakAnswer[args.title] = args.response; }, { title, response });
     const asked = () => electron.evaluate(() => globalThis.__hakAsked.splice(0));
     // D02: gõ dở vào biểu mẫu khoản vay → hỏi; "Ở lại để lưu" (0) không đổi; dữ liệu đang nhập còn nguyên.
-    await page.locator('[data-target="nganhang"]').click();
-    await page.locator('[data-rtab="khoanvay"]').click();
+    await openLoanTab(page);
     await page.locator('#btnLoanAdd').click();
     await page.locator('#loan_tongTienVay').click();
     await page.keyboard.type('12345');   // phím thật (sự kiện tin cậy); fill() chỉ phát sự kiện giả lập
@@ -221,6 +319,199 @@ let backupA = '';
     spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' });
   }
   seen.push(...answers);
+}
+// 5) Xác nhận Main đợi từng tác vụ thật của renderer, rồi cho tác vụ kết thúc và kiểm dữ liệu.
+{
+  const { electron, page } = await open(COMPANIES[2]);
+  try {
+    await electron.evaluate(({ dialog }) => {
+      globalThis.hakDrainDetails = [];
+      dialog.showMessageBox = async (_parent, options) => {
+        if (options.title === 'Còn tác vụ đang chạy') globalThis.hakDrainDetails.push(options.detail);
+        return { response: options.title === 'Đổi công ty' ? 0 : 1 };
+      };
+    });
+    const switchWhileBusy = async (name) => {
+      const decision = await page.evaluate(() => window.api.switchCompany());
+      assert.equal(decision.reason, 'TASKS_RUNNING', name + ': ' + JSON.stringify(decision));
+      const details = await electron.evaluate(() => globalThis.hakDrainDetails.splice(0));
+      assert(details.some((detail) => detail.includes('trang:' + name)), name + ': Main phải chờ chính tác vụ này: ' + details.join(' '));
+    };
+
+    // Giao dịch ghi thật: mỗi callback IndexedDB nối một request để giữ giao dịch sống.
+    await page.evaluate(() => {
+      window.hakHoldIdb = true;
+      window.hakIdbResult = new Promise((resolve, reject) => {
+        const openDb = indexedDB.open('hak-e2e-drain', 1);
+        openDb.onupgradeneeded = () => openDb.result.createObjectStore('kv');
+        openDb.onerror = () => reject(openDb.error);
+        openDb.onsuccess = () => {
+          const db = openDb.result, tx = db.transaction('kv', 'readwrite');
+          const store = tx.objectStore('kv');
+          tx.oncomplete = () => { db.close(); resolve('complete'); };
+          tx.onabort = () => { db.close(); reject(tx.error); };
+          store.put('ghi-cua-C', 'owner');
+          const keepAlive = () => {
+            if (window.hakHoldIdb) store.get('owner').onsuccess = keepAlive;
+          };
+          keepAlive();
+          window.hakIdbReady = true;
+        };
+      });
+    });
+    await page.waitForFunction(() => window.hakIdbReady);
+    await switchWhileBusy('indexeddb');
+    assert.equal(await page.evaluate(async () => { window.hakHoldIdb = false; return window.hakIdbResult; }), 'complete');
+    const recorded = await page.evaluate(() => new Promise((resolve, reject) => {
+      const db = indexedDB.open('hak-e2e-drain');
+      db.onerror = () => reject(db.error);
+      db.onsuccess = () => {
+        const read = db.result.transaction('kv').objectStore('kv').get('owner');
+        read.onerror = () => { db.result.close(); reject(read.error); };
+        read.onsuccess = () => { db.result.close(); resolve(read.result); };
+      };
+    }));
+    assert.equal(recorded, 'ghi-cua-C', 'hủy đổi: giao dịch cũ hoàn thành đúng dữ liệu của C');
+
+    // Worker thật: phản hồi tiến độ giữ tên tác vụ; chỉ phản hồi cuối đúng id mới giải phóng.
+    await page.evaluate(() => {
+      const code = 'onmessage = ({data}) => {' +
+        'postMessage({id:data.id,done:false});' +
+        'data.port.onmessage = () => { postMessage({id:data.id,done:true,value:135}); data.port.close(); };' +
+        '};';
+      const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+      const worker = new Worker(url), channel = new MessageChannel();
+      window.hakReleaseWorker = () => channel.port1.postMessage('finish');
+      window.hakWorkerResult = new Promise((resolve, reject) => {
+        worker.onerror = reject;
+        worker.onmessage = (event) => {
+          if (!event.data.done) { window.hakWorkerReady = true; return; }
+          channel.port1.close();
+          worker.terminate();
+          URL.revokeObjectURL(url);
+          resolve(event.data.value);
+        };
+      });
+      worker.postMessage({ id: 'held-worker', port: channel.port2 }, [channel.port2]);
+    });
+    await page.waitForFunction(() => window.hakWorkerReady);
+    await switchWhileBusy('worker');
+    assert.equal(await page.evaluate(() => { window.hakReleaseWorker(); return window.hakWorkerResult; }), 135);
+
+    // Bấm đúng nút nhập/xuất. Giữ điểm bất đồng bộ đầu vào/ra để thời điểm kiểm tra không phụ thuộc tốc độ runner.
+    await openLoanTab(page);
+    await page.evaluate(() => {
+      const original = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = function (...args) {
+        File.prototype.arrayBuffer = original;
+        return new Promise((resolve) => { window.hakReleaseExcelRead = resolve; }).then(() => original.apply(this, args));
+      };
+    });
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+      ['Ngày hạch toán', 'Ngày chứng từ', 'Tổng tiền vay'], ['12/01/2026', 'PC-271', 7654321]
+    ]), 'TH_VAY');
+    await page.locator('#tienVayFileInput').setInputFiles({
+      name: 'drain.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' })
+    });
+    await page.waitForFunction(() => typeof window.hakReleaseExcelRead === 'function');
+    await switchWhileBusy('nhap-excel');
+    await page.evaluate(() => window.hakReleaseExcelRead());
+    await page.locator('#btnLoanImportAppend').click();
+    await page.waitForFunction(() => document.querySelector('#loanStatus').textContent.includes('Đã thêm'));
+    await page.evaluate(() => {
+      const original = window.requestAnimationFrame;
+      window.requestAnimationFrame = function (callback) {
+        window.requestAnimationFrame = original;
+        window.hakReleaseExcelWrite = () => original.call(window, callback);
+        return 0;
+      };
+      const schedule = window.setTimeout;
+      // Giữ cả RAF và timer dự phòng của khung tiến độ đầu tiên trong đúng thao tác này.
+      window.setTimeout = function (callback, timeout, ...args) {
+        if (timeout !== 100) return schedule.call(window, callback, timeout, ...args);
+        window.setTimeout = schedule;
+        return 0;
+      };
+    });
+    // Main hiện hộp thoại "Lưu file" cho mọi lần tải: đặt đường dẫn lưu ngay ở phiên Electron để không có hộp thoại gốc và Playwright không phải chờ sự kiện download.
+    const exportedFile = path.join(tmp, 'drain-export.xlsx');
+    await electron.evaluate(({ BrowserWindow }, destination) => {
+      globalThis.hakExportDone = new Promise((resolve) => {
+        BrowserWindow.getAllWindows()[0].webContents.session.prependOnceListener('will-download', (_event, item) => {
+          item.setSavePath(destination);
+          item.once('done', (_done, status) => resolve(status));
+        });
+      });
+    }, exportedFile);
+    await page.locator('#btnLoanExport').click();
+    await page.waitForFunction(() => typeof window.hakReleaseExcelWrite === 'function');
+    await switchWhileBusy('xuat-file');
+    await page.evaluate(() => window.hakReleaseExcelWrite());
+    assert.equal(await electron.evaluate(() => Promise.race([globalThis.hakExportDone, new Promise((resolve) => { setTimeout(() => resolve('timeout'), 30_000).unref(); })])), 'completed', 'Tệp Excel xuất ra phải được lưu xong');
+    const sheet = XLSX.read(readFileSync(exportedFile), { type: 'buffer' }).Sheets.TH_VAY;
+    // Công ty C đã có khoản vay tạo ở bước kiểm tra nghiệp vụ (50.000.000 + 2 x 20.000.000 = 90.000.000); dòng nhập thêm nằm cạnh nó, không thay nó.
+    const amounts = XLSX.utils.sheet_to_json(sheet, { header: 1 }).slice(1).map((row) => row[2]).filter((value) => typeof value === 'number');
+    assert(amounts.includes(7654321), 'dòng khoản vay vừa nhập có trong file xuất: ' + JSON.stringify(amounts));
+    assert(amounts.includes(90000000), 'khoản vay có sẵn của công ty vẫn còn trong file xuất: ' + JSON.stringify(amounts));
+    assert(amounts.includes(97654321), 'tổng tiền vay trong file xuất bằng tổng hai dòng: ' + JSON.stringify(amounts));
+  } finally { await closeApp(electron, 'kết thúc kiểm tra IndexedDB/Worker/Excel'); }
+  seen.push('IndexedDB, Worker, đọc/xuất Excel: Main chờ đúng tác vụ, hủy đổi an toàn và dữ liệu hoàn thành chính xác');
+}
+
+// 6) Lần tải Sheets của A hết hạn chờ khi đổi công ty. Main hủy đọc, đóng A thực sự,
+// và phản hồi thử gửi muộn không được xuất hiện trong cache của B.
+{
+  const company = COMPANIES[0];
+  const { electron, page } = await open(company);
+  const appProcess = electron.process(); // lấy khi app còn sống: sau khi app tự thoát, electron.process() của Playwright không còn dùng được
+  const relaunched = path.join(tmp, 'relaunch-sheets.json');
+  let deliver;
+  const delayed = new Promise((resolve) => { deliver = resolve; });
+  let observed;
+  const started = new Promise((resolve) => { observed = resolve; });
+  try {
+    await electron.evaluate(({ app, dialog }, filename) => {
+      // Không chạy launcher rời khỏi Playwright: ghi nhận lệnh production đã gọi rồi ứng dụng vẫn tự thoát.
+      app.relaunch = (options) => process.getBuiltinModule('fs').writeFileSync(filename, JSON.stringify(options));
+      dialog.showMessageBox = async (_parent, options) => ({ response: options.title === 'Đổi công ty' ? 0 : 1 });
+    }, relaunched);
+    await page.waitForFunction(() => !document.querySelector('#btnReload').disabled);
+    await page.context().route('https://docs.google.com/**', async (route) => {
+      if (route.request().url() === company.PhieuCan) {
+        observed();
+        await delayed;
+        await route.fulfill({ status: 200, contentType: 'text/csv', body: 'So_CT\nCẬP-NHẬT-MUỘN-A\n' }).catch(() => {});
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'text/csv', body: 'Số CT\n' });
+    });
+    // Nút cập nhật bị khóa khi trang đã tự bắt đầu tải (chính lần tải đó đang chờ phản hồi của A): không cần bấm thêm, chỉ cần có yêu cầu tới A.
+    await page.locator('#btnReload').click({ timeout: 3_000 }).catch(() => null);
+    await Promise.race([started, new Promise((_resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Không nhận được yêu cầu Google Sheets của A.')), 15_000);
+      timer.unref();
+    })]);
+    const exited = new Promise((resolve) => appProcess.once('exit', resolve));
+    void page.evaluate(() => window.api.switchCompany()).catch(() => null);
+    const code = await Promise.race([exited, new Promise((resolve) => {
+      const timer = setTimeout(() => resolve('timeout'), 20_000);
+      timer.unref();
+    })]);
+    assert.equal(code, 0, 'hủy đọc Sheets để đổi công ty, APP cũ phải tự thoát bình thường');
+    assert(existsSync(relaunched), 'đã yêu cầu mở màn chọn công ty');
+    assert(!JSON.parse(readFileSync(relaunched, 'utf8')).args.some((arg) => arg.startsWith('--hak-workspace=')));
+  } finally {
+    deliver();
+    if (appProcess.exitCode === null) await closeApp(electron, 'kết thúc kiểm tra tải Sheets');
+  }
+  const next = await open(COMPANIES[1]);
+  try {
+    assert.equal(await offlineCache(next.page, 'get', '', company.PhieuCan), null, 'B không nhận phản hồi cũ của A');
+    assert.equal(await offlineCache(next.page, 'get'), 'csv-cua-B', 'cache có sẵn của B giữ nguyên');
+  } finally { await closeApp(next.electron, 'kết thúc kiểm tra cách ly Sheets'); }
+  seen.push('đọc Google Sheets đang chờ được hủy khi đổi công ty, APP A thoát và phản hồi muộn không sang B');
 }
 rmSync(tmp, { recursive: true, force: true });
 console.log('PASS: E2E 3 công ty trên Electron thật (A→B→C→A, relaunch), userData/sessionData/giấy phép/Local Storage/IndexedDB riêng; sao lưu của A bị chặn ở B, khôi phục đúng A được:\n- ' + seen.join('\n- '));

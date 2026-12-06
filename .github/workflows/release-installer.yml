@@ -11,31 +11,140 @@ on:
         description: Publish Setup and keep the companion HTML in a separate draft
         type: boolean
         default: false
+      production_upgrade:
+        description: Nghiệm thu nâng cấp từ bản 2.7.0 production (chủ sở hữu cấp giấy phép qua Issue). Không dựng và không phát hành bộ cài.
+        type: boolean
+        default: false
+      dry_run:
+        description: Với production_upgrade - chỉ tải và xác minh bản 2.7.0, ứng viên, chứng thực, dựng công cụ xác thực và thử cơ chế trao đổi Issue bằng yêu cầu giả; không cài gì
+        type: boolean
+        default: false
+      allow_public_exchange:
+        description: CHỈ KHI chủ sở hữu cho phép riêng từng lượt. Mặc định tắt vì Issue/Actions log là công khai; lượt production phải dùng kênh riêng.
+        type: boolean
+        default: false
+      exchange_issue:
+        description: Số Issue trao đổi yêu cầu HAK4 và phản hồi giấy phép (chỉ với production_upgrade)
+        type: string
+        default: "36"
+      candidate_run:
+        description: Mã lượt chạy của bộ cài ứng viên (artifact BaoCaoNgay-installer)
+        type: string
+        default: "47529431625"
+      candidate_sha256:
+        description: SHA-256 đầy đủ của EXE ứng viên
+        type: string
+        default: "543041a7da7d4d783c889717978e4a5a4797fef3c41b6f4c1076b62bae212172"
+      candidate_source_sha:
+        description: SHA nguồn đầy đủ của ứng viên
+        type: string
+        default: "560f6881471821c6a8cf7fce90d957480b2e107b"
 
 permissions:
+  actions: read
   checks: read
   contents: write
   id-token: write
   attestations: write
 
 jobs:
+  production-upgrade-acceptance:
+    # TC-66 / RC-59 / BC-30 trên runner Windows: bản 2.7.0 production chính thức (khóa HAK thật) do CHỦ SỞ HỮU kích hoạt qua Issue, rồi hai ca nâng cấp lên ứng viên 2.7.1.
+    if: ${{ inputs.production_upgrade }}
+    runs-on: windows-latest
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Refuse the public exchange unless the owner allowed it for this run
+        if: ${{ !inputs.allow_public_exchange && !inputs.dry_run }}
+        shell: pwsh
+        run: |
+          Write-Host '::error::Trao đổi mã kích hoạt qua Issue/Actions log là công khai. Chủ sở hữu đã yêu cầu dùng kênh riêng: đặt allow_public_exchange=true chỉ khi được cho phép riêng cho lượt này.'
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Web dependencies (Playwright client for the UI driver)
+        working-directory: app
+        run: npm ci
+      - name: Build the license helper (official public key, no QA)
+        working-directory: desktop-app
+        env:
+          HAK_LICENSE_PUBLIC_KEY: ${{ inputs.issuer_public_key || vars.HAK_LICENSE_PUBLIC_KEY }}
+        run: node scripts/build-license.mjs
+      - name: Download and verify the production 2.7.0 installer (SHA-256 published in the release)
+        shell: pwsh
+        run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.7.0-44.1 -ExpectedSha256 3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c -NoExport
+      - name: Download the candidate artifact, verify SHA-256 and the GitHub attestation
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'hak-candidate'
+          gh run download '${{ inputs.candidate_run }}' -n BaoCaoNgay-installer -D $dir
+          if ($LASTEXITCODE) { throw 'Không tải được artifact ứng viên.' }
+          $exe = @(Get-ChildItem $dir -Filter '*Setup*.exe')
+          if ($exe.Count -ne 1) { throw "Cần đúng một bộ cài ứng viên, thấy $($exe.Count)." }
+          $hash = (Get-FileHash -Algorithm SHA256 $exe[0].FullName).Hash.ToLowerInvariant()
+          if ($hash -ne '${{ inputs.candidate_sha256 }}'.ToLowerInvariant()) { throw "SHA-256 ứng viên $hash khác giá trị mong đợi." }
+          $info = Get-Content (Join-Path $dir 'BUILD_INFO.json') -Raw | ConvertFrom-Json
+          if ($info.commit -ne '${{ inputs.candidate_source_sha }}' -or $info.installer.sha256 -ne $hash) { throw 'BUILD_INFO.json không khớp SHA nguồn/EXE mong đợi.' }
+          gh attestation verify $exe[0].FullName --repo $env:GITHUB_REPOSITORY --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release-installer.yml" --source-digest '${{ inputs.candidate_source_sha }}'
+          if ($LASTEXITCODE) { throw 'Chứng thực GitHub của ứng viên không đạt.' }
+          "HAK_CANDIDATE=$($exe[0].FullName)" >> $env:GITHUB_ENV
+          Write-Host "Ứng viên: $($exe[0].Name) sha256=$hash commit=$($info.commit)"
+      - name: Dry run - exchange loopback (fake request, no install)
+        if: ${{ inputs.dry_run }}
+        shell: pwsh
+        run: ./desktop-app/tests/test-owner-exchange.ps1 -Run $env:GITHUB_RUN_ID -Issue '${{ inputs.exchange_issue }}' -Expect 'THU-PHAN-HOI-GIA' -WaitMinutes 20
+      - name: Install poppler (pdftotext) for the Excel/Word/PDF export comparison
+        shell: pwsh
+        run: |
+          choco install poppler -y --no-progress | Out-Host
+          $exe = Get-ChildItem 'C:\ProgramData\chocolatey' -Recurse -Filter pdftotext.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Host '::warning::Không thấy pdftotext sau khi cài poppler; so PDF sẽ không chạy.'; exit 0 }
+          Add-Content -Path $env:GITHUB_PATH -Value $exe.DirectoryName
+          & $exe.FullName -v 2>&1 | Out-Host
+          $global:LASTEXITCODE = 0
+      - name: Production upgrade acceptance (owner issues the HAK license through the Issue)
+        if: ${{ !inputs.dry_run }}
+        shell: pwsh
+        run: |
+          $base = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'hak-prod-installer-v2.7.0-44.1') -Filter '*Setup*.exe')
+          if ($base.Count -ne 1) { throw 'Không thấy bộ cài 2.7.0 production đã tải.' }
+          ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $base[0].FullName -Candidate $env:HAK_CANDIDATE `
+            -ExpectedCandidateSha256 '${{ inputs.candidate_sha256 }}' -ExpectedSourceSha '${{ inputs.candidate_source_sha }}' `
+            -ExchangeIssue '${{ inputs.exchange_issue }}' -ExchangeRun $env:GITHUB_RUN_ID `
+            -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion 2.7.1 -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
+      - name: Remove raw business data from the evidence (keep hashes)
+        if: always()
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow'
+          if (Test-Path $dir) {
+            $raw = @(Get-ChildItem $dir -Recurse -File | Where-Object { $_.Name -in 'truoc.json', 'sau.json' -or $_.FullName -match '[\\/]xuat-[^\\/]+[\\/]' })
+            $lines = $raw | ForEach-Object { (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.FullName.Substring($dir.Length + 1) }
+            if ($lines) { Set-Content -LiteralPath (Join-Path $dir 'SHA256-DU-LIEU-THO.txt') -Value $lines -Encoding utf8 }
+            $raw | Remove-Item -Force
+            Write-Host "Đã bỏ $($raw.Count) tệp dữ liệu thô khỏi bằng chứng (giữ băm SHA-256)."
+          }
+      - name: Keep the acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-upgrade-acceptance
+          path: ${{ runner.temp }}/hak-upgrade-flow
+          if-no-files-found: ignore
+          retention-days: 30
   installer:
+    if: ${{ !inputs.production_upgrade }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Require green CI on this exact commit before publishing
-        if: inputs.publish
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          ok=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" \
-            --jq '[.check_runs[] | select(.name | IN("build-test","desktop-security-tests","desktop-windows-tests","desktop-upgrade-tests")) | select(.conclusion == "success")] | map(.name) | unique | length')
-          if [ "$ok" != "4" ]; then
-            echo "::error::CI chưa xanh đủ 4 job (build-test, desktop-security-tests, desktop-windows-tests, desktop-upgrade-tests) trên commit ${GITHUB_SHA}. Chờ CI xanh rồi phát hành lại."
-            exit 1
-          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -44,6 +153,12 @@ jobs:
           cache-dependency-path: |
             app/package-lock.json
             desktop-app/package-lock.json
+
+      - name: Require green CI on this exact commit before publishing
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node desktop-app/scripts/verify-release-ci.mjs
 
       - name: Build web
         working-directory: app
@@ -71,6 +186,10 @@ jobs:
       - name: Verify the installer and record SHA-256
         run: ./desktop-app/scripts/audit-installer.ps1 -ReleaseDir ./desktop-app/release
 
+      - name: Write BUILD_INFO.json and verify source SHA, official public key, QA/production separation
+        working-directory: desktop-app
+        run: node scripts/write-build-info.mjs release
+
       - name: Record GitHub build provenance
         uses: actions/attest@v4
         with:
@@ -86,6 +205,7 @@ jobs:
             desktop-app/release/HUONG_DAN_GHEP_FILE.txt
             desktop-app/release/SHA256SUMS.txt
             desktop-app/release/INSTALLER_SECURITY.json
+            desktop-app/release/BUILD_INFO.json
           if-no-files-found: error
           retention-days: 30
 
@@ -95,6 +215,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          node desktop-app/scripts/verify-release-ci.mjs || exit 1
           VERSION=$(node -p "require('./desktop-app/package.json').version")
           PAIR="v${VERSION}-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           gh release create "quan-tri-${PAIR}" desktop-app/release/HAK-CapPhep.html desktop-app/release/HAK-CapPhep-MoiApp.html \
@@ -104,6 +225,6 @@ jobs:
           gh release create "installer-${PAIR}" \
             desktop-app/release/*.exe desktop-app/release/*.part \
             desktop-app/release/GHEP_FILE.bat desktop-app/release/HUONG_DAN_GHEP_FILE.txt \
-            desktop-app/release/SHA256SUMS.txt desktop-app/release/INSTALLER_SECURITY.json \
+            desktop-app/release/SHA256SUMS.txt desktop-app/release/INSTALLER_SECURITY.json desktop-app/release/BUILD_INFO.json \
             --target "$GITHUB_SHA" --title "Bộ cài Báo cáo ngày ${PAIR}" \
             --notes "Bộ cài Windows x64 từ commit ${GITHUB_SHA}, có SHA-256 và kiểm tra nguồn gốc bản dựng. Bộ cài chưa ký Authenticode. App kiểm tra chữ ký Ed25519 và định danh thiết bị khi mở. Mỗi lần cài có mã yêu cầu mới."

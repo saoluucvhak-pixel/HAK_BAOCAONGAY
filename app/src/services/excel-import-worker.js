@@ -27,7 +27,6 @@
  * @module services/excel-import-worker
  */
 import xlsxLibSrc from 'xlsx/dist/xlsx.full.min.js?raw';
-import { trackTask } from '../utils/track-task.js';
 
 // Chuỗi mã nguồn chạy BÊN TRONG Worker — biệt lập hoàn toàn với module này (Worker không có
 // quyền truy cập biến/hàm của luồng chính). Logic parse GIỮ NGUYÊN 100% so với bản gốc
@@ -129,8 +128,7 @@ function getWorkerUrl() {
  *   dòng tiêu đề (thử theo thứ tự); các sheet ưu tiên
  * @returns {Promise<{rows: Object[], sheetName: string, kind: string}>} reject nếu file lỗi/không tìm thấy dòng tiêu đề
  */
-export function parseExcelTableInWorker(arrayBuffer, spec) { return trackTask('nhap-excel', () => parseExcelTableImpl(arrayBuffer, spec)); }
-function parseExcelTableImpl(arrayBuffer, spec) {
+export function parseExcelTableInWorker(arrayBuffer, spec) {
   return new Promise((resolve, reject) => {
     let worker;
     try {
