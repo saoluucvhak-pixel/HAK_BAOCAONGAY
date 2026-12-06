@@ -560,9 +560,10 @@ console.log('Cài lại đè (cùng EXE, im lặng, hai lần) lên bản cài n
   function uninstallEntries() {
     // Với -Command, PowerShell ghép mọi đối số sau đó vào câu lệnh (không có $args): nhúng đường dẫn vào chuỗi, nhân đôi dấu nháy đơn.
     const command = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $loc='" + installDir.replaceAll("'", "''") + "'.TrimEnd('\\'); "
-      + "foreach($hive in 'HKCU:','HKLM:'){ $key=$hive+'\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'; if(Test-Path $key){ "
-      + "Get-ChildItem $key | ForEach-Object { $p=Get-ItemProperty $_.PSPath; if($p.InstallLocation -and $p.InstallLocation.TrimEnd('\\') -ieq $loc){ "
-      + "'{0}|{1}|{2}|{3}|{4}' -f $hive,$_.PSChildName,$p.DisplayVersion,$p.InstallLocation,$p.UninstallString } } } }";
+      + "foreach($key in 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'){ if(Test-Path $key){ "
+      + "Get-ChildItem $key | ForEach-Object { $p=Get-ItemProperty $_.PSPath; $us=[string]$p.UninstallString; $il=[string]$p.InstallLocation; "
+      + "if(($il -and $il.TrimEnd('\\') -ieq $loc) -or ($us -and $us.ToLower().Contains($loc.ToLower()))){ "
+      + "'{0}|{1}|{2}|{3}|{4}' -f $key,$_.PSChildName,$p.DisplayVersion,$il,$us } } } }";
     const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', timeout: 60_000 });
     if (result.error) throw result.error;
     assert.equal(result.status, 0, 'Đọc mục gỡ cài đặt trong sổ đăng ký: ' + result.stderr);
@@ -596,7 +597,7 @@ console.log('Cài lại đè (cùng EXE, im lặng, hai lần) lên bản cài n
     entries: uninstallEntries(),
     program: { asar: await sha256(asar), exe: await sha256(await installedExecutable()) }
   };
-  assert(baseline.entries.length >= 1, 'Bản cài phải có mục gỡ cài đặt trong sổ đăng ký trỏ tới thư mục cài.');
+  assert(baseline.entries.length >= 1, 'Bản cài phải có mục gỡ cài đặt trong sổ đăng ký trỏ tới thư mục cài (đường dẫn: ' + installDir + ').');
   assert(baseline.root['license.haklic'], 'Phải có giấy phép trước khi cài lại.');
   assert.equal(baseline.program.asar, programBefore.asar, 'Mốc chương trình trước khi cài lại bằng mốc đã Repair.');
   console.log('[cài lại đè] mốc: ' + Object.keys(baseline.tree).length + ' tệp dữ liệu, ' + baseline.entries.length + ' mục sổ đăng ký, danh mục/định danh: ' + JSON.stringify(baseline.identity));
