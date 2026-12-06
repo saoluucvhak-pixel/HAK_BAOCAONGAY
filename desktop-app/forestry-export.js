@@ -15,6 +15,34 @@ function realDate(text) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
+// Tệp tạm mồ côi: tiến trình bị giết (SIGKILL, mất điện, sập máy) giữa lúc ghi để lại `.BaoCaoKiemLam_<từ>_<đến>.<pid>.<8 hex>.part` (ẩn, không phải .pdf/.xlsx/.docx).
+// Lần lưu sau dọn các tệp đó nếu tiến trình ghi nó không còn sống (hoặc tệp đã quá một ngày) và tệp không mới ghi trong 60 giây. Chỉ đụng tên đúng mẫu này.
+const ORPHAN_PART = /^\.BaoCaoKiemLam_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.(\d+)\.[0-9a-f]{8}\.part$/;
+function processAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
+}
+function sweepOrphanParts(directory, now = Date.now()) {
+  let removed = 0;
+  let names = [];
+  try { names = fs.readdirSync(directory); } catch { return 0; }
+  for (const name of names) {
+    const match = ORPHAN_PART.exec(name);
+    if (!match) continue;
+    const pid = Number(match[1]);
+    if (pid === process.pid) continue; // có thể là lần lưu đang chạy của chính tiến trình này
+    try {
+      const file = path.join(directory, name);
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile()) continue;
+      const age = now - stat.mtimeMs;
+      if (age < 60_000) continue;
+      if (processAlive(pid) && age < 24 * 3600_000) continue;
+      fs.unlinkSync(file); removed++;
+    } catch { /* dọn là cố gắng thêm, không làm hỏng lần lưu */ }
+  }
+  return removed;
+}
+
 function createForestryExport({ dialog, getWindow, userDataDir, validateFolder = null }) {
   const stateFile = path.join(userDataDir, 'forestry-export-folder.json');
 
@@ -62,6 +90,7 @@ function createForestryExport({ dialog, getWindow, userDataDir, validateFolder =
         return { ok: false, code: error.code || 'DATA_DIR_CONFLICT', error: (error.safeMessage || 'Thư mục lưu không còn hợp lệ.') + ' Hãy chọn lại thư mục lưu.' };
       }
     }
+    sweepOrphanParts(directory);
     const base = 'BaoCaoKiemLam_' + from + '_' + to;
     const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
     // Không bao giờ ghi đè: cùng khoảng ngày nhưng khác nội dung (vd. mẫu 04/14 và mẫu 29) thì thêm số như trình duyệt.
@@ -96,4 +125,4 @@ function createForestryExport({ dialog, getWindow, userDataDir, validateFolder =
   return { choose, folder, save };
 }
 
-module.exports = { createForestryExport };
+module.exports = { createForestryExport, sweepOrphanParts, MAX_BYTES };

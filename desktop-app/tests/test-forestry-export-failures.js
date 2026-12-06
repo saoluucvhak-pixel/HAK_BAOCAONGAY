@@ -94,6 +94,20 @@ const check = async (name, fn) => { await fn(); results.push(name); };
     assert.deepEqual(visible, [], 'sau khi bị giết, không có tệp báo cáo giả: ' + JSON.stringify(listing(ctx.folder)));
   });
 
+  await check('tệp .part mồ côi sau SIGKILL được dọn ở lần lưu sau (chỉ tệp mồ côi, không đụng tệp báo cáo hay tệp lạ)', async () => {
+    const ctx = make(path.join(tmp, 'orphan'));
+    const old = new Date(Date.now() - 10 * 60_000);
+    const orphan = path.join(ctx.folder, '.BaoCaoKiemLam_2026-11-01_2026-11-30.99999999.deadbeef.part'); // pid không tồn tại
+    const fresh = path.join(ctx.folder, '.BaoCaoKiemLam_2026-11-01_2026-11-30.99999998.cafebabe.part'); // mới ghi < 60 giây: giữ
+    const alive = path.join(ctx.folder, '.BaoCaoKiemLam_2026-11-01_2026-11-30.' + process.ppid + '.0badf00d.part'); // tiến trình khác còn sống: giữ
+    const stranger = path.join(ctx.folder, 'ghi-chu.part'); const report = path.join(ctx.folder, 'BaoCaoKiemLam_2026-10-01_2026-10-31.pdf');
+    for (const file of [orphan, fresh, alive, stranger, report]) fs.writeFileSync(file, 'x');
+    for (const file of [orphan, alive, stranger, report]) fs.utimesSync(file, old, old);
+    const saved = await ctx.api.save(payload(pdfBytes()));
+    assert.equal(saved.ok, true);
+    assert.deepEqual(listing(ctx.folder), [path.basename(alive), path.basename(fresh), 'BaoCaoKiemLam_2026-10-01_2026-10-31.pdf', 'BaoCaoKiemLam_2026-11-01_2026-11-30.pdf', 'ghi-chu.part'].sort());
+  });
+
   await check('đúng 50 MB ghi được, quá 50 MB bị từ chối rõ ràng và không tạo tệp', async () => {
     const ctx = make(path.join(tmp, 'limit'));
     const exactly = new Uint8Array(50 * 1024 * 1024); exactly.set([0x25, 0x50, 0x44, 0x46]);
