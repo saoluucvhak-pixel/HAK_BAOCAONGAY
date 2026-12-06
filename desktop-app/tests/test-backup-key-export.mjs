@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { craftEnvelope, decryptEnvelope, inspectEnvelope, keySignsManifest, leaks } from './backup-key-lib.mjs';
@@ -486,6 +487,154 @@ try {
       const codes = [['login-qa', 'u', 'p'], ['prepare-install-qa', 'x'], ['install-auth-credential-qa', 'a', 'b', 'c']].map((a) => ({ command: a[0], code: spawnSync(helper, a, { encoding: 'utf8', timeout: 30_000 }).status }));
       return { pass: codes.every((c) => c.code === 2), actual: codes.map((c) => c.command + '→' + c.code).join(', ') + '; robot UIA là công cụ ngoài, không nằm trong sản phẩm' };
     });
+
+  // ===== Nhóm D: hộp thoại mật khẩu của helper (prompt-text) chạy tương tác, trần 10 phút, dừng khi app thoát; chịu lỗi người dùng/hệ thống =====
+  const ps = (script) => spawnSync('pwsh', ['-NoProfile', '-Command', script], { encoding: 'utf8', timeout: 60_000, env: { ...process.env, HAK_APPDIR: INSTALL_DIR } });
+  const helperCount = () => { const n = Number(String(ps("@(Get-Process -Name 'HAK-License*' -ErrorAction SilentlyContinue).Count").stdout).trim()); return Number.isInteger(n) ? n : -1; };
+  const APP_SCOPE = "Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($env:HAK_APPDIR, [StringComparison]::OrdinalIgnoreCase)";
+  const appNonHelper = () => { const n = Number(String(ps("@(" + APP_SCOPE + " -and $_.ProcessName -notlike 'HAK-License*' }).Count").stdout).trim()); return Number.isInteger(n) ? n : -1; };
+  const closeAppWindow = () => ps(APP_SCOPE + " } | ForEach-Object { if ($_.MainWindowHandle -ne 0) { [void]$_.CloseMainWindow() } }");
+  const stopHelpers = () => { const n = Number(String(ps("$h = @(Get-Process -Name 'HAK-License*' -ErrorAction SilentlyContinue); $h | Stop-Process -Force -ErrorAction SilentlyContinue; $h.Count").stdout).trim()); return Number.isInteger(n) ? n : 0; };
+  const tempLeftovers = () => listDir(os.tmpdir()).filter((n) => /^hak-ps-/.test(n)).length;   // thư mục tạm của hộp mật khẩu (promptSecret) phải được dọn
+  const tmpFiles = (dir) => listDir(dir).filter((n) => /\.tmp-/.test(n)).length;              // tệp tạm của writeNew
+  const D_TARGET = (name) => path.join(outDir, name);
+  const keyState = () => { const meta = readKeyMeta(); return { keyId: meta && meta.keyId, sha: fs.existsSync(keyFile) ? sha256File(keyFile) : '' }; };
+  const releaseGate = (gate) => { try { fs.writeFileSync(gate, '1'); } catch { /* đã có */ } };
+  const gateFile = (name) => { const gate = path.join(WORK, 'gate-' + name); fs.rmSync(gate, { force: true }); return gate; };
+  const noLeak = (value) => leaks(typeof value === 'string' ? value : JSON.stringify(value), [...SECRETS].filter((s) => s !== '«che»')) === 0;
+
+  await runCase('BKX-26', 'Nhập khóa với SAI MẬT KHẨU qua IPC thật: kho CÓ khóa → KEY_EXISTS, khóa nguyên vẹn; kho CHƯA có khóa → KEY_INVALID rõ ràng, không tạo khóa; không rò mật khẩu; rồi nhập đúng để phục hồi',
+    'Có khóa: {ok:false, code:"KEY_EXISTS"}, tệp khóa kho không đổi (SHA); chưa khóa: {ok:false, code:"KEY_INVALID", error:"Mật khẩu sai hoặc tệp khóa đã bị sửa."}, không có backup-provenance.key; mật khẩu sai không xuất hiện trong kết quả; nhập đúng → keyId khớp khóa đã xuất', async () => {
+      await restartApp();
+      const wrong = 'Sai' + rand(8) + '-Qq2'; SECRETS.add(wrong);
+      const before = keyState();
+      if (!before.keyId || before.keyId !== exportedKeyId) return { pass: false, actual: 'Tiền điều kiện sai: kho phải đang có khóa đã xuất (keyId khớp).' };
+      newAudit();
+      const present = await scenario({ cred: ['answer'], open: [{ action: 'path', path: PK }], prompt: [{ action: 'type', text: wrong }] }, apiImport);
+      const after = keyState();
+      const presentOk = present.result.ok === false && present.result.code === 'KEY_EXISTS' && after.sha === before.sha && after.keyId === before.keyId && count(present.ev, 'prompt', 'type') === 1 && unexpected(present.ev) === 0;
+      fs.rmSync(keyFile, { force: true });
+      const missing = await scenario({ cred: ['answer'], open: [{ action: 'path', path: PK }], prompt: [{ action: 'type', text: wrong }] }, apiImport);
+      const stillNone = !fs.existsSync(keyFile);
+      const imported = auditHas(newAudit(), (r) => r.action === 'BACKUP_KEY_IMPORTED');
+      const missingOk = missing.result.ok === false && missing.result.code === 'KEY_INVALID' && missing.result.error === 'Mật khẩu sai hoặc tệp khóa đã bị sửa.' && stillNone && imported === 0 && unexpected(missing.ev) === 0;
+      const clean = noLeak(present.result) && noLeak(missing.result);
+      const good = await scenario({ cred: ['answer'], open: [{ action: 'path', path: PK }], prompt: [{ action: 'type', text: PASSWORD }] }, apiImport);
+      const restored = good.result.ok === true && readKeyMeta()?.keyId === exportedKeyId;
+      return { pass: presentOk && missingOk && clean && restored, actual: `kho có khóa: code=${present.result.code}, SHA khóa không đổi=${after.sha === before.sha}; kho chưa khóa: code=${missing.result.code}, error="${missing.result.error}", có tệp khóa=${!stillNone}, audit đã nhập=${imported}; không rò mật khẩu=${clean}; nhập đúng phục hồi: ok=${good.result.ok}, keyId khớp=${readKeyMeta()?.keyId === exportedKeyId}` };
+    }, { needs: ['BKX-21', 'BKX-08'] });
+
+  await runCase('BKX-27', 'Hủy ở hộp mật khẩu khi NHẬP khóa → {ok:true,canceled:true}; khóa của kho nguyên vẹn (cả khi kho có khóa lẫn khi chưa có khóa, không tạo khóa dở)',
+    'Cả hai trạng thái: {ok:true,canceled:true}; 1 hộp mở tệp (path), 1 hộp mật khẩu bị hủy; có khóa: SHA không đổi; chưa khóa: vẫn không có tệp khóa; audit không BACKUP_KEY_IMPORTED', async () => {
+      await restartApp();
+      const before = keyState();
+      newAudit();
+      const present = await scenario({ cred: ['answer'], open: [{ action: 'path', path: PK }], prompt: [{ action: 'cancel' }] }, apiImport);
+      const after = keyState();
+      const presentOk = present.result.ok === true && present.result.canceled === true && after.sha === before.sha && after.keyId === before.keyId && count(present.ev, 'open', 'path') === 1 && count(present.ev, 'prompt', 'cancel') === 1 && unexpected(present.ev) === 0;
+      fs.rmSync(keyFile, { force: true });
+      const missing = await scenario({ cred: ['answer'], open: [{ action: 'path', path: PK }], prompt: [{ action: 'cancel' }] }, apiImport);
+      const stillNone = !fs.existsSync(keyFile);
+      const imported = auditHas(newAudit(), (r) => r.action === 'BACKUP_KEY_IMPORTED');
+      const missingOk = missing.result.ok === true && missing.result.canceled === true && stillNone && imported === 0 && count(missing.ev, 'prompt', 'cancel') === 1 && unexpected(missing.ev) === 0;
+      const good = await scenario({ cred: ['answer'], open: [{ action: 'path', path: PK }], prompt: [{ action: 'type', text: PASSWORD }] }, apiImport);
+      const restored = good.result.ok === true && readKeyMeta()?.keyId === exportedKeyId;
+      return { pass: presentOk && missingOk && restored, actual: `kho có khóa: ok=${present.result.ok}, canceled=${present.result.canceled}, SHA không đổi=${after.sha === before.sha}; kho chưa khóa: ok=${missing.result.ok}, canceled=${missing.result.canceled}, có tệp khóa=${!stillNone}, audit đã nhập=${imported}; nhập đúng phục hồi=${restored}` };
+    }, { needs: ['BKX-26'] });
+
+  await runCase('BKX-28', 'Người dùng trả lời hộp mật khẩu SAU 50 giây (hơn trần cũ 45 giây) → xuất VẪN thành công, tệp khóa dùng được',
+    'Hộp mật khẩu giữ mở ≥50s mà tiến trình helper vẫn sống; sau khi trả lời: {ok:true}, tệp tồn tại, keyId khớp, giải mã bằng mật khẩu ký đúng manifest; robot ghi gate-released ok=true', async () => {
+      await restartApp();
+      const target = D_TARGET('khoa-cham.hakbackupkey');
+      const gate = gateFile('cham-50s');
+      control({ cred: ['answer'], save: [{ action: 'path', path: target }], prompt: [{ action: 'type', text: PASSWORD, gate }, { action: 'type', text: PASSWORD }] });
+      await sleep(900);
+      const pending = apiExport();
+      let alive = -1, heldMs = 0;
+      try {
+        await waitUntil(() => count(events(), 'prompt', 'type') >= 1, 120_000, 'hộp mật khẩu đầu tiên (giữ 50 giây)');
+        const t0 = Date.now();
+        await sleep(50_000);
+        alive = helperCount(); heldMs = Date.now() - t0;
+      } finally { releaseGate(gate); }
+      const result = await pending;
+      await sleep(1000);
+      const ev = events();
+      const exists = fs.existsSync(target);
+      let signs = false, sameId = false;
+      if (exists) { const plain = decryptEnvelope(inspectEnvelope(fs.readFileSync(target)).envelope, PASSWORD); sameId = plain.keyId === exportedKeyId; signs = keySignsManifest(plain.key, manifest); SECRETS.add(plain.key); }
+      const released = ev.some((e) => e.kind === 'prompt' && e.action === 'gate-released' && e.ok === true);
+      const pass = heldMs >= 50_000 && alive >= 1 && result.ok === true && result.keyId === exportedKeyId && exists && sameId && signs && released && count(ev, 'prompt', 'type') === 2 && unexpected(ev) === 0 && tmpFiles(outDir) === 0;
+      return { pass, actual: `giữ hộp=${Math.round(heldMs / 1000)}s, helper còn sống=${alive}, ok=${result.ok}, keyId khớp=${result.keyId === exportedKeyId}, tệp tồn tại=${exists}, giải mã+ký đúng manifest=${sameId && signs}, robot thả cổng=${released}, tệp tạm=${tmpFiles(outDir)}` };
+    }, { needs: ['BKX-27'] });
+
+  await runCase('BKX-29', 'Đóng app (đóng cửa sổ) khi hộp mật khẩu đang mở → app thoát được, KHÔNG còn tiến trình HAK-License* mồ côi, không tệp khóa dở, khóa/dữ liệu/giấy phép/tài khoản nguyên vẹn',
+    'Sau khi app thoát: 0 tiến trình HAK-License* trong ≤8s; không tệp đích/tệp tạm/thư mục hak-ps-*; SHA khóa kho không đổi; mở lại app được (giấy phép+tài khoản hợp lệ), keyId đúng; audit không BACKUP_KEY_EXPORTED', async () => {
+      await restartApp();
+      const before = keyState();
+      const target = D_TARGET('khoa-dong-app.hakbackupkey');
+      const gate = gateFile('dong-app');
+      newAudit();
+      // Hộp mật khẩu đầu tiên bị giữ (cổng); sau khi đóng cửa sổ, hộp được kết thúc bằng Hủy. App có cổng "tác vụ đang chạy" (before-quit) nên chờ tác vụ xong rồi mới thoát; ca ghi nhận cả hai trạng thái.
+      control({ cred: ['answer'], save: [{ action: 'path', path: target }], prompt: [{ action: 'cancel', gate }] });
+      await sleep(900);
+      const pending = apiExport().then((r) => ({ r }), (e) => ({ e: String(e && e.message || e).slice(0, 200) }));
+      let exitedBeforeRelease = false, helperAtClose = -1;
+      try {
+        await waitUntil(() => count(events(), 'prompt', 'cancel') >= 1, 120_000, 'hộp mật khẩu mở (trước khi đóng app)');
+        helperAtClose = helperCount();
+        closeAppWindow();
+        await sleep(6000);
+        exitedBeforeRelease = appNonHelper() === 0;
+      } finally { releaseGate(gate); }
+      const tClose = Date.now();
+      await waitUntil(() => appNonHelper() === 0, 90_000, 'app thoát sau khi đóng cửa sổ');
+      const exitMs = Date.now() - tClose;
+      const orphanDeadline = Date.now() + 8000; let orphans = helperCount();
+      while (orphans !== 0 && Date.now() < orphanDeadline) { await sleep(500); orphans = helperCount(); }
+      await pending;
+      const left = { target: fs.existsSync(target), tmpOut: tmpFiles(outDir), tmpKey: tmpFiles(path.dirname(keyFile)), tmpDirs: tempLeftovers() };
+      const after = keyState();
+      const exported = auditHas(newAudit(), (r) => r.action === 'BACKUP_KEY_EXPORTED');
+      await startApp();                                        // mở lại: chứng minh giấy phép + tài khoản + khóa vẫn dùng được
+      const reopened = await page.evaluate(() => !!(window.api && window.api.exportBackupKey));
+      const pass = helperAtClose >= 1 && orphans === 0 && !left.target && left.tmpOut === 0 && left.tmpKey === 0 && left.tmpDirs === 0 && after.sha === before.sha && after.keyId === exportedKeyId && exported === 0 && reopened;
+      return { pass, actual: `helper lúc đóng=${helperAtClose}, app đã thoát trước khi thả hộp=${exitedBeforeRelease}, thoát sau ${Math.round(exitMs / 1000)}s kể từ lúc thả, tiến trình HAK-License* mồ côi=${orphans}, tệp đích=${left.target}, tệp tạm=${left.tmpOut + left.tmpKey}, thư mục hak-ps-* còn=${left.tmpDirs}, khóa kho không đổi=${after.sha === before.sha}, audit đã xuất=${exported}, mở lại được=${reopened}`, note: 'App chờ tác vụ đang chạy (cổng before-quit, không ép dừng) rồi mới thoát; will-quit dừng helper còn sống. Ca không ép giết app để không che mồ côi.' };
+    }, { needs: ['BKX-27'] });
+
+  await runCase('BKX-30', 'Dừng đột ngột tiến trình helper (Stop-Process) khi hộp mật khẩu đang mở → app báo gọn (không treo), không tệp dở, app dùng tiếp được',
+    'Trong ≤30s lời gọi trả về: {ok:true,canceled:true} hoặc {ok:false,error ngắn không có dấu vết ngăn xếp} (hoặc từ chối gọn); không tệp đích/tệp tạm/hak-ps-*; 0 HAK-License*; app còn phản hồi và xuất tiếp (hủy ở hộp Lưu) cho {ok:true,canceled:true}', async () => {
+      await restartApp();
+      const target = D_TARGET('khoa-helper-chet.hakbackupkey');
+      const gate = gateFile('helper-chet');
+      control({ cred: ['answer'], save: [{ action: 'path', path: target }], prompt: [{ action: 'type', text: PASSWORD, gate }] });
+      await sleep(900);
+      const pending = apiExport().then((r) => ({ r }), (e) => ({ e: scrub(String(e && e.message || e)).slice(0, 300) }));
+      let killed = 0;
+      try {
+        await waitUntil(() => count(events(), 'prompt', 'type') >= 1, 120_000, 'hộp mật khẩu mở (trước khi dừng helper)');
+        killed = stopHelpers();
+      } finally { releaseGate(gate); }
+      const outcome = await withTimeout(pending, 30_000, 'app trả lời sau khi helper bị dừng (nghi treo)');
+      await sleep(1500);
+      const text = outcome.e !== undefined ? outcome.e : (outcome.r.error || '');
+      const tidy = text.length <= 300 && !/\n\s+at /.test(text) && noLeak(text);
+      const shapeOk = outcome.r ? ((outcome.r.ok === true && outcome.r.canceled === true) || (outcome.r.ok === false && typeof outcome.r.error === 'string' && outcome.r.error.length > 0)) : (outcome.e.length > 0);
+      const left = { target: fs.existsSync(target), tmpOut: tmpFiles(outDir), tmpDirs: tempLeftovers(), helpers: helperCount() };
+      const alive = await withTimeout(page.evaluate(() => 1 + 1), 15_000, 'giao diện phản hồi');
+      const next = await scenario({ cred: ['answer'], save: [{ action: 'cancel' }] }, apiExport);
+      const pass = killed >= 1 && shapeOk && tidy && !left.target && left.tmpOut === 0 && left.tmpDirs === 0 && left.helpers === 0 && alive === 2 && next.result.ok === true && next.result.canceled === true && count(next.ev, 'save', 'cancel') === 1;
+      return { pass, actual: `đã dừng ${killed} helper; kết quả=${outcome.r ? 'ok=' + outcome.r.ok + ', canceled=' + outcome.r.canceled + ', error="' + (outcome.r.error || '').slice(0, 120) + '"' : 'từ chối: "' + outcome.e.slice(0, 160) + '"'}, gọn=${tidy}, tệp đích=${left.target}, tệp tạm=${left.tmpOut}, hak-ps-* còn=${left.tmpDirs}, HAK-License* còn=${left.helpers}, giao diện phản hồi=${alive === 2}, xuất tiếp (hủy hộp Lưu): ok=${next.result.ok}, canceled=${next.result.canceled}`, note: 'Stop-Process trên Windows kết thúc helper với mã 1 và không stderr nên app coi như Hủy; ca chấp nhận cả báo lỗi gọn, miễn không treo, không tệp dở, dùng tiếp được.' };
+    }, { needs: ['BKX-27'] });
+
+  await runCase('BKX-31', 'Không rò rỉ (nhóm D): mật khẩu/khóa thô không xuất hiện trong nhật ký app, audit, sự kiện robot sau các ca BKX-26..30',
+    '0 chuỗi bí mật trong app-stdout-stderr.log, audit/*.jsonl, events robot, kết quả các ca', async () => {
+      const files = [appLog, EVENTS, ...listDir(auditDir()).filter((n) => /\.jsonl$/.test(n)).map((n) => path.join(auditDir(), n))];
+      const per = files.filter((f) => fs.existsSync(f)).map((f) => ({ file: path.basename(f), leaked: leaks(fs.readFileSync(f, 'utf8'), [...SECRETS].filter((s) => s !== '«che»')) }));
+      per.push({ file: 'ket-qua-bkx(bộ nhớ, trước khi che)', leaked: leaks(JSON.stringify(results), [...SECRETS]) });
+      const total = per.reduce((n, r) => n + r.leaked, 0);
+      return { pass: per.length >= 4 && total === 0, actual: `đã quét ${per.length} tệp: ${per.map((r) => r.file + '=' + r.leaked).join(', ')}` };
+    }, { needs: ['BKX-09'] });
 } catch (fatal) {
   results.fatal = scrub(String(fatal && fatal.stack || fatal)).slice(0, 2000);
   console.error('LỖI NGHIÊM TRỌNG: ' + results.fatal);

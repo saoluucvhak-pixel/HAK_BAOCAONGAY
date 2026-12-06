@@ -3,7 +3,7 @@
 # (WinForms); (4) hộp thoại con (xác nhận ghi đè, báo đường dẫn sai). KHÔNG sửa sản phẩm, KHÔNG có cổng gỡ lỗi: chỉ thao tác như người dùng qua UI Automation.
 # Mật khẩu CredUI lấy từ biến môi trường HAK_CRED_PW (giá trị ngẫu nhiên dùng một lần của runner). Mật khẩu bảo vệ khóa do kịch bản đưa vào tệp điều khiển (ngẫu nhiên, dùng một lần).
 # Sự kiện ghi vào tệp JSON-lines CHỈ gồm loại hộp thoại, hành động, số thứ tự, tên tệp — không bao giờ ghi mật khẩu hay nội dung khóa.
-# Tệp điều khiển: { gen:<số>, cred:["answer"|"cancel"|"wrong",...], save:[{action:"path"|"cancel"|"invalid", path}], open:[...], folder:[...], prompt:[{action:"type"|"cancel", text, gate}], msgbox:[{action:"confirm"|"cancel"}], stepup:[{action:"type"|"cancel", text}], overwrite:"yes"|"no" }
+# Tệp điều khiển: { gen:<số>, cred:["answer"|"cancel"|"wrong",...], save:[{action:"path"|"cancel"|"invalid", path}], open:[...], folder:[...], prompt:[{action:"type"|"cancel", text, gate}] (gate = tệp do trình điều khiển tạo để thả; hộp biến mất trong lúc chờ → sự kiện prompt/window-gone), msgbox:[{action:"confirm"|"cancel"}], stepup:[{action:"type"|"cancel", text}], overwrite:"yes"|"no" }
 # Mỗi phần tử hàng đợi dùng đúng một lần theo thứ tự; hết hàng đợi thì HỦY và ghi sự kiện "unexpected" (để ca nhận ra hộp thoại không mong đợi). Đổi gen = đặt lại hàng đợi.
 param(
   [Parameter(Mandatory)][string]$Control,
@@ -282,6 +282,10 @@ function Handle-Prompt() {
     $deadline = (Get-Date).AddSeconds(60)
     while (-not (Test-Path -LiteralPath $action.gate) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
     Log-Event 'prompt' 'gate-released' @{ ok = [bool](Test-Path -LiteralPath $action.gate) }
+    # Trong lúc chờ cổng, hộp có thể đã biến mất (helper bị dừng đột ngột, app thoát): không thao tác trên cửa sổ đã chết.
+    $stillThere = $false
+    foreach ($top in (Root-Children)) { if ($top.Current.Name -eq $title -and (Get-Process -Id $top.Current.ProcessId -ErrorAction SilentlyContinue)) { $window = $top; $stillThere = $true; break } }
+    if (-not $stillThere) { Log-Event 'prompt' 'window-gone' @{ title = $title }; return }
   }
   if ($action.action -eq 'cancel') {
     [void](Press (By-Name $window 'Hủy'))
