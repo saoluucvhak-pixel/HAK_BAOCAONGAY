@@ -64,7 +64,9 @@ jobs:
       # Test Electron main bằng mock, không cần khởi chạy GUI.
       - run: node desktop-app/tests/test-template-refresh.js
       - run: node desktop-app/tests/test-source-validator.js
+      - run: node desktop-app/tests/test-company-config-matrix.js
       - run: node desktop-app/tests/test-forestry-export-folder.js
+      - run: node desktop-app/tests/test-export-catalog.mjs
       - run: node desktop-app/tests/test-company-change.js
       - run: node desktop-app/tests/test-qa-prod-separation.mjs
       - run: node desktop-app/tests/test-build-info.mjs
@@ -135,6 +137,7 @@ jobs:
           node-version: 22
       - run: node desktop-app/tests/test-template-refresh.js
       - run: node desktop-app/tests/test-source-validator.js
+      - run: node desktop-app/tests/test-company-config-matrix.js
       - run: node desktop-app/tests/test-forestry-export-folder.js
       - run: node desktop-app/tests/test-company-change.js
       - run: node desktop-app/tests/test-backup-folder.js
@@ -297,6 +300,9 @@ jobs:
       - name: Verify recovery clock rollback, clock loss and expired license (RC-26, RC-27, RC-44)
         timeout-minutes: 6
         run: node desktop-app/tests/test-recovery-qa-gaps.mjs
+      - name: Verify license company fields reach the C# helper (TC-41)
+        timeout-minutes: 8
+        run: node desktop-app/tests/test-license-company-fields.mjs
       - name: Verify keep-license across several companies
         run: node desktop-app/tests/test-keep-license.mjs
       - name: Syntax-check the production upgrade kit scripts
