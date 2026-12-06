@@ -58,13 +58,13 @@ Nguồn: `desktop-app/licensing/LicenseProtocol.cs`, `Program.cs`. Chỉ nêu đ
 - Cân nhắc rà soát GitHub (cache/forks/archive bên thứ ba) không thể thực hiện từ repo này.
 
 ## 7. Kết quả xóa log
-(để trống, agent chính điền sau khi xóa)
+Xóa bằng `DELETE actions/runs/{id}/logs`, kiểm lại bằng `GET .../logs`: cả sáu run trả 404 (2026-12-06). Việc xóa log không chứng minh mã chưa từng bị sao chép.
 
 | Run | Đã xóa log? | Thời điểm | Ghi chú |
 |---|---|---|---|
-| 47568026106 | | | |
-| 47568699296 | | | |
-| 47569361624 | | | |
-| 47579018472 | | | |
-| 47581267854 | | | |
-| 47593677053 | | | |
+| 47568026106 | Có (404 sau xóa) | 2026-12-06 | Bằng chứng ẩn danh đã lưu trong docs/evidence |
+| 47568699296 | Có (404 sau xóa) | 2026-12-06 | Bằng chứng ẩn danh đã lưu trong docs/evidence |
+| 47569361624 | Có (404 sau xóa) | 2026-12-06 | Bằng chứng ẩn danh đã lưu trong docs/evidence |
+| 47579018472 | Có (404 sau xóa) | 2026-12-06 | Bằng chứng ẩn danh đã lưu trong docs/evidence |
+| 47581267854 | Có (404 sau xóa) | 2026-12-06 | Bằng chứng ẩn danh đã lưu trong docs/evidence |
+| 47593677053 | Có (404 sau xóa) | 2026-12-06 | Bằng chứng ẩn danh đã lưu trong docs/evidence |

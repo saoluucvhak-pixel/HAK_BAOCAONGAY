@@ -529,6 +529,11 @@ jobs:
         run: |
           node desktop-app/tests/test-compare-exports.mjs
           if ($LASTEXITCODE) { throw "Tự kiểm công cụ so xuất thất bại (mã $LASTEXITCODE)." }
+      - name: Self-test the encrypted exchange tool (synthetic data only)
+        shell: pwsh
+        run: |
+          node desktop-app/tests/exchange/test-exchange.mjs
+          if ($LASTEXITCODE) { throw "Tự kiểm công cụ trao đổi mã hóa thất bại (mã $LASTEXITCODE)." }
       - name: Rehearse the production upgrade flow (test key) - base install, data, two upgrade cases, compare
         timeout-minutes: 35
         shell: pwsh
