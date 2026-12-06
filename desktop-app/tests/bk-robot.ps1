@@ -22,7 +22,14 @@ public static class BkMouse {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
-  public static void BmClick(IntPtr hWnd) { SendMessage(hWnd, 0x00F5, IntPtr.Zero, IntPtr.Zero); }
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
+  public static void BmClick(IntPtr hWnd) {
+    IntPtr root = GetAncestor(hWnd, 2);
+    if (root != IntPtr.Zero) SetForegroundWindow(root);
+    System.Threading.Thread.Sleep(80);
+    SendMessage(hWnd, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+  }
   public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(150); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(100); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
 }
 '@
