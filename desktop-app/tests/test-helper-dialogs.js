@@ -27,5 +27,6 @@ const cap = Number(main.match(/HELPER_DIALOG_CAP_MS = (\d+) \* (\d+) \* (\d+)/).
 assert(cap > 45000 && cap <= 30 * 60 * 1000, 'giới hạn trần phải dài hơn 45 giây và hữu hạn');
 assert(/app\.on\('will-quit', stopLiveHelpers\)/.test(main), 'thiếu dừng helper khi thoát');
 assert(/liveHelpers\.add\(child\)/.test(main), 'thiếu theo dõi tiến trình helper');
+assert(/process\.on\('exit'/.test(main), 'thiếu dừng helper ở móc exit (app.exit() bỏ qua will-quit)');
 assert(!/password|mật khẩu/i.test(main.match(/function runLicense[\s\S]*?\n}\n/)[0].replace(/\/\/.*$/gm, '')), 'runLicense không được nhắc/ghi mật khẩu');
 console.log('PASS test-helper-dialogs: hộp thoại helper tương tác, có giới hạn trần, bị dừng khi thoát');

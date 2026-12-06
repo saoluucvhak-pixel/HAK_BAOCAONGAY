@@ -365,8 +365,7 @@ async function run() {
 
   // TC-36 (rà soát nhóm A): dữ liệu cũ CHƯA có MST và chỉ trùng tên (không có bằng chứng thứ hai): KHÔNG tự gán MST của giấy phép, KHÔNG mở báo cáo,
   // giữ nguyên dữ liệu cũ, ghi audit LEGACY_MST_BIND_REFUSED/RECOVERY_REQUIRED và không hỏi xác thực gán MST (preflight chỉ đọc chạy trước).
-  // LƯU Ý (phát hiện khi rà soát): thông báo "recovery_required" được xếp vào pendingNotice nhưng ứng dụng thoát trước khi tạo cửa sổ nên người dùng không thấy giải thích;
-  // test này cố ý KHÔNG khẳng định thông báo hiện ra (xem docs/evidence/audit-A.md, mục phát hiện).
+  // Người dùng PHẢI thấy giải thích "recovery_required" trước khi ứng dụng dừng (lỗi đã sửa: trước đây thông báo chỉ được xếp hàng chờ cửa sổ chính, mà ứng dụng thoát trước khi tạo cửa sổ).
   {
     const auditDir = path.join(tmp, 'audit');
     const refusals = () => fs.readdirSync(auditDir).map((name) => fs.readFileSync(path.join(auditDir, name), 'utf8')).join('')
@@ -375,8 +374,12 @@ async function run() {
     fs.writeFileSync(config, JSON.stringify({ TenCty: profile.TenCty, MST: '' }));
     const savedLocal = fs.readFileSync(path.join(tmp, 'Local Storage', 'du-lieu'), 'utf8');
     installAuthAsked.length = 0;
+    notices.length = 0;
     const quitsBefore = quits, refusedBefore = refusals();
     await start();
+    const explained = notices.filter((n) => n && /recovery_required/.test(String(n.detail || '')) && /Chưa xác minh được dữ liệu cũ/.test(String(n.title || '')));
+    assert.equal(explained.length, 1, 'người dùng thấy đúng một thông báo giải thích recovery_required trước khi ứng dụng dừng');
+    assert.deepEqual(explained[0].buttons, ['Đã hiểu']);
     assert.deepEqual(loaded, [], 'không mở báo cáo dưới giấy phép chưa xác minh được dữ liệu');
     assert.equal(quits, quitsBefore + 1, 'ứng dụng dừng, không tiếp tục mở');
     assert.equal(refusals(), refusedBefore + 1, 'từ chối gán MST được ghi audit LEGACY_MST_BIND_REFUSED/RECOVERY_REQUIRED');

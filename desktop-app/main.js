@@ -664,7 +664,13 @@ function stopLiveHelpers() {
   liveHelpers.clear();
 }
 app.on('will-quit', stopLiveHelpers);
-process.on('exit', stopLiveHelpers);
+// app.exit() bỏ qua will-quit nên cần cả móc 'exit' của tiến trình. Đăng ký MỘT lần dù main.js được nạp lại (test nạp nhiều lần), tránh tích lũy listener.
+{
+  const HOOK = Symbol.for('hak.stopLiveHelpers');
+  const sets = process[HOOK] || (process[HOOK] = []);
+  sets.push(liveHelpers);
+  if (sets.length === 1) process.on('exit', () => { for (const set of sets) for (const child of set) { try { child.kill(); } catch {} } });
+}
 
 function runLicense(command, args = [], workspace = activeWorkspace) {
   const helper = verifiedHelper();
@@ -749,9 +755,12 @@ async function confirmCompanyChange(profile) {
     const preflight = assessLegacyBinding(oldConfig, profile, { registryItems: items, currentId: activeWorkspace.id });
     if (!preflight.ok) {
       try { audit.append({ action: 'LEGACY_MST_BIND_REFUSED', result: 'DENIED', errorCode: 'RECOVERY_REQUIRED', companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
-      showNotice({ type: 'warning', title: 'Chưa xác minh được dữ liệu cũ thuộc công ty nào', message: 'Chưa xác minh được dữ liệu cũ thuộc công ty nào',
-        detail: 'Dữ liệu hiện có chưa ghi mã số thuế và chưa đủ bằng chứng để gắn với giấy phép này:\n• ' + preflight.reasons.join('\n• ') +
-          '\n\nỨng dụng giữ nguyên dữ liệu cũ và không mở nó dưới giấy phép này. Hãy liên hệ HAK để xác minh (recovery_required).', buttons: ['Đã hiểu'], noLink: true });
+      // Hiện thẳng và chờ người dùng bấm: ứng dụng sắp dừng trước khi tạo cửa sổ chính nên không thể xếp hàng qua showNotice (thông báo sẽ không bao giờ hiện).
+      try {
+        await dialog.showMessageBox({ type: 'warning', title: 'Chưa xác minh được dữ liệu cũ thuộc công ty nào', message: 'Chưa xác minh được dữ liệu cũ thuộc công ty nào',
+          detail: 'Dữ liệu hiện có chưa ghi mã số thuế và chưa đủ bằng chứng để gắn với giấy phép này:\n• ' + preflight.reasons.join('\n• ') +
+            '\n\nỨng dụng giữ nguyên dữ liệu cũ và không mở nó dưới giấy phép này. Hãy liên hệ HAK để xác minh (recovery_required).', buttons: ['Đã hiểu'], noLink: true });
+      } catch { /* không hiện được hộp thoại cũng không đổi kết quả từ chối */ }
       return { proceed: false };
     }
     const bind = await authz.authorizeInstall('legacy.mst-bind');
