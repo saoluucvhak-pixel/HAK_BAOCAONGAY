@@ -1,7 +1,9 @@
 # HAK_KCS_DOSSIER — Hồ sơ bàn giao cho KCS độc lập (Báo cáo ngày HAK, V3.3)
 
 Trạng thái: **hồ sơ chuẩn bị bằng chứng; CHƯA có KCS độc lập ký.** Tác nhân phát triển không tự xác nhận nghiệm thu (tự rà soát không phải KCS độc lập).
-SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `4dc5968b0e2ad6886c338cd25607fcb2d30c30bc`, [CI 47086141735](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47086141735): cả sáu job xanh. Đây là CI xanh trên đúng SHA bằng chứng; commit tài liệu đi sau là thay đổi mới và cần CI riêng, và CI xanh không đồng nghĩa G0–G5 đạt. Candidate 2.7.1. Ma trận: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13.
+SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `4dc5968b0e2ad6886c338cd25607fcb2d30c30bc`, [CI 47086141735](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47086141735): cả sáu job xanh. Đây là CI xanh trên đúng SHA bằng chứng; commit tài liệu đi sau là thay đổi mới và cần CI riêng, và CI xanh không đồng nghĩa G0–G5 đạt. Candidate 2.7.1. Ma trận (đếm bằng `scripts/check-acceptance-counts.mjs`, 06/12/2026): PASS 72, PARTIAL 109, NOT_RUN 16, N/A 13 (tổng 210); APP-01 PARTIAL theo dõi riêng.
+
+**Bằng chứng BKX mới nhất (06/12/2026):** [CI #403 run 47652994246](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47652994246) trên SHA `33290a8`: 9/9 job xanh; job export 32/32 BKX (BKX-11 và BKX-14 đạt; BKX-29 đạt về không để helper mồ côi); job vai trò Q00–Q08 đạt (Q06, Q07 đạt). Giới hạn: BKX-29 chỉ chứng minh thoát không để tiến trình mồ côi, khóa kho không đổi, không ghi audit xuất; chưa ghi nhận trực tiếp `stopLiveHelpers`, nên không nâng PASS. Các kết quả này chưa chạy trên EXE ứng viên cuối.
 
 ## 1. Production liền trước đã xác minh (đối chiếu thực tế với GitHub Releases)
 | Mục | Giá trị |

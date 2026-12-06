@@ -7,6 +7,7 @@
 Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
 
 ### Thêm (đợt này)
+- **Kiểm thử xuất/nhập khóa sao lưu (BKX)**: robot UIA xử lý hộp thoại Lưu/Mở native, hộp xác nhận ghi đè và hộp lỗi đường dẫn (phân biệt hộp con theo window handle); 32/32 ca export và Q00–Q08 vai trò đạt trên CI #403.
 - **Đổi công ty an toàn** (V3.3 §12): mỗi thao tác đang chạy ở main được ghi vào sổ tác vụ; "Chọn công ty khác…" chờ chúng xong (tối đa 15 giây mỗi lần), hết hạn thì hỏi *Chờ thêm* hoặc *Hủy đổi công ty* (không ép dừng); nếu còn biểu mẫu nhập dở (form/hộp thoại) thì hỏi *Ở lại để lưu* hoặc *Bỏ thay đổi và đổi công ty*.
 - **HAKR1 không chạy trong production**: bản phát hành dùng lại đường khôi phục mật khẩu của 2.6.1 (HAK4/HAKA4); HAKR1 chỉ còn ở bản QA của CI; issuer mặc định từ chối `HAKR1 (yêu cầu)`. `install_admin` đã gỡ.
 - NSIS: `warningsAsErrors` đặt tường minh.
