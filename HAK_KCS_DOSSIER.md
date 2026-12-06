@@ -66,3 +66,5 @@ P0/P1 còn mở (áp dụng): E2E Quên mật khẩu qua cửa sổ APP thật; 
 
 ## 7. Chỉ dẫn cài đặt
 `HUONG_DAN_CAI_THU.md`, `USER_GUIDE.md`, `docs/PRODUCTION_UPGRADE_RUNBOOK.md`; lịch sử thay đổi `CHANGELOG.md`.
+
+**Cập nhật 06/12/2026 (đợt cuối):** mã sản phẩm `487c11b` (không đổi); CI 9/9 xanh trên `b48bce3` ([run 47676606608](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47676606608)). Thêm test BKX-29 trực tiếp (`test-helper-lifecycle.js`), A→B→C→A (`test-isolation-abca.js`), cài đè hai lần bản nguyên vẹn (`windows-installer-upgrade.mjs`). Audit: `docs/evidence/audit-tc30-tc71.md`, `audit-lc.md`, `audit-qa-vs-production.md`, `audit-install-isolation-export.md`, `audit-bkx29.md`; KCS độc lập (agent, chưa có chữ ký người): `docs/evidence/kcs-final-review.md`. Ma trận: PASS 67, PARTIAL 118, NOT_RUN 12, N/A 13.
