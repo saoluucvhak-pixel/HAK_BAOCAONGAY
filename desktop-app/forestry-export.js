@@ -2,6 +2,7 @@
 // (nhận `dialog` từ main.js) để kiểm thử được riêng. Dữ liệu từ giao diện luôn bị kiểm tra lại ở đây.
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -64,16 +65,30 @@ function createForestryExport({ dialog, getWindow, userDataDir, validateFolder =
     const base = 'BaoCaoKiemLam_' + from + '_' + to;
     const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
     // Không bao giờ ghi đè: cùng khoảng ngày nhưng khác nội dung (vd. mẫu 04/14 và mẫu 29) thì thêm số như trình duyệt.
-    for (let copy = 1; copy <= 999; copy++) {
-      const destination = path.join(directory, base + (copy > 1 ? ' (' + copy + ')' : '') + '.' + format);
-      if (path.dirname(destination) !== directory) return { ok: false, error: 'Tên file không hợp lệ.' };
-      try {
-        fs.writeFileSync(destination, data, { flag: 'wx' });
-        return { ok: true, destination };
-      } catch (error) {
-        if (error.code === 'EEXIST') continue;
-        return { ok: false, error: 'Không ghi được file: ' + error.message };
+    // Ghi ra tệp tạm (đuôi .part, không phải .pdf/.xlsx/.docx) rồi mới đặt tên chính thức: hết dung lượng, mất quyền ghi hay tiến trình bị tắt giữa chừng
+    // chỉ để lại tệp tạm (được dọn ngay nếu tiến trình còn chạy), không bao giờ để lại một báo cáo cụt mang tên thật.
+    const temporary = path.join(directory, '.' + base + '.' + process.pid + '.' + crypto.randomBytes(4).toString('hex') + '.part');
+    try {
+      fs.writeFileSync(temporary, data, { flag: 'wx' });
+      try { const handle = fs.openSync(temporary, 'r+'); try { fs.fsyncSync(handle); } finally { fs.closeSync(handle); } } catch { /* đẩy xuống đĩa là cố gắng thêm, không bắt buộc */ }
+      for (let copy = 1; copy <= 999; copy++) {
+        const destination = path.join(directory, base + (copy > 1 ? ' (' + copy + ')' : '') + '.' + format);
+        if (path.dirname(destination) !== directory) return { ok: false, error: 'Tên file không hợp lệ.' };
+        try {
+          fs.linkSync(temporary, destination); // nguyên tử và không ghi đè: đã có tên này thì EEXIST
+          return { ok: true, destination };
+        } catch (error) {
+          if (error.code === 'EEXIST') continue;
+          if (!['EPERM', 'ENOTSUP', 'EXDEV', 'EOPNOTSUPP', 'ENOSYS', 'EINVAL'].includes(error.code)) return { ok: false, error: 'Không ghi được file: ' + error.message };
+          // Ổ không hỗ trợ liên kết cứng (FAT/exFAT, chia sẻ mạng): đổi tên tệp tạm, sau khi kiểm tên đích chưa có.
+          if (fs.existsSync(destination)) continue;
+          try { fs.renameSync(temporary, destination); return { ok: true, destination }; } catch (renameError) { return { ok: false, error: 'Không ghi được file: ' + renameError.message }; }
+        }
       }
+    } catch (error) {
+      return { ok: false, error: 'Không ghi được file: ' + error.message };
+    } finally {
+      try { fs.unlinkSync(temporary); } catch { /* đã đổi tên hoặc chưa tạo */ }
     }
     return { ok: false, error: 'Có quá nhiều file trùng tên trong thư mục này.' };
   }
