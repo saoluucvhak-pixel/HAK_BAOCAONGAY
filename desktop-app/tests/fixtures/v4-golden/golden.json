@@ -1,0 +1,26 @@
+{
+  "note": "Fixture golden V4 với KHÓA THỬ xác định (hạt giống = SHA-256 của nhãn). Không phải khóa HAK. Sinh bằng app/tests/test-v4-golden.mjs --write.",
+  "issuerPublicKey": {
+    "crv": "Ed25519",
+    "x": "phloHoRSrh15gn-SlTimVnnToZD1yGOrsUvxcLsjdLA",
+    "kty": "OKP"
+  },
+  "recipientX25519Seed": "76104a1216c24e6b1587c104685f646c9f25aae0e5fb39ebbf11edaea515754a",
+  "request": "HAK4.eyJwcm9kdWN0IjoiY29tLmhha2dyb3VwLmJhb2Nhb25nYXkiLCJtYWNoaW5lIjoiU2pkSndKdzNjenQ3bW54eHJ3ckNfUSIsIm5vbmNlIjoiT3ExSFpyb18tel9xT0xYZWJtOTJiQSIsImtleSI6InNRd1ZJVzVNRHVBeV9xd05iS3RheUJNSi05ZDllQ0dNWm4xekFIMUtVeGcifQ",
+  "reply": "HAKA4.WxfsPtoRcrM9D8N6dno1s-QvwbMSRljN2zUgkn_MiGNIc1YzfwwW-En68b3XFrA12qHLb5pvDxiAmkEQFpP_CA",
+  "setup": {
+    "format": "haksetup-ed25519-v4",
+    "body": "eyJyZXF1ZXN0IjoiSEFLNC5leUp3Y205a2RXTjBJam9pWTI5dExtaGhhMmR5YjNWd0xtSmhiMk5oYjI1bllYa2lMQ0p0WVdOb2FXNWxJam9pVTJwa1NuZEtkek5qZW5RM2JXNTRlSEozY2tOZlVTSXNJbTV2Ym1ObElqb2lUM0V4U0ZweWIxOHRlbDl4VDB4WVpXSnRPVEppUVNJc0ltdGxlU0k2SW5OUmQxWkpWelZOUkhWQmVWOXhkMDVpUzNSaGVVSk5TaTA1WkRsbFEwZE5XbTR4ZWtGSU1VdFZlR2NpZlEiLCJpc3N1ZWRBdCI6MTc5MDAwMDAwMCwiZXhwaXJlc0F0IjoxODAwMDAwMDAwLCJlcGhlbWVyYWwiOiIzc1locXFMM3N6NVB5R2NOUXo1cFdGU1VCak5RUEtwbVlJS3AxNHdteHg4IiwiaXYiOiItb2VJNmhFUDdkTjhsUGN4IiwiY2lwaGVydGV4dCI6InBWbWFoSXA2VnhvUkd6amxocy1XNGJ3a1ZDS3FjSFFId1dXSHBBVHF1SEQ5WEdwSlFDQ3ZXVGRhQXQ5SnRqU2l0VXBQM0J1Z1AxTUhLbDQ2aGNCdnc5dGNKQ0kxRmZlOVhyLWZDLUJVUlptU0Z6YzI3YXRaWjZ4UTZqaDF3SEtvbjFhSEtLbGNzTE1QTXhFQlNqUV9ZYVB1WFA0OEQ2dFNxTjBPVlY3NnhGQjhweHVYWXBpeG9ybHFxMVVMLS1pUjZueEdZMllaeEpuSjlNUjJkNTlEN3RzdGdiQXF5VGU3UGlTdXJWTXpJbEVpMURYWUc3UzB2cWREeHgzQ1dEUGpZQk5vT29ZREhQYlo4TTlOWFVlN1ZuZ2lON2hVWlQ2eWNsS2lvSkZ2Ni1TOGY3d3RPYXAtdlkyTWdBTXFROC1acENiOTYycG5aMlVBaEkyeUJwQklDTllPTmx4VVlOU0F0TUlDY1I1ZHFQcUZVc3ktdWhSUTFCeGgyTUtHYkUtZjdPWEtuS0g3MFpCWlFJN1FiRkhlU2pQdkNuX2t1SXRDUHIwSjlwdyJ9",
+    "signature": "v_tfZCYnrro-OlpJWvCZPgS7O55HXPa8fmM4ZnvvxbRcwbdMIex3taSOSt-xeYXPEWN58Qv6pX4JuPeaC13OAg"
+  },
+  "company": {
+    "TenCty": "Công ty Golden V4",
+    "DiaChi": "Đắk Lắk",
+    "MST": "0401447476",
+    "SDT": "0255 3 888 888",
+    "DiaChiThuMua": "Krông Pắc",
+    "MaHS": "4401220090",
+    "PhieuCan": "https://docs.google.com/spreadsheets/d/e/GOLDEN_PC/pub?output=csv",
+    "DNTT": "https://docs.google.com/spreadsheets/d/e/GOLDEN_DN/pub?output=csv"
+  }
+}
