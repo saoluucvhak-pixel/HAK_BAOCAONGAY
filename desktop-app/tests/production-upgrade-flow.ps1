@@ -25,6 +25,7 @@ if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
 if (-not $IssuerPem -and (-not $ExchangeIssue -or -not $ExchangeRun)) { throw 'Thiếu -IssuerPem (tập dượt) hoặc -ExchangeIssue/-ExchangeRun (chủ sở hữu cấp).' }
 if ($IssuerPem -and -not $Rehearsal) { throw 'Khóa thử chỉ được dùng cùng -Rehearsal.' }
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $here 'export-gate.ps1')
 $work = Join-Path $env:RUNNER_TEMP ('hak-upflow-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $work | Out-Null
 if (-not $OutDir) { $OutDir = Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow' }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
@@ -222,6 +223,7 @@ function Restore-State([string]$src) {
 }
 
 # ---------- chạy một ca nâng cấp ----------
+# Lưu ý: lỗi ở bước xuất không dừng ca ngay (để còn so sánh nghiệp vụ), nhưng cổng xuất ở cuối làm cả lượt chưa đạt.
 function Forestry-Export([string]$tag, [bool]$choose) {
   # So Excel/Word/PDF kiểm lâm (và toàn bộ nút xuất khi chạy -Fixtures) trước/sau nâng cấp (BC-30, EXPORT-WIN). Không làm hỏng kết luận hai ca: lỗi ở đây chỉ ghi vào báo cáo.
   $dir = Join-Path $OutDir ('xuat-' + $tag)
@@ -318,6 +320,10 @@ try {
   Run-Case 'ca1-giao-dien' $false
   Restore-State $state
   Run-Case 'ca2-im-lang' $true
+  # Cổng xuất báo cáo (BC-30): mọi ca xuất bắt buộc phải PASS; FAIL/NOT_RUN làm cả lượt chưa đạt (không chỉ ghi vào JSON).
+  $exportFailures = @(Get-ExportGateFailures $results)
+  if ($exportFailures.Count -gt 0) { $results.xuatCong = 'FAIL'; throw ('Cổng xuất báo cáo chưa đạt: ' + ($exportFailures -join '; ')) }
+  $results.xuatCong = 'PASS'
   $results.ketLuan = 'PASS'; Save-Results
   Write-Host ('PASS: hai ca nâng cấp giữ nguyên giấy phép, tài khoản, dữ liệu, khoản vay, bản sao lưu và từng dòng/tổng báo cáo.' + $(if ($Rehearsal) { ' (TẬP DƯỢT bằng khóa thử)' } else { '' }))
 } catch {
