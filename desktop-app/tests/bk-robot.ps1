@@ -87,6 +87,10 @@ function Find-Titled([string]$title) {
   $null
 }
 function Click-Center($element) { $r = $element.Current.BoundingRectangle; [BkMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
+function Win-Click($element) {
+  $handle = $element.Current.NativeWindowHandle
+  if ($handle) { [BkMouse]::BmClick([IntPtr]$handle) } else { Click-Center $element }
+}
 function Press($element) {
   if (-not $element) { return $false }
   $pattern = $null
@@ -200,7 +204,7 @@ function Handle-FileDialog([string]$kind, [string]$title) {
     $how = Set-FileName $dialog $text
     Log-Event $kind 'file-name-set' @{ how = $how; name = (Split-Path $text -Leaf) }
     $accept = By-Id $dialog '1'
-    if (-not $accept) { Dump-Once ($kind + '-no-accept') $dialog; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') } else { Click-Center $accept }
+    if (-not $accept) { Dump-Once ($kind + '-no-accept') $dialog; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') } else { Win-Click $accept }
   }
   $deadline = (Get-Date).AddSeconds(25)
   $invalidSeen = $false
