@@ -88,6 +88,15 @@ function Start-Dialog([string]$Command, $Payload, [string]$TitlePattern) {
 }
 function Find-ByName($dialog, [string]$Name) { $dialog.Window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $Name))) }
 function Click-Element($element) { $r = $element.Current.BoundingRectangle; [LauncherMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
+# Nút đóng hộp thoại: bấm bằng chuột thật; nếu hộp chưa đóng sau 4 giây (cửa sổ chưa nhận chuột do tranh tiêu điểm trên runner) thì bấm lại, tối đa 3 lần, và GHI RÕ vào log. Các khẳng định về mã thoát/kết quả bên dưới giữ nguyên.
+function Click-Closing($dialog, $name) {
+  for ($try = 1; $try -le 3; $try++) {
+    $button = Find-ByName $dialog $name
+    if (-not $button) { if ($dialog.Process.HasExited) { return }; throw "Thiếu nút '$name'." }
+    Click-Element $button
+    if ($dialog.Process.WaitForExit(4000)) { if ($try -gt 1) { Write-Host "GHI CHÚ: nút '$name' phải bấm $try lần mới đóng hộp." }; return }
+  }
+}
 function Read-Answer($dialog) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content $dialog.Out -Raw).Trim())) }
 function Stop-Dialog($dialog) { if (-not $dialog.Process.HasExited) { Stop-Process -Id $dialog.Process.Id -Force }; Remove-Item -Recurse -Force $dialog.Dir -ErrorAction SilentlyContinue }
 $goneList = @{ lastId = ''; items = @(
@@ -124,13 +133,13 @@ try {
   if (-not $edit) { throw 'Không thấy ô nhập MST.' }
   Click-Element $edit; Start-Sleep -Milliseconds 400
   [System.Windows.Forms.SendKeys]::SendWait('0100000012'); Start-Sleep -Milliseconds 500
-  Click-Element (Find-ByName $dialog 'Xác nhận')
+  Click-Closing $dialog 'Xác nhận'
   if (-not $dialog.Process.WaitForExit(15000)) { throw 'Hộp xác nhận không đóng sau khi bấm Xác nhận.' }
   $typed = Read-Answer $dialog
   if ($typed -ne '0100000012') { throw "Chữ trả về phải là MST đã gõ, nhận '$typed'." }
   Stop-Dialog $dialog
   $dialog = Start-Dialog 'prompt-text' $ask '*Gỡ công ty*'
-  Click-Element (Find-ByName $dialog 'Hủy')
+  Click-Closing $dialog 'Hủy'
   if (-not $dialog.Process.WaitForExit(15000)) { throw 'Hộp xác nhận không đóng sau khi bấm Hủy.' }
   if ($dialog.Process.ExitCode -ne 1) { throw "Hủy phải thoát mã 1, nhận $($dialog.Process.ExitCode)." }
   Write-Host 'PASS: hộp thoại gỡ/đăng ký lại công ty — danh sách công ty đã gỡ, chọn rồi Đăng ký lại trả REREGISTER:<id>, Quay lại/Hủy trả mã 1, hộp gõ lại MST trả đúng chữ đã gõ.'
