@@ -264,6 +264,8 @@ jobs:
           }
       - name: Verify the install guard (TC-64)
         run: node desktop-app/tests/test-install-guard.mjs
+      - name: Race six real Setups for the fence (TC-64, STORAGE)
+        run: node desktop-app/tests/test-storage-windows-fence-race.mjs
       - name: Locate the browser for Windows recovery QA
         timeout-minutes: 1
         shell: pwsh
