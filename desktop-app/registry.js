@@ -61,6 +61,13 @@ function isStaleLock(target, staleMs = LOCK_STALE_MS) {
   return actual !== null && Math.abs(actual - token.start) > START_TOLERANCE_MS;
 }
 const LOCK_WAIT_MS = 3000;
+/** Khóa danh mục đang được GIỮ THẬT trong tiến trình này (đường dẫn khóa). Khóa mang pid+thời điểm khởi chạy của CHÍNH MÌNH nhưng không nằm ở đây là khóa mồ côi do lỗi nhả khóa để lại. */
+const ACTIVE_LOCKS = new Set();
+function isOwnOrphanText(text, lockPath) {
+  if (ACTIVE_LOCKS.has(lockPath)) return false;
+  const token = parseToken(text);
+  return !!token && token.pid === process.pid && token.start !== null && Math.abs(token.start - OWN_START_MS) <= START_TOLERANCE_MS;
+}
 const isWindows = process.platform === 'win32';
 
 class RegistryError extends Error {
@@ -214,11 +221,21 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
           throw error;
         }
         heldToken = token;
+        ACTIVE_LOCKS.add(lockFile);
         return;
       } catch (error) {
         if (error.code !== 'EEXIST') throw new RegistryError('DATA_LOCKED', 'Không tạo được khóa danh mục công ty.', { retryable: true });
         try {
-          if (isStaleLock(lockFile, lockStaleMs)) {
+          let text = null;
+          try { text = fs.readFileSync(lockFile, 'utf8'); } catch { /* không đọc được: xét theo tuổi bên dưới */ }
+          if (text !== null && isOwnOrphanText(text, lockFile)) {
+            // Khóa mồ côi của CHÍNH tiến trình này (nhả khóa lần trước lỗi): không phải đợi quá hạn hay khởi động lại. Cùng cách chiếm an toàn: đổi tên riêng, kiểm lại nội dung, không xóa nếu đã đổi.
+            const moved = lockFile + '.own-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
+            fs.renameSync(lockFile, moved);
+            if (fs.readFileSync(moved, 'utf8') === text) { fs.rmSync(moved, { force: true }); continue; }
+            try { fs.linkSync(moved, lockFile); } catch { /* khóa mới đã được tạo lại: giữ nguyên bản của họ */ }
+            fs.rmSync(moved, { force: true });
+          } else if (isStaleLock(lockFile, lockStaleMs)) {
             // Chiếm khóa cũ bằng đổi tên sang tên riêng (chỉ MỘT tiến trình đổi tên thành công), rồi kiểm lại: nếu đã lỡ lấy
             // phải khóa mới của tiến trình khác thì trả lại, không xóa.
             const moved = lockFile + '.stale-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
@@ -239,10 +256,12 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
   function release() {
     const token = heldToken;
     heldToken = null;
+    ACTIVE_LOCKS.delete(lockFile);
     try {
       if (token && fs.readFileSync(lockFile, 'utf8') !== token) return;
     } catch { return; }
-    fs.rmSync(lockFile, { force: true });
+    // Lỗi xóa không được làm hỏng kết quả giao dịch đã commit; khóa còn lại là khóa mồ côi của chính mình và sẽ được acquire sau dọn (isOwnOrphanText).
+    try { fs.rmSync(lockFile, { force: true }); } catch { /* khóa mồ côi: dọn ở lần acquire sau */ }
   }
 
   const parse = (text) => validateState(JSON.parse(text), productId);
