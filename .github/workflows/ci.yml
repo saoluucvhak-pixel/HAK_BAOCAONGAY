@@ -531,6 +531,10 @@ jobs:
         run: |
           node desktop-app/tests/test-compare-exports.mjs
           if ($LASTEXITCODE) { throw "Tự kiểm công cụ so xuất thất bại (mã $LASTEXITCODE)." }
+          node desktop-app/tests/test-compare-exports-dirs.mjs
+          if ($LASTEXITCODE) { throw "Tự kiểm so thư mục xuất thất bại (mã $LASTEXITCODE)." }
+          node desktop-app/tests/test-forestry-export-failures.js
+          if ($LASTEXITCODE) { throw "Test lỗi ghi báo cáo kiểm lâm thất bại (mã $LASTEXITCODE)." }
       - name: Self-test the encrypted exchange tool (synthetic data only)
         shell: pwsh
         run: |
