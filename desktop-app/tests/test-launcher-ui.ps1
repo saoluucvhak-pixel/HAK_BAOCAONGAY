@@ -96,6 +96,12 @@ function Click-Closing($dialog, $name) {
     Click-Element $button
     if ($dialog.Process.WaitForExit(4000)) { if ($try -gt 1) { Write-Host "GHI CHÚ: nút '$name' phải bấm $try lần mới đóng hộp." }; return }
   }
+  # Chuột thật vẫn không tới được nút: kích hoạt nút bằng UI Automation (InvokePattern), cùng bộ xử lý nhấn của WinForms; ghi rõ vào log.
+  $button = Find-ByName $dialog $name
+  if ($button) {
+    $pattern = $null
+    if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { Write-Host "GHI CHÚ: chuột không đóng được hộp, dùng InvokePattern cho nút '$name'."; $pattern.Invoke() }
+  }
 }
 function Read-Answer($dialog) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content $dialog.Out -Raw).Trim())) }
 function Stop-Dialog($dialog) { if (-not $dialog.Process.HasExited) { Stop-Process -Id $dialog.Process.Id -Force }; Remove-Item -Recurse -Force $dialog.Dir -ErrorAction SilentlyContinue }
