@@ -78,6 +78,10 @@ function Read-Control() {
   } catch { return $null }
 }
 function Next-Action($ctl, [string]$kind) {
+  # Luôn đọc lại tệp điều khiển ngay trước khi lấy hành động: nếu ca/kịch bản mới đã bắt đầu thì dùng hàng đợi của nó (Read-Control đặt lại bộ đếm khi gen đổi),
+  # không dùng hàng đợi cũ đã đọc ở đầu vòng lặp (tránh 'unexpected index' khi hộp của kịch bản kế tiếp mở ngay sau hộp cũ).
+  $fresh = Read-Control
+  if ($fresh) { $ctl = $fresh; $script:ctl = $fresh }
   $queue = @($ctl.$kind)
   $index = $script:used[$kind]
   $script:used[$kind] = $index + 1

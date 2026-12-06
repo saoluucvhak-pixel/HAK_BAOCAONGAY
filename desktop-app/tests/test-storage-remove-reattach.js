@@ -78,7 +78,8 @@ const snapshotAll = () => ({ A: tree(A.dir), B: tree(B.dir), backupA: tree(A.bac
   assert.deepEqual(fs.readdirSync(A.dir).filter((n) => n.includes('.pending-')), [], 'không còn file chờ');
   const ops = journalOps();
   assert.equal(ops.length, opsBefore + 1);
-  assert.ok(['FAILED', 'CLEANED'].includes(ops.at(-1).phase), 'giao dịch gia hạn kết thúc ở trạng thái cuối (FAILED hoặc CLEANED), không treo: ' + ops.at(-1).phase);
+  // Không dùng ops.at(-1): thứ tự đọc thư mục không theo thời gian. Mọi giao dịch (kể cả giao dịch gia hạn vừa bị hủy) phải ở trạng thái cuối, không treo.
+  assert.ok(ops.every((o) => ['FAILED', 'CLEANED'].includes(o.phase)), 'giao dịch kết thúc ở trạng thái cuối (FAILED hoặc CLEANED), không treo: ' + ops.map((o) => o.type + ':' + o.phase).join(', '));
   assert.deepEqual(ws.recover(), { ok: true, results: [] }, 'không còn gì để phục hồi');
   // Đối chứng dương: đúng MST của A thì đi tiếp được; MST đã thuộc B bị từ chối cả khi mang tên A.
   assert.doesNotThrow(() => ws.assertCompatible(entryA, { TenCty: 'Cong ty A moi ten', MST: A.mst }));
@@ -111,7 +112,10 @@ const goneBefore = { A: tree(A.dir), backupA: tree(A.backup), B: tree(B.dir), ba
   const again = ws.create({ folder: path.join(docs, 'A2'), licenseFile: B.license, company: { TenCty: 'Cong ty A', MST: A.mst } });
   assert.equal(again.code, 'DUPLICATE_MST');
   assert.equal(fs.existsSync(path.join(docs, 'A2')), false, 'từ chối trước khi tạo thư mục');
-  assert.equal(journalOps().filter((o) => o.type === 'REMOVE_COMPANY').at(-1).phase, 'CLEANED');
+  // journalOps() đọc theo thứ tự thư mục, không theo thời gian: không dùng .at(-1). Giao dịch gỡ của A phải kết thúc CLEANED; mọi giao dịch gỡ khác (nếu có, ví dụ lần bị từ chối) phải ở trạng thái cuối, không treo.
+  const removals = journalOps().filter((o) => o.type === 'REMOVE_COMPANY' && o.identity && o.identity.companyId === A.entry.id);
+  assert.equal(removals.filter((o) => o.phase === 'CLEANED').length, 1, 'đúng một giao dịch gỡ A kết thúc CLEANED');
+  assert.ok(removals.every((o) => ['CLEANED', 'FAILED'].includes(o.phase)), 'không giao dịch gỡ nào bị treo giữa chừng');
 }
 
 // ======== TC-23: đăng ký lại ========
@@ -127,7 +131,9 @@ const goneBefore = { A: tree(A.dir), backupA: tree(A.backup), B: tree(B.dir), ba
   assert.deepEqual(tree(A.dir), goneBefore.A, 'tài khoản/giấy phép/nhật ký xác thực của A KHÔNG bị reset sau đăng ký lại');
   assert.deepEqual(tree(A.backup), goneBefore.backupA, 'sao lưu của A nguyên từng byte');
   assert.deepEqual(tree(B.dir), goneBefore.B);
-  assert.equal(journalOps().filter((o) => o.type === 'REATTACH_COMPANY').at(-1).phase, 'CLEANED');
+  const reattaches = journalOps().filter((o) => o.type === 'REATTACH_COMPANY' && o.identity && o.identity.companyId === A.entry.id);
+  assert.equal(reattaches.filter((o) => o.phase === 'CLEANED').length, 1, 'đúng một giao dịch đăng ký lại A kết thúc CLEANED');
+  assert.ok(reattaches.every((o) => ['CLEANED', 'FAILED'].includes(o.phase)), 'không giao dịch đăng ký lại nào bị treo');
   assert.throws(() => ws.reattachCompany(A.entry.id), (e) => e.code === 'RECOVERY_REQUIRED', 'không có tombstone thì không đăng ký lại');
 
   // Thư mục dữ liệu bị thay bằng dữ liệu của công ty KHÁC trong lúc đã gỡ: reattach vào sổ được nhưng verifyBinding từ chối (main.js hoàn lại tombstone, không mở).
