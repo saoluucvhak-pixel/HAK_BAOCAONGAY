@@ -3,7 +3,7 @@
 # (WinForms); (4) hộp thoại con (xác nhận ghi đè, báo đường dẫn sai). KHÔNG sửa sản phẩm, KHÔNG có cổng gỡ lỗi: chỉ thao tác như người dùng qua UI Automation.
 # Mật khẩu CredUI lấy từ biến môi trường HAK_CRED_PW (giá trị ngẫu nhiên dùng một lần của runner). Mật khẩu bảo vệ khóa do kịch bản đưa vào tệp điều khiển (ngẫu nhiên, dùng một lần).
 # Sự kiện ghi vào tệp JSON-lines CHỈ gồm loại hộp thoại, hành động, số thứ tự, tên tệp — không bao giờ ghi mật khẩu hay nội dung khóa.
-# Tệp điều khiển: { gen:<số>, cred:["answer"|"cancel"|"wrong",...], save:[{action:"path"|"cancel"|"invalid", path}], open:[...], folder:[...], prompt:[{action:"type"|"cancel", text, gate}], msgbox:[{action:"confirm"|"cancel"}], overwrite:"yes"|"no" }
+# Tệp điều khiển: { gen:<số>, cred:["answer"|"cancel"|"wrong",...], save:[{action:"path"|"cancel"|"invalid", path}], open:[...], folder:[...], prompt:[{action:"type"|"cancel", text, gate}], msgbox:[{action:"confirm"|"cancel"}], stepup:[{action:"type"|"cancel", text}], overwrite:"yes"|"no" }
 # Mỗi phần tử hàng đợi dùng đúng một lần theo thứ tự; hết hàng đợi thì HỦY và ghi sự kiện "unexpected" (để ca nhận ra hộp thoại không mong đợi). Đổi gen = đặt lại hàng đợi.
 param(
   [Parameter(Mandatory)][string]$Control,
@@ -28,9 +28,9 @@ public static class BkMouse {
 '@
 $AE = [System.Windows.Automation.AutomationElement]; $TS = [System.Windows.Automation.TreeScope]; $PC = [System.Windows.Automation.PropertyCondition]
 $CT = [System.Windows.Automation.ControlType]
-$TRUE = [System.Windows.Automation.Condition]::TrueCondition
+$ANYC = [System.Windows.Automation.Condition]::TrueCondition
 $script:gen = -1
-$script:used = @{ cred = 0; save = 0; open = 0; folder = 0; prompt = 0; msgbox = 0 }
+$script:used = @{ cred = 0; save = 0; open = 0; folder = 0; prompt = 0; msgbox = 0; stepup = 0 }
 $script:seq = 0
 $script:dumped = @{}
 $promptTitles = @('Mật khẩu bảo vệ khóa', 'Nhập lại mật khẩu', 'Mật khẩu của tệp khóa')
@@ -46,7 +46,7 @@ function Log-Event([string]$kind, [string]$action, [hashtable]$extra = @{}) {
 function Dump-Tree($element, $depth = 0) {
   $i = $element.Current
   '{0}{1} [{2}] "{3}" id={4}' -f ('  ' * $depth), $i.ControlType.ProgrammaticName, $i.ClassName, $i.Name, $i.AutomationId
-  if ($depth -lt 6) { foreach ($c in $element.FindAll($TS::Children, $TRUE)) { Dump-Tree $c ($depth + 1) } }
+  if ($depth -lt 6) { foreach ($c in $element.FindAll($TS::Children, $ANYC)) { Dump-Tree $c ($depth + 1) } }
 }
 function Dump-Once([string]$key, $element) {
   if ($script:dumped[$key]) { return }
@@ -73,7 +73,7 @@ function App-Pids() {
   if (-not $AppDir) { return @() }
   @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($AppDir, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.Id })
 }
-function Root-Children() { @($AE::RootElement.FindAll($TS::Children, $TRUE)) }
+function Root-Children() { @($AE::RootElement.FindAll($TS::Children, $ANYC)) }
 function Find-Titled([string]$title) {
   # Hộp thoại có thể là cửa sổ cấp trên hoặc nằm trong cây cửa sổ chính của app (cửa sổ được sở hữu).
   $pids = App-Pids
@@ -116,7 +116,7 @@ function Handle-Cred() {
     $box = $null
     $deadline = (Get-Date).AddSeconds(15)
     while (-not $box -and (Get-Date) -lt $deadline) {
-      foreach ($e in $dialog.FindAll($TS::Descendants, $TRUE)) {
+      foreach ($e in $dialog.FindAll($TS::Descendants, $ANYC)) {
         $c = $e.Current
         if ($c.ControlType -eq $CT::Edit -or $c.AutomationId -like 'PasswordField*' -or $c.ClassName -eq 'PasswordBox') { $box = $e; break }
       }
@@ -249,7 +249,7 @@ function Handle-Prompt() {
   if ($action.action -eq 'cancel') {
     [void](Press (By-Name $window 'Hủy'))
   } else {
-    $edit = @($window.FindAll($TS::Descendants, $TRUE) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' } | Select-Object -First 1)
+    $edit = @($window.FindAll($TS::Descendants, $ANYC) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' } | Select-Object -First 1)
     if (-not $edit.Count) { Log-Event 'prompt' 'no-edit'; return }
     Click-Center $edit[0]; Start-Sleep -Milliseconds 300
     [System.Windows.Forms.SendKeys]::SendWait((Escape-Keys ([string]$action.text)))
@@ -284,6 +284,34 @@ function Handle-MsgBox() {
   while ((Get-Date) -lt $deadline -and (Find-Titled $title)) { Start-Sleep -Milliseconds 300 }
 }
 
+# ---------- hộp "Xác nhận quản trị" (step-up của vai trò admin, helper HAK-License, WinForms): ô tên tài khoản bị khóa, ô mật khẩu, nút Xác nhận/Hủy ----------
+function Handle-StepUp() {
+  $helpers = @(Get-Process -Name HAK-License -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  if (-not $helpers.Count) { return }
+  $window = $null
+  foreach ($top in (Root-Children)) { if ($helpers -contains $top.Current.ProcessId -and $top.Current.Name -eq 'Xác nhận quản trị') { $window = $top; break } }
+  if (-not $window) { return }
+  Start-Sleep -Milliseconds 800
+  Dump-Once 'stepup-first' $window
+  # Sai mật khẩu: hộp thoại GIỮ NGUYÊN (hiện thông báo lỗi), người dùng thử lại hoặc Hủy: xử lý từng hành động trong hàng đợi tới khi hộp đóng.
+  for ($round = 0; $round -lt 6; $round++) {
+    $still = $false
+    foreach ($top in (Root-Children)) { if ($helpers -contains $top.Current.ProcessId -and $top.Current.Name -eq 'Xác nhận quản trị') { $window = $top; $still = $true; break } }
+    if (-not $still) { return }
+    $action = Next-Action $script:ctl 'stepup'
+    Log-Event 'stepup' $action.action @{ round = $round }
+    if ($action.action -eq 'cancel') { [void](Press (By-Name $window 'Hủy')); Start-Sleep -Milliseconds 1500; continue }
+    $edits = @($window.FindAll($TS::Descendants, $ANYC) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' } | Sort-Object { $_.Current.BoundingRectangle.Top })
+    if ($edits.Count -lt 2) { Log-Event 'stepup' 'no-edit'; return }
+    Click-Center $edits[1]; Start-Sleep -Milliseconds 300
+    [System.Windows.Forms.SendKeys]::SendWait('^a')
+    [System.Windows.Forms.SendKeys]::SendWait((Escape-Keys ([string]$action.text)))
+    Start-Sleep -Milliseconds 300
+    [void](Press (By-Name $window 'Xác nhận'))
+    Start-Sleep -Milliseconds 2000
+  }
+}
+
 Log-Event 'robot' 'started'
 while (-not (Test-Path -LiteralPath $StopFile)) {
   try {
@@ -295,6 +323,7 @@ while (-not (Test-Path -LiteralPath $StopFile)) {
       Handle-FileDialog 'folder' 'Chọn thư mục sao lưu'
       Handle-Prompt
       Handle-MsgBox
+      Handle-StepUp
     }
   } catch { Log-Event 'robot' 'error' @{ message = ($_.Exception.Message -replace '[\r\n]+', ' ') } }
   Start-Sleep -Milliseconds 300

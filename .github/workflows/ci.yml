@@ -649,3 +649,69 @@ jobs:
           path: ${{ runner.temp }}/hak-bkx-out
           if-no-files-found: ignore
           retention-days: 14
+
+  desktop-backup-key-roles:
+    # Ca BKX-Q: xuất khóa sao lưu theo VAI TRÒ (admin step-up thật, entry/view bị từ chối) và A→B trên bản đóng gói QA (policy.qa=true) + hộp thoại native thật qua UI Automation.
+    # Nhãn bằng chứng: QA EXE đóng gói, KHÔNG phải EXE production.
+    runs-on: windows-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop-app/package-lock.json
+      - name: Syntax-check the BKX-Q scripts
+        shell: pwsh
+        run: |
+          foreach ($file in @('desktop-app/tests/bk-robot.ps1', 'desktop-app/tests/test-backup-key-roles.ps1')) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors.Count) { $errors | ForEach-Object { Write-Host "$file : $($_.Message) (dòng $($_.Extent.StartLineNumber))" }; throw "Lỗi cú pháp trong $file" }
+          }
+          node --check desktop-app/tests/test-backup-key-roles.mjs
+          if ($LASTEXITCODE) { throw 'Lỗi cú pháp test-backup-key-roles.mjs' }
+      - name: Build web template
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+          npm run build:config
+          Copy-Item dist/index.html ../desktop-app/app/index.html -Force
+          node scripts/verify-build.mjs
+      - name: Prepare the temporary test directory
+        run: |
+          $fixtureDir = Join-Path $env:RUNNER_TEMP 'hak-license-qa'
+          New-Item -ItemType Directory $fixtureDir | Out-Null
+          "HAK_LICENSE_QA=1" >> $env:GITHUB_ENV
+          "HAK_QA_LICENSE_DIR=$fixtureDir" >> $env:GITHUB_ENV
+      - name: Package the QA build (Playwright can attach; RunAsNode stays off)
+        working-directory: desktop-app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm run dist -- --publish never --config.electronFuses.enableNodeCliInspectArguments=true
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node scripts/verify-fuses.mjs release/win-unpacked --qa
+      - name: Drive "Export backup key" by role and company (BKX-Q cases, real native dialogs)
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $sourceSha = (git rev-parse HEAD).Trim()
+          ./desktop-app/tests/test-backup-key-roles.ps1 -OutDir (Join-Path $env:RUNNER_TEMP 'hak-bkxq-out') -SourceSha $sourceSha
+      - name: Keep the BKX-Q evidence (metadata only; no keys, no passwords)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-key-roles-evidence
+          path: ${{ runner.temp }}/hak-bkxq-out
+          if-no-files-found: ignore
+          retention-days: 14
