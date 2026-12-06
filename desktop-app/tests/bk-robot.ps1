@@ -178,18 +178,16 @@ function Handle-Cred() {
 
 # ---------- hộp thoại tệp native (Lưu / Mở / Chọn thư mục) ----------
 function Find-Nested($dialog, [string]$title) {
-  # Hộp thoại con (xác nhận ghi đè, thông báo đường dẫn sai): cửa sổ #32770 khác hộp thoại chính, trong cây của nó hoặc cấp trên cùng tiến trình.
+  # Hộp thoại con (xác nhận ghi đè, thông báo đường dẫn sai): cửa sổ #32770 KHÁC hộp thoại chính. Windows thường đặt tiêu đề hộp con TRÙNG tiêu đề hộp chính,
+  # nên phân biệt bằng handle cửa sổ (không bằng tên). Nằm trong cây của hộp chính, trong cây cửa sổ chính của app, hoặc là cửa sổ cấp trên cùng tiến trình.
+  $self = [int]$dialog.Current.NativeWindowHandle
+  $same = { param($e) $h = [int]$e.Current.NativeWindowHandle; if ($self -ne 0 -and $h -ne 0) { $h -eq $self } else { $e.Current.Name -eq $title } }
   $pids = App-Pids
-  foreach ($e in @($dialog.FindAll($TS::Descendants, (New-Object $PC($AE::ClassNameProperty, '#32770'))))) { if ($e.Current.Name -ne $title) { return $e } }
-  foreach ($top in (Root-Children)) {
-    if ($pids -contains $top.Current.ProcessId -and $top.Current.ClassName -eq '#32770' -and $top.Current.Name -ne $title) { return $top }
-  }
-  # Hộp con có thể nằm trong cây UIA của cửa sổ chính của app (cửa sổ được sở hữu), không phải của hộp thoại.
+  foreach ($e in @($dialog.FindAll($TS::Descendants, (New-Object $PC($AE::ClassNameProperty, '#32770'))))) { if (-not (& $same $e)) { return $e } }
   foreach ($top in (Root-Children)) {
     if ($pids -notcontains $top.Current.ProcessId) { continue }
-    foreach ($e in @($top.FindAll($TS::Descendants, (New-Object $PC($AE::ClassNameProperty, '#32770'))))) {
-      if ($e.Current.Name -ne $title) { return $e }
-    }
+    if ($top.Current.ClassName -eq '#32770' -and -not (& $same $top)) { return $top }
+    foreach ($e in @($top.FindAll($TS::Descendants, (New-Object $PC($AE::ClassNameProperty, '#32770'))))) { if (-not (& $same $e)) { return $e } }
   }
   $null
 }
