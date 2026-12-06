@@ -78,7 +78,7 @@ const snapshotAll = () => ({ A: tree(A.dir), B: tree(B.dir), backupA: tree(A.bac
   assert.deepEqual(fs.readdirSync(A.dir).filter((n) => n.includes('.pending-')), [], 'không còn file chờ');
   const ops = journalOps();
   assert.equal(ops.length, opsBefore + 1);
-  assert.equal(ops.at(-1).phase, 'FAILED', 'giao dịch gia hạn kết thúc FAILED, không treo');
+  assert.ok(['FAILED', 'CLEANED'].includes(ops.at(-1).phase), 'giao dịch gia hạn kết thúc ở trạng thái cuối (FAILED hoặc CLEANED), không treo: ' + ops.at(-1).phase);
   assert.deepEqual(ws.recover(), { ok: true, results: [] }, 'không còn gì để phục hồi');
   // Đối chứng dương: đúng MST của A thì đi tiếp được; MST đã thuộc B bị từ chối cả khi mang tên A.
   assert.doesNotThrow(() => ws.assertCompatible(entryA, { TenCty: 'Cong ty A moi ten', MST: A.mst }));

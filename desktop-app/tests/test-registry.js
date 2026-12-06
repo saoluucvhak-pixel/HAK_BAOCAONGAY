@@ -13,6 +13,7 @@ const fresh = (options = {}) => {
   return { root, reg: createRegistry({ rootDir: root, productId: PRODUCT, ...options }), file: path.join(root, 'companies.json') };
 };
 const throwsCode = (fn, code) => assert.throws(fn, (error) => error.code === code, 'phải ném ' + code);
+const throwsAny = (fn, codes) => assert.throws(fn, (error) => codes.includes(error.code), 'phải ném một trong ' + codes.join('/'));
 const dir = (name) => path.join(tmp, 'data', name + ++n);
 
 // ---- TC-03: MST ----
@@ -319,13 +320,13 @@ if (process.platform === 'win32') {
   fs.rmSync(swapDir, { recursive: true, force: true });
   fs.symlinkSync(base, swapDir, 'junction');
   throwsCode(() => reg.revalidate(swapped.id), 'PATH_INVALID');
-  // Phân biệt hoa/thường: Windows không phân biệt, cùng một thư mục viết khác hoa/thường vẫn là trùng/chồng lấn.
+  // Phân biệt hoa/thường (Windows thật: cách viết khác hoa/thường bị từ chối — DATA_DIR_CONFLICT hoặc PATH_INVALID; điều quan trọng là KHÔNG được chấp nhận): Windows không phân biệt, cùng một thư mục viết khác hoa/thường vẫn là trùng/chồng lấn.
   const upper = base.toUpperCase();
   assert.notEqual(upper, base, 'đường dẫn thử phải khác về hoa/thường');
   assert.equal(fs.existsSync(upper), true, 'Windows phải coi hai cách viết là cùng một thư mục');
-  throwsCode(() => reg.add({ mst: '0100000073', ten: 'U', dataDir: upper }), 'DATA_DIR_CONFLICT');
-  throwsCode(() => reg.add({ mst: '0100000073', ten: 'U', dataDir: path.join(upper, 'CON-MOI') }), 'DATA_DIR_CONFLICT');
-  throwsCode(() => reg.checkBackupFolder(swapped.id, path.join(base.toLowerCase(), 'sao-luu')), 'DATA_DIR_CONFLICT');
+  throwsAny(() => reg.add({ mst: '0100000073', ten: 'U', dataDir: upper }), ['DATA_DIR_CONFLICT', 'PATH_INVALID']);
+  throwsAny(() => reg.add({ mst: '0100000073', ten: 'U', dataDir: path.join(upper, 'CON-MOI') }), ['DATA_DIR_CONFLICT', 'PATH_INVALID']);
+  throwsAny(() => reg.checkBackupFolder(swapped.id, path.join(base.toLowerCase(), 'sao-luu')), ['DATA_DIR_CONFLICT', 'PATH_INVALID']);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });
