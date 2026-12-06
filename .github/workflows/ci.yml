@@ -564,3 +564,79 @@ jobs:
           path: ${{ runner.temp }}/hak-upgrade-flow
           if-no-files-found: ignore
           retention-days: 14
+
+  desktop-backup-key-export:
+    # Ca BKX "Xuất khóa sao lưu" trên ỨNG DỤNG ĐÃ CÀI: bộ cài PRODUCTION-MODE (policy.qa=false, khóa phát hành THỬ do CI sinh) cài bằng giao diện thật, rồi robot UI Automation
+    # trả lời hộp thoại thật (Windows Security, Lưu/Mở tệp native, hỏi mật khẩu). Nhãn bằng chứng: EXE production-mode đóng gói + khóa thử; KHÔNG phải giấy phép production thật.
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop-app/package-lock.json
+      - name: Self-test the backup-key library against the real product code
+        run: node desktop-app/tests/test-backup-key-lib.mjs
+      - name: Syntax-check the BKX scripts
+        shell: pwsh
+        run: |
+          foreach ($file in @('desktop-app/tests/bk-robot.ps1', 'desktop-app/tests/test-backup-key-export.ps1')) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors.Count) { $errors | ForEach-Object { Write-Host "$file : $($_.Message) (dòng $($_.Extent.StartLineNumber))" }; throw "Lỗi cú pháp trong $file" }
+          }
+          node --check desktop-app/tests/test-backup-key-export.mjs
+          if ($LASTEXITCODE) { throw 'Lỗi cú pháp test-backup-key-export.mjs' }
+      - name: Generate a disposable issuer test key (public key only goes into the build)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'hak-bkx-key'
+          New-Item -ItemType Directory $dir | Out-Null
+          node -e "const c=require('node:crypto');const k=c.generateKeyPairSync('ed25519');require('node:fs').writeFileSync(process.argv[1]+'/issuer.pem',k.privateKey.export({format:'pem',type:'pkcs8'}));require('node:fs').writeFileSync(process.argv[1]+'/public.jwk',JSON.stringify(k.publicKey.export({format:'jwk'})))" $dir
+          "HAK_BKX_PEM=$(Join-Path $dir 'issuer.pem')" >> $env:GITHUB_ENV
+          "HAK_LICENSE_PUBLIC_KEY=$(Get-Content (Join-Path $dir 'public.jwk') -Raw)" >> $env:GITHUB_ENV
+      - name: Build web template
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+          npm run build:config
+          Copy-Item dist/index.html ../desktop-app/app/index.html -Force
+          node scripts/verify-build.mjs
+      - name: Package the production-mode installer (QA policy off, test public key)
+        working-directory: desktop-app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci
+          npm run dist -- --publish never
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $policy = Get-Content build/license-policy.json -Raw | ConvertFrom-Json
+          if ($policy.qa) { throw 'Bản dựng production-mode không được bật chính sách QA.' }
+          $new = @(Get-ChildItem release -Filter '*.exe')
+          if ($new.Count -ne 1) { throw 'Expected exactly one installer.' }
+          "HAK_BKX_INSTALLER=$($new[0].FullName)" >> $env:GITHUB_ENV
+      - name: Drive "Export backup key" on the installed app (BKX cases, real native dialogs)
+        timeout-minutes: 45
+        shell: pwsh
+        run: |
+          $candidateSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:HAK_BKX_INSTALLER).Hash.ToLowerInvariant()
+          $sourceSha = (git rev-parse HEAD).Trim()
+          ./desktop-app/tests/test-backup-key-export.ps1 -Candidate $env:HAK_BKX_INSTALLER -IssuerPem $env:HAK_BKX_PEM `
+            -ExpectedCandidateSha256 $candidateSha -ExpectedSourceSha $sourceSha -OutDir (Join-Path $env:RUNNER_TEMP 'hak-bkx-out')
+      - name: Keep the BKX evidence (metadata only; no keys, no passwords)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-key-export-evidence
+          path: ${{ runner.temp }}/hak-bkx-out
+          if-no-files-found: ignore
+          retention-days: 14
