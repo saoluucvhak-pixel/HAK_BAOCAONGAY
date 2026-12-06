@@ -21,14 +21,16 @@ using System; using System.Runtime.InteropServices;
 public static class BkMouse {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
-  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
   public static void BmClick(IntPtr hWnd) {
     IntPtr root = GetAncestor(hWnd, 2);
     if (root != IntPtr.Zero) SetForegroundWindow(root);
     System.Threading.Thread.Sleep(80);
-    SendMessage(hWnd, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+    // PostMessage (bất đồng bộ): BM_CLICK bằng SendMessage chặn tới khi hộp con (xác nhận ghi đè, đường dẫn sai) đóng, mà chính robot phải đóng nó.
+    PostMessage(hWnd, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+    System.Threading.Thread.Sleep(150);
   }
   public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(150); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(100); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
 }
