@@ -158,18 +158,17 @@ if (activeWorkspace && app.isPackaged && !checkLicenseOnly) {
     activeWorkspace = null;
   }
 }
-if (activeWorkspace && path.resolve(activeWorkspace.dataDir) !== path.resolve(app.getPath('userData'))) {
-  if (!fs.existsSync(activeWorkspace.dataDir)) {
-    // Ổ/thư mục dữ liệu của hồ sơ đã đăng ký đang mất kết nối (V3.3 §05, TC-18): KHÔNG tự tạo thư mục trắng thay chỗ dữ liệu thật.
-    if (startWithNewWorkspace) {
-      // Chỉ đang thêm công ty mới: tiến trình này cần thư mục giấy phép của hồ sơ, không dùng dữ liệu của hồ sơ đó.
-      activeWorkspace = { ...activeWorkspace, dataDir: app.getPath('userData') };
-    } else {
-      dialog.showErrorBox('Không tìm thấy dữ liệu của công ty', 'Thư mục dữ liệu của công ty chưa kết nối hoặc đã bị di chuyển:\n' + activeWorkspace.dataDir +
-        '\n\nHãy cắm lại ổ đĩa hoặc đưa thư mục về đúng chỗ rồi mở lại ứng dụng. Ứng dụng không tạo dữ liệu trắng thay thế. (DATA_DIR_MISSING)');
-      app.exit(0);
-      activeWorkspace = null;
-    }
+if (activeWorkspace) {
+  // Ổ/thư mục dữ liệu của hồ sơ đã đăng ký đang mất kết nối (V3.3 §05, TC-18): KHÔNG tự tạo thư mục trắng thay chỗ dữ liệu thật (quyết định ở workspaces.dataDirDecision, có test riêng).
+  const decision = require('./workspaces').dataDirDecision({ dataDir: activeWorkspace.dataDir, userDataDir: app.getPath('userData'), startWithNewWorkspace });
+  if (decision.action === 'USE_DEFAULT') {
+    // Chỉ đang thêm công ty mới: tiến trình này cần thư mục giấy phép của hồ sơ, không dùng dữ liệu của hồ sơ đó.
+    activeWorkspace = { ...activeWorkspace, dataDir: decision.dataDir };
+  } else if (decision.action === 'MISSING') {
+    dialog.showErrorBox('Không tìm thấy dữ liệu của công ty', 'Thư mục dữ liệu của công ty chưa kết nối hoặc đã bị di chuyển:\n' + activeWorkspace.dataDir +
+      '\n\nHãy cắm lại ổ đĩa hoặc đưa thư mục về đúng chỗ rồi mở lại ứng dụng. Ứng dụng không tạo dữ liệu trắng thay thế. (' + decision.code + ')');
+    app.exit(0);
+    activeWorkspace = null;
   }
   if (activeWorkspace && path.resolve(activeWorkspace.dataDir) !== path.resolve(app.getPath('userData'))) {
     app.setPath('userData', activeWorkspace.dataDir);

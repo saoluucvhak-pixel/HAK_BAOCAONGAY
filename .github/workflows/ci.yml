@@ -78,6 +78,7 @@ jobs:
       - run: node desktop-app/tests/test-journal.js
       - run: node desktop-app/tests/test-storage-backup-faults.js
       - run: node desktop-app/tests/test-storage-lock-orphan.js
+      - run: node desktop-app/tests/test-storage-data-dir-missing.js
       - run: node desktop-app/tests/test-storage-install-fence.js
       - run: node desktop-app/tests/test-storage-switch-sequence.js
       - run: node desktop-app/tests/test-storage-journal-faults.js
