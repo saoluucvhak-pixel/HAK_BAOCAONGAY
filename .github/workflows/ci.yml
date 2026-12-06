@@ -240,9 +240,12 @@ jobs:
         run: |
           npm ci
           # Bản QA: chỉ bật --inspect để Playwright điều khiển được app; RunAsNode vẫn tắt như bản phát hành.
-          npm run dist -- --publish never --config.electronFuses.enableNodeCliInspectArguments=true
+          npm run dist -- --publish never --config.electronFuses.enableNodeCliInspectArguments=true 2>&1 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'electron-builder-nsis.log')
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node scripts/verify-fuses.mjs release/win-unpacked --qa
+      - name: Verify the NSIS build ran with -WX and printed no warnings (TC-27)
+        timeout-minutes: 2
+        run: node desktop-app/tests/test-nsis-wx.mjs (Join-Path $env:RUNNER_TEMP 'electron-builder-nsis.log')
       - name: Fetch the published legacy installer
         env:
           GH_TOKEN: ${{ github.token }}
@@ -289,6 +292,9 @@ jobs:
       - name: Verify password recovery by license
         timeout-minutes: 4
         run: node desktop-app/tests/test-password-recovery.mjs
+      - name: Verify recovery clock rollback, clock loss and expired license (RC-26, RC-27, RC-44)
+        timeout-minutes: 6
+        run: node desktop-app/tests/test-recovery-qa-gaps.mjs
       - name: Verify keep-license across several companies
         run: node desktop-app/tests/test-keep-license.mjs
       - name: Syntax-check the production upgrade kit scripts

@@ -1,6 +1,7 @@
 # Điều khiển hộp thoại THẬT của HAK-License.exe (bản QA trên runner Windows có màn hình tương tác) bằng UI Automation:
 # đăng nhập sai/đúng, hai liên kết khôi phục (bố cục không đè nhau, nằm trong cửa sổ), cửa sổ khôi phục hiện đúng mục đích
-# (COMPANY_ADMIN, HAKR1/HAKRA1; Install Admin dùng Windows Authentication nên không có đường HAKR1), quản trị cài đặt bị từ chối khi xác thực Windows không qua.
+# (COMPANY_ADMIN, HAKR1/HAKRA1; Install Admin dùng Windows Authentication nên không có đường HAKR1), quản trị cài đặt bị từ chối khi xác thực Windows không qua,
+# RC-29 (hủy khôi phục: không cấp quyền, không đổi gì) và RC-34 (xác nhận mật khẩu không khớp: không commit) bằng phản hồi HAKRA1 hợp lệ do khóa thử ký.
 # Chỉ chạy trong CI (cần bản QA: HAK_LICENSE_QA=1) vì dùng lệnh enable-account-qa và biến HAK_QA_INSTALL_AUTH.
 param([int]$ElectronPid = 0, [string]$Rc2ExchangeDir = '')
 $ErrorActionPreference = 'Stop'
@@ -378,7 +379,105 @@ try {
     Write-Host 'Không có liên kết khôi phục Install Admin (dùng Windows Authentication).'
     Stop-Helper $process
 
-    Write-Host 'PASS: hộp thoại đăng nhập và khôi phục thật — bố cục, sai/đúng mật khẩu, hai đường khôi phục đúng mục đích, từ chối quản trị cài đặt.'
+    # 4) RC-29 (hủy khôi phục không cấp quyền, không đổi gì) và RC-34 (xác nhận mật khẩu không khớp không commit) trên hộp thoại THẬT.
+    #    Phản hồi HAKRA1 hợp lệ do khóa thử của CI ký (sign-recovery-grant.mjs) cho đúng mã yêu cầu hiển thị trong cửa sổ.
+    $accountFile = Join-Path $dataDir 'account.hakaccount'
+    $auditFile = Join-Path $dataDir 'auth-audit.log'
+    function Get-ResetWrites { if (Test-Path $auditFile) { @(Get-Content $auditFile | Where-Object { $_ -match 'RECOVERY_RESET_(AUTHORIZED|COMMITTED) ' }).Count } else { 0 } }
+    function Get-AccountHash { (Get-FileHash $accountFile -Algorithm SHA256).Hash }
+    function Open-Recovery($process) {
+        $window = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
+        Type-Into (Get-Edits $window)[0] 'HAK'
+        $recovery = $null
+        foreach ($attempt in 1..3) {
+            Click-Control (Need-Control $window $forgot $null $process) -Mouse
+            $recovery = Wait-Window $process 'Khôi phục mật khẩu quản trị*' 8 -NoFail
+            if ($recovery) { break }
+        }
+        if (!$recovery) { Fail 'Không mở được cửa sổ khôi phục.' $process }
+        $script:recoveryWindow = $recovery
+    }
+    function Submit-Grant($process, $recovery) {
+        $wireFile = Join-Path $work ('wire-' + [guid]::NewGuid().ToString('N') + '.txt')
+        $grantFile = Join-Path $work ('grant-' + [guid]::NewGuid().ToString('N') + '.txt')
+        [IO.File]::WriteAllText($wireFile, (Read-RequestCode $recovery $process), [Text.UTF8Encoding]::new($false))
+        & node desktop-app/tests/sign-recovery-grant.mjs $wireFile $grantFile
+        if ($LASTEXITCODE) { throw 'Không ký được phản hồi thử.' }
+        $reply = [IO.File]::ReadAllText($grantFile).Trim()
+        if ($reply -notmatch '^HAKRA1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$') { throw 'Phản hồi ký thử không đúng định dạng.' }
+        $replyEdit = Find-Control $recovery 'Mã phản hồi' '*.EDIT.*'
+        if (!$replyEdit) { $replyEdit = (Get-Edits $recovery)[1] }
+        if (!$replyEdit) { Fail 'Không thấy ô nhập mã phản hồi.' $process }
+        $rect = $replyEdit.Current.BoundingRectangle
+        Mouse-Click ([int]($rect.X + $rect.Width / 2)) ([int]($rect.Y + $rect.Height / 2))
+        try {
+            [System.Windows.Forms.Clipboard]::SetText($reply)
+            [System.Windows.Forms.SendKeys]::SendWait('^v')
+            Start-Sleep -Milliseconds 300
+        } finally { [System.Windows.Forms.Clipboard]::Clear() }
+        $verify = Need-Control $recovery 'Xác minh phản hồi' '*.BUTTON.*' $process
+        Scroll-Into-View $verify $recovery
+        Click-Control $verify -Mouse
+        $script:resetWindow = Wait-Window $process 'Đặt mật khẩu mới*'
+    }
+    function Assert-NoChange($label, $process) {
+        if ((Get-AccountHash) -ne $script:hashBefore) { Fail "${label}: tệp tài khoản đã bị đổi." $process }
+        if ((Get-ResetWrites) -ne 0) { Fail "${label}: có dòng RECOVERY_RESET_* trong nhật ký." $process }
+        & $helper login-qa HAK 'Old-password-1'
+        if ($LASTEXITCODE) { Fail "${label}: mật khẩu cũ không còn đăng nhập được." $process }
+        $script:hashBefore = Get-AccountHash   # đăng nhập có thể ghi bộ đếm: lấy lại mốc sau khi đã kiểm
+    }
+    $script:hashBefore = Get-AccountHash
+    if ((Get-ResetWrites) -ne 0) { throw 'Nhật ký đã có dòng RECOVERY_RESET_* trước khi thử hủy.' }
+
+    # RC-29a: hủy ngay ở cửa sổ khôi phục (chưa có phản hồi). Cửa sổ khôi phục đóng, quay lại đăng nhập, chưa có phiên, không đổi gì; mật khẩu cũ vẫn đăng nhập được.
+    $process = Start-Helper @('login') 'allow'
+    Open-Recovery $process
+    Click-Control (Need-Control $script:recoveryWindow 'Thoát' '*.BUTTON.*' $process) -Mouse
+    Start-Sleep -Seconds 2
+    if ($process.HasExited) { Fail "Hủy khôi phục mà tiến trình đã thoát (mã $($process.ExitCode)): phiên đã được cấp?" $null }
+    if (Find-Dialog $process 'Khôi phục mật khẩu quản trị*') { Fail 'Cửa sổ khôi phục còn mở sau khi hủy.' $process }
+    if (Find-Dialog $process 'Đặt mật khẩu mới*') { Fail 'Hủy khôi phục mà hộp đặt mật khẩu mới vẫn hiện.' $process }
+    $window = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
+    Assert-NoChange 'RC-29a' $process
+    $edits = Get-Edits $window
+    Type-Into $edits[1] 'Old-password-1'
+    Click-Control (Need-Control $window 'Đăng nhập' '*.BUTTON.*' $process)
+    if (!$process.WaitForExit(20000)) { Fail 'RC-29a: sau khi hủy, đăng nhập bằng mật khẩu cũ không thành công.' $process }
+    if ($process.ExitCode -ne 0 -or $process.StandardOutput.ReadToEnd() -notmatch 'admin') { Fail 'RC-29a: đăng nhập bằng mật khẩu cũ phải ra danh tính quản trị.' $null }
+    $script:hashBefore = Get-AccountHash
+    Write-Host 'RC-29a: hủy ở cửa sổ khôi phục — quay lại đăng nhập, chưa cấp phiên, không đổi tài khoản, mật khẩu cũ còn dùng được.'
+
+    # RC-34 + RC-29b: phản hồi hợp lệ đã xác minh, nhập mật khẩu mới với ô xác nhận KHÔNG KHỚP → báo lỗi, không commit; rồi hủy ở hộp đặt mật khẩu mới → không đổi gì.
+    $process = Start-Helper @('login') 'allow'
+    Open-Recovery $process
+    Submit-Grant $process $script:recoveryWindow
+    $reset = $script:resetWindow
+    $edits = Get-Edits $reset
+    if ($edits.Count -ne 3) { Fail 'Hộp đặt mật khẩu mới cần đúng ba ô.' $process }
+    Type-Into $edits[1] 'Khop-mat-khau-12'
+    Type-Into $edits[2] 'Khac-mat-khau-34'
+    Click-Control (Need-Control $reset 'Đặt mật khẩu' '*.BUTTON.*' $process) -Mouse
+    Start-Sleep -Milliseconds 1500
+    $stillOpen = Find-Dialog $process 'Đặt mật khẩu mới*'
+    if (!$stillOpen) { Fail 'RC-34: hộp đặt mật khẩu mới đã đóng dù hai mật khẩu không khớp.' $process }
+    if (!(Find-Control $stillOpen 'Hai mật khẩu chưa khớp.' $null) -and ((Dump-Tree $stillOpen | Out-String) -notmatch 'chưa khớp')) { Fail 'RC-34: không thấy thông báo hai mật khẩu chưa khớp.' $process }
+    Assert-NoChange 'RC-34' $process
+    & $helper login-qa HAK 'Khop-mat-khau-12'
+    if (!$LASTEXITCODE) { Fail 'RC-34: mật khẩu nhập ở ô thứ nhất đã có hiệu lực dù xác nhận không khớp.' $process }
+    $script:hashBefore = Get-AccountHash
+    if ($process.HasExited) { Fail 'RC-34: tiến trình đã thoát khi xác nhận không khớp.' $null }
+    Write-Host 'RC-34: xác nhận mật khẩu không khớp — hộp thoại giữ nguyên với thông báo lỗi, không đổi tài khoản, không ghi RECOVERY_RESET_*.'
+    Click-Control (Need-Control $stillOpen 'Hủy' '*.BUTTON.*' $process) -Mouse
+    Start-Sleep -Seconds 2
+    if ($process.HasExited) { Fail 'RC-29b: hủy ở hộp đặt mật khẩu mới mà tiến trình đã thoát: phiên đã được cấp?' $null }
+    if (Find-Dialog $process 'Đặt mật khẩu mới*') { Fail 'RC-29b: hộp đặt mật khẩu mới còn mở sau khi hủy.' $process }
+    $null = Wait-Window $process 'Đăng nhập Báo cáo ngày*'
+    Assert-NoChange 'RC-29b' $process
+    Stop-Helper $process
+    Write-Host 'RC-29b: hủy sau khi đã xác minh phản hồi — quay lại đăng nhập, chưa cấp phiên, không đổi tài khoản, không ghi RECOVERY_RESET_*.'
+
+    Write-Host 'PASS: hộp thoại đăng nhập và khôi phục thật — bố cục, sai/đúng mật khẩu, hai đường khôi phục đúng mục đích, từ chối quản trị cài đặt, RC-29 hủy khôi phục (hai điểm), RC-34 xác nhận mật khẩu không khớp.'
 } finally {
     foreach ($process in $script:procs) { Stop-Helper $process }
     foreach ($name in @('account.hakaccount', 'auth-audit.log')) { Remove-Item (Join-Path $dataDir $name) -Force -ErrorAction SilentlyContinue }
