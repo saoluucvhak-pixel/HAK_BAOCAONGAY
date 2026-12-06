@@ -283,11 +283,33 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
     assert.equal((await api.read(pName)).code, 'BACKUP_INVALID');
     const noProv = JSON.parse(pOriginal); delete noProv.provenance; restore(noProv);
     assert.equal((await api.read(pName)).code, 'BACKUP_INVALID', 'manifest v2 thiếu nguồn gốc không được coi là v1');
-    // Manifest v1 (bản do 2.7.0 tạo) vẫn khôi phục được, có audit nguồn gốc cũ, không đòi xác thực thêm.
+    // Manifest v1 khi kho NÀY đã từng tạo v2 (khóa nguồn gốc tồn tại): không còn tự nhận (chống hạ cấp). Phải qua hộp xác nhận + Install Admin.
     const v1 = JSON.parse(pOriginal); v1.backupFormatVersion = 1; delete v1.provenance; restore(v1);
-    assert.equal((await api.read(pName)).ok, true);
-    assert(events.some((e) => e.action === 'RESTORE_ORIGIN_LEGACY_MANIFEST'));
-    assert.deepEqual(authAsked, []);
+    {
+      answers = []; authAsked.length = 0;
+      const denied = await api.read(pName);
+      assert.equal(denied.ok, false); assert.equal(denied.code, 'OPERATION_CANCELLED', 'v1 sau khi đã có v2: mặc định Hủy, không tự nhận');
+      
+      answers = [1]; authAnswer = false; authAsked.length = 0;
+      assert.equal((await api.read(pName)).code, 'AUTH_REQUIRED', 'xác nhận nhưng không có Install Admin: từ chối');
+      assert.deepEqual(authAsked, ['LEGACY']);
+      answers = [1]; authAnswer = true; authAsked.length = 0;
+      assert.equal((await api.read(pName)).ok, true, 'bản cũ thật khôi phục được khi có xác nhận + Install Admin');
+      assert(events.some((e) => e.action === 'DOWNGRADED_BACKUP_ACCEPTED'));
+      authAsked.length = 0;
+    }
+    // Kho CHƯA từng tạo v2 (không có khóa): bản v1 thật của 2.7.0 vẫn khôi phục như trước, có audit nguồn gốc cũ, không đòi xác thực thêm.
+    {
+      const freshUser = fs.mkdtempSync(path.join(os.tmpdir(), 'hak-backup-legacy-ud-'));
+      const legacyApi = createBackupFolder({ dialog, getWindow: () => null, userDataDir: freshUser, identity: () => who, audit: (event) => events.push(event), installAuth: async (kind) => { authAsked.push(kind); return authAnswer; } });
+      await legacyApi.choose();
+      assert.equal(fs.existsSync(path.join(freshUser, 'backup-provenance.key')), false);
+      events.length = 0;
+      assert.equal((await legacyApi.read(pName)).ok, true, 'kho chưa từng có v2: manifest v1 thật vẫn đọc được');
+      assert(events.some((e) => e.action === 'RESTORE_ORIGIN_LEGACY_MANIFEST'));
+      assert.deepEqual(authAsked, []);
+      fs.rmSync(freshUser, { recursive: true, force: true });
+    }
     // Bản của kho khác (khóa khác): chỉ khôi phục sau xác thực quản trị bản cài.
     restore(pm);
     const keyPath = path.join(userData, 'backup-provenance.key');

@@ -103,7 +103,8 @@ const hits = (needle) => (args) => String(args[0]).includes(needle);
     assert.equal((await api.read(path.basename(savedB.destination))).code, 'MST_MISMATCH', 'A không đọc được backup của B');
   }
 
-  // 6) Hạ cấp manifest (downgrade): ĐẶC TẢ HIỆN TRẠNG. Sửa dữ liệu + tính lại sha256 + hạ về v1 (không cần khóa) → hiện được nhận là "legacy-manifest".
+  // 6) CHỐNG HẠ CẤP v2->v1 (hồi quy của lỗi cũ). Kịch bản tấn công: người chỉ có quyền ghi thư mục sao lưu sửa dữ liệu, tính lại sha256/size, hạ về v1, xóa provenance.
+  //    Trước khi sửa: read().ok === true (nhận là "legacy-manifest", không cần Install Admin). Nay: kho đã có khóa v2 -> không tự nhận.
   {
     const nm = 'BaoCaoNgay_Backup_2026-12-04.json';
     const s = await api.save({ name: nm, bytes: bytes('{"that":1}') });
@@ -116,7 +117,36 @@ const hits = (needle) => (args) => String(args[0]).includes(needle);
     m.backupFormatVersion = 1; delete m.provenance;
     fs.writeFileSync(s.destination + '.manifest.json', JSON.stringify(m));
     const r = await api.read(nm);
-    console.log('KNOWN_GAP downgrade v2->v1 (không cần khóa): read().ok=' + r.ok + ' (true = bản bị sửa tay vẫn được nhận dưới dạng manifest cũ; cần quyết định chính sách của chủ sở hữu)');
+    assert.equal(r.ok, false, 'hạ cấp v2->v1 không còn được nhận tự động');
+    assert.equal(r.text, undefined, 'không trả nội dung bản bị sửa');
+    assert.equal(r.code, 'OPERATION_CANCELLED', 'chỉ đến được hộp xác nhận (mặc định Hủy), không tự qua');
+    // Có bấm xác nhận mà không có Install Admin: vẫn từ chối.
+    const asked = [];
+    const confirming = make({ dialog: { ...dialog, showMessageBox: async () => ({ response: 1 }) }, installAuth: async (k) => { asked.push(k); return false; } });
+    assert.equal((await confirming.read(nm)).code, 'AUTH_REQUIRED', 'người dùng xác nhận nhưng không phải Install Admin: từ chối');
+    assert.deepEqual(asked, ['LEGACY']);
+    // Đường chọn file trực tiếp cũng không bỏ qua.
+    assert.equal((await api.verifyPicked(s.destination)).ok, false, 'verifyPicked cũng không nhận bản hạ cấp');
+    // Chỉ khi có xác nhận + Install Admin (bản v1 thật của 2.7.0 trong kho đã dùng v2) mới khôi phục được.
+    const admin = make({ dialog: { ...dialog, showMessageBox: async () => ({ response: 1 }) }, installAuth: async () => true });
+    assert.equal((await admin.read(nm)).ok, true, 'bản cũ thật vẫn khôi phục được qua xác nhận + Install Admin');
+    // Xóa/giả khóa trong thư mục sao lưu không có tác dụng: dấu nằm ở userData. Khóa hỏng cũng không mở đường hạ cấp.
+    const keyFile = path.join(userData, 'backup-provenance.key'), goodKey = fs.readFileSync(keyFile, 'utf8');
+    fs.writeFileSync(keyFile, '{hỏng');
+    assert.equal((await api.read(nm)).ok, false, 'khóa hỏng: vẫn không nhận bản hạ cấp');
+    fs.writeFileSync(keyFile, goodKey);
+  }
+  // 6b) Kho CHƯA từng tạo v2 (không có khóa): bản v1 thật (trước V2) vẫn đọc được như cũ.
+  {
+    const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'hak-bkfault-ud6-'));
+    const legacy = createBackupFolder({ dialog, getWindow: () => null, userDataDir: fresh, identity: () => who, audit: () => {}, installAuth: async () => false });
+    await legacy.choose();
+    const nm = 'BaoCaoNgay_Backup_2026-12-04.json';
+    const m = JSON.parse(fs.readFileSync(path.join(dir, nm + '.manifest.json'), 'utf8'));
+    assert.equal(m.backupFormatVersion, 1);
+    assert.equal(fs.existsSync(path.join(fresh, 'backup-provenance.key')), false);
+    assert.equal((await legacy.read(nm)).ok, true, 'kho chưa từng có v2: bản v1 hợp lệ vẫn nhận (tương thích ngược)');
+    fs.rmSync(fresh, { recursive: true, force: true });
   }
   console.log('PASS: STORAGE backup faults — ' + n + ' lỗi ghi manifest, lỗi tạo khóa, khóa hỏng, lỗi đọc, sai công ty không ghi chéo.');
 })().catch((e) => { console.error(e); process.exit(1); }).finally(() => fs.rmSync(tmp, { recursive: true, force: true }));
