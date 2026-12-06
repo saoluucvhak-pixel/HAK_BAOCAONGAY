@@ -654,12 +654,28 @@ const { randomBytes } = require('node:crypto');
 const { promisify } = require('node:util');
 const execLicense = promisify(execFile);
 
+// Hộp thoại nhập chữ/chọn của helper chờ người dùng thao tác, nhưng không được treo vô hạn: quá HELPER_DIALOG_CAP_MS thì dừng tiến trình (như Hủy).
+const HELPER_DIALOG_CAP_MS = 10 * 60 * 1000;
+const INTERACTIVE_COMMAND = /^(enroll|login$|step-up$|manage-users$|install-auth$|configure-account$|choose-workspace$|new-workspace$|choose-removed$|prompt-text$)/;
+const CAPPED_DIALOG_COMMAND = /^(choose-removed|prompt-text)$/;
+const liveHelpers = new Set();
+function stopLiveHelpers() {
+  for (const child of liveHelpers) { try { child.kill(); } catch {} }
+  liveHelpers.clear();
+}
+app.on('will-quit', stopLiveHelpers);
+process.on('exit', stopLiveHelpers);
+
 function runLicense(command, args = [], workspace = activeWorkspace) {
   const helper = verifiedHelper();
   // Node's windowsHide also starts the child's first window hidden (SW_HIDE), so the
   // interactive WinForms dialogs must not use it or they wait invisibly for input.
-  const interactive = /^(enroll|login$|step-up$|manage-users$|install-auth$|configure-account$|choose-workspace$|new-workspace$|choose-removed$|prompt-text$)/.test(command);
-  return execLicense(helper, [command, ...args], { windowsHide: !interactive, timeout: interactive ? 0 : 45000, env: workspaceEnv(workspace) });
+  const interactive = INTERACTIVE_COMMAND.test(command);
+  const timeout = CAPPED_DIALOG_COMMAND.test(command) ? HELPER_DIALOG_CAP_MS : (interactive ? 0 : 45000);
+  const pending = execLicense(helper, [command, ...args], { windowsHide: !interactive, timeout, env: workspaceEnv(workspace) });
+  const child = pending.child;
+  if (child) { liveHelpers.add(child); const forget = () => liveHelpers.delete(child); pending.then(forget, forget); }
+  return pending;
 }
 
 function readVerifiedProfile(stdout) {
