@@ -1,0 +1,302 @@
+# Robot UI Automation nền cho ca BKX (xuất/nhập khóa sao lưu) trên runner CI: trả lời các hộp thoại THẬT theo kịch bản do trình điều khiển node ghi vào tệp điều khiển.
+# Hộp thoại xử lý: (1) Windows Security/CredUI của xác thực quản trị bản cài; (2) hộp thoại Lưu / Mở tệp / Chọn thư mục native của Windows; (3) hộp thoại hỏi mật khẩu của HAK-License
+# (WinForms); (4) hộp thoại con (xác nhận ghi đè, báo đường dẫn sai). KHÔNG sửa sản phẩm, KHÔNG có cổng gỡ lỗi: chỉ thao tác như người dùng qua UI Automation.
+# Mật khẩu CredUI lấy từ biến môi trường HAK_CRED_PW (giá trị ngẫu nhiên dùng một lần của runner). Mật khẩu bảo vệ khóa do kịch bản đưa vào tệp điều khiển (ngẫu nhiên, dùng một lần).
+# Sự kiện ghi vào tệp JSON-lines CHỈ gồm loại hộp thoại, hành động, số thứ tự, tên tệp — không bao giờ ghi mật khẩu hay nội dung khóa.
+# Tệp điều khiển: { gen:<số>, cred:["answer"|"cancel"|"wrong",...], save:[{action:"path"|"cancel"|"invalid", path}], open:[...], folder:[...], prompt:[{action:"type"|"cancel", text, gate}], msgbox:[{action:"confirm"|"cancel"}], overwrite:"yes"|"no" }
+# Mỗi phần tử hàng đợi dùng đúng một lần theo thứ tự; hết hàng đợi thì HỦY và ghi sự kiện "unexpected" (để ca nhận ra hộp thoại không mong đợi). Đổi gen = đặt lại hàng đợi.
+param(
+  [Parameter(Mandatory)][string]$Control,
+  [Parameter(Mandatory)][string]$Events,
+  [Parameter(Mandatory)][string]$StopFile,
+  [string]$AppDir = ''
+)
+$ErrorActionPreference = 'Continue'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
+$credPassword = $env:HAK_CRED_PW
+if (-not $credPassword) { throw 'Thiếu HAK_CRED_PW.' }
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class BkMouse {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+  public static void BmClick(IntPtr hWnd) { SendMessage(hWnd, 0x00F5, IntPtr.Zero, IntPtr.Zero); }
+  public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(150); mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(100); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+}
+'@
+$AE = [System.Windows.Automation.AutomationElement]; $TS = [System.Windows.Automation.TreeScope]; $PC = [System.Windows.Automation.PropertyCondition]
+$CT = [System.Windows.Automation.ControlType]
+$TRUE = [System.Windows.Automation.Condition]::TrueCondition
+$script:gen = -1
+$script:used = @{ cred = 0; save = 0; open = 0; folder = 0; prompt = 0; msgbox = 0 }
+$script:seq = 0
+$script:dumped = @{}
+$promptTitles = @('Mật khẩu bảo vệ khóa', 'Nhập lại mật khẩu', 'Mật khẩu của tệp khóa')
+
+function Log-Event([string]$kind, [string]$action, [hashtable]$extra = @{}) {
+  $script:seq++
+  $row = [ordered]@{ t = (Get-Date).ToUniversalTime().ToString('o'); seq = $script:seq; gen = $script:gen; kind = $kind; action = $action }
+  foreach ($key in $extra.Keys) { $row[$key] = $extra[$key] }
+  $line = ($row | ConvertTo-Json -Compress) + "`n"
+  for ($i = 0; $i -lt 5; $i++) { try { [IO.File]::AppendAllText($Events, $line, [Text.UTF8Encoding]::new($false)); break } catch { Start-Sleep -Milliseconds 100 } }
+  Write-Host ("[robot] {0} {1} {2}" -f $kind, $action, (($extra.Keys | ForEach-Object { "$_=$($extra[$_])" }) -join ' '))
+}
+function Dump-Tree($element, $depth = 0) {
+  $i = $element.Current
+  '{0}{1} [{2}] "{3}" id={4}' -f ('  ' * $depth), $i.ControlType.ProgrammaticName, $i.ClassName, $i.Name, $i.AutomationId
+  if ($depth -lt 6) { foreach ($c in $element.FindAll($TS::Children, $TRUE)) { Dump-Tree $c ($depth + 1) } }
+}
+function Dump-Once([string]$key, $element) {
+  if ($script:dumped[$key]) { return }
+  $script:dumped[$key] = $true
+  try { Write-Host ("[robot] cây hộp thoại '$key':`n" + ((Dump-Tree $element) -join "`n")) } catch { Write-Host "[robot] không in được cây ${key}: $($_.Exception.Message)" }
+}
+function Read-Control() {
+  try {
+    $ctl = Get-Content -LiteralPath $Control -Raw -ErrorAction Stop | ConvertFrom-Json
+    if ($ctl.gen -ne $script:gen) { $script:gen = [int]$ctl.gen; foreach ($k in @($script:used.Keys)) { $script:used[$k] = 0 } }
+    return $ctl
+  } catch { return $null }
+}
+function Next-Action($ctl, [string]$kind) {
+  $queue = @($ctl.$kind)
+  $index = $script:used[$kind]
+  $script:used[$kind] = $index + 1
+  if ($index -lt $queue.Count) { return $queue[$index] }
+  Log-Event $kind 'unexpected' @{ index = $index }
+  if ($kind -eq 'cred') { return 'cancel' }
+  return [pscustomobject]@{ action = 'cancel' }
+}
+function App-Pids() {
+  if (-not $AppDir) { return @() }
+  @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($AppDir, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.Id })
+}
+function Root-Children() { @($AE::RootElement.FindAll($TS::Children, $TRUE)) }
+function Find-Titled([string]$title) {
+  # Hộp thoại có thể là cửa sổ cấp trên hoặc nằm trong cây cửa sổ chính của app (cửa sổ được sở hữu).
+  $pids = App-Pids
+  foreach ($top in (Root-Children)) {
+    if ($top.Current.Name -eq $title) { return $top }
+    if ($pids -contains $top.Current.ProcessId) {
+      $hit = $top.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $title)))
+      if ($hit) { return $hit }
+    }
+  }
+  $null
+}
+function Click-Center($element) { $r = $element.Current.BoundingRectangle; [BkMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
+function Press($element) {
+  if (-not $element) { return $false }
+  $pattern = $null
+  try { if ($element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke(); return $true } } catch { }
+  $handle = $element.Current.NativeWindowHandle
+  if ($handle) { [BkMouse]::BmClick([IntPtr]$handle); return $true }
+  Click-Center $element; return $true
+}
+function By-Id($root, [string]$id) { $root.FindFirst($TS::Descendants, (New-Object $PC($AE::AutomationIdProperty, $id))) }
+function By-Name($root, [string]$name) { $root.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name))) }
+function Escape-Keys([string]$text) { ($text.ToCharArray() | ForEach-Object { if ('+^%~(){}[]'.Contains([string]$_)) { '{' + $_ + '}' } else { [string]$_ } }) -join '' }
+
+# ---------- CredUI ----------
+function Handle-Cred() {
+  $dialog = $null
+  foreach ($w in (Root-Children)) { if ($w.Current.ClassName -eq 'Credential Dialog Xaml Host') { $dialog = $w; break } }
+  if (-not $dialog) { return }
+  $runtimeId = ($dialog.GetRuntimeId() -join '.')
+  $action = [string](Next-Action $script:ctl 'cred')
+  Start-Sleep -Milliseconds 1200
+  Log-Event 'cred' $action
+  if ($action -eq 'cancel') {
+    $cancel = By-Id $dialog 'CancelButton'
+    if (-not $cancel) { $cancel = By-Name $dialog 'Cancel' }
+    if ($cancel) { [void](Press $cancel) } else { try { $dialog.SetFocus() } catch { }; [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
+  } else {
+    $box = $null
+    $deadline = (Get-Date).AddSeconds(15)
+    while (-not $box -and (Get-Date) -lt $deadline) {
+      foreach ($e in $dialog.FindAll($TS::Descendants, $TRUE)) {
+        $c = $e.Current
+        if ($c.ControlType -eq $CT::Edit -or $c.AutomationId -like 'PasswordField*' -or $c.ClassName -eq 'PasswordBox') { $box = $e; break }
+      }
+      if (-not $box) { Start-Sleep -Milliseconds 400 }
+    }
+    if (-not $box) { Dump-Once 'cred' $dialog; Log-Event 'cred' 'no-password-box'; return }
+    try { $box.SetFocus() } catch { Click-Center $box }
+    Start-Sleep -Milliseconds 300
+    $typed = if ($action -eq 'wrong') { 'Sai-' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '-X1' } else { $credPassword }
+    [System.Windows.Forms.SendKeys]::SendWait((Escape-Keys $typed))
+    $ok = By-Id $dialog 'OkButton'
+    if ($ok) { [void](Press $ok) } else { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+  }
+  # Chờ hộp thoại đóng (hộp thoại sai mật khẩu mở lại là một cửa sổ MỚI: do vòng lặp sau xử lý).
+  $deadline = (Get-Date).AddSeconds(20)
+  while ((Get-Date) -lt $deadline) {
+    $still = $false
+    foreach ($w in (Root-Children)) { if ($w.Current.ClassName -eq 'Credential Dialog Xaml Host' -and ($w.GetRuntimeId() -join '.') -eq $runtimeId) { $still = $true; break } }
+    if (-not $still) { break }
+    Start-Sleep -Milliseconds 250
+  }
+}
+
+# ---------- hộp thoại tệp native (Lưu / Mở / Chọn thư mục) ----------
+function Find-Nested($dialog, [string]$title) {
+  # Hộp thoại con (xác nhận ghi đè, thông báo đường dẫn sai): cửa sổ #32770 khác hộp thoại chính, trong cây của nó hoặc cấp trên cùng tiến trình.
+  $pids = App-Pids
+  foreach ($e in @($dialog.FindAll($TS::Descendants, (New-Object $PC($AE::ClassNameProperty, '#32770'))))) { if ($e.Current.Name -ne $title) { return $e } }
+  foreach ($top in (Root-Children)) {
+    if ($pids -contains $top.Current.ProcessId -and $top.Current.ClassName -eq '#32770' -and $top.Current.Name -ne $title) { return $top }
+  }
+  $null
+}
+function Set-FileName($dialog, [string]$text) {
+  $edit = $null
+  foreach ($id in @('1001', '1152', '1148')) {
+    $candidate = By-Id $dialog $id
+    if ($candidate) {
+      if ($candidate.Current.ControlType -eq $CT::Edit) { $edit = $candidate; break }
+      $inner = $candidate.FindFirst($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, $CT::Edit)))
+      if ($inner) { $edit = $inner; break }
+    }
+  }
+  if (-not $edit) { $edit = $dialog.FindFirst($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, $CT::Edit))) }
+  if (-not $edit) { Dump-Once 'file-dialog-no-edit' $dialog; throw 'Không thấy ô tên tệp trong hộp thoại.' }
+  $pattern = $null
+  if ($edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) {
+    try { $pattern.SetValue($text) } catch { }
+    if ($pattern.Current.Value -eq $text) { return 'value-pattern' }
+  }
+  try { $edit.SetFocus() } catch { Click-Center $edit }
+  Start-Sleep -Milliseconds 300
+  [System.Windows.Forms.SendKeys]::SendWait('^a')
+  [System.Windows.Forms.SendKeys]::SendWait((Escape-Keys $text))
+  Start-Sleep -Milliseconds 400
+  'sendkeys'
+}
+function Handle-FileDialog([string]$kind, [string]$title) {
+  $dialog = Find-Titled $title
+  if (-not $dialog) { return }
+  $action = Next-Action $script:ctl $kind
+  Start-Sleep -Milliseconds 1000
+  Dump-Once ($kind + '-first') $dialog
+  Log-Event $kind $action.action @{ title = $title }
+  if ($action.action -eq 'cancel') {
+    $cancel = By-Id $dialog '2'
+    if (-not $cancel) { $cancel = By-Name $dialog 'Cancel' }
+    [void](Press $cancel)
+  } else {
+    $text = if ($action.action -eq 'invalid') { 'Q:\khong-co-thu-muc\khong-ghi-duoc.hakbackupkey' } else { [string]$action.path }
+    $how = Set-FileName $dialog $text
+    Log-Event $kind 'file-name-set' @{ how = $how; name = (Split-Path $text -Leaf) }
+    $accept = By-Id $dialog '1'
+    if (-not $accept) { Dump-Once ($kind + '-no-accept') $dialog; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') } else { [void](Press $accept) }
+  }
+  $deadline = (Get-Date).AddSeconds(25)
+  $invalidSeen = $false
+  $pressed = Get-Date
+  while ((Get-Date) -lt $deadline) {
+    $dialog = Find-Titled $title
+    if (-not $dialog) { return }
+    if ($action.action -eq 'invalid' -and ((Get-Date) - $pressed).TotalSeconds -gt 7) {
+      # Chốt an toàn: hộp thoại con có thể không lộ ra trong cây UIA; đóng bằng ESC rồi hủy hộp Lưu để không kẹt app.
+      Log-Event $kind 'invalid-watchdog'
+      [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 600
+      $dialog = Find-Titled $title
+      if ($dialog) { $cancel = By-Id $dialog '2'; if ($cancel) { [void](Press $cancel) } }
+      $pressed = Get-Date
+    }
+    $nested = Find-Nested $dialog $title
+    if ($nested) {
+      Dump-Once ($kind + '-nested-' + $nested.Current.Name) $nested
+      $yes = By-Id $nested '6'
+      if ($yes) {
+        $answer = if ($script:ctl.overwrite -eq 'no') { '7' } else { '6' }
+        Log-Event $kind 'confirm-overwrite' @{ answer = $answer }
+        [void](Press (By-Id $nested $answer))
+      } else {
+        Log-Event $kind 'nested-message' @{ nested = $nested.Current.Name }
+        $okButton = By-Id $nested '1'
+        if (-not $okButton) { $okButton = By-Id $nested '2' }
+        if ($okButton) { [void](Press $okButton) } else { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+        if ($action.action -eq 'invalid') { $invalidSeen = $true }
+      }
+      Start-Sleep -Milliseconds 800
+      if ($invalidSeen) { $cancel = By-Id $dialog '2'; if ($cancel) { [void](Press $cancel) }; $invalidSeen = $false }
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  Log-Event $kind 'stuck' @{ title = $title }
+}
+
+# ---------- hộp thoại hỏi mật khẩu của HAK-License (WinForms) ----------
+function Handle-Prompt() {
+  $helpers = @(Get-Process -Name HAK-License -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  if (-not $helpers.Count) { return }
+  $window = $null
+  foreach ($top in (Root-Children)) { if ($helpers -contains $top.Current.ProcessId -and $promptTitles -contains $top.Current.Name) { $window = $top; break } }
+  if (-not $window) { return }
+  $title = $window.Current.Name
+  $action = Next-Action $script:ctl 'prompt'
+  Start-Sleep -Milliseconds 800
+  Dump-Once 'prompt-first' $window
+  Log-Event 'prompt' $action.action @{ title = $title }
+  if ($action.gate) {
+    $deadline = (Get-Date).AddSeconds(60)
+    while (-not (Test-Path -LiteralPath $action.gate) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+    Log-Event 'prompt' 'gate-released' @{ ok = [bool](Test-Path -LiteralPath $action.gate) }
+  }
+  if ($action.action -eq 'cancel') {
+    [void](Press (By-Name $window 'Hủy'))
+  } else {
+    $edit = @($window.FindAll($TS::Descendants, $TRUE) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' } | Select-Object -First 1)
+    if (-not $edit.Count) { Log-Event 'prompt' 'no-edit'; return }
+    Click-Center $edit[0]; Start-Sleep -Milliseconds 300
+    [System.Windows.Forms.SendKeys]::SendWait((Escape-Keys ([string]$action.text)))
+    Start-Sleep -Milliseconds 300
+    [void](Press (By-Name $window 'Xác nhận'))
+  }
+  $deadline = (Get-Date).AddSeconds(15)
+  while ((Get-Date) -lt $deadline) {
+    $still = $false
+    foreach ($top in (Root-Children)) { if ($helpers -contains $top.Current.ProcessId -and $top.Current.Name -eq $title) { $still = $true; break } }
+    if (-not $still) { break }
+    Start-Sleep -Milliseconds 300
+  }
+}
+
+# ---------- hộp xác nhận của app (dialog.showMessageBox) khi khôi phục ----------
+$msgTitles = @('Xác nhận thay thế dữ liệu', 'Bản sao lưu cũ chưa xác minh được công ty')
+function Handle-MsgBox() {
+  $window = $null
+  foreach ($title in $msgTitles) { $window = Find-Titled $title; if ($window) { break } }
+  if (-not $window) { return }
+  $title = $window.Current.Name
+  $action = Next-Action $script:ctl 'msgbox'
+  Start-Sleep -Milliseconds 800
+  Dump-Once 'msgbox-first' $window
+  Log-Event 'msgbox' $action.action @{ title = $title }
+  $names = if ($action.action -eq 'confirm') { @('Thay thế dữ liệu', 'Tôi chắc chắn, tiếp tục') } else { @('Hủy') }
+  $button = $null
+  foreach ($name in $names) { $button = By-Name $window $name; if ($button) { break } }
+  if ($button) { [void](Press $button) } else { Log-Event 'msgbox' 'no-button' }
+  $deadline = (Get-Date).AddSeconds(15)
+  while ((Get-Date) -lt $deadline -and (Find-Titled $title)) { Start-Sleep -Milliseconds 300 }
+}
+
+Log-Event 'robot' 'started'
+while (-not (Test-Path -LiteralPath $StopFile)) {
+  try {
+    $script:ctl = Read-Control
+    if ($script:ctl) {
+      Handle-Cred
+      Handle-FileDialog 'save' 'Lưu khóa nguồn gốc sao lưu'
+      Handle-FileDialog 'open' 'Chọn tệp khóa nguồn gốc sao lưu'
+      Handle-FileDialog 'folder' 'Chọn thư mục sao lưu'
+      Handle-Prompt
+      Handle-MsgBox
+    }
+  } catch { Log-Event 'robot' 'error' @{ message = ($_.Exception.Message -replace '[\r\n]+', ' ') } }
+  Start-Sleep -Milliseconds 300
+}
+Log-Event 'robot' 'stopped'
