@@ -12,5 +12,5 @@ function Get-ExportGateFailures($results) {
       if ($status -ne 'PASS') { $failures.Add("ca ${name}: xuat = '$status'") }
     }
   }
-  , $failures.ToArray()
+  $failures.ToArray()
 }
