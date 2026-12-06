@@ -535,18 +535,70 @@ internal static class Program
         catch (Exception) { return null; }
     }
 
-    /// <summary>true nếu lock Setup còn hiệu lực: tiến trình còn sống VÀ đúng thời điểm khởi chạy đã ghi (khác xa = pid đã đổi chủ).</summary>
-    private static bool SetupLockLive(string file)
+    /// <summary>
+    /// Chủ (pid + thời điểm khởi chạy) còn sống? Không có thời điểm ghi (dấu định dạng cũ) thì chỉ xét pid. Tiến trình tồn tại nhưng không đọc được thời điểm khởi chạy
+    /// (ví dụ Setup chạy quyền quản trị còn tiến trình này thì không) = còn sống: KHÔNG được phá lock chỉ vì không đọc được.
+    /// </summary>
+    private static bool OwnerLive(Dictionary<string, object> data, string startKey)
+    {
+        object pid, start;
+        if (data == null || !data.TryGetValue("pid", out pid)) return false;
+        int id = Convert.ToInt32(pid);
+        if (!ProcessAlive(id)) return false;
+        if (!data.TryGetValue(startKey, out start) || start == null) return true;
+        var actual = ProcessStartMs(id);
+        return !actual.HasValue || Math.Abs(actual.Value - Convert.ToInt64(start)) <= 10000;
+    }
+
+    /// <summary>true nếu nội dung lock Setup còn hiệu lực: tiến trình còn sống VÀ đúng thời điểm khởi chạy đã ghi (khác xa = pid đã đổi chủ). Nội dung hỏng/rỗng = không còn chủ nào chứng minh được.</summary>
+    private static bool SetupLockTextLive(string text)
     {
         try
         {
-            var data = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(file, Utf8)) as Dictionary<string, object>;
-            object pid, start;
-            if (data == null || !data.TryGetValue("pid", out pid) || !data.TryGetValue("startMs", out start)) return false;
-            var actual = ProcessStartMs(Convert.ToInt32(pid));
-            return actual.HasValue && Math.Abs(actual.Value - Convert.ToInt64(start)) <= 10000;
+            var data = new JavaScriptSerializer().DeserializeObject(text) as Dictionary<string, object>;
+            return data != null && data.ContainsKey("startMs") && OwnerLive(data, "startMs");
         }
-        catch (Exception) { return false; }   // lock hỏng/không đọc được: không còn chủ nào chứng minh được
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>true nếu lock Setup còn hiệu lực. Lock đang bị giữ mở (Setup khác đang ghi nó) = còn hiệu lực. Không có lock = không.</summary>
+    private static bool SetupLockLive(string file)
+    {
+        string text;
+        try { text = File.ReadAllText(file, Utf8); }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+        catch (IOException) { return true; }   // đang bị Setup khác mở để ghi: coi là sống, không phá
+        catch (UnauthorizedAccessException) { return true; }
+        return SetupLockTextLive(text);
+    }
+
+    /// <summary>
+    /// Thu hồi lock CŨ một cách nguyên tử: đọc nội dung, xác định đã hết hiệu lực, đổi tên sang tên duy nhất (chỉ một bên đổi tên được), đọc lại và chỉ xóa nếu nội dung đúng là bản đã xét.
+    /// Nếu nội dung đã đổi (ta vừa lấy nhầm lock MỚI của Setup khác) thì trả nguyên tử về chỗ cũ, KHÔNG bao giờ xóa. Trả true khi lock cũ đã được dọn (hoặc không còn).
+    /// </summary>
+    private static bool ReclaimStaleSetupLock(string file)
+    {
+        string text;
+        try { text = File.ReadAllText(file, Utf8); }
+        catch (FileNotFoundException) { return true; }
+        catch (DirectoryNotFoundException) { return true; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+        if (SetupLockTextLive(text)) return false;
+        string moved = file + ".stale-" + Guid.NewGuid().ToString("N");
+        try { File.Move(file, moved); }
+        catch (IOException) { return false; }                 // đã bị bên khác đổi tên/xóa hoặc đang mở: vòng sau xét lại
+        catch (UnauthorizedAccessException) { return false; }
+        string movedText = null;
+        try { movedText = File.ReadAllText(moved, Utf8); } catch (Exception) { /* không đọc lại được: coi như khác */ }
+        if (movedText == text)
+        {
+            try { File.Delete(moved); } catch (Exception) { /* tệp tạm .stale-* còn lại không ảnh hưởng hàng rào */ }
+            return true;
+        }
+        try { File.Move(moved, file); } catch (Exception) { /* có lock mới khác đã được tạo: giữ bản đã đổi tên làm bằng chứng, không xóa */ }
+        return false;
     }
 
     private static bool SetupFence(string root, bool acquire, int pid)
@@ -566,31 +618,57 @@ internal static class Program
         }
         var started = ProcessStartMs(pid);
         if (!started.HasValue) throw new InvalidOperationException("Không đọc được tiến trình Setup.");
-        for (int attempt = 0; attempt < 3; attempt++)
+        // Tuần tự hóa việc giành/thu hồi giữa các Setup bằng mutex hệ điều hành (tự nhả khi tiến trình chết). Không tạo được mutex thì vẫn an toàn nhờ CreateNew + đổi tên nguyên tử ở dưới.
+        System.Threading.Mutex gate = null;
+        bool held = false;
+        try
         {
-            try
-            {
-                using (var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    var bytes = Utf8.GetBytes(new JavaScriptSerializer().Serialize(new { pid = pid, startMs = started.Value, at = DateTime.UtcNow.ToString("o") }));
-                    stream.Write(bytes, 0, bytes.Length);
-                }
-                return true;
-            }
-            catch (IOException)
-            {
-                if (SetupLockLive(file)) { Console.Error.WriteLine("Có một Setup khác đang cập nhật ứng dụng."); return false; }
-                try { File.Delete(file); } catch (IOException) { /* Setup khác vừa tạo lại: vòng sau sẽ thấy lock sống */ }
-            }
+            string id;
+            using (var sha = SHA256.Create()) id = BitConverter.ToString(sha.ComputeHash(Utf8.GetBytes(dir.ToLowerInvariant()))).Replace("-", "").Substring(0, 32);
+            gate = new System.Threading.Mutex(false, "Global\\HAK_SetupFence_" + id);
+            try { held = gate.WaitOne(20000); }
+            catch (System.Threading.AbandonedMutexException) { held = true; }   // chủ trước chết khi đang giữ: ta nhận quyền
+            if (!held) { gate.Dispose(); gate = null; Console.Error.WriteLine("Không giành được hàng rào Setup."); return false; }
         }
-        Console.Error.WriteLine("Không giành được hàng rào Setup.");
-        return false;
+        catch (UnauthorizedAccessException) { if (gate != null) { gate.Dispose(); gate = null; } }
+        catch (System.Threading.WaitHandleCannotBeOpenedException) { if (gate != null) { gate.Dispose(); gate = null; } }
+        try
+        {
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    using (var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        var bytes = Utf8.GetBytes(new JavaScriptSerializer().Serialize(new { pid = pid, startMs = started.Value, at = DateTime.UtcNow.ToString("o") }));
+                        stream.Write(bytes, 0, bytes.Length);
+                    }
+                    return true;
+                }
+                catch (IOException)
+                {
+                    if (SetupLockLive(file)) { Console.Error.WriteLine("Có một Setup khác đang cập nhật ứng dụng."); return false; }
+                    // Lock cũ: chỉ thu hồi bằng đổi tên nguyên tử + kiểm chứng nội dung; KHÔNG File.Delete trực tiếp (có thể xóa nhầm lock mới của Setup khác).
+                    ReclaimStaleSetupLock(file);
+                }
+            }
+            Console.Error.WriteLine("Không giành được hàng rào Setup.");
+            return false;
+        }
+        finally { if (gate != null) { if (held) { try { gate.ReleaseMutex(); } catch (Exception) { } } gate.Dispose(); } }
     }
 
     private static bool ProcessAlive(int pid)
     {
-        try { using (var process = System.Diagnostics.Process.GetProcessById(pid)) return !process.HasExited; }
-        catch (Exception) { return false; }
+        System.Diagnostics.Process process;
+        try { process = System.Diagnostics.Process.GetProcessById(pid); }
+        catch (Exception) { return false; }   // không có tiến trình mang pid này
+        using (process)
+        {
+            try { return !process.HasExited; }
+            catch (System.ComponentModel.Win32Exception) { return true; }   // tồn tại nhưng không đủ quyền xem trạng thái (Setup quyền quản trị): coi là còn sống
+            catch (Exception) { return false; }
+        }
     }
 
     /// <summary>null = an toàn để cài; ngược lại là lý do chặn. Mọi trạng thái không đọc được đều chặn (fail closed).</summary>
@@ -614,8 +692,7 @@ internal static class Program
             if (File.Exists(lockFile))
             {
                 var token = serializer.DeserializeObject(File.ReadAllText(lockFile, Utf8)) as Dictionary<string, object>;
-                object pid;
-                if (token != null && token.TryGetValue("pid", out pid) && ProcessAlive(Convert.ToInt32(pid)))
+                if (OwnerLive(token, "start"))
                     return "Ứng dụng đang cập nhật danh mục công ty. Hãy đợi xong rồi cài.";
             }
             string fence = Path.Combine(root, "system", "setup.lock");
@@ -624,8 +701,7 @@ internal static class Program
             if (File.Exists(busy))
             {
                 var marker = serializer.DeserializeObject(File.ReadAllText(busy, Utf8)) as Dictionary<string, object>;
-                object pid;
-                if (marker != null && marker.TryGetValue("pid", out pid) && ProcessAlive(Convert.ToInt32(pid)))
+                if (OwnerLive(marker, "startMs"))   // pid đã tái sử dụng bởi tiến trình khác (khởi chạy lệch thời điểm ghi) thì dấu cũ không chặn mãi
                     return "Ứng dụng đang ghi dữ liệu (sao lưu, khôi phục, nhập hoặc đồng bộ). Hãy đợi xong và đóng ứng dụng bình thường rồi cài.";
             }
         }

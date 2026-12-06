@@ -40,7 +40,7 @@ const { createTaskRegistry, decideSwitch } = require('./task-registry');
 function setBusyMarker(busy) {
   const file = path.join(workspaceRoot, 'system', 'app-busy.json');
   try {
-    if (busy) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ pid: process.pid, since: new Date().toISOString() })); }
+    if (busy) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ pid: process.pid, startMs: Math.round(Date.now() - process.uptime() * 1000), since: new Date().toISOString() })); }
     else fs.rmSync(file, { force: true });
   } catch { /* không ghi được dấu: không ảnh hưởng tác vụ (bộ cài vẫn kiểm journal và khóa) */ }
 }

@@ -36,5 +36,41 @@ try {
     assert.equal((await run(['setup-fence', 'release', String(setups[winners[0]].pid)])).code, 0);
     for (const s of setups) s.kill('SIGKILL');
   }
+  // 4) Dấu app-busy.json và khóa danh mục: pid TÁI SỬ DỤNG (pid sống nhưng khởi chạy lệch thời điểm ghi) không chặn cài mãi; chủ thật (đúng thời điểm) và dấu định dạng cũ (không startMs) vẫn chặn.
+  {
+    const live = sleeper(); procs.push(live);
+    await new Promise((r) => setTimeout(r, 400));
+    const busy = path.join(root, 'system', 'app-busy.json'), companies = path.join(root, 'companies.json.lock');
+    const nowStart = Date.now() - 400;
+    writeFileSync(busy, JSON.stringify({ pid: live.pid, startMs: 1000, since: 'cu' }));
+    assert.equal((await run(['install-guard'])).code, 0, 'app-busy: pid sống nhưng khởi chạy lệch (pid tái sử dụng) không chặn');
+    writeFileSync(busy, JSON.stringify({ pid: live.pid, startMs: nowStart, since: 'now' }));
+    assert.equal((await run(['install-guard'])).code, 33, 'app-busy: chủ thật còn sống chặn');
+    writeFileSync(busy, JSON.stringify({ pid: live.pid, since: 'dinh-dang-cu' }));
+    assert.equal((await run(['install-guard'])).code, 33, 'app-busy định dạng cũ (không startMs), pid sống: chặn');
+    rmSync(busy, { force: true });
+    writeFileSync(companies, JSON.stringify({ pid: live.pid, start: 1000, nonce: 'aa' }));
+    assert.equal((await run(['install-guard'])).code, 0, 'khóa danh mục: pid tái sử dụng không chặn');
+    writeFileSync(companies, JSON.stringify({ pid: live.pid, start: nowStart, nonce: 'bb' }));
+    assert.equal((await run(['install-guard'])).code, 33, 'khóa danh mục: chủ thật chặn');
+    rmSync(companies, { force: true });
+    // Lock Setup do pid tái sử dụng (sống nhưng lệch thời điểm) bị thu hồi; lock hỏng/rỗng cũng thu hồi; không để lại tệp .stale-* chứa lock sống.
+    for (const stale of [JSON.stringify({ pid: live.pid, startMs: 1000, at: 'cu' }), '', '{hong']) {
+      writeFileSync(lockFile, stale);
+      const winner = sleeper(); procs.push(winner);
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal((await run(['setup-fence', 'acquire', String(winner.pid)])).code, 0, 'thu hồi lock cũ (' + stale.slice(0, 12) + ')');
+      assert.equal(JSON.parse(readFileSync(lockFile, 'utf8')).pid, winner.pid);
+      assert.deepEqual(readdirSync(path.join(root, 'system')).filter((f) => f.includes('.stale-')), [], 'không để lại tệp .stale-*');
+      assert.equal((await run(['setup-fence', 'release', String(winner.pid)])).code, 0);
+    }
+    // Lock Setup của chủ thật còn sống: Setup khác không thu hồi, không đổi nội dung.
+    const owner = sleeper(), other = sleeper(); procs.push(owner, other);
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal((await run(['setup-fence', 'acquire', String(owner.pid)])).code, 0);
+    const held = readFileSync(lockFile, 'utf8');
+    assert.equal((await run(['setup-fence', 'acquire', String(other.pid)])).code, 34);
+    assert.equal(readFileSync(lockFile, 'utf8'), held, 'lock của chủ sống không bị đổi');
+  }
   console.log('PASS: STORAGE Windows fence race — ' + ROUNDS + ' vòng x ' + N + ' Setup đồng thời (kể cả lock cũ): đúng một bên thắng, install-guard chặn và không mutate.');
 } finally { for (const p of procs) { try { p.kill('SIGKILL'); } catch { /* đã thoát */ } } rmSync(root, { recursive: true, force: true }); }
