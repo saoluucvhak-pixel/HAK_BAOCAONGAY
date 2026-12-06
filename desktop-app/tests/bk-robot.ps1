@@ -126,6 +126,12 @@ function By-WinButton($root, [string]$id) {
   if ($hit) { return $hit }
   $root.FindFirst($TS::Children, (New-Object $PC($AE::AutomationIdProperty, $id)))
 }
+function Nested-Button($root, [string]$n) {
+  # Hộp con của Windows (CCPushButton) đặt mã là CommandButton_<n>; MessageBox cổ điển đặt mã là <n>.
+  $b = By-Id $root $n
+  if (-not $b) { $b = By-Id $root ('CommandButton_' + $n) }
+  $b
+}
 function By-Name($root, [string]$name) { $root.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name))) }
 function Escape-Keys([string]$text) { ($text.ToCharArray() | ForEach-Object { if ('+^%~(){}[]'.Contains([string]$_)) { '{' + $_ + '}' } else { [string]$_ } }) -join '' }
 
@@ -270,15 +276,16 @@ function Handle-FileDialog([string]$kind, [string]$title) {
     $nested = Find-Nested $dialog $title
     if ($nested) {
       Dump-Once ($kind + '-nested-' + $nested.Current.Name) $nested
-      $yes = By-Id $nested '6'
+      $yes = Nested-Button $nested '6'
       if ($yes) {
         $answer = if ($script:ctl.overwrite -eq 'no') { '7' } else { '6' }
         Log-Event $kind 'confirm-overwrite' @{ answer = $answer }
-        [void](Press (By-Id $nested $answer))
+        [void](Press (Nested-Button $nested $answer))
       } else {
         Log-Event $kind 'nested-message' @{ nested = $nested.Current.Name }
-        $okButton = By-Id $nested '1'
-        if (-not $okButton) { $okButton = By-Id $nested '2' }
+        $okButton = Nested-Button $nested '1'
+        if (-not $okButton) { $okButton = Nested-Button $nested '2' }
+        if (-not $okButton) { $okButton = By-Name $nested 'OK' }
         if ($okButton) { [void](Press $okButton) } else { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
         if ($action.action -eq 'invalid') { $invalidSeen = $true }
       }
@@ -363,6 +370,8 @@ function Handle-StepUp() {
     $still = $false
     foreach ($top in (Root-Children)) { if ($helpers -contains $top.Current.ProcessId -and $top.Current.Name -eq 'Xác nhận quản trị') { $window = $top; $still = $true; break } }
     if (-not $still) { return }
+    # Đọc lại tệp điều khiển: nếu ca mới đã bắt đầu (hộp mới mở ngay sau hộp cũ) thì dùng hàng đợi hành động của ca mới, không dùng hàng đợi cũ.
+    $fresh = Read-Control; if ($fresh) { $script:ctl = $fresh }
     $action = Next-Action $script:ctl 'stepup'
     Log-Event 'stepup' $action.action @{ round = $round }
     if ($action.action -eq 'cancel') {
