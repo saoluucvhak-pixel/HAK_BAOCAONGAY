@@ -8,8 +8,14 @@ using System.Web.Script.Serialization;
 
 internal static class Program
 {
-    private static void Main()
+    private static int Main(string[] args)
     {
+        // Tiến trình con của CrashReplayTests (TC-63): chạy rồi bị tiến trình cha kill giữa chừng.
+        if (args.Length == 3 && args[0] == "crash-child")
+        {
+            try { return CrashReplayTests.Child(args[1], args[2]); }
+            catch (Exception) { return 3; }
+        }
         string directory = Path.Combine(Path.GetTempPath(), "hak-account-test-" + Guid.NewGuid().ToString("N"));
         string path = Path.Combine(directory, "account.hakaccount");
         const string password = "Windows-QA-password";
@@ -64,6 +70,8 @@ internal static class Program
             Console.WriteLine("PASS: setup mode, credentials, protected storage, authenticated disable, license password reset, audit log and corrupted state.");
             Version2Tests.Run();
             ClockGuardTests.Run();
+            CrashReplayTests.Run();
+            return 0;
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }
