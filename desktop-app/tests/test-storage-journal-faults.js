@@ -96,6 +96,57 @@ const items = (ws) => ws.registry.snapshot().items;
       assert.equal(fs.readFileSync(path.join(c.dir, 'du-lieu.txt'), 'utf8'), 'GIU-NGUYEN', 'gỡ khỏi danh mục KHÔNG xóa dữ liệu người dùng');
     },
   });
+  // RENEW_LICENSE: mô phỏng đúng thứ tự của main.js ở pha COMMITTING (ghi cấu hình mới rồi thay giấy phép bằng đổi tên file chờ). Sau lỗi (+ abort trong phiên như main.js làm) và "khởi động lại":
+  // giấy phép + cấu hình luôn CÙNG một thế hệ (cũ-cũ hoặc mới-mới), không để lại file chờ khi recover ok, nguồn sự thật là file giấy phép.
+  const prepRenew = () => {
+    const c = base(); c.dir = path.join(c.docs, 'N');
+    const made = c.ws.create({ folder: c.dir, licenseFile: c.license, company: { TenCty: 'Cty N (gia)', MST: '0100000033' } }); c.ws.confirmCreate(made.operationId);
+    c.item = made.entry; c.lic = path.join(c.item.licenseDir, 'license.haklic'); c.cfg = path.join(c.item.dataDir, 'company-config.json');
+    c.session = 'ab'.repeat(16); c.pending = c.lic + '.pending-' + c.session;
+    fs.writeFileSync(c.lic, 'LICENSE-OLD'); fs.writeFileSync(c.cfg, '{"TenCty":"cu"}'); fs.writeFileSync(c.pending, 'LICENSE-NEW');
+    return c;
+  };
+  counts.renew = sweepOf({
+    name: 'RENEW_LICENSE', make: prepRenew,
+    act: (c) => {
+      const r = c.ws.renewal; let op = null;
+      try {
+        op = r.begin({ companyId: c.item.id, session: c.session });
+        r.advance(op, 'VERIFIED'); r.advance(op, 'COMMITTING');
+        fs.writeFileSync(c.cfg, '{"TenCty":"moi"}'); fs.renameSync(c.pending, c.lic);
+        r.committed(op); r.finish(op);
+      } catch (error) { if (op) { try { r.abort(op); } catch { /* ổ vẫn lỗi: để khởi động lại phục hồi */ } } throw error; }
+    },
+    check: (c, r, rec) => {
+      const lic = fs.readFileSync(c.lic, 'utf8'), cfg = JSON.parse(fs.readFileSync(c.cfg, 'utf8')).TenCty;
+      assert.ok((lic === 'LICENSE-OLD' && cfg === 'cu') || (lic === 'LICENSE-NEW' && cfg === 'moi'), 'giấy phép và cấu hình cùng thế hệ: ' + lic + '/' + cfg);
+      if (lic === 'LICENSE-NEW') assert.equal(fs.existsSync(c.pending), false, 'giấy phép mới đã có hiệu lực ⇒ không còn file chờ (giấy phép cũ: file chờ có thể còn vì luồng chưa/không bắt đầu giao dịch)');
+      if (rec.ok === true) assert.equal(c.open().journal.pending().ops.length, 0, 'recover ok ⇒ không giao dịch treo');
+      assert.equal(items(c.open()).length, 1);
+    },
+  });
+  // BIND_LEGACY_MST (gắn MST cho dữ liệu legacy): cấu hình chỉ là bản CŨ nguyên vẹn hoặc bản MỚI nguyên vẹn; hoàn tất (CLEANED) ⇒ cấu hình mới, FAILED/không có giao dịch ⇒ cấu hình cũ.
+  const prepBind = () => { const c = base(); c.cfg = path.join(c.b, 'roaming', 'company-config.json'); fs.writeFileSync(c.cfg, JSON.stringify({ TenCty: 'Cty cu', MST: '' })); return c; };
+  counts.bind = sweepOf({
+    name: 'BIND_LEGACY_MST', make: prepBind,
+    act: (c) => {
+      let op = null;
+      try {
+        op = c.ws.beginLegacyBind({ companyId: 'default', mst: '0100000034', dataDir: path.join(c.b, 'roaming'), evidence: 'ten+dia chi' });
+        fs.writeFileSync(c.cfg, JSON.stringify({ TenCty: 'Cty cu', MST: '0100000034' }));
+        c.ws.finishLegacyBind(op);
+      } catch (error) { if (op) { try { c.ws.abortLegacyBind(op); } catch { /* ổ vẫn lỗi: để khởi động lại phục hồi */ } } throw error; }
+    },
+    check: (c, r, rec) => {
+      let cfg; try { cfg = JSON.parse(fs.readFileSync(c.cfg, 'utf8')); } catch { assert.fail('cấu hình bị cắt cụt/hỏng sau lỗi ghi'); }
+      assert.ok(cfg.MST === '' || cfg.MST === '0100000034', 'MST chỉ là cũ hoặc mới: ' + cfg.MST);
+      const phases = (c.open().journal.pending().ops || []).map((o) => o.phase);
+      if (rec.ok === true) assert.equal(phases.length, 0, 'recover ok ⇒ không giao dịch treo');
+      const jdir = c.open().journal.dir;
+      const final = !fs.existsSync(jdir) ? [] : fs.readdirSync(jdir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(jdir, f), 'utf8')).phase);
+      if (cfg.MST === '0100000034' && rec.ok === true) assert.ok(final.length === 0 || final.every((x) => x === 'CLEANED'), 'cấu hình mới chỉ khi giao dịch đã CLEANED: ' + final + ' k=' + (r.error && r.error.message));
+    },
+  });
   for (const m of WRITE_OPS) fs[m] = originals[m];
-  console.log('PASS: STORAGE journal fault sweep — lỗi ghi ở từng lần gọi (CREATE ' + counts.create + ', RELINK ' + counts.relink + ', REMOVE ' + counts.remove + ' điểm), recover idempotent, dữ liệu nguyên, không công ty trắng; ' + leaked + ' lần khóa danh mục còn sót khi nhả khóa lỗi (tự hết hiệu lực khi khởi động lại).');
+  console.log('PASS: STORAGE journal fault sweep — lỗi ghi ở từng lần gọi (CREATE ' + counts.create + ', RELINK ' + counts.relink + ', REMOVE ' + counts.remove + ', RENEW_LICENSE ' + counts.renew + ', BIND_LEGACY_MST ' + counts.bind + ' điểm), recover idempotent, dữ liệu nguyên, không công ty trắng; ' + leaked + ' lần khóa danh mục còn sót khi nhả khóa lỗi (tự hết hiệu lực khi khởi động lại).');
 })().catch((e) => { for (const m of WRITE_OPS) fs[m] = originals[m]; console.error(e); process.exit(1); }).finally(() => { for (const m of WRITE_OPS) fs[m] = originals[m]; fs.rmSync(tmp, { recursive: true, force: true }); });

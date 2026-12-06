@@ -265,7 +265,7 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
   function finishLegacyBind(op) {
     journal.advance(op, 'COMMITTED');
     journal.advance(op, 'CLEANED');
-    journal.clearFiles(op);
+    try { journal.clearFiles(op); } catch { /* đã CLEANED: lỗi dọn bản chụp không làm hỏng giao dịch đã hoàn tất (nếu ném lỗi, abort sẽ đóng nhầm giao dịch này là FAILED) */ }
   }
   function abortLegacyBind(op) {
     const item = registry.snapshot().items.find((candidate) => candidate.id === op.identity.companyId);
@@ -283,6 +283,7 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
     else fs.rmSync(config, { force: true });
   }
   function settleLegacyBind(op, item) {
+    if (op.phase === 'CLEANED') return 'rolled_forward';   // đã hoàn tất: không bao giờ đóng lại thành FAILED hay hoàn nguyên cấu hình đã áp dụng
     if (item && item.mst === normalizeMst(String(op.identity.mst))) {
       if (op.phase === 'RECOVERY_REQUIRED') op.phase = 'COMMITTING';
       if (op.phase !== 'COMMITTED') journal.advance(op, 'COMMITTED');
@@ -385,4 +386,15 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
   return { list, remember, assertCompatible, verifyBinding, setLast, recover, confirmCreate, abortCreate, removeCompany, reattachCompany, relinkCompany, beginLegacyBind, finishLegacyBind, abortLegacyBind, renewal, journal, suggestFolder, checkFolder, create, read, registry };
 }
 
-module.exports = { createWorkspaces, folderName, DEFAULT_ID, LICENSE_FILE, PRODUCT_ID, BINDING_FILE };
+/**
+ * Quyết định khi mở hồ sơ mà thư mục dữ liệu không còn (rút ổ/di chuyển, TC-18). Hàm THUẦN, không tạo/ghi gì: MISSING = dừng và báo DATA_DIR_MISSING, KHÔNG tạo dữ liệu trắng thay chỗ dữ liệu thật.
+ * Chỉ khi đang thêm công ty mới thì tiến trình dùng thư mục mặc định (chỉ để lấy thư mục giấy phép). `exists` truyền vào để kiểm thử.
+ */
+function dataDirDecision({ dataDir, userDataDir, startWithNewWorkspace = false, exists = fs.existsSync }) {
+  if (path.resolve(dataDir) === path.resolve(userDataDir)) return { action: 'USE', dataDir };
+  if (exists(dataDir)) return { action: 'USE', dataDir };
+  if (startWithNewWorkspace) return { action: 'USE_DEFAULT', dataDir: userDataDir };
+  return { action: 'MISSING', code: 'DATA_DIR_MISSING', dataDir };
+}
+
+module.exports = { dataDirDecision, createWorkspaces, folderName, DEFAULT_ID, LICENSE_FILE, PRODUCT_ID, BINDING_FILE };
