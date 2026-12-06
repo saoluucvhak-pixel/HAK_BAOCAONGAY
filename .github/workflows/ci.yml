@@ -84,6 +84,7 @@ jobs:
       - run: node desktop-app/tests/test-storage-install-fence.js
       - run: node desktop-app/tests/test-storage-switch-sequence.js
       - run: node desktop-app/tests/test-storage-journal-faults.js
+      - run: node desktop-app/tests/test-storage-legacy-v1-policy.js
       - run: node desktop-app/tests/test-renewal.js
       - run: node desktop-app/tests/test-expiry-warning.js
       - run: node desktop-app/tests/test-security-config.js

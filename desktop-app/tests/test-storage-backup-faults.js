@@ -136,7 +136,7 @@ const hits = (needle) => (args) => String(args[0]).includes(needle);
     assert.equal((await api.read(nm)).ok, false, 'khóa hỏng: vẫn không nhận bản hạ cấp');
     fs.writeFileSync(keyFile, goodKey);
   }
-  // 6b) Kho CHƯA từng tạo v2 (không có khóa): bản v1 thật (trước V2) vẫn đọc được như cũ.
+  // 6b) Kho CHƯA từng tạo v2 (không có khóa): CHÍNH SÁCH LEGACY V1 — v1 không tự nhận nữa; phải xác nhận + Install Admin (test cũ khẳng định tự đọc được; đổi theo quyết định chủ sở hữu).
   {
     const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'hak-bkfault-ud6-'));
     const legacy = createBackupFolder({ dialog, getWindow: () => null, userDataDir: fresh, identity: () => who, audit: () => {}, installAuth: async () => false });
@@ -145,7 +145,14 @@ const hits = (needle) => (args) => String(args[0]).includes(needle);
     const m = JSON.parse(fs.readFileSync(path.join(dir, nm + '.manifest.json'), 'utf8'));
     assert.equal(m.backupFormatVersion, 1);
     assert.equal(fs.existsSync(path.join(fresh, 'backup-provenance.key')), false);
-    assert.equal((await legacy.read(nm)).ok, true, 'kho chưa từng có v2: bản v1 hợp lệ vẫn nhận (tương thích ngược)');
+    const noAuth = await legacy.read(nm);
+    assert.equal(noAuth.ok, false, 'kho chưa từng có v2: v1 không còn tự nhận'); assert.equal(noAuth.text, undefined);
+    assert.equal(noAuth.code, 'OPERATION_CANCELLED', 'chỉ đến hộp xác nhận (mặc định Hủy)');
+    const asked6 = [];
+    const approved = createBackupFolder({ dialog: { ...dialog, showMessageBox: async () => ({ response: 1 }) }, getWindow: () => null, userDataDir: fresh, identity: () => who, audit: () => {}, installAuth: async (k) => { asked6.push(k); return true; } });
+    await approved.choose();
+    assert.equal((await approved.read(nm)).ok, true, 'xác nhận + Install Admin thì v1 hợp lệ khôi phục được');
+    assert.deepEqual(asked6, ['LEGACY']);
     fs.rmSync(fresh, { recursive: true, force: true });
   }
   console.log('PASS: STORAGE backup faults — ' + n + ' lỗi ghi manifest, lỗi tạo khóa, khóa hỏng, lỗi đọc, sai công ty không ghi chéo.');
