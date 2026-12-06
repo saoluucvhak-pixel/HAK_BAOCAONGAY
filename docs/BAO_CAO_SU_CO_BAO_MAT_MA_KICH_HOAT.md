@@ -50,9 +50,11 @@ Nguồn: `desktop-app/licensing/LicenseProtocol.cs`, `Program.cs`. Chỉ nêu đ
 - Xóa comment trên Issue #36.
 - Xóa dữ liệu thô khỏi artifact, thay bằng bằng chứng ẩn danh; chặn trao đổi công khai mặc định (commit `ff6e8f8`).
 - Thêm công cụ trao đổi mã hóa hai chiều thay thế (`desktop-app/tests/exchange/`): X25519 + HKDF + AES-256-GCM, fingerprint xác minh ngoài kênh, ràng buộc `runId/attempt/sessionId/loại/exp/nonce`, sổ nonce chống tái sử dụng, dọn khóa tạm, vận chuyển bằng tệp cục bộ trên máy cách ly. Có kiểm thử với dữ liệu giả.
+- Tự kiểm định kênh (xem `docs/BAO_CAO_KIEM_DINH_KENH_TRAO_DOI.md`): phát hiện bản v1 chỉ mã hóa, **không xác thực người gửi** (kẻ biết khóa công khai giả được phản hồi; đã tái hiện bằng mã v1). Bản v2 thêm chữ ký Ed25519 bằng khóa ký trao đổi riêng (không phải khóa cấp phép HAK) và ghim fingerprint hai chiều, ràng buộc thêm `productId`/`purpose`, TTL gói 300 s (tối đa 900 s). Thêm công cụ HTML offline cho người cấp phép, test không đóng gói vào EXE production và quét khóa riêng trong repo.
 
 ## 6. Việc còn lại
 - Xóa log các run nêu ở mục 2 (agent chính thực hiện).
+- Dùng kênh v2 (đã ký hai chiều) thay bản v1 ở mọi nơi; kênh chỉ được dùng với giấy phép production thật sau khi chủ sở hữu duyệt báo cáo kiểm định.
 - Chuyển `owner-exchange.ps1`/`production-upgrade-flow.ps1` sang kênh tệp mã hóa trên máy thử cách ly do HAK kiểm soát, hoặc runner self-hosted với kênh mã hóa riêng; không in mã vào log.
 - Chủ sở hữu xác nhận mục 2 (loại giấy phép của các mã từng lộ) và quyết định thu hồi/cấp lại theo mục 4.
 - Cân nhắc rà soát GitHub (cache/forks/archive bên thứ ba) không thể thực hiện từ repo này.

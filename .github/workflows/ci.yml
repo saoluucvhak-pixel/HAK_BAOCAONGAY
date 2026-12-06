@@ -43,6 +43,8 @@ jobs:
       - run: node tests/test-license-admin-moiapp.mjs
       - run: node tests/test-renderer-task-guard.mjs
       - run: node tests/test-restore-journal.mjs
+      - name: Offline owner exchange HTML - cross-compatibility with Node (real Chromium)
+        run: HAK_REQUIRE_BROWSER=1 node ../desktop-app/tests/exchange/test-html-compat.mjs
       - name: Business regression against the production 2.7.0 source (BC-30, row-by-row)
         run: node tests/regression-baseline-production.mjs
       - run: npm audit --audit-level=high
@@ -546,6 +548,13 @@ jobs:
         run: |
           node desktop-app/tests/exchange/test-exchange.mjs
           if ($LASTEXITCODE) { throw "Tự kiểm công cụ trao đổi mã hóa thất bại (mã $LASTEXITCODE)." }
+      - name: Verify the exchange tool is not packaged in production, and no private key is in the repo
+        shell: pwsh
+        run: |
+          node desktop-app/tests/exchange/test-not-in-production.mjs
+          if ($LASTEXITCODE) { throw "Công cụ trao đổi có thể lọt vào gói production (mã $LASTEXITCODE)." }
+          node desktop-app/tests/exchange/test-repo-secrets.mjs
+          if ($LASTEXITCODE) { throw "Quét khóa riêng trong repo thất bại (mã $LASTEXITCODE)." }
       - name: Rehearse the production upgrade flow (test key) - base install, data, two upgrade cases, compare
         timeout-minutes: 35
         shell: pwsh
