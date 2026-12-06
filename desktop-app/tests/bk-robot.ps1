@@ -268,7 +268,7 @@ function Handle-FileDialog([string]$kind, [string]$title) {
 
 # ---------- hộp thoại hỏi mật khẩu của HAK-License (WinForms) ----------
 function Handle-Prompt() {
-  $helpers = @(Get-Process -Name HAK-License -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  $helpers = @(Get-Process -Name 'HAK-License*' -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
   if (-not $helpers.Count) { return }
   $window = $null
   foreach ($top in (Root-Children)) { if ($helpers -contains $top.Current.ProcessId -and $promptTitles -contains $top.Current.Name) { $window = $top; break } }
@@ -323,7 +323,7 @@ function Handle-MsgBox() {
 
 # ---------- hộp "Xác nhận quản trị" (step-up của vai trò admin, helper HAK-License, WinForms): ô tên tài khoản bị khóa, ô mật khẩu, nút Xác nhận/Hủy ----------
 function Handle-StepUp() {
-  $helpers = @(Get-Process -Name HAK-License -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  $helpers = @(Get-Process -Name 'HAK-License*' -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
   if (-not $helpers.Count) { return }
   $window = $null
   foreach ($top in (Root-Children)) { if ($helpers -contains $top.Current.ProcessId -and $top.Current.Name -eq 'Xác nhận quản trị') { $window = $top; break } }

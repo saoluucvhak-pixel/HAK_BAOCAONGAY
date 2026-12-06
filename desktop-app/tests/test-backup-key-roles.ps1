@@ -31,7 +31,7 @@ try {
   if ($robot -and -not $robot.WaitForExit(10000)) { Stop-Process -Id $robot.Id -Force -ErrorAction SilentlyContinue }
   foreach ($name in @('robot.log', 'robot.err', 'robot-events.jsonl')) { if (Test-Path (Join-Path $work $name)) { Copy-Item (Join-Path $work $name) $OutDir -Force } }
   if (Test-Path (Join-Path $work 'robot.log')) { Write-Host '----- robot.log -----'; Get-Content (Join-Path $work 'robot.log') -ErrorAction SilentlyContinue | Out-Host }
-  Get-Process -Name HAK-License -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process -Name 'HAK-License*' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 if ($exitCode -ne 0) { throw "Ca BKX-Q không đạt (mã $exitCode). Xem ket-qua-bkx-q.json trong $OutDir." }
 Write-Host 'PASS: mọi ca BKX-Q đạt.'

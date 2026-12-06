@@ -175,7 +175,7 @@ try {
   if (Test-Path (Join-Path $work 'robot.log')) { Write-Host '----- robot.log -----'; Get-Content (Join-Path $work 'robot.log') -ErrorAction SilentlyContinue | Out-Host }
   if (Test-Path (Join-Path $work 'robot.err')) { Write-Host '----- robot.err -----'; Get-Content (Join-Path $work 'robot.err') -ErrorAction SilentlyContinue | Out-Host }
   try { Stop-App } catch { }
-  Get-Process -Name HAK-License -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process -Name 'HAK-License*' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   # Xóa dữ liệu thử (khóa nguồn gốc của kho, bản sao lưu, giấy phép thử): máy ảo dùng một lần nhưng không để lại gì.
   foreach ($dir in @($dataRoot, $roaming, (Join-Path $work 'sao-luu'), (Join-Path $work 'khoa-xuat'))) { Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue }
   Remove-Item -Force $env:HAK_FIXTURE_FILE -ErrorAction SilentlyContinue
