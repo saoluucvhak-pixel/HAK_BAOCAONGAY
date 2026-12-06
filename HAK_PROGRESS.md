@@ -4,7 +4,7 @@
 
 SHA mã `6f94dcd6903302e793cc99fd19cc60b484ea7bbb` của PR #41. Bằng chứng đã kiểm tra trên SHA `4dc5968b0e2ad6886c338cd25607fcb2d30c30bc`, [CI 47086141735](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47086141735): cả sáu job xanh. Đây là CI xanh trên đúng SHA bằng chứng; commit tài liệu đi sau là thay đổi mới và cần CI riêng, và CI xanh không đồng nghĩa G0–G5 đạt.
 
-- Ma trận 210 tiêu chí: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13. Bằng chứng từng ca ở `HAK_ACCEPTANCE_MATRIX.md`.
+- Ma trận 210 tiêu chí (đếm bằng script từ bảng, 2026-12-06): PASS 72, PARTIAL 109, NOT_RUN 16, N/A 13, FAIL 0, BLOCKED 0. Bằng chứng từng ca ở `HAK_ACCEPTANCE_MATRIX.md`; 5 mục (TC-35, LC-24, LC-42, RC-48, RC-50) hạ PARTIAL sau rà soát.
 - Release gate xác minh lần chạy mới nhất theo SHA và từng job. Bảy hồi quy kiểm ca thiếu, đang chạy, thất bại và kết quả cũ.
 - Kiểm thử Windows QA đã hoàn thành các bước Repair, đổi ba công ty, kiểm vai trò/phiên và nâng cấp tương đương trên SHA bằng chứng. Hồ sơ riêng ghi phần E2E FSC RC2 chưa xác nhận.
 - Khoản vay sai schema hoặc trùng ID bị từ chối trước khi ghi. Fault injection bao phủ journal, snapshot, cutover và rollback. Các bài thử so bản gốc và số liệu nghiệp vụ.

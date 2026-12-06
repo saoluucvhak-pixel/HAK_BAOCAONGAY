@@ -24,11 +24,11 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | SHA mã `6f94dcd6903302e793cc99fd19cc60
 | G5 | Quyền merge và kiểm tra main | NOT_RUN | Đã có rà soát KCS độc lập đối với phần code và baseline. Còn xác minh artifact đúng SHA, quyền merge/phát hành và nghiệm thu Windows production. |
 
 ## Tổng kết số liệu
-- TC (72): PASS 29, PARTIAL 35, BLOCKED 1, NOT_RUN 2, N/A 5
-- LC (48): PASS 11, PARTIAL 23, NOT_RUN 9, N/A 5
+- TC (72): PASS 29, PARTIAL 36, NOT_RUN 2, N/A 5
+- LC (48): PASS 9, PARTIAL 25, NOT_RUN 9, N/A 5
 - BC (30): PASS 26, PARTIAL 4
-- RC (60): PASS 9, PARTIAL 42, BLOCKED 1, NOT_RUN 5, N/A 3
-- **Tổng 210 tiêu chí:** PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13.
+- RC (60): PASS 8, PARTIAL 44, NOT_RUN 5, N/A 3
+- **Tổng 210 tiêu chí (đếm bằng script từ bảng, 2026-12-06):** PASS 72, PARTIAL 109, NOT_RUN 16, N/A 13.
 - APP: PARTIAL 1, theo dõi riêng.
 
 ## TC — ứng dụng
@@ -68,7 +68,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | SHA mã `6f94dcd6903302e793cc99fd19cc60
 | TC-32 | Single và chuyển account mode: Step-up; không có đường bypass | PARTIAL | AccountStore (Enable/Disable cần xác thực) + authz step-up; hộp thoại đăng nhập và CredUI thật điều khiển bằng UI Automation (`test-dialogs-ui.ps1`, `test-credui.ps1`, CI `2645cfd`). Chưa thử tay. |
 | TC-33 | Reset mật khẩu A bằng recovery B: Từ chối; không đổi mode | PARTIAL | Yêu cầu khôi phục gắn scope = tài khoản đích và verifier C# so khớp scope. Chưa có test C# với hai tài khoản quản trị (CLI QA chỉ tạo yêu cầu cho một tài khoản). [Production: HAKR1 TẮT theo quyết định phát hành (không phải lỗi kỹ thuật); bằng chứng ở mức QA với khóa thử.] Phản hồi gắn accountId; prototype từ chối tài khoản khác (`test-recovery-protocol-draft.mjs`); chưa có test C# với hai tài khoản quản trị. |
 | TC-34 | Gói backup hỏng/traversal/schema mới: Từ chối trước swap | PARTIAL | SHA `4dc5968`: Verify manifest, hash, schema trên IPC. Khôi phục kiểm cấu trúc khoản vay, từ chối sai schema và ID trùng trước khi thay dữ liệu. test-yearly-backup.mjs kiểm lại mọi dòng và lịch sử còn nguyên sau từ chối. |
-| TC-35 | DB cùng MST khác databaseId: Xác nhận admin trước thay thế | PASS | Hộp thoại xác nhận thay thế, mặc định Hủy (test-backup-binding; hộp thoại được mô phỏng). |
+| TC-35 | DB cùng MST khác databaseId: Xác nhận admin trước thay thế | PARTIAL | Hộp thoại xác nhận thay thế, mặc định Hủy (test-backup-binding; hộp thoại được mô phỏng). Hạ PARTIAL (rà KCS 2026-12-06): hộp thoại xác nhận chỉ được mô phỏng bằng callback giả, chưa có kiểm thử UI thật. |
 | TC-36 | DB chưa rõ binding: Recovery, không tự gán MST | PARTIAL | Hồ sơ legacy ở bindingState "unverified", MST sai vào recovery_required (test-registry). Chưa có giao diện recovery. |
 | TC-37 | Move qua volume, crash giữa copy: Nguồn còn nguyên; registry nhất quán | N/A | App chưa có chức năng di chuyển dữ liệu. |
 | TC-38 | Hai tiến trình truy cập cùng DB: Chặn ghi đồng thời ngoài policy | PARTIAL | SHA `4dc5968`: Hai trang Chromium cạnh tranh cùng kho IndexedDB: chỉ một restore được thực hiện. test-registry-lock-processes.js kiểm tiến trình Node thật; test Windows Setup song song kiểm native mutex hoặc hàng rào HAK. Cần tách bằng chứng hai tiến trình Electron tranh restore. |
@@ -133,7 +133,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | SHA mã `6f94dcd6903302e793cc99fd19cc60
 | LC-21 | Recovery hết hạn, giả mạo, phát lại: từ chối | PASS | test-password-recovery.mjs trên Windows CI. [Production: HAKR1 TẮT theo quyết định phát hành (không phải lỗi kỹ thuật); bằng chứng ở mức QA với khóa thử.] Vòng 3 (QA): `test-password-recovery.mjs` trên Windows CI. |
 | LC-22 | Crash/hủy reset: trạng thái nhất quán | PASS | Như TC-53. [Production: HAKR1 TẮT theo quyết định phát hành (không phải lỗi kỹ thuật); bằng chứng ở mức QA với khóa thử.] Vòng 3 (QA): như TC-53. |
 | LC-23 | Reset khi lockout/hết hạn: không bypass license | PARTIAL | Như TC-54. [Production: HAKR1 TẮT theo quyết định phát hành (không phải lỗi kỹ thuật); bằng chứng ở mức QA với khóa thử.] Như TC-54. |
-| LC-24 | Reset thu hồi session đích, giữ tài khoản khác | PASS | SHA `4dc5968`: Như TC-55. Bằng chứng cấp quyền QA riêng với kịch bản khôi phục production. |
+| LC-24 | Reset thu hồi session đích, giữ tài khoản khác | PARTIAL | SHA `4dc5968`: Như TC-55. Bằng chứng cấp quyền QA riêng với kịch bản khôi phục production. Hạ PARTIAL (rà 2026-12-06): ghi "Như TC-55" nhưng RC-46 cùng hành vi đang PARTIAL. |
 | LC-25 | Tự khóa, khóa tay, reload: cần xác thực lại | NOT_RUN | Thuộc công cụ issuer (kho khóa); ngoài phạm vi repo. |
 | LC-26 | Re-auth cho reset/export vault/đổi password/batch | PARTIAL | Issuer bắt nhập lại mật khẩu khóa mỗi lần ký khôi phục (CI). Chưa áp dụng cho xuất vault, đổi mật khẩu, ký hàng loạt. |
 | LC-27 | Đổi mật khẩu vault giữ fingerprint, password cũ không mở vault mới | NOT_RUN | Thuộc issuer. |
@@ -151,7 +151,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | SHA mã `6f94dcd6903302e793cc99fd19cc60
 | LC-39 | E2E CapPhep ↔ từng app bằng test key; reset và kích hoạt tách biệt | PARTIAL | CI chạy luồng HAK4/HAKA4/.haksetup thật với khóa QA ký bằng Node; chưa dùng chính HTML CapPhep. |
 | LC-40 | Chrome/Edge hỗ trợ Web Crypto, test reload/mất storage/bản cài Windows | NOT_RUN | Thuộc issuer (HTML). |
 | LC-41 | Máy cũ offline sau chuyển thiết bị: không tuyên bố vô hiệu tức thì | PARTIAL | Tài liệu nêu giới hạn; app không tuyên bố vô hiệu tức thì. |
-| LC-42 | Không có chức năng chưa hỗ trợ được báo PASS giả | PASS | Tài liệu này: mọi mục chưa chạy ghi NOT_RUN/N/A/BLOCKED kèm lý do. |
+| LC-42 | Không có chức năng chưa hỗ trợ được báo PASS giả | PARTIAL | Tài liệu này: mọi mục chưa chạy ghi NOT_RUN/N/A/BLOCKED kèm lý do. Hạ PARTIAL (rà 2026-12-06): bằng chứng tự tham chiếu tài liệu này, chưa có kiểm chứng độc lập. |
 | LC-43 | HAKA4 kích hoạt thông thường đưa vào recovery — Từ chối; không cấp quyền reset | PASS | CI Windows: yêu cầu kích hoạt (không purpose) đưa vào luồng khôi phục bị từ chối dù chữ ký đúng; mật khẩu cũ giữ nguyên, không có dòng audit. [Production: HAKR1 TẮT theo quyết định phát hành (không phải lỗi kỹ thuật); bằng chứng ở mức QA với khóa thử.] Vòng 3 (QA): yêu cầu kích hoạt HAK4/HAKA4 đưa vào luồng khôi phục bị từ chối dù chữ ký đúng. |
 | LC-44 | Recovery Install Admin dùng phản hồi admin công ty và ngược lại — Từ chối cả hai chiều | N/A | Không còn purpose install_admin nên không thể dùng chéo giữa Install Admin và admin công ty; phản hồi/yêu cầu install_admin bị từ chối (test-password-recovery.mjs, test-license-admin-moiapp.mjs). N/A theo Recovery Master §05/D13. |
 | LC-45 | Hai yêu cầu recovery cùng lúc, phản hồi cũ, crash sau consume — Chỉ request đúng còn hiệu lực; không replay | PASS | Mỗi yêu cầu chỉ dùng một lần, yêu cầu mới thay yêu cầu cũ (test-password-recovery). Chưa có test crash sau consume. [Production: HAKR1 TẮT theo quyết định phát hành (không phải lỗi kỹ thuật); bằng chứng ở mức QA với khóa thử.] Vòng 3 (QA): mỗi yêu cầu dùng một lần, yêu cầu mới thay yêu cầu cũ, mất điện sau commit rồi dùng lại phản hồi bị từ chối. |
@@ -243,9 +243,9 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | SHA mã `6f94dcd6903302e793cc99fd19cc60
 | RC-45 | Reset khi lockout | Chỉ xóa lockout đích sau commit | PASS | Vòng 4 (QA): reset xóa khóa tạm chỉ của tài khoản đích, tài khoản khác vẫn bị khóa (`test-password-recovery.mjs`). |
 | RC-46 | Reset thành công | Thu hồi phiên cũ của tài khoản đích | PARTIAL | SHA `4dc5968`: Đã có thử thu hồi phiên qua Electron QA ở TC-55 và ca chống kết quả đến muộn. Ca APP→Quên mật khẩu→FSC RC2→APP đã chạy xanh trên CI (CI 47086141735): mật khẩu cũ bị từ chối sau reset, mật khẩu mới vào được APP. Phân biệt bằng chứng Windows RC2 với reset ở mức helper và với Recovery production. |
 | RC-47 | Reset Install Admin | Không mở nghiệp vụ công ty | N/A | Install Admin dùng Windows Authentication; không reset bằng HAKR1 (Recovery Master §05/D13, Group Master §08.1). Bằng chứng: mã `install_admin`/`sidHash` đã bỏ (commit a2d75a8, CI xanh); test-dialogs-ui.ps1 xác nhận không có liên kết; issuer từ chối. N/A. |
-| RC-48 | Reset không đổi account mode | Mode được bảo toàn | PASS | Vòng 4 (QA): chế độ tài khoản được bảo toàn sau reset (`test-password-recovery.mjs`). |
+| RC-48 | Reset không đổi account mode | Mode được bảo toàn | PARTIAL | Vòng 4 (QA): chế độ tài khoản được bảo toàn sau reset (`test-password-recovery.mjs`). Hạ PARTIAL (rà 2026-12-06): chỉ có khóa thử QA, Recovery production TẮT, các hàng RC lân cận cùng bằng chứng đang PARTIAL. |
 | RC-49 | So sánh license trước/sau | Không thay đổi | PARTIAL | Prototype: hash giấy phép không đổi. Chưa có test C# với giấy phép thật. |
-| RC-50 | So sánh dữ liệu nghiệp vụ trước/sau | Không sai lệch | PASS | Vòng 4 (QA): dữ liệu nghiệp vụ không đổi trước/sau reset (`test-password-recovery.mjs`). |
+| RC-50 | So sánh dữ liệu nghiệp vụ trước/sau | Không sai lệch | PARTIAL | Vòng 4 (QA): dữ liệu nghiệp vụ không đổi trước/sau reset (`test-password-recovery.mjs`). Hạ PARTIAL (rà 2026-12-06): như RC-48. |
 | RC-51 | Product chưa đăng ký | Từ chối ký | PARTIAL | Issuer từ chối sản phẩm ngoài danh mục (test-license-admin-moiapp). |
 | RC-52 | Chưa xác minh quyền yêu cầu | Không phát hành | PARTIAL | Issuer (tab Khôi phục quản trị, `?recoveryDraft=test`): bắt buộc kênh xác minh độc lập + lý do + xác nhận, nhập lại mật khẩu khóa; thiếu thì không ký (`test-license-admin-moiapp.mjs`). Chưa có quy trình xác minh phía con người được phê duyệt. |
 | RC-53 | Vault chưa xác thực lại | Không phát hành | PARTIAL | Khôi phục luôn bắt nhập lại mật khẩu khóa dù khóa đang mở; sai mật khẩu bị từ chối (`test-license-admin-moiapp.mjs`). |
