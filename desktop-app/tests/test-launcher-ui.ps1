@@ -93,6 +93,8 @@ function Click-Closing($dialog, $name) {
   for ($try = 1; $try -le 3; $try++) {
     $button = Find-ByName $dialog $name
     if (-not $button) { if ($dialog.Process.HasExited) { return }; throw "Thiếu nút '$name'." }
+    try { $dialog.Window.SetFocus() } catch {}   # đưa hộp lên trước/nhận tiêu điểm trước khi bấm chuột thật
+    Start-Sleep -Milliseconds 300
     Click-Element $button
     if ($dialog.Process.WaitForExit(4000)) { if ($try -gt 1) { Write-Host "GHI CHÚ: nút '$name' phải bấm $try lần mới đóng hộp." }; return }
   }
@@ -101,6 +103,15 @@ function Click-Closing($dialog, $name) {
   if ($button) {
     $pattern = $null
     if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { Write-Host "GHI CHÚ: chuột không đóng được hộp, dùng InvokePattern cho nút '$name'."; $pattern.Invoke() }
+  }
+  if (-not $dialog.Process.WaitForExit(4000)) {
+    # Cuối cùng: phím tắt chuẩn của hộp (Enter = Xác nhận qua AcceptButton, Esc = Hủy), ghi rõ vào log.
+    $key = switch ($name) { 'Xác nhận' { '{ENTER}' } 'Hủy' { '{ESC}' } default { $null } }
+    if ($key) { Write-Host "GHI CHÚ: chuột và InvokePattern không đóng được hộp, dùng phím $key cho nút '$name'."; try { $dialog.Window.SetFocus() } catch {}; Start-Sleep -Milliseconds 300; [System.Windows.Forms.SendKeys]::SendWait($key) }
+  }
+  if (-not $dialog.Process.WaitForExit(4000)) {
+    $b = Find-ByName $dialog $name
+    if ($b) { $r = $b.Current.BoundingRectangle; Write-Host "[chẩn đoán] nút '$name': rect=$($r.X),$($r.Y),$($r.Width),$($r.Height) enabled=$($b.Current.IsEnabled) offscreen=$($b.Current.IsOffscreen) cửaSổEnabled=$($dialog.Window.Current.IsEnabled) màn=$([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)" }
   }
 }
 function Read-Answer($dialog) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content $dialog.Out -Raw).Trim())) }
