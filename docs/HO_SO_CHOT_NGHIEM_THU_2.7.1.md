@@ -27,7 +27,7 @@ Kết quả: chỉ ghi PASS cho TC-66/RC-59/BC-30 khi có bằng chứng trên �
 - Kết luận: giữ **PARTIAL**. Cài lại 2.7.0 và tương thích ngược dữ liệu 2.7.1 **chưa được kiểm chứng**, không coi là rollback hoàn chỉnh. Không thiết kế rollback tự động trong 2.7.1.
 
 ## 4. Hồ sơ cho người KCS
-Tài liệu đối chiếu: `HAK_ACCEPTANCE_MATRIX.md` (PASS 67 / PARTIAL 118 / NOT_RUN 12 / N/A 13; `scripts/check-acceptance-counts.mjs` không lệch), `HAK_KCS_DOSSIER.md`, `HAK_PROGRESS.md`, `HAK_CONFORMANCE_REPORT.md`, `BUILD_INFO.json`, `docs/evidence/kcs-final-review*.md` (kcs-final-review-3.md: không phát hiện chặn, khớp SHA-256 ở các tệp).
+Tài liệu đối chiếu: `HAK_ACCEPTANCE_MATRIX.md` (PASS 67 / PARTIAL 116 / BLOCKED 2 (TC-66, RC-59) / NOT_RUN 12 / N/A 13; `scripts/check-acceptance-counts.mjs` không lệch), `HAK_KCS_DOSSIER.md`, `HAK_PROGRESS.md`, `HAK_CONFORMANCE_REPORT.md`, `BUILD_INFO.json`, `docs/evidence/kcs-final-review*.md` (kcs-final-review-3.md: không phát hiện chặn, khớp SHA-256 ở các tệp).
 Người KCS tự kiểm: (a) tải artifact `BaoCaoNgay-installer` từ run 47732148066, tính SHA-256 so với mục 1; (b) `gh attestation verify`; (c) xem CI 9/9; (d) đọc mục NOT_RUN/PARTIAL.
 
 | Xác nhận KCS | |
