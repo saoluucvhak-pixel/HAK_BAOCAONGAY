@@ -354,7 +354,9 @@ try {
   assert.equal(config.HDNCC, '');
   assert.equal(config.XuatHang, 'https://docs.google.com/spreadsheets/d/hak-windows-qa-XuatHang/edit');
   assert(configured.page.url().endsWith('/report.html'));
-  await configured.page.waitForFunction(() => document.querySelector('[role="tab"]'), null, { timeout: 60_000 });   // giao diện đã khởi động xong (khởi động có bước phục hồi nhật ký khôi phục)
+  // Sẵn sàng theo TRẠNG THÁI, không theo chữ có sẵn trong HTML tĩnh: bộ nghe điều hướng (legacy-app.js, gắn trước initManagedCompanySettings) đã gắn xong khi khối thẻ Cấu hình được bỏ thuộc tính hidden.
+  // Trước đây chỉ chờ có phần tử [role=tab] (có sẵn trong HTML tĩnh) nên có thể bấm Cấu hình khi chưa gắn bộ nghe và hết 30 giây chờ thẻ 'Thông tin công ty'.
+  await configured.page.waitForFunction(() => document.querySelector('#configurationTabs')?.hidden === false, null, { timeout: 60_000 });
   console.log('[configured] ' + (await configured.page.evaluate(() => document.body.innerText.slice(0, 200).replace(/\s+/g, ' '))));
   await configured.page.locator('[data-target="cauhinh"]').click();
   await configured.page.getByRole('tab', { name: 'Thông tin công ty' }).click();

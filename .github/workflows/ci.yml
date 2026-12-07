@@ -469,7 +469,7 @@ jobs:
   desktop-production-mode-install:
     # Bộ cài PRODUCTION-MODE (policy.qa=false, không lệnh QA; khóa ghim là khóa THỬ do CI sinh) cài bằng giao diện thật: cài mới, gỡ cài đặt, cài lại.
     runs-on: windows-latest
-    timeout-minutes: 80
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
@@ -624,7 +624,7 @@ jobs:
           node desktop-app/tests/exchange/test-repo-secrets.mjs
           if ($LASTEXITCODE) { throw "Quét khóa riêng trong repo thất bại (mã $LASTEXITCODE)." }
       - name: Rehearse the production upgrade flow (test key) - base install, data, two upgrade cases, compare
-        timeout-minutes: 35
+        timeout-minutes: 75
         shell: pwsh
         run: |
           $candidateSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:HAK_PRODMODE_INSTALLER).Hash.ToLowerInvariant()

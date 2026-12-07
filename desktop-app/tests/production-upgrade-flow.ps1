@@ -280,6 +280,16 @@ function Run-Case([string]$name, [bool]$silent) {
 }
 
 try {
+  # Báo cáo xuất mang NGÀY IN (hôm nay): so sánh "trước" và "sau" nâng cấp chỉ có nghĩa nếu cả hai xuất trong cùng một ngày theo giờ máy (runner dùng UTC).
+  # Một lượt chạy vượt nửa đêm làm mọi PDF và ô ngày khác nhau dù sản phẩm không đổi (đã gặp: xuất trước 23:58Z, xuất sau 00:00Z). Không che ngày để cho qua:
+  # nếu còn chưa đầy 35 phút đến nửa đêm thì chờ qua nửa đêm rồi mới bắt đầu (lượt chạy mất khoảng 30 phút; trần thời gian của bước/job trong ci.yml đã nới tương ứng).
+  $minutesToMidnight = [int](([datetime]::Today.AddDays(1)) - (Get-Date)).TotalMinutes
+  if ($minutesToMidnight -lt 35) {
+    $waitMinutes = $minutesToMidnight + 1
+    Write-Host "[ngày in] còn $minutesToMidnight phút đến nửa đêm: chờ $waitMinutes phút để cả hai lần xuất cùng một ngày."
+    Start-Sleep -Seconds ($waitMinutes * 60)
+  }
+  $results.ngayBatDau = (Get-Date).ToString('yyyy-MM-dd'); Save-Results
   if ($Rehearsal) { Write-Host '=== TẬP DƯỢT bằng khóa thử: không dùng kết quả này để đánh dấu đạt TC-66/RC-59 ===' }
   # 0) Gỡ mọi bản "Báo cáo ngày" đã cài sẵn trên runner (theo chuỗi gỡ cài đặt trong sổ đăng ký) và xóa dữ liệu cũ.
   $uninstallRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'

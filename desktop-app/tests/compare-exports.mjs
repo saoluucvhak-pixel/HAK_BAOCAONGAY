@@ -101,7 +101,7 @@ export function diffExports(before, after) {
     if (!same(sheet.widths, other.widths)) problems.push(`Excel sheet ${i + 1}: độ rộng cột khác`);
     if (!same(sheet.cells, other.cells)) {
       const at = sheet.cells.findIndex((cell, index) => !same(cell, other.cells[index]));
-      problems.push(`Excel sheet ${i + 1}: nội dung/định dạng ô khác (ô thứ ${at + 1} trong ${sheet.cells.length})`);
+      problems.push(`Excel sheet ${i + 1}: nội dung/định dạng ô khác (ô thứ ${at + 1} trong ${sheet.cells.length}); trước=${JSON.stringify(sheet.cells[at]).slice(0, 160)} sau=${JSON.stringify(other.cells[at]).slice(0, 160)}`);
     }
   });
   // Word
@@ -119,7 +119,10 @@ export function diffExports(before, after) {
     if (!other) return;
     if (!same(page.size, other.size)) problems.push(`PDF trang ${i + 1}: khổ giấy khác`);
     if (page.words.length !== other.words.length) problems.push(`PDF trang ${i + 1}: số chữ ${page.words.length} → ${other.words.length}`);
-    else if (!same(page.words, other.words)) problems.push(`PDF trang ${i + 1}: chữ/vị trí khác`);
+    else if (!same(page.words, other.words)) {
+      const at = page.words.findIndex((word, index) => !same(word, other.words[index]));
+      problems.push(`PDF trang ${i + 1}: chữ/vị trí khác (từ thứ ${at + 1}: trước=${JSON.stringify(page.words[at])} sau=${JSON.stringify(other.words[at])})`);
+    }
   });
   return problems;
 }
