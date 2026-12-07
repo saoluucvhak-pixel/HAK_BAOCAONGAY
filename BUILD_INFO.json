@@ -6,7 +6,7 @@
   "currentProductionVersion": "2.7.0",
   "currentProductionTag": "installer-v2.7.0-44.1",
   "status": "PRODUCTION_2.7.0_RELEASED_UNSIGNED",
-  "note": "Production hiện hành là 2.7.0 (đã phát hành, chưa ký Authenticode). Mã trên main đã vượt bản này (PR #39, #40) nhưng CHƯA có bộ cài ứng viên nào được dựng/nghiệm thu từ main; mọi thay đổi sau 2.7.0 chưa nằm trong bộ cài nào cho tới khi chủ sở hữu cho phép phát hành.",
+  "note": "Production hiện hành là 2.7.0 (đã phát hành, chưa ký Authenticode). Ứng viên 2.7.1 dựng từ nhánh claude/acceptance-docs (PR #41, chưa merge) trong block candidate; chưa tag, chưa ký, chưa phát hành.",
   "publicKeyX": "aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E",
   "qaBuildPolicy": "Bản QA (HAK_LICENSE_QA=1) chỉ dùng CI, không phát hành.",
   "signing": "Chưa có chứng chỉ Authenticode; trạng thái ký ghi NotSigned. Quyền ký/tag/publish cấp từng lần.",
@@ -20,14 +20,14 @@
     "policy": "qa=false, khóa công khai HAK chính thức, Recovery HAKR1 TẮT"
   },
   "candidate": {
-    "branch": "main",
+    "branch": "claude/acceptance-docs (PR #41)",
     "commit": "185311c6de28feff171f79eab7139e0346c577aa",
-    "ciHead": "9398a4a1856f639348a4227ea661fa3218ec8d29 (PR #40, CI 6 job xanh)",
+    "ciHead": "185311c6de28feff171f79eab7139e0346c577aa (CI 9 job xanh, run 47824089379)",
     "installerBuilt": true,
     "installerRun": 47824076624,
     "installerSha256": "255297490d9694e773dd1b93c5f0c9c7208e8c1f57629e582bc18447fdc80775",
     "ciRun": 47824089379,
-    "nextStep": "Dựng bộ cài production (workflow release-installer, publish=false) từ SHA ứng viên cuối, nghiệm thu đúng artifact (SHA-256, INSTALLER_SECURITY.json, provenance), rồi mới xin phép phát hành."
+    "nextStep": "Đã dựng ứng viên (publish=false) và xác minh SHA-256/attestation. Còn: nghiệm thu nâng cấp 2.7.0 đã kích hoạt trên máy Windows QA (TC-66, RC-59, BC-30), chữ ký KCS của người, Authenticode, rồi chủ sở hữu phê duyệt merge/tag/publish."
   },
   "history": {
     "testBuild2_7_0": {
