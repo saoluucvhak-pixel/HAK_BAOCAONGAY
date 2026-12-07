@@ -5,10 +5,10 @@ Lập 07/12/2026. Hồ sơ chuẩn bị cho người KCS có thẩm quyền và 
 ## 1. Ứng viên bị khóa
 | Mục | Giá trị |
 |---|---|
-| Mã sản phẩm | `b63e0863fb8f99008ffb205956702028157b1bae` (các commit sau chỉ đổi tài liệu) |
-| EXE | `Báo cáo ngày Setup 2.7.1.exe`, SHA-256 `793806e6d087975e0cca25a2f029ee78bbfdb49c151d98e9e3255df7a26cf457` |
-| Dựng | release-installer run 47732148066, job 146343752147, `--publish never`, attestation Sigstore (attestations/77263126) |
-| CI | Full CI 9/9 trên HEAD `91a2f80`: [run 47781827911](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47781827911); trên `8345f26` (thêm test ngắt Setup giữa lúc chép): [run 47778895644](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47778895644); `fa994c6`: [run 47748752723](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47748752723); cũng 9/9: run 47732472148 (`23e0c58`), run 47730343317 (`b63e086`) |
+| Mã sản phẩm | `185311c6de28feff171f79eab7139e0346c577aa` (các commit sau chỉ đổi tài liệu) |
+| EXE | `Báo cáo ngày Setup 2.7.1.exe`, SHA-256 `255297490d9694e773dd1b93c5f0c9c7208e8c1f57629e582bc18447fdc80775` |
+| Dựng | release-installer run 47824076624, job 146645739902, `--publish never`, attestation Sigstore (attestations/77263126) |
+| CI | Full CI 9/9 trên `185311c6de28`: [run 47824089379](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47824089379) (cùng SHA với EXE). Lịch sử: `b63e086` run 47730343317; `91a2f80` run 47781827911 |
 | Chính sách | version 2.7.1, Product/App ID `com.hakgroup.baocaongay`, khóa công khai chính thức, QA OFF, Recovery production OFF, chưa ký Authenticode |
 Không dựng lại EXE trừ khi có lỗi sản phẩm mới.
 
@@ -16,7 +16,7 @@ Không dựng lại EXE trừ khi có lỗi sản phẩm mới.
 Thiếu điều kiện: chưa có bản sao hồ sơ 2.7.0 đã kích hoạt hợp lệ trên máy Windows QA cách ly. Không bypass, không trao đổi yêu cầu/phản hồi kích hoạt qua Issue (`allow_public_exchange` tắt).
 Quy trình khi có điều kiện (không cần thủ tục cấp phép mới):
 1. Máy cách ly: cài 2.7.0 chính thức (`Bao.cao.ngay.Setup.2.7.0.exe`, sha256 `3f37a64a…bd298c`), kích hoạt bằng giấy phép chủ sở hữu cấp kênh riêng, tạo dữ liệu (tài khoản, công ty, báo cáo), ghi lại databaseId, băm dữ liệu, mẫu xuất.
-2. Workflow `release-installer.yml`, `production_upgrade=true`, ghim `candidate_run=47732148066`, `candidate_sha256=793806e6…cf457`, `candidate_source_sha=b63e0863…` (đã ghi ở `docs/PHUONG_AN_ROLLBACK_VA_NANG_CAP_2.7.1.md`).
+2. Workflow `release-installer.yml`, `production_upgrade=true`, ghim `candidate_run=47824076624`, `candidate_sha256=25529749…80775`, `candidate_source_sha=185311c6…` (đã ghi ở `docs/PHUONG_AN_ROLLBACK_VA_NANG_CAP_2.7.1.md`).
 3. Kiểm sau nâng cấp và sau khởi động lại: tài khoản đăng nhập được; giấy phép còn hiệu lực; databaseId và dữ liệu không đổi; mẫu xuất Excel/Word/PDF khớp trước/sau (`compare-exports.mjs`); sao lưu còn đọc được.
 Kết quả: chỉ ghi PASS cho TC-66/RC-59/BC-30 khi có bằng chứng trên đúng EXE này.
 
@@ -29,7 +29,7 @@ Kết quả: chỉ ghi PASS cho TC-66/RC-59/BC-30 khi có bằng chứng trên �
 
 ## 4. Hồ sơ cho người KCS
 Tài liệu đối chiếu: `HAK_ACCEPTANCE_MATRIX.md` (PASS 67 / PARTIAL 119 / BLOCKED 2 (TC-66, RC-59) / NOT_RUN 9 / N/A 13; `scripts/check-acceptance-counts.mjs` không lệch), `HAK_KCS_DOSSIER.md`, `HAK_PROGRESS.md`, `HAK_CONFORMANCE_REPORT.md`, `BUILD_INFO.json`, `docs/evidence/kcs-final-review*.md` (kcs-final-review-3.md: không phát hiện chặn, khớp SHA-256 ở các tệp).
-Người KCS tự kiểm: (a) tải artifact `BaoCaoNgay-installer` từ run 47732148066, tính SHA-256 so với mục 1; (b) `gh attestation verify`; (c) xem CI 9/9; (d) đọc mục NOT_RUN/PARTIAL.
+Người KCS tự kiểm: (a) tải artifact `BaoCaoNgay-installer` từ run 47824076624, tính SHA-256 so với mục 1; (b) `gh attestation verify`; (c) xem CI 9/9; (d) đọc mục NOT_RUN/PARTIAL.
 
 | Xác nhận KCS | |
 |---|---|
