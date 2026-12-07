@@ -33,8 +33,18 @@ $input = @{ lastId = 'b'; items = @(
   @{ id = 'c'; name = 'Công ty Cẩm Tú'; mst = '0100000003'; dataDir = 'D:\Khong-co'; lastOpened = ''; missing = $true; licenseExpires = ''; mode = '' }
 ) } | ConvertTo-Json -Depth 4
 $file = Join-Path $work 'choose.json'; [IO.File]::WriteAllText($file, $input, (New-Object Text.UTF8Encoding $false))
-$out = Join-Path $work 'out.txt'
-$process = Start-Process -FilePath $helper -ArgumentList @('choose-workspace', $file) -PassThru -RedirectStandardOutput $out
+# Khởi chạy helper (ứng dụng console) KHÔNG tạo cửa sổ console/Terminal: nếu có, cửa sổ đó giành tiêu điểm và phủ lên hộp thoại (nguyên nhân gốc lỗi chập chờn đã ghi trong log chẩn đoán).
+function Start-Helper([string[]]$Arguments) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $helper; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true
+  $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+  foreach ($a in $Arguments) { $psi.ArgumentList.Add($a) }
+  $p = [System.Diagnostics.Process]::Start($psi)
+  [pscustomobject]@{ Process = $p; OutTask = $p.StandardOutput.ReadToEndAsync() }
+}
+function Get-Out($started) { if (-not $started.OutTask.Wait(10000)) { throw 'Không đọc được đầu ra của helper sau khi đã thoát.' }; [string]$started.OutTask.Result }
+$started = Start-Helper @('choose-workspace', $file)
+$process = $started.Process
 function Dump-Tree($element, $depth = 0) {
   $i = $element.Current; '{0}{1} [{2}] "{3}"' -f ('  ' * $depth), $i.ControlType.ProgrammaticName, $i.ClassName, $i.Name
   if ($depth -lt 8) { foreach ($c in $element.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) { Dump-Tree $c ($depth + 1) } }
@@ -70,7 +80,7 @@ try {
   $r = $remove.Current.BoundingRectangle   # nút vẽ tay không có InvokePattern: bấm chuột thật
   [LauncherMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
   if (-not $process.WaitForExit(15000)) { throw 'Cửa sổ không đóng sau khi bấm Gỡ.' }
-  $answer = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content $out -Raw).Trim()))
+  $answer = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Out $started).Trim()))
   if ($answer -ne 'REMOVE:b') { throw "Kết quả phải là REMOVE:b, nhận '$answer'." }
   Write-Host 'PASS: màn chọn công ty — chữ hiển thị, hạn giấy phép, chế độ, tìm kiếm, nút hành động, trả đúng công ty đang chọn.'
 } catch {
@@ -87,15 +97,15 @@ try {
 function Start-Dialog([string]$Command, $Payload, [string]$TitlePattern) {
   $dir = Join-Path $env:RUNNER_TEMP ('hak-launcher2-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $dir | Out-Null
   $json = Join-Path $dir 'in.json'; [IO.File]::WriteAllText($json, ($Payload | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding $false))
-  $out = Join-Path $dir 'out.txt'
-  $p = Start-Process -FilePath $helper -ArgumentList @($Command, $json) -PassThru -RedirectStandardOutput $out
+  $started = Start-Helper @($Command, $json)
+  $p = $started.Process
   $w = $null
   for ($n = 0; $n -lt 100 -and -not $w; $n++) {
     foreach ($top in $AE::RootElement.FindAll($TS::Children, (New-Object $PC($AE::ProcessIdProperty, $p.Id)))) { if ($top.Current.Name -like $TitlePattern) { $w = $top } }
     if (-not $w) { Start-Sleep -Milliseconds 300 }
   }
   if (-not $w) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; throw "Không thấy cửa sổ '$TitlePattern'." }
-  [pscustomobject]@{ Process = $p; Window = $w; Out = $out; Dir = $dir }
+  [pscustomobject]@{ Process = $p; Window = $w; Started = $started; Dir = $dir }
 }
 function Find-ByName($dialog, [string]$Name) { $dialog.Window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $Name))) }
 function Click-Element($element) { $r = $element.Current.BoundingRectangle; [LauncherMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
@@ -157,7 +167,7 @@ function Type-Into($dialog, $edit, [string]$text) {
   }
   else { Write-Host 'GHI CHÚ: UIA không đọc lại được giá trị ô nhập; kiểm chứng gián tiếp qua chữ hộp trả về.' }
 }
-function Read-Answer($dialog) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content $dialog.Out -Raw).Trim())) }
+function Read-Answer($dialog) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Out $dialog.Started).Trim())) }
 function Stop-Dialog($dialog) { if (-not $dialog.Process.HasExited) { Stop-Process -Id $dialog.Process.Id -Force }; Remove-Item -Recurse -Force $dialog.Dir -ErrorAction SilentlyContinue }
 $goneList = @{ lastId = ''; items = @(
   @{ id = 'r1'; name = 'Công ty Hoa Sen'; mst = '0100000011'; dataDir = 'D:\Du-lieu\HoaSen'; lastOpened = ''; missing = $false },
@@ -187,7 +197,7 @@ try {
   Click-Checked $dialog (Find-ByName $dialog 'Quay lại') 'nút Quay lại'
   Wait-Exited $dialog 'hộp đóng sau khi bấm Quay lại'
   if ($dialog.Process.ExitCode -ne 1) { throw "Quay lại phải thoát mã 1, nhận $($dialog.Process.ExitCode)." }
-  if ((Get-Content $dialog.Out -Raw -ErrorAction SilentlyContinue) -match '\S') { throw 'Quay lại không được trả kết quả.' }
+  if ((Get-Out $dialog.Started) -match '\S') { throw 'Quay lại không được trả kết quả.' }
   Stop-Dialog $dialog
   # 2c) Hộp xác nhận gỡ: hiện đúng lời nhắc có MST, trả đúng chữ đã gõ khi "Xác nhận", mã 1 khi "Hủy".
   $ask = @{ title = 'Gỡ công ty'; message = 'Dữ liệu, giấy phép và sao lưu được giữ nguyên; chỉ gỡ khỏi danh sách. Gõ lại đúng mã số thuế "0100000012" của "Công ty Kim Ngân" để xác nhận.'; secret = $false }
@@ -223,7 +233,7 @@ try {
   Click-Checked $dialog (Find-ByName $dialog 'Hủy') 'nút Hủy'
   Wait-Exited $dialog 'hộp đóng sau khi bấm Hủy'
   if ($dialog.Process.ExitCode -ne 1) { throw "Hủy phải thoát mã 1, nhận $($dialog.Process.ExitCode)." }
-  if ((Get-Content $dialog.Out -Raw -ErrorAction SilentlyContinue) -match '\S') { throw 'Hủy không được trả kết quả.' }
+  if ((Get-Out $dialog.Started) -match '\S') { throw 'Hủy không được trả kết quả.' }
   Stop-Dialog $dialog
   # Đóng cửa sổ (nút X / WindowPattern.Close) khi đã gõ dở: coi như hủy, mã 1, không trả gì.
   $dialog = Open-Prompt
@@ -232,7 +242,7 @@ try {
   $windowPattern.Close()
   Wait-Exited $dialog 'hộp đóng sau khi đóng cửa sổ'
   if ($dialog.Process.ExitCode -ne 1) { throw "Đóng cửa sổ phải thoát mã 1 (hủy), nhận $($dialog.Process.ExitCode)." }
-  if ((Get-Content $dialog.Out -Raw -ErrorAction SilentlyContinue) -match '\S') { throw 'Đóng cửa sổ không được trả kết quả.' }
+  if ((Get-Out $dialog.Started) -match '\S') { throw 'Đóng cửa sổ không được trả kết quả.' }
   Write-Host 'PASS: hộp thoại gỡ/đăng ký lại công ty — danh sách công ty đã gỡ, nút bị tắt khi chưa chọn, chọn rồi Đăng ký lại trả REREGISTER:<id>, Quay lại/Hủy/đóng cửa sổ trả mã 1 không kết quả, hộp gõ lại MST trả đúng chữ đã gõ (đúng và sai MST).'
 } catch {
   Write-Host "LỖI: $($_.Exception.Message)"

@@ -40,3 +40,30 @@ jobs:
             }
           }
           if ($failed) { throw "$failed/5 lần chạy không đạt." }
+      - name: Probe - does a GUI parent that pipes stdio get a console window? (informational)
+        if: always()
+        shell: pwsh
+        run: |
+          # Mô phỏng cách ứng dụng Electron (tiến trình GUI, không có console) gọi helper bằng ống dẫn: wscript.exe là tiến trình GUI và WScript.Shell.Exec dùng ống dẫn.
+          # Chỉ ghi nhận cửa sổ nào xuất hiện (không làm hỏng bước), để biết lỗi "cửa sổ console phủ hộp thoại" có thể xảy ra ở bản chạy thật hay chỉ ở môi trường test.
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $helper = (Resolve-Path 'desktop-app/build/license-bin/HAK-License.exe').Path
+          $dir = Join-Path $env:RUNNER_TEMP 'probe'; New-Item -ItemType Directory $dir -Force | Out-Null
+          $json = Join-Path $dir 'in.json'
+          [IO.File]::WriteAllText($json, '{"title":"Gỡ công ty","message":"probe","secret":false}', (New-Object Text.UTF8Encoding $false))
+          $vbs = Join-Path $dir 'probe.vbs'
+          $line = 'Set e = sh.Exec("""' + $helper + '"" prompt-text ""' + $json + '""")'
+          Set-Content -LiteralPath $vbs -Encoding ascii -Value @('Set sh = CreateObject("WScript.Shell")', $line, 'WScript.Sleep 25000', 'e.Terminate')
+          $host1 = Start-Process wscript.exe -ArgumentList @($vbs) -PassThru
+          Start-Sleep -Seconds 8
+          $AE = [System.Windows.Automation.AutomationElement]; $TS = [System.Windows.Automation.TreeScope]
+          foreach ($top in $AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+            $c = $top.Current; $r = $c.BoundingRectangle
+            if ($c.Name -like '*HAK-License*' -or $c.Name -like '*Gỡ công ty*' -or $c.ClassName -in @('CASCADIA_HOSTING_WINDOW_CLASS', 'ConsoleWindowClass')) {
+              Write-Host "[probe] cửa sổ: tên='$($c.Name)' lớp=$($c.ClassName) pid=$($c.ProcessId) rect=$([int]$r.X),$([int]$r.Y),$([int]$r.Width),$([int]$r.Height)"
+            }
+          }
+          Write-Host "[probe] tiến trình HAK-License: $((Get-Process -Name 'HAK-License' -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) -join ',')"
+          Get-Process -Name 'HAK-License' -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($host1 -and -not $host1.HasExited) { Stop-Process -Id $host1.Id -Force -ErrorAction SilentlyContinue }
+          exit 0
