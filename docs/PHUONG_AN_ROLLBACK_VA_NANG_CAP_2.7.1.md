@@ -16,6 +16,8 @@ Lập 06/12/2026. Chỉ trình phương án và giới hạn; **không tuyên b�
 | Tương thích ngược dữ liệu sau 2.7.1 | Cùng ca trên: dữ liệu, tài khoản, khoản vay, báo cáo sau khi 2.7.0 mở lại khớp snapshot trước nâng cấp (không bao gồm dữ liệu do 2.7.1 tạo thêm sau nâng cấp, ví dụ nhiều công ty) | Một phần |
 | Mở lại ứng dụng sau nâng cấp | Có (test nâng cấp, cài đè hai lần, mở lại khớp dữ liệu) — chỉ theo chiều 2.7.0→2.7.1 | Đạt (một chiều) |
 
+**Setup bị dừng giữa lúc chép tệp (mới, 07/12/2026, [run 47778895644](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47778895644), job 146492766220, `app/tests/windows-installer-upgrade.mjs`):** Setup im lặng bị TerminateProcess ngay khi quan sát thấy `Báo cáo ngày.exe` đang được ghi. Kết quả: (1) mã băm giấy phép, tài khoản, cấu hình, dữ liệu trình duyệt và bản sao lưu **không đổi**; (2) chương trình **bị hỏng** (app.asar và tệp chạy chính khác bản trước; khởi động kiểm tra giấy phép thoát mã 3221225595 = 0xC000007B) — ứng dụng **không tự mở lại được** cho đến khi chạy lại Setup; (3) chạy lại cùng bộ cài bỏ qua hàng rào của tiến trình đã chết, nhả hàng rào, phục hồi đúng mã băm app.asar/tệp chính, giấy phép hợp lệ, ứng dụng mở lại đúng từng dòng/tổng nghiệp vụ. Giới hạn: không có tự quay lại chương trình cũ; khôi phục sau gián đoạn bắt buộc chạy lại Setup. Không thêm khả năng hạ phiên bản.
+
 Kết luận: có bằng chứng cài lại 2.7.0 phục hồi được dữ liệu trên bản dựng khóa thử; **chưa** có trên EXE 2.7.0 production đã kích hoạt, chưa có ca dữ liệu do 2.7.1 tạo thêm, và không có rollback tự động/ép sao lưu trước Setup. Rollback vẫn PARTIAL; không đổi tiêu chí.
 
 ## 2. Phương án đề xuất cho bản sau (không thuộc 2.7.1)

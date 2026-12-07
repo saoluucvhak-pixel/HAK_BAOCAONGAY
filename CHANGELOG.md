@@ -10,6 +10,7 @@ Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (
 - Mã sản phẩm không đổi so với `b63e086`; EXE `793806e6…cf457`. Full CI 9/9 trên HEAD (run 47748752723).
 - Thêm ca phục hồi vào luồng nâng cấp tập dượt (cài lại 2.7.0 đè lên 2.7.1, kích hoạt lại, so snapshot: PASS trên QA/khóa thử). Ghi nhận bộ cài 2.7.0 đòi kích hoạt lại.
 - Ma trận: TC-66, RC-59 chuyển BLOCKED (thiếu máy Windows đã kích hoạt 2.7.0 hợp lệ); PASS 67 / PARTIAL 116 / BLOCKED 2 / NOT_RUN 12 / N/A 13.
+- Test mới: Setup bị dừng giữa lúc chép/thay tệp chương trình (`windows-installer-upgrade.mjs`): dữ liệu/giấy phép giữ nguyên, chương trình hỏng cho tới khi chạy lại Setup, sau đó phục hồi. Không đổi mã sản phẩm.
 
 ### Sửa (đợt này)
 - **Hộp thoại helper bị che ("Gỡ công ty" chập chờn)**: `HAK-License.exe` tự tách khỏi console của nó (`DetachOwnConsole`, chỉ với lệnh hộp thoại, khi là tiến trình duy nhất trong console) để không sinh cửa sổ console/Windows Terminal phủ hộp thoại khi được ứng dụng GUI chạy bằng ống dẫn. Test: `test-helper-no-console-window.ps1`; robot `test-launcher-ui.ps1` viết lại (một cú nhấp có kiểm soát, kiểm vị trí/tiến trình, chờ trạng thái, không Sleep tùy ý). Kiểm thử: chạy 5 lần liên tiếp xanh trên CI.

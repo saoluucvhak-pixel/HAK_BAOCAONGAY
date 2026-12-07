@@ -8,7 +8,7 @@ Lập 07/12/2026. Hồ sơ chuẩn bị cho người KCS có thẩm quyền và 
 | Mã sản phẩm | `b63e0863fb8f99008ffb205956702028157b1bae` (các commit sau chỉ đổi tài liệu) |
 | EXE | `Báo cáo ngày Setup 2.7.1.exe`, SHA-256 `793806e6d087975e0cca25a2f029ee78bbfdb49c151d98e9e3255df7a26cf457` |
 | Dựng | release-installer run 47732148066, job 146343752147, `--publish never`, attestation Sigstore (attestations/77263126) |
-| CI | Full CI 9/9 trên HEAD `fa994c62968a`: [run 47748752723](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47748752723); cũng 9/9: run 47732472148 (`23e0c58`), run 47730343317 (`b63e086`) |
+| CI | Full CI 9/9 trên `8345f26` (thêm test ngắt Setup giữa lúc chép): [run 47778895644](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47778895644); `fa994c6`: [run 47748752723](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47748752723); cũng 9/9: run 47732472148 (`23e0c58`), run 47730343317 (`b63e086`) |
 | Chính sách | version 2.7.1, Product/App ID `com.hakgroup.baocaongay`, khóa công khai chính thức, QA OFF, Recovery production OFF, chưa ký Authenticode |
 Không dựng lại EXE trừ khi có lỗi sản phẩm mới.
 
