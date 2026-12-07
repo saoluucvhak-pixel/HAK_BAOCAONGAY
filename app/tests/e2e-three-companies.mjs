@@ -826,6 +826,8 @@ let backupA = '';
       const a = await stubbed(COMPANIES[0], 'backup-kill');
       try {
         await a.page.evaluate(() => localStorage.setItem('hak-tc65-marker', 'du-lieu-A'));
+        // Chromium xả Local Storage xuống đĩa chậm (~5 giây): chờ xả xong để phép thử đo ảnh hưởng của việc kill GIỮA SAO LƯU, không đo độ trễ ghi của nền tảng (giới hạn đã ghi nhận: kill trong 5 giây sau khi ghi Local Storage có thể mất giá trị đó).
+        await a.page.waitForTimeout(7000);
         await startBackup(a, '2032');
         killApp(a);
       } finally { killApp(a); }
