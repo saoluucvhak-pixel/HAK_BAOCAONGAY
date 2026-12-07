@@ -138,6 +138,42 @@ const offlineCache = (page, action, owner, requestedUrl = SHARED_URL) => page.ev
   return action === 'get' ? (result ? result.text : null) : true;
 }, { action, owner, url: requestedUrl });
 
+// TC-41 packaged-code regression: validate the function from the actual installed app.asar,
+// not a copy from the checkout. This is a packaged-code check; UI import/IPC is separately scoped.
+async function verifyPackagedCompanyConfig(electron) {
+  const result = await electron.evaluate(({ app }) => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const vm = require('node:vm');
+    const appPath = app.getAppPath();
+    if (!appPath.toLowerCase().endsWith('.asar')) throw new Error('TC-41 yêu cầu app.asar đóng gói: ' + appPath);
+    const source = fs.readFileSync(path.join(appPath, 'main.js'), 'utf8');
+    const start = source.indexOf('function validateCompanyConfig(');
+    const end = source.indexOf('function persistCompanyConfig(', start);
+    if (start < 0 || end <= start) throw new Error('TC-41: không tìm thấy bộ kiểm tra trong app.asar');
+    const { validateUrl } = require(path.join(appPath, 'app', 'source-validator.js'));
+    const context = { validateUrl, validate: null };
+    vm.createContext(context);
+    vm.runInContext(source.slice(start, end) + '\\nvalidate = validateCompanyConfig;', context);
+    const sheet = (part) => 'https://docs.google.com/spreadsheets/d/e/' + part + '/pub?output=csv';
+    const base = { TenCty: 'Công ty QA', PhieuCan: sheet('pc'), DNTT: sheet('tt') };
+    const missingName = Object.assign(Object.create({ TenCty: 'GIẢ MẠO' }), { PhieuCan: base.PhieuCan, DNTT: base.DNTT });
+    const inheritedExtra = Object.assign(Object.create({ MST: 'MST-KẾ-THỪA' }), base);
+    const denied = context.validate(missingName);
+    const accepted = context.validate(inheritedExtra);
+    return {
+      packaged: appPath,
+      rejectsInheritedRequired: denied.ok === false && !denied.config,
+      ignoresInheritedOptional: accepted.ok === true && accepted.config.MST === '',
+      regularAccepted: context.validate(base).ok === true
+    };
+  });
+  assert.equal(result.rejectsInheritedRequired, true, 'TC-41 app.asar: không cho kế thừa trường bắt buộc');
+  assert.equal(result.ignoresInheritedOptional, true, 'TC-41 app.asar: không nhận MST kế thừa');
+  assert.equal(result.regularAccepted, true, 'TC-41 app.asar: cấu hình hợp lệ vẫn được nhận');
+  step('TC-41 kiểm tra hàm mã đóng gói trên Electron thật: PASS');
+}
+
 const seen = [];
 const businessBaselines = new Map();
 for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
@@ -145,6 +181,7 @@ for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
   const { electron, page, info } = await open(company);
   try {
     const folder = path.join(docs, key);
+    if (step === 0) await verifyPackagedCompanyConfig(electron);
     assert.equal(path.resolve(info.userData).toLowerCase(), folder.toLowerCase(), key + ': userData phải là thư mục riêng của công ty');
     assert.equal(path.resolve(info.sessionData).toLowerCase(), folder.toLowerCase(), key + ': sessionData phải là thư mục riêng của công ty');
     const config = JSON.parse(readFileSync(path.join(folder, 'company-config.json'), 'utf8'));
