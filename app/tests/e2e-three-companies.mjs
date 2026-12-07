@@ -154,7 +154,7 @@ async function verifyPackagedCompanyConfig(electron) {
     const { validateUrl } = require(path.join(appPath, 'app', 'source-validator.js'));
     const context = { validateUrl, validate: null };
     vm.createContext(context);
-    vm.runInContext(source.slice(start, end) + '\\nvalidate = validateCompanyConfig;', context);
+    vm.runInContext(source.slice(start, end) + '\nvalidate = validateCompanyConfig;', context);
     const sheet = (part) => 'https://docs.google.com/spreadsheets/d/e/' + part + '/pub?output=csv';
     const base = { TenCty: 'Công ty QA', PhieuCan: sheet('pc'), DNTT: sheet('tt') };
     const missingName = Object.assign(Object.create({ TenCty: 'GIẢ MẠO' }), { PhieuCan: base.PhieuCan, DNTT: base.DNTT });
