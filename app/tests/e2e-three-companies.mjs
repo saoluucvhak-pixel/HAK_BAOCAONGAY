@@ -82,7 +82,22 @@ async function openLoanTab(page) {
   await page.locator('#btnLoanAdd').waitFor({ state: 'visible', timeout: 10_000 });
 }
 // 2) A → B → C → A trên Electron thật.
-const step = (message) => console.log('[e2e ' + new Date().toISOString().slice(11, 19) + '] ' + message);
+// Đo thời gian từng pha (TC-65): mỗi dòng ghi thời gian tích lũy và thời gian kể từ dòng trước; cuối bài in 10 pha tốn nhiều thời gian nhất.
+const startedAt = Date.now();
+let lastAt = startedAt;
+const phases = [];
+const step = (message) => {
+  const now = Date.now();
+  phases.push({ ms: now - lastAt, message });
+  console.log('[e2e ' + new Date(now).toISOString().slice(11, 19) + ' +' + ((now - startedAt) / 1000).toFixed(1) + 's Δ' + ((now - lastAt) / 1000).toFixed(1) + 's] ' + message);
+  lastAt = now;
+};
+// Dọn tiến trình ứng dụng/helper còn sót (kể cả khi bài lỗi giữa chừng) để không làm treo bước kế tiếp của job.
+process.on('exit', () => {
+  const slow = [...phases].sort((a, b) => b.ms - a.ms).slice(0, 10).map((phase) => (phase.ms / 1000).toFixed(1) + 's  ' + phase.message);
+  console.log('[e2e] tổng ' + ((Date.now() - startedAt) / 1000).toFixed(1) + 's; 10 pha lâu nhất:\n  ' + slow.join('\n  '));
+  for (const image of [path.basename(exe), 'HAK-License.exe']) spawnSync('taskkill', ['/F', '/T', '/IM', image], { stdio: 'ignore' });
+});
 // Đóng ứng dụng có hạn 60 giây: treo khi đóng (cổng before-quit chờ tác vụ/hộp thoại) phải báo rõ chứ không đợi hết thời gian của cả bước.
 async function closeApp(electron, label) {
   step('đóng ' + label);
@@ -142,16 +157,17 @@ const offlineCache = (page, action, owner, requestedUrl = SHARED_URL) => page.ev
 // not a copy from the checkout. This is a packaged-code check; UI import/IPC is separately scoped.
 async function verifyPackagedCompanyConfig(electron) {
   const result = await electron.evaluate(({ app }) => {
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const vm = require('node:vm');
+    // Tiến trình chính của Playwright không có `require`; dùng getBuiltinModule (Node ≥ 22.3) và createRequire gắn với app.asar.
+    const fs = process.getBuiltinModule('fs');
+    const path = process.getBuiltinModule('path');
+    const vm = process.getBuiltinModule('vm');
     const appPath = app.getAppPath();
     if (!appPath.toLowerCase().endsWith('.asar')) throw new Error('TC-41 yêu cầu app.asar đóng gói: ' + appPath);
     const source = fs.readFileSync(path.join(appPath, 'main.js'), 'utf8');
     const start = source.indexOf('function validateCompanyConfig(');
     const end = source.indexOf('function persistCompanyConfig(', start);
     if (start < 0 || end <= start) throw new Error('TC-41: không tìm thấy bộ kiểm tra trong app.asar');
-    const { validateUrl } = require(path.join(appPath, 'app', 'source-validator.js'));
+    const { validateUrl } = process.getBuiltinModule('module').createRequire(path.join(appPath, 'main.js'))(path.join(appPath, 'app', 'source-validator.js'));
     const context = { validateUrl, validate: null };
     vm.createContext(context);
     vm.runInContext(source.slice(start, end) + '\nvalidate = validateCompanyConfig;', context);
@@ -212,7 +228,7 @@ async function verifyConfigIpcSurface(electron, page, folder) {
   const outcomes = await page.evaluate(async (payload) => {
     const out = {};
     for (const [name, args] of [['saveBackupFile', [payload]], ['readBackupFile', [payload]], ['saveForestryExport', [payload]], ['configureAccount', [payload]], ['getAccountMode', [payload]], ['backupFolder', [payload]], ['forestryExportFolder', [payload]]]) {
-      try { const result = await window.api[name](...args); out[name] = result && typeof result === 'object' ? { ok: result.ok } : typeof result; } catch (error) { out[name] = 'throw'; }
+      try { const result = await window.api[name](...args); out[name] = result && typeof result === 'object' ? { ok: result.ok } : typeof result; } catch { out[name] = 'throw'; }
     }
     // Kênh IPC thô: không có ipcRenderer, nên không thể gửi thẳng 'open-config' kèm cấu hình.
     out.rawIpc = typeof window.ipcRenderer === 'undefined' && typeof window.require === 'undefined';
