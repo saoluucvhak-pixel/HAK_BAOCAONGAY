@@ -563,10 +563,14 @@ console.log('Repair: ứng dụng mở lại với tài khoản và giấy phép
 // (ghi nhận trạng thái, không khẳng định ứng dụng chạy được khi chưa chạy lại Setup); chạy lại Setup phục hồi chương trình và ứng dụng mở lại đúng dữ liệu.
 // Giới hạn đã biết: không có tự quay lại chương trình cũ (không customUnInstall); khôi phục = chạy lại cùng bộ cài.
 {
+  // Mốc mới: ứng dụng vừa mở/đóng sau Repair nên Chromium có thể đã ghi lại tệp nội bộ; mốc lấy khi ứng dụng đã đóng, ngay trước khi ngắt Setup.
+  const beforeInterruptHashes = await dataHashes(repairDataDir, durableFiles);
+  const hashDiff = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] !== b[k]);
   const touched = await interruptDuringCopy(candidate);
   console.log('Setup bị dừng giữa lúc chép; tệp đang bị ghi: ' + touched);
-  assert.deepEqual(await dataHashes(repairDataDir, durableFiles), beforeRepairHashes,
-    'Setup bị dừng giữa lúc chép phải giữ mã băm giấy phép, tài khoản, cấu hình, dữ liệu và bản sao lưu.');
+  const afterInterruptHashes = await dataHashes(repairDataDir, durableFiles);
+  assert.deepEqual(hashDiff(beforeInterruptHashes, afterInterruptHashes), [],
+    'Setup bị dừng giữa lúc chép phải giữ mã băm giấy phép, tài khoản, cấu hình, dữ liệu và bản sao lưu; tệp khác: ' + hashDiff(beforeInterruptHashes, afterInterruptHashes).join(' | '));
   const half = { asar: await sha256(asar).catch(() => 'MAT'), exe: await sha256(await installedExecutable()).catch(() => 'MAT') };
   console.log('Trạng thái chương trình sau gián đoạn: app.asar ' + (half.asar === programBefore.asar ? 'nguyên vẹn' : 'khác bản trước') +
     ', tệp chạy chính ' + (half.exe === programBefore.exe ? 'nguyên vẹn' : 'khác bản trước') + ' (cùng bộ cài nên có thể trùng mã băm nếu ghi chưa đổi nội dung).');
@@ -576,8 +580,9 @@ console.log('Repair: ứng dụng mở lại với tài khoản và giấy phép
   assert(!existsSync(fence), 'Setup chạy lại sau gián đoạn phải nhả hàng rào.');
   assert.equal(await sha256(asar), programBefore.asar, 'Chạy lại Setup phải phục hồi chính xác app.asar.');
   assert.equal(await sha256(await installedExecutable()), programBefore.exe, 'Chạy lại Setup phải phục hồi tệp chạy chính.');
-  assert.deepEqual(await dataHashes(repairDataDir, durableFiles), beforeRepairHashes,
-    'Sau khi chạy lại Setup, dữ liệu/tài khoản/giấy phép/cấu hình/sao lưu vẫn giữ mã băm.');
+  const afterRerunHashes = await dataHashes(repairDataDir, durableFiles);
+  assert.deepEqual(hashDiff(beforeInterruptHashes, afterRerunHashes), [],
+    'Sau khi chạy lại Setup, dữ liệu/tài khoản/giấy phép/cấu hình/sao lưu vẫn giữ mã băm; tệp khác: ' + hashDiff(beforeInterruptHashes, afterRerunHashes).join(' | '));
   verifyRun(await installedExecutable(), 0);
   const afterInterrupt = await openInstalled(true, repairProfile, 'allow', repairLogin);
   try {
