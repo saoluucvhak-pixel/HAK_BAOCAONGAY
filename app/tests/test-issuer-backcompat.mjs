@@ -6,7 +6,7 @@
 // Giới hạn đã nêu: đây là MÃ issuer lịch sử + khóa thử, KHÔNG phải vector ký bằng khóa HAK production.
 import assert from 'node:assert/strict';
 import { createCipheriv, createHash, createPrivateKey, createPublicKey, generateKeyPairSync, pbkdf2Sync, randomBytes, verify } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

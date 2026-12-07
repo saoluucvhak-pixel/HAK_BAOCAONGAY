@@ -57,3 +57,13 @@ assert.equal(all.length, 4);
 assert.equal(all.find((v) => v.key === 'DNTT').ok, false);
 console.log('PASS: secure URL, CSV schema, streaming, offline, required/optional sources');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
+
+// TC-41/LC-12: gid không phải số nguyên bị từ chối ở bộ kiểm tra của ứng dụng (thống nhất với helper C#).
+{
+  const base = 'https://docs.google.com/spreadsheets/d/e/x/pub?output=csv';
+  const assert2 = require('node:assert/strict');
+  assert2.equal(validateUrl(base + '&gid=12'), '');
+  assert2.notEqual(validateUrl(base + '&gid=abc'), '');
+  assert2.notEqual(validateUrl(base + '&gid=1&gid=2'), '');
+  console.log('PASS: gid phải là số nguyên');
+}
