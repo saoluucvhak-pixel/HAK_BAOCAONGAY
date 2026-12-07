@@ -790,6 +790,9 @@ let backupA = '';
         await a.electron.evaluate(() => new Promise((resolve) => { const timer = setInterval(() => { if (globalThis.__sawBusy) { clearInterval(timer); resolve(); } }, 100); }));
         assert.deepEqual(listing(), baseline, 'vẫn chưa có tệp khi tác vụ còn chạy');
         await a.page.evaluate(() => window.hakReleaseBackup());
+        // Chờ tệp sao lưu xuất hiện (ghi tệp nằm trong tác vụ đang chờ) trước khi chờ A thoát; ghi lại trạng thái giao diện để chẩn đoán.
+        for (let waited = 0; waited < 20_000 && listing().length === baseline.length; waited += 250) await new Promise((resolve) => setTimeout(resolve, 250));
+        step('sau khi nhả sao lưu: ' + JSON.stringify({ added: listing().filter((name) => !baseline.includes(name)), status: await a.page.locator('#backupRestoreStatus').textContent({ timeout: 2000 }).catch(() => 'không đọc được') }));
         assert.equal(await exited(a), 0, 'sao lưu xong → A thoát để chuyển công ty');
       } finally { killApp(a); }
       const added = listing().filter((name) => !baseline.includes(name));
