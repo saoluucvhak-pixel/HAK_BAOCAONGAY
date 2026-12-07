@@ -193,5 +193,27 @@ for (const mutate of [(c) => fs.writeFileSync(c.files.license, 'LICENSE-LA'), (c
   assert.equal(read(d.files.license), 'LICENSE-NEW');
 }
 
+// ---- TC-06 (phía Node): giấy phép mới mang MST khác hồ sơ đang gia hạn → assertCompatible ném MST_MISMATCH TRƯỚC khi ghi; mô phỏng đúng thứ tự của main.js (begin → assertCompatible → abort) ----
+{
+  const c = setup();
+  const licenseBefore = read(c.files.license), configBefore = read(c.files.config);
+  const registryBefore = JSON.stringify(c.ws.list());
+  const op = renewal(c).begin({ companyId: c.item.id, session: c.session });
+  for (const other of [{ TenCty: 'Cty A', MST: '0100000002' }, { TenCty: 'Cty A', MST: '0999999999' }]) {
+    assert.throws(() => c.ws.assertCompatible(c.item, other), (e) => e.code === 'MST_MISMATCH', 'MST khác bị từ chối: ' + other.MST);
+  }
+  assert.equal(c.ws.assertCompatible(c.item, { TenCty: 'Cty A đổi tên', MST: '0100000001' }), undefined, 'cùng MST (đổi tên) vẫn hợp lệ');
+  assert.equal(read(c.files.license), licenseBefore, 'chưa ghi giấy phép khi MST sai');
+  assert.equal(read(c.files.config), configBefore, 'chưa ghi cấu hình khi MST sai');
+  assert.equal(renewal(c).abort(op), 'rolled_back', 'hủy sau khi từ chối: lùi sạch');
+  assert.equal(read(c.files.license), licenseBefore);
+  assert.equal(read(c.files.config), configBefore);
+  assert.equal(fs.existsSync(c.files.pending(c.session)), false, 'file chờ được dọn');
+  assert.equal(ops(c).some((o) => o.phase === 'COMMITTED' || o.phase === 'CLEANED'), false, 'không sinh giao dịch gia hạn thành công');
+  assert.equal(ops(c)[0].phase, 'FAILED');
+  assert.equal(JSON.stringify(c.ws.list()), registryBefore, 'danh mục công ty (MST, tên, databaseId) không đổi');
+  assert(!/0100000002|0999999999/.test(JSON.stringify(ops(c))), 'nhật ký không chứa MST bị từ chối');
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('PASS: journal gia hạn — crash từng pha, giấy phép thật quyết định tiến/lùi, hoàn nguyên cấu hình, journal không đáng tin bị từ chối, không đụng file lạ.');

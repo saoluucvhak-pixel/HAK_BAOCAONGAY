@@ -65,8 +65,17 @@ try {
       thanhtoanRows: await page.locator('#tbl-thanhtoan tbody tr').count(),
       thanhtoanFoot: (await page.locator('#tbl-thanhtoan tfoot').textContent()).replace(/\s+/g, ' ').trim(),
       ownerShown: await page.evaluate((mst) => document.body.innerText.includes(mst), OWNER_MST),
+      // TC-45: MST chủ sở hữu (cấu hình/biểu mẫu ngân hàng) không bị đổi bởi MST đối tác trong phiếu cân; dữ liệu được lưu theo công ty đang mở.
+      ownerBank: await page.evaluate(() => document.querySelector('#bankMST')?.value ?? null),
+      ownerConfig: await page.evaluate(() => JSON.parse(document.getElementById('hak-company-config').textContent).MST),
+      partnerLeaked: await page.evaluate((list) => list.filter((mst) => (document.querySelector('#bankMST')?.value || '').includes(mst)), PARTNER_MST),
       errors,
     };
+    // Lập báo cáo lại lần hai (nhập lại cùng dữ liệu): không nhân đôi dòng, số liệu không đổi.
+    await page.evaluate(() => document.querySelector('#btnLapBC').click());
+    await page.waitForFunction(() => !document.querySelector('#btnLapBC').hasAttribute('aria-busy'));
+    result.reRunRows = await page.locator('#tbl-nhapkeo tbody tr').count();
+    result.reRunFoot = (await page.locator('#tbl-nhapkeo tfoot').textContent()).replace(/\s+/g, ' ').trim();
     await page.close();
     return result;
   }
@@ -84,6 +93,10 @@ try {
   assert.equal(partner.nhapkeoBody, plain.nhapkeoBody, 'nội dung bảng nhập keo không đổi vì cột MST');
   assert.equal(partner.nhapkeoFoot, plain.nhapkeoFoot);
   assert.equal(partner.thanhtoanFoot, plain.thanhtoanFoot);
+  assert.equal(partner.ownerConfig, OWNER_MST, 'cấu hình công ty giữ MST chủ');
+  assert.deepEqual(partner.partnerLeaked, [], 'MST đối tác không rò vào thông tin chủ sở hữu');
+  assert.equal(partner.reRunRows, 5, 'nhập/lập lại cùng dữ liệu không nhân đôi phiếu');
+  assert.equal(partner.reRunFoot, partner.nhapkeoFoot, 'tổng KL/tiền không đổi sau khi lập lại');
   // MST đối tác không bị thay bằng MST chủ ở bất kỳ ô nào (MST chủ không tự xuất hiện trong bảng báo cáo).
   assert.equal(partner.nhapkeoBody.includes(OWNER_MST), false, 'MST chủ không bị gắn vào dòng phiếu cân');
   console.log('PASS: phiếu cân MST đối tác khác MST chủ — không bị lọc, số liệu giống hệt khi không có cột MST, không bị gắn MST chủ (Chromium thật, cấu hình công ty managed).');

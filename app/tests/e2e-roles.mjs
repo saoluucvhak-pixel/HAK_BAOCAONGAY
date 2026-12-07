@@ -235,6 +235,35 @@ for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], [
     step('công ty khác chạy bình thường khi E đã hết hạn (TC-04)');
   } finally { await close(electron); }
 }
+// 5b2) TC-04/LC-35 (chuỗi E → S → M → E): băm giấy phép/cấu hình/databaseId của S, M không đổi khi E hết hạn; mở lại E sau khi dùng S, M vẫn khóa ghi (không khôi phục quyền); dữ liệu E không rò sang công ty khác.
+{
+  const { createHash } = await import('node:crypto');
+  const { existsSync } = await import('node:fs');
+  const sha = (file) => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null);
+  const snap = (key) => ({ license: sha(path.join(ids[key].licenseDir, 'license.haklic')), config: sha(path.join(ids[key].dataDir, 'company-config.json')), databaseId: ids[key].databaseId });
+  const beforeSM = { S: snap('S'), M: snap('M') };
+  for (const key of ['S', 'M']) { assert(beforeSM[key].license, key + ': có giấy phép'); assert(beforeSM[key].databaseId, key + ': có databaseId'); }
+  const seen = {};
+  for (const [key, login] of [['S', {}], ['M', { user: 'quantri', password: 'Moi-pass-9-xx' }]]) {
+    const { electron, page } = await open(key, login);
+    try {
+      seen[key] = await page.evaluate(() => ({ saved: localStorage.getItem('hak-roles-saved'), keys: Object.keys(localStorage) }));
+      assert.equal(seen[key].saved, null, key + ': không thấy dữ liệu đã lưu của công ty E (không rò dữ liệu/cache)');
+      assert.deepEqual(await writeStorage(page), { local: 'ok', idb: 'ok' }, key + ': ghi được khi E hết hạn');
+    } finally { await close(electron); }
+  }
+  {
+    const { electron, page } = await open('E');
+    try {
+      assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' }, 'E mở lại sau S, M: vẫn khóa ghi, không khôi phục quyền');
+      assert.equal(await page.evaluate(() => localStorage.getItem('hak-roles-saved')), 'du-lieu-da-luu', 'dữ liệu của E vẫn đọc được và nguyên vẹn');
+      assert.equal(await page.evaluate(() => localStorage.getItem('hak-roles-chuoi')), null, 'E không thấy dấu của S/M');
+      assert((await electron.evaluate(() => globalThis.__asked)).some((title) => /Giấy phép không còn hợp lệ/.test(title)), 'E mở lại: hộp thoại hết hạn hiện lại');
+    } finally { await close(electron); }
+  }
+  assert.deepEqual({ S: snap('S'), M: snap('M') }, beforeSM, 'giấy phép, cấu hình và databaseId của công ty khác không đổi sau khi E hết hạn và mở lại');
+  step('E→S→M→E: E vẫn khóa, S/M nguyên vẹn, không rò dữ liệu (TC-04, LC-35)');
+}
 // 5c) TC-65 (phần vai trò): chuỗi S → M(View) → S → M(Admin) → S → M(Entry), mỗi lần một tiến trình Electron mới: dữ liệu theo công ty, quyền theo vai trò, không rò sang nhau.
 {
   const MARK = 'hak-roles-chuoi';

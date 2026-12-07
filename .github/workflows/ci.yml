@@ -570,6 +570,10 @@ jobs:
         timeout-minutes: 20
         shell: pwsh
         run: ./desktop-app/tests/test-production-install.ps1 -Installer $env:HAK_PRODMODE_INSTALLER -IssuerPem $env:HAK_PRODMODE_PEM -BaseInstaller $env:HAK_PRODMODE_BASE
+      - name: Silent install leaks no credential canary and bypasses no mandatory auth (TC-28)
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./desktop-app/tests/test-installer-credential-leak.ps1 -Installer $env:HAK_PRODMODE_INSTALLER
       - name: Probe - drive the installed production-mode app renderer over CDP (Node inspect fuse is off)
         timeout-minutes: 6
         shell: pwsh

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createPrivateKey } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,6 +101,48 @@ try {
     const crossedSetupOnly = run(['accept-install-qa', setupA, path.join(wsB, 'b1.txt')], wsB);
     assert.notEqual(crossedSetupOnly.status, 0, 'TC-02: .haksetup của A với phản hồi cũ của B bị từ chối');
     assert.deepEqual(readFileSync(path.join(wsB, 'license.haklic')), licenseB, 'TC-02: giấy phép của B vẫn nguyên');
+  }
+  // TC-06 (phía helper C#): gia hạn bằng phản hồi do issuer KÝ ĐÚNG nhưng ràng buộc sai (Product ID khác, thiết bị khác, yêu cầu cũ, đã hết hạn) → từ chối trước khi ghi, giấy phép đang dùng nguyên từng byte, không sinh file gia hạn.
+  {
+    const wsR = path.join(work, 'ws-tc06'); mkdirSync(wsR, { recursive: true });
+    const prepare = () => { const f = path.join(wsR, 'device.json'); const r = run(['prepare-install-qa', f], wsR); assert.equal(r.status, 0, 'prepare: ' + r.stderr + r.stdout); return JSON.parse(readFileSync(f, 'utf8')).device; };
+    const issue = (wire, company, tag, times = {}) => {
+      const now = Math.floor(Date.now() / 1000);
+      const setup = path.join(wsR, tag + '.haksetup'), reply = path.join(wsR, tag + '.txt');
+      writeFileSync(setup, JSON.stringify(packSetup(issuer, wire, company, { issuedAt: now - 60, expiresAt: now + 86400, ...times })));
+      writeFileSync(reply, response(issuer, wire));
+      return [setup, reply];
+    };
+    const files = () => readdirSync(wsR).filter((name) => !/\.(haksetup|txt|json)$/.test(name)).sort();
+    const first = prepare();
+    const [s0, r0] = issue(first, { ...required, TenCty: 'Công ty gia hạn' }, 'g0');
+    assert.equal(run(['accept-install-qa', s0, r0], wsR).status, 0, 'TC-06: giấy phép gốc được nhận');
+    const licensePath = path.join(wsR, 'license.haklic');
+    const original = readFileSync(licensePath);
+    const alter = (wire, change) => { const request = JSON.parse(Buffer.from(wire.slice(5), 'base64url')); Object.assign(request, change); return 'HAK4.' + Buffer.from(JSON.stringify(request)).toString('base64url'); };
+    const fileSetBefore = () => files().filter((name) => !name.startsWith('license.haklic.pending'));
+    const baseline = fileSetBefore();
+    const expectRejected = (label, build) => {
+      const wire = prepare();
+      const [setup, reply] = build(wire);
+      const out = run(['accept-install-qa', setup, reply], wsR);
+      const text = (out.stderr || '') + (out.stdout || '');
+      assert.notEqual(out.status, 0, 'TC-06 ' + label + ' phải bị từ chối: ' + text);
+      assert.deepEqual(readFileSync(licensePath), original, 'TC-06 ' + label + ': giấy phép cũ nguyên từng byte');
+      assert.deepEqual(fileSetBefore(), baseline, 'TC-06 ' + label + ': không sinh file giấy phép/gia hạn mới');
+      assert.equal(/HAKA4\.[A-Za-z0-9_-]{20,}/.test(text), false, 'TC-06 ' + label + ': thông báo từ chối không lộ mã phản hồi');
+      return text;
+    };
+    // Chữ ký issuer hợp lệ, nhưng setup/phản hồi gắn với yêu cầu khác với yêu cầu mà máy này đang chờ.
+    expectRejected('Product ID khác', (wire) => issue(alter(wire, { product: 'com.hakgroup.khac' }), required, 'prod'));
+    expectRejected('thiết bị khác', (wire) => issue(alter(wire, { machine: Buffer.from('thiet-bi-khac-0000').toString('base64url') }), required, 'mach'));
+    expectRejected('yêu cầu cũ (phiên khác của cùng máy)', () => issue(first, required, 'stale'));
+    expectRejected('đã hết hạn', (wire) => issue(wire, required, 'exp', { issuedAt: Math.floor(Date.now() / 1000) - 7200, expiresAt: Math.floor(Date.now() / 1000) - 3600 }));
+    expectRejected('hiệu lực ngược (hết hạn trước ngày cấp)', (wire) => issue(wire, required, 'inv', { issuedAt: Math.floor(Date.now() / 1000) + 300, expiresAt: Math.floor(Date.now() / 1000) + 200 }));
+    // Đối chứng dương: phản hồi đúng cho yêu cầu hiện tại thì THAY giấy phép (chứng minh các ca trên bị từ chối vì ràng buộc, không phải vì quy trình hỏng).
+    const [sOk, rOk] = issue(prepare(), { ...required, TenCty: 'Công ty gia hạn (bản mới)' }, 'ok');
+    assert.equal(run(['accept-install-qa', sOk, rOk], wsR).status, 0, 'TC-06: gia hạn đúng ràng buộc được nhận');
+    assert.notDeepEqual(readFileSync(licensePath), original, 'TC-06: gia hạn đúng đã thay giấy phép');
   }
   // LC-12: ma trận URL Google Sheets sai origin/path/gid cho từng trường liên kết CSV (PhieuCan, DNTT bắt buộc; HDNCC, Hosokeo tùy chọn).
   const fields = [['PhieuCan', /Phiếu cân/], ['DNTT', /Đề nghị thanh toán/], ['HDNCC', /Hợp đồng NCC/], ['Hosokeo', /Hồ sơ keo/]];
