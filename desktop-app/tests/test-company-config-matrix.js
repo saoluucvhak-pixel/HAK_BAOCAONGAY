@@ -72,6 +72,24 @@ assert.equal(validate({ ...base, XuatHang: wholeSheet }).ok, true);
 // ---- Dữ liệu không phải đối tượng ----
 for (const bad of [null, undefined, 'chuỗi', 42, [], [base]]) assert.equal(validate(bad).ok, false, 'đầu vào không phải đối tượng bị từ chối: ' + JSON.stringify(bad));
 
+// ---- TC-41: trường kế thừa prototype KHÔNG phải dữ liệu cấu hình thực sự ----
+// Đây là trường hợp IPC nhận object do renderer cung cấp; không tin prototype như dữ liệu có chủ quyền.
+for (const key of Object.keys(REQUIRED)) {
+  const own = { ...base };
+  delete own[key];
+  const inherited = Object.create({ [key]: base[key] });
+  Object.assign(inherited, own);
+  const result = validate(inherited);
+  assert.equal(result.ok, false, key + ': không chấp nhận trường bắt buộc chỉ có qua prototype');
+}
+const injected = Object.create({ MST: 'INHERITED-MST', HDNCC: sheet('EVIL'), XUATHANG: wholeSheet });
+Object.assign(injected, base);
+const sanitized = validate(injected);
+assert.equal(sanitized.ok, true, 'trường tùy chọn kế thừa không được ghi');
+assert.equal(sanitized.config.MST, '', 'không lấy MST từ prototype');
+assert.equal(sanitized.config.HDNCC, '', 'không lấy HDNCC từ prototype');
+assert.equal(sanitized.config.XuatHang, '', 'không lấy bí danh từ prototype');
+
 // ---- Trường lạ không lọt vào cấu hình được ghi (danh sách trường là cố định) ----
 const extra = validate({ ...base, Admin: true, __proto__: { x: 1 }, isAdmin: 'yes', _hakCompanyProfile: false });
 assert.equal(extra.ok, true);
