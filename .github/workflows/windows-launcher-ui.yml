@@ -30,8 +30,13 @@ jobs:
         run: |
           $failed = 0
           foreach ($round in 1..5) {
-            Write-Host "=== Lần $round/5 ==="
-            ./desktop-app/tests/test-launcher-ui.ps1
-            if (-not $?) { $failed++; Write-Host "Lần $round: KHÔNG ĐẠT" } else { Write-Host "Lần $round: đạt" }
+            Write-Host "=== Lần ${round}/5 ==="
+            try {
+              ./desktop-app/tests/test-launcher-ui.ps1
+              Write-Host "Lần ${round}: đạt"
+            } catch {
+              $failed++
+              Write-Host "Lần ${round}: KHÔNG ĐẠT - $($_.Exception.Message)"
+            }
           }
           if ($failed) { throw "$failed/5 lần chạy không đạt." }
