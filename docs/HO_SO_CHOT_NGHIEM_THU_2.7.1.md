@@ -24,7 +24,7 @@ Kết quả: chỉ ghi PASS cho TC-66/RC-59/BC-30 khi có bằng chứng trên �
 - Tiêu chuẩn gốc: yêu cầu nâng cấp/cài lỗi không làm mất dữ liệu và khôi phục được trạng thái dùng được.
 - Đã có bằng chứng CI: dữ liệu và giấy phép nằm ngoài thư mục cài (không bị Setup/Repair/Uninstall xóa); Setup bị kill trước khi chép tệp giữ nguyên chương trình/dữ liệu cũ; cài đè hai lần, Repair, gỡ→cài lại giữ giấy phép; sao lưu dữ liệu có test.
 - Không có: tự quay lại chương trình cũ (không `customUnInstall`), test ngắt Setup giữa lúc chép tệp, điều khiển nút Hủy của wizard.
-- Kết luận: giữ **PARTIAL** (bảo toàn dữ liệu đạt; khôi phục chương trình = cài lại bộ 2.7.0 đè lên, và phải kiểm tương thích ngược dữ liệu đã migrate). Rollback tự động cần **quyết định thiết kế của chủ sở hữu**; không tự thêm.
+- Kết luận: giữ **PARTIAL**. Cài lại 2.7.0 và tương thích ngược dữ liệu 2.7.1 **chưa được kiểm chứng**, không coi là rollback hoàn chỉnh. Không thiết kế rollback tự động trong 2.7.1.
 
 ## 4. Hồ sơ cho người KCS
 Tài liệu đối chiếu: `HAK_ACCEPTANCE_MATRIX.md` (PASS 67 / PARTIAL 118 / NOT_RUN 12 / N/A 13; `scripts/check-acceptance-counts.mjs` không lệch), `HAK_KCS_DOSSIER.md`, `HAK_PROGRESS.md`, `HAK_CONFORMANCE_REPORT.md`, `BUILD_INFO.json`, `docs/evidence/kcs-final-review*.md` (kcs-final-review-3.md: không phát hiện chặn, khớp SHA-256 ở các tệp).
@@ -44,9 +44,7 @@ Chỉ làm khi chủ sở hữu phê duyệt từng bước:
 4. Công bố và cập nhật `BUILD_INFO.json` (currentProductionVersion).
 Không đổi phiên bản, Product ID, App ID, chính sách cấp phép; Recovery production giữ OFF.
 
-## 6. Quyết định còn cần chủ sở hữu
-1. Cung cấp hồ sơ 2.7.0 đã kích hoạt trên máy cách ly (hoặc chấp nhận NOT_RUN khi phát hành).
-2. Thiết kế Rollback tự động hay chấp nhận "cài lại 2.7.0 đè lên".
-3. Người ký KCS và thời điểm.
-4. Chứng chỉ Authenticode và lệnh merge/tag/publish.
-5. Nhãn PASS cho dòng dựa khóa QA; hand-off License Center (LC-07/25/26/30/32).
+## 6. Điều kiện trước khi phê duyệt phát hành
+- Điều kiện vật lý/giấy phép chưa cung cấp: máy Windows QA + hồ sơ 2.7.0 đã kích hoạt hợp lệ (ca nâng cấp NOT_RUN; kiểm cài lại 2.7.0 lên dữ liệu 2.7.1 cũng cần bản 2.7.0 này).
+- Rollback giữ PARTIAL; cài lại 2.7.0 chưa kiểm chứng (xem `PHUONG_AN_ROLLBACK_VA_NANG_CAP_2.7.1.md` mục 1b).
+- Người KCS có thẩm quyền ký mục 4; chứng chỉ Authenticode; lệnh merge/tag/publish của chủ sở hữu.

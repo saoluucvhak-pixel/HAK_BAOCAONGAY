@@ -13,3 +13,9 @@ Bàn giao không làm đổi trạng thái: các dòng dưới đây **không** 
 | LC-32 | "Backup/restore danh mục không đổi key, không mất lịch sử" | Sổ phát hành chỉ xuất được, không nhập lại được: chuyển máy mất lịch sử nếu không giữ tệp. | Xuất/nhập danh mục không đổi/sinh khóa (test cùng tệp). | PARTIAL |
 
 **Đề nghị cho chủ License Center** (quyết định thuộc License Center, không thuộc BAOCAONGAY): chặn hoặc cảnh báo MST trùng; thêm khóa tay và tự khóa; hỏi mật khẩu khi xuất vault; biến sổ phát hành thành journal; thêm nhập lại sổ. Sau khi sửa, cần test khẳng định và SHA mới thì mới xét lại các dòng.
+
+## Đơn vị phụ trách và phạm vi
+- **Đơn vị phụ trách:** đầu mối License Center dùng chung (issuer `HAK-CapPhep-MoiApp.html`, vault, sổ phát hành). BAOCAONGAY chỉ là bên dùng giấy phép.
+- **Chức năng thuộc BAOCAONGAY (đã có bằng chứng):** nhận diện MST sai/trùng và đưa vào `recovery_required` (LC-07 phía app); xác minh giấy phép/Product ID/MST khi mở; không nhận mã khôi phục production.
+- **Khoảng trống thuộc License Center:** LC-07 kiểm MST trùng ở issuer; LC-25 khóa tay/tự khóa; LC-26 hỏi mật khẩu khi xuất vault; LC-30 sổ phát hành dạng journal; LC-32 nhập lại sổ phát hành.
+- **Phạm vi bằng chứng:** các PASS/PARTIAL ở trên là kết quả QA/khóa thử theo từng tiêu chí, không phải production PASS. Không cần mã HAKA4 mới để xử lý các dòng này.
