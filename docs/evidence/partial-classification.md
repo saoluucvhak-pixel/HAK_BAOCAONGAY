@@ -158,3 +158,12 @@ Ghi chú: gợi ý tệp là đường dẫn có trong repo (`app/tests/`, `desk
 | 13 | TC-65 | gộp E2E A→B→C→A với vai trò (dùng test sẵn có) |
 | 14 | TC-28 | quét log bộ cài tìm credential |
 | 15 | TC-45 | E2E nhập phiếu cân khác MST |
+
+## Tiến độ nhóm A (cập nhật 07/12/2026) — trạng thái không đổi (vẫn PARTIAL), chỉ bổ sung bằng chứng
+
+| ID | SHA / CI | Kết quả | Ghi chú |
+|---|---|---|---|
+| RC-11, RC-12, LC-20, TC-33 | `417da4a`, run 47814014322 (9/9), job 146611434369 | 12 phản hồi ký đúng nhưng sai trường bị C# từ chối đúng mã trường; hai quản trị viên | QA/khóa thử; HAKR1 production TẮT nên giữ PARTIAL |
+| RC-58 | `417da4a`, test `build-test`; quét thật ở release-installer run 47816942223 | Cây production sạch | Chưa trên EXE cuối |
+| LC-12 | `b314880`, run 47817106667 (9/9), job 146621958735 | Ma trận 14 URL sai × 4 trường từ chối; gid kiểm (sửa lỗi sản phẩm) | EXE phải dựng lại |
+| LC-01, TC-54 | — | Chưa làm: LC-01 cần vector do bản cũ ký (bản 2.7.0 QA + khóa chung); TC-54 cần giấy phép hết hạn trong luồng recovery | Tiếp theo |
