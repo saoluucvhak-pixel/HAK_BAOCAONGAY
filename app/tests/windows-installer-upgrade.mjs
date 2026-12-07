@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
@@ -449,6 +449,43 @@ async function interruptBeforeCopy(file, fence) {
   }
 }
 
+// Dừng Setup (im lặng, /S) NGAY KHI nó bắt đầu ghi/thay tệp chương trình trong thư mục cài: quan sát thấy tệp có mtime sau lúc khởi chạy rồi TerminateProcess.
+// Không chấp nhận Setup chạy xong trước khi dừng (không bắt được giai đoạn chép ⇒ thất bại, không che lỗi).
+async function interruptDuringCopy(file) {
+  const started = Date.now();
+  const setup = spawn(file, ['/S', '/D=' + installDir], { stdio: 'ignore' });
+  const outcome = new Promise((resolve) => {
+    setup.once('error', (error) => resolve({ error }));
+    setup.once('exit', (code) => resolve({ code }));
+  });
+  let touched = '';
+  try {
+    if (!setup.pid) throw (await outcome).error;
+    const deadline = Date.now() + 120_000;
+    while (!touched && Date.now() < deadline && setup.exitCode === null && setup.signalCode === null) {
+      try {
+        for (const entry of await readdir(installDir, { recursive: true, withFileTypes: true })) {
+          if (!entry.isFile()) continue;
+          const full = path.join(entry.parentPath, entry.name);
+          if ((await stat(full)).mtimeMs > started) { touched = path.relative(installDir, full); break; }
+        }
+      } catch (error) {
+        if (!['ENOENT', 'EBUSY', 'EACCES', 'EPERM'].includes(error.code)) throw error;
+      }
+      if (!touched) await delay(5);
+    }
+    assert(touched, 'Phải quan sát Setup đang ghi tệp chương trình trước khi dừng (Setup đã thoát/hết giờ trước đó).');
+    assert(setup.kill(), 'Phải dừng được Setup đang chép tệp.');
+    const exit = await outcome;
+    if (exit.error) throw exit.error;
+    assert(exit.code !== 0, 'Setup bị dừng giữa lúc chép không được báo cài thành công.');
+  } finally {
+    if (setup.pid && setup.exitCode === null && setup.signalCode === null && !setup.killed) setup.kill();
+    await outcome;
+  }
+  return touched;
+}
+
 console.log('Repair: tạo dữ liệu, sao lưu và đăng nhập trong bản cài cần sửa.');
 const accountPath = path.join(path.dirname(licensePath), 'account.hakaccount');
 const repairLogin = { username: 'repair-admin', password: 'Repair-QA-pass-271' };
@@ -521,6 +558,40 @@ try {
   await afterRepair.electron.close();
 }
 console.log('Repair: ứng dụng mở lại với tài khoản và giấy phép cũ; dữ liệu, sao lưu, từng dòng và tổng nghiệp vụ khớp.');
+
+// Setup bị dừng GIỮA LÚC chép/thay tệp chương trình: dữ liệu, tài khoản, giấy phép, cấu hình, sao lưu giữ nguyên mã băm; chương trình có thể hỏng nửa chừng
+// (ghi nhận trạng thái, không khẳng định ứng dụng chạy được khi chưa chạy lại Setup); chạy lại Setup phục hồi chương trình và ứng dụng mở lại đúng dữ liệu.
+// Giới hạn đã biết: không có tự quay lại chương trình cũ (không customUnInstall); khôi phục = chạy lại cùng bộ cài.
+{
+  const touched = await interruptDuringCopy(candidate);
+  console.log('Setup bị dừng giữa lúc chép; tệp đang bị ghi: ' + touched);
+  assert.deepEqual(await dataHashes(repairDataDir, durableFiles), beforeRepairHashes,
+    'Setup bị dừng giữa lúc chép phải giữ mã băm giấy phép, tài khoản, cấu hình, dữ liệu và bản sao lưu.');
+  const half = { asar: await sha256(asar).catch(() => 'MAT'), exe: await sha256(await installedExecutable()).catch(() => 'MAT') };
+  console.log('Trạng thái chương trình sau gián đoạn: app.asar ' + (half.asar === programBefore.asar ? 'nguyên vẹn' : 'khác bản trước') +
+    ', tệp chạy chính ' + (half.exe === programBefore.exe ? 'nguyên vẹn' : 'khác bản trước') + ' (cùng bộ cài nên có thể trùng mã băm nếu ghi chưa đổi nội dung).');
+  const probe = spawnSync(await installedExecutable(), ['--hak-check-license'], { windowsHide: true, timeout: 60_000, encoding: 'utf8' });
+  console.log('Khởi động kiểm tra giấy phép ngay sau gián đoạn (chỉ ghi nhận): mã ' + (probe.error ? 'lỗi ' + probe.error.code : probe.status));
+  install(candidate); // chạy lại Setup: hàng rào của tiến trình đã chết phải được bỏ qua
+  assert(!existsSync(fence), 'Setup chạy lại sau gián đoạn phải nhả hàng rào.');
+  assert.equal(await sha256(asar), programBefore.asar, 'Chạy lại Setup phải phục hồi chính xác app.asar.');
+  assert.equal(await sha256(await installedExecutable()), programBefore.exe, 'Chạy lại Setup phải phục hồi tệp chạy chính.');
+  assert.deepEqual(await dataHashes(repairDataDir, durableFiles), beforeRepairHashes,
+    'Sau khi chạy lại Setup, dữ liệu/tài khoản/giấy phép/cấu hình/sao lưu vẫn giữ mã băm.');
+  verifyRun(await installedExecutable(), 0);
+  const afterInterrupt = await openInstalled(true, repairProfile, 'allow', repairLogin);
+  try {
+    assert.equal(afterInterrupt.appInfo.version, expectedVersion);
+    assert.equal(afterInterrupt.appInfo.userData, repairDataDir);
+    await afterInterrupt.page.reload();
+    await waitForReport(afterInterrupt.page, true);
+    assert.equal((await afterInterrupt.page.evaluate(() => window.api.getAccountMode())).mode, 'account');
+    assert.deepEqual(await snapshot(afterInterrupt.page, true), repairNumbers, 'Sau gián đoạn và chạy lại Setup, từng dòng/tổng nghiệp vụ không đổi.');
+  } finally {
+    await afterInterrupt.electron.close();
+  }
+  console.log('Setup bị dừng giữa lúc chép: dữ liệu/giấy phép/tài khoản/sao lưu giữ mã băm; chạy lại Setup phục hồi chương trình, ứng dụng mở lại khớp dữ liệu.');
+}
 
 // Cài lại ĐÈ lên bản cài nguyên vẹn: cùng một EXE chạy im lặng (/S) HAI lần liên tiếp, không hỏng tệp nào trước đó (khác Repair ở trên, nơi app.asar bị cắt cụt).
 // Giữ nguyên: databaseId/danh mục công ty, dữ liệu nghiệp vụ (IndexedDB, Local Storage), tài khoản, giấy phép, cấu hình, bản sao lưu, mốc đồng hồ, mục gỡ cài đặt trong sổ đăng ký
