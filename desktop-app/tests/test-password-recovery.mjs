@@ -35,6 +35,7 @@ const MST = '0401000001';
 const DATABASE = '11111111-2222-4333-8444-555555555555';
 const COMPANY = 'co-11111111-2222-4333-8444-666666666666';
 const baseEnv = { ...process.env, HAK_DATABASE_ID: DATABASE, HAK_COMPANY_ID: COMPANY, HAK_QA_COMPANY_MST: MST };
+baseEnv.HAK_QA_RECOVERY_USER = 'HAK';   // tài khoản quản trị đích (cần khi có nhiều quản trị viên; bản QA)
 delete baseEnv.HAK_QA_CRASH_AT; delete baseEnv.HAK_QA_APPLY_DELAY_S;
 const run = (args, extraEnv = {}) => spawnSync(helper, args, { encoding: 'utf8', timeout: 60_000, env: { ...baseEnv, ...extraEnv } });
 const ok = (args, label, extraEnv) => {
@@ -120,6 +121,9 @@ try {
     ok(['add-user-qa', 'admin2', admin2, 'admin'], 'TC-33: tạo tài khoản quản trị thứ hai');
     const identity2 = JSON.parse(ok(['login'], 'TC-33: danh tính quản trị thứ hai', { HAK_QA_LOGIN_USER: 'admin2', HAK_QA_LOGIN_PASSWORD: admin2 }).stdout.trim().split(/\r?\n/).pop());
     assert.match(String(identity2.userId), /^[0-9a-f]{32}$/);
+    const ambiguous = run(['prepare-reset-qa', path.join(work, 'r-ambiguous.txt'), KIND], { HAK_QA_RECOVERY_USER: '' });
+    assert.notEqual(ambiguous.status, 0, 'TC-33: có hai quản trị viên mà không chỉ rõ tài khoản đích thì không tạo yêu cầu');
+    assert.match(ambiguous.stderr + ambiguous.stdout, /nhiều quản trị viên/i, 'TC-33: thông báo yêu cầu chỉ rõ tài khoản đích');
     const mid = (value) => value.slice(0, 5) + (value[5] === 'a' ? 'b' : 'a') + value.slice(6);   // đổi một ký tự giữa chuỗi: giữ nguyên định dạng
     const forge = (wire, mutate) => {
       const body = JSON.parse(Buffer.from(grantFor(wire).split('.')[1], 'base64url').toString('utf8'));

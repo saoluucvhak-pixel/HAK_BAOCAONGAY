@@ -331,7 +331,7 @@ internal static class Program
                 if (args[2] != Hakr1.KindCompany) throw new RecoveryException("UNSUPPORTED", "Phạm vi khôi phục không được hỗ trợ (Install Admin dùng Windows Authentication).");
                 long backdate = args.Length == 4 ? long.Parse(args[3]) : 0;
                 var env = BuildRecoveryEnv(policy);
-                string account = Accounts.ResolveRecoveryTarget(null);
+                string account = Accounts.ResolveRecoveryTarget(QaRecoveryUser());
                 string wire = Hakr1.CreateRequest(Recovery, env.Product, env.Machine, env.Install, env.Company, Accounts.UserIdOf(account), env.Mst, env.Database,
                     NowChecked(), backdate);
                 AuditRecovery("RECOVERY_REQUEST_CREATED", account, "kind=" + Hakr1.KindCompany);
@@ -345,7 +345,7 @@ internal static class Program
                 var env = BuildRecoveryEnv(policy);
                 string grantText = File.ReadAllText(args[1], Utf8);
                 long verifyNow = NowChecked();
-                var verified = VerifyAndAudit(policy, grantText, env, verifyNow, Accounts.UserIdOf(Accounts.ResolveRecoveryTarget(null)));
+                var verified = VerifyAndAudit(policy, grantText, env, verifyNow, Accounts.UserIdOf(Accounts.ResolveRecoveryTarget(QaRecoveryUser())));
                 string crashAt = Environment.GetEnvironmentVariable("HAK_QA_CRASH_AT");
                 long delay = long.Parse(Environment.GetEnvironmentVariable("HAK_QA_APPLY_DELAY_S") ?? "0");   // mô phỏng người dùng chậm nhập mật khẩu mới
                 Hakr1.Apply(Recovery, Accounts, AuditPath, verified, args[2], verifyNow + delay,
@@ -807,6 +807,13 @@ internal static class Program
     private static void WriteCompany(License license)
     {
         Console.WriteLine(Convert.ToBase64String(Utf8.GetBytes(Json.Serialize(license.company))));
+    }
+
+    /// <summary>Chỉ dùng trong các lệnh *-qa (đã nằm sau cổng policy.qa): chọn tài khoản quản trị đích khi có nhiều quản trị viên.</summary>
+    private static string QaRecoveryUser()
+    {
+        string name = Environment.GetEnvironmentVariable("HAK_QA_RECOVERY_USER");
+        return string.IsNullOrEmpty(name) ? null : name;
     }
 
     private static Policy ReadPolicy()
