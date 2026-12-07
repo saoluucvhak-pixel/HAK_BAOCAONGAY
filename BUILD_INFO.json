@@ -21,12 +21,12 @@
   },
   "candidate": {
     "branch": "main",
-    "commit": "487c11b73290f10ddaab42d3f93043f6aa124a9f",
+    "commit": "b63e0863fb8f99008ffb205956702028157b1bae",
     "ciHead": "9398a4a1856f639348a4227ea661fa3218ec8d29 (PR #40, CI 6 job xanh)",
     "installerBuilt": true,
-    "installerRun": 47665588252,
-    "installerSha256": "7d8eb173f527d9a32023edfc90ee9e887b80f4e03ccccd277c2342b044d6e1b0",
-    "ciRun": 47663642544,
+    "installerRun": 47732148066,
+    "installerSha256": "793806e6d087975e0cca25a2f029ee78bbfdb49c151d98e9e3255df7a26cf457",
+    "ciRun": 47730343317,
     "nextStep": "Dựng bộ cài production (workflow release-installer, publish=false) từ SHA ứng viên cuối, nghiệm thu đúng artifact (SHA-256, INSTALLER_SECURITY.json, provenance), rồi mới xin phép phát hành."
   },
   "history": {

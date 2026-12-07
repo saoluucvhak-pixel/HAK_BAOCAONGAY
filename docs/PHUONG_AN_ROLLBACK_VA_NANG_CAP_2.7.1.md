@@ -13,9 +13,9 @@ Lập 06/12/2026. Chỉ trình phương án và giới hạn; **không tuyên b�
 
 ## 3. Chuẩn bị nâng cấp production thật (chưa chạy)
 Điều kiện chạy: workflow `release-installer.yml`, input `production_upgrade=true`, ghim **đúng EXE cuối**:
-- `candidate_run` = `47665588252`
-- `candidate_sha256` = `7d8eb173f527d9a32023edfc90ee9e887b80f4e03ccccd277c2342b044d6e1b0`
-- `candidate_source_sha` = `487c11b73290f10ddaab42d3f93043f6aa124a9f`
+- `candidate_run` = `47732148066`
+- `candidate_sha256` = `793806e6d087975e0cca25a2f029ee78bbfdb49c151d98e9e3255df7a26cf457`
+- `candidate_source_sha` = `b63e0863fb8f99008ffb205956702028157b1bae`
 (mặc định hiện tại trong workflow vẫn trỏ EXE cũ `560f688`; chỉ đổi khi chủ sở hữu cho phép chạy.)
 Bước kích hoạt bản 2.7.0 cần giấy phép production do chủ sở hữu cấp qua **kênh riêng**; `allow_public_exchange` mặc định tắt vì Issue/Actions log công khai. Không dùng giấy phép giả hay khóa thử thay cho bằng chứng production. Chỉ khi có điều kiện này mới ghi TC-66/RC-59/BC-30 trên EXE cuối.
 

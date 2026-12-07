@@ -7,6 +7,8 @@
 Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
 
 ### Sửa (đợt này)
+- **Hộp thoại helper bị che ("Gỡ công ty" chập chờn)**: `HAK-License.exe` tự tách khỏi console của nó (`DetachOwnConsole`, chỉ với lệnh hộp thoại, khi là tiến trình duy nhất trong console) để không sinh cửa sổ console/Windows Terminal phủ hộp thoại khi được ứng dụng GUI chạy bằng ống dẫn. Test: `test-helper-no-console-window.ps1`; robot `test-launcher-ui.ps1` viết lại (một cú nhấp có kiểm soát, kiểm vị trí/tiến trình, chờ trạng thái, không Sleep tùy ý). Kiểm thử: chạy 5 lần liên tiếp xanh trên CI.
+- Test nâng cấp chờ trạng thái sẵn sàng của thẻ Cấu hình thay vì tăng thời gian chờ; so sánh xuất có guard nửa đêm UTC (không đổi công thức ngày nghiệp vụ).
 - **TC-36**: khi dữ liệu cũ chưa xác minh được công ty (`recovery_required`), ứng dụng hiện hộp giải thích trước khi thoát (trước đó thông báo không bao giờ hiện). **`prompt-text`/`choose-removed`** của helper là lệnh tương tác (trần 10 phút, dừng khi app thoát); móc dọn helper đăng ký một lần.
 
 ### Thêm (đợt này)
