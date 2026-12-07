@@ -647,7 +647,7 @@ let backupA = '';
     handle.answer = (title, response) => handle.electron.evaluate((_e, a) => { globalThis.__answers[a.title] = a.response; }, { title, response });
     return handle;
   };
-  const exited = (handle, ms = 30_000) => Promise.race([new Promise((resolve) => handle.appProcess.once('exit', resolve)), new Promise((resolve) => setTimeout(() => resolve('timeout'), ms))]);
+  const exited = (handle, ms = 30_000) => Promise.race([new Promise((resolve) => { if (handle.appProcess.exitCode !== null) resolve(handle.appProcess.exitCode); else handle.appProcess.once('exit', resolve); }), new Promise((resolve) => setTimeout(() => resolve('timeout'), ms))]);
   const killApp = (handle) => { try { process.kill(handle.appProcess.pid, 'SIGKILL'); } catch { /* đã thoát */ } spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' }); spawnSync('taskkill', ['/F', '/IM', 'HAK-License-runtime.exe'], { stdio: 'ignore' }); };
   const recoverClean = () => { const result = createWorkspaces({ rootDir, defaultDataDir: roaming, documentsDir: docs }).recover(); assert.equal(result.ok, true, 'journal sau khởi động lại sạch: ' + JSON.stringify(result)); assert.deepEqual(result.results, [], 'không có giao dịch dở dang'); };
   const readDb = (page, name) => page.evaluate((dbName) => new Promise((resolve, reject) => {

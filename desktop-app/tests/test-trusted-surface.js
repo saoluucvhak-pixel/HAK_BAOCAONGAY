@@ -18,7 +18,7 @@ const matrix = createAuthz().matrix;
 for (const [channel, permission] of guardedChannels) assert(matrix[permission], 'kênh ' + channel + ' dùng quyền không có trong ma trận: ' + permission);
 // guarded() kiểm tra nguồn tin cậy, quyền, và đăng ký tác vụ.
 const guardedBody = main.slice(main.indexOf('function guarded('), main.indexOf('ipcMain.on(\'hak-form-dirty\''));
-for (const required of ['app.isPackaged', 'senderFrame', 'isTrustedAppUrl', 'authorizeNow(permission)', 'tasks.begin(channel)']) assert(guardedBody.includes(required), 'guarded phải có: ' + required);
+for (const required of ['app.isPackaged', 'senderFrame', 'isTrustedAppUrl', 'authorizeNow(permission, ', 'tasks.begin(channel)']) assert(guardedBody.includes(required), 'guarded phải có: ' + required);
 
 // 2) Renderer chỉ gọi các kênh invoke đã guarded; kênh send chỉ là tín hiệu (form-dirty, tác vụ) do main kiểm tra nguồn.
 const invoked = [...preload.matchAll(/ipcRenderer\.invoke\('([a-z-]+)'/g)].map((m) => m[1]);
