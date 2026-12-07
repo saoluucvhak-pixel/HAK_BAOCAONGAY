@@ -323,6 +323,12 @@ jobs:
       - name: Verify license company fields reach the C# helper (TC-41)
         timeout-minutes: 8
         run: node desktop-app/tests/test-license-company-fields.mjs
+      - name: Historical issuers (2.6.0, 2.6.1) issue HAKA4/.haksetup accepted by the current C# verifier (LC-01)
+        timeout-minutes: 10
+        working-directory: app
+        run: |
+          npx playwright install chromium
+          node tests/test-issuer-backcompat.mjs
       - name: Verify keep-license across several companies
         run: node desktop-app/tests/test-keep-license.mjs
       - name: Syntax-check the production upgrade kit scripts
