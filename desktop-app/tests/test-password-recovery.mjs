@@ -213,7 +213,7 @@ try {
   current = 'New-password-2';
   {
     const all = auditText().trim().split(/\r?\n/);
-    for (const line of all) assert.match(line, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ (RECOVERY_[A-Z_]+|AUTH_RESET_BY_LICENSE|AUTH_MODE_CHANGED) /, 'sự kiện nhật ký lạ: ' + line);
+    for (const line of all) assert.match(line, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ (RECOVERY_[A-Z_]+|AUTH_RESET_BY_LICENSE|AUTH_MODE_CHANGED|USER_ADDED) /, 'sự kiện nhật ký lạ: ' + line);
     const authorized = lines('RECOVERY_RESET_AUTHORIZED').filter((line) => line.endsWith('request=' + fingerprintOf(companyWire)));
     assert.equal(authorized.length, 1, 'đúng một dòng cho phép đặt lại của yêu cầu này: ' + auditText());
     assert.equal(lines('RECOVERY_RESET_COMMITTED').filter((line) => line.endsWith('request=' + fingerprintOf(companyWire))).length, 1);
