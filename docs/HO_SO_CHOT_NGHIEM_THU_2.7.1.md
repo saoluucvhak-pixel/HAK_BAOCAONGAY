@@ -8,7 +8,7 @@ Lập 07/12/2026. Hồ sơ chuẩn bị cho người KCS có thẩm quyền và 
 | Mã sản phẩm | `b63e0863fb8f99008ffb205956702028157b1bae` (các commit sau chỉ đổi tài liệu) |
 | EXE | `Báo cáo ngày Setup 2.7.1.exe`, SHA-256 `793806e6d087975e0cca25a2f029ee78bbfdb49c151d98e9e3255df7a26cf457` |
 | Dựng | release-installer run 47732148066, job 146343752147, `--publish never`, attestation Sigstore (attestations/77263126) |
-| CI | Full CI 9/9 trên `8345f26` (thêm test ngắt Setup giữa lúc chép): [run 47778895644](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47778895644); `fa994c6`: [run 47748752723](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47748752723); cũng 9/9: run 47732472148 (`23e0c58`), run 47730343317 (`b63e086`) |
+| CI | Full CI 9/9 trên HEAD `91a2f80`: [run 47781827911](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47781827911); trên `8345f26` (thêm test ngắt Setup giữa lúc chép): [run 47778895644](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47778895644); `fa994c6`: [run 47748752723](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47748752723); cũng 9/9: run 47732472148 (`23e0c58`), run 47730343317 (`b63e086`) |
 | Chính sách | version 2.7.1, Product/App ID `com.hakgroup.baocaongay`, khóa công khai chính thức, QA OFF, Recovery production OFF, chưa ký Authenticode |
 Không dựng lại EXE trừ khi có lỗi sản phẩm mới.
 
@@ -23,7 +23,8 @@ Kết quả: chỉ ghi PASS cho TC-66/RC-59/BC-30 khi có bằng chứng trên �
 ## 3. Rollback — đối chiếu
 - Tiêu chuẩn gốc: yêu cầu nâng cấp/cài lỗi không làm mất dữ liệu và khôi phục được trạng thái dùng được.
 - Đã có bằng chứng CI: dữ liệu và giấy phép nằm ngoài thư mục cài (không bị Setup/Repair/Uninstall xóa); Setup bị kill trước khi chép tệp giữ nguyên chương trình/dữ liệu cũ; cài đè hai lần, Repair, gỡ→cài lại giữ giấy phép; sao lưu dữ liệu có test.
-- Không có: tự quay lại chương trình cũ (không `customUnInstall`), test ngắt Setup giữa lúc chép tệp, điều khiển nút Hủy của wizard.
+- **Đã có (07/12/2026, run 47778895644):** test ngắt Setup giữa lúc chép/thay tệp chương trình — dữ liệu/giấy phép/tài khoản/sao lưu giữ mã băm; chương trình hỏng (0xC000007B) tới khi chạy lại Setup, sau đó phục hồi đúng; cài lại 2.7.0 đè lên 2.7.1 (QA, kích hoạt lại).
+- Không có: tự quay lại chương trình cũ (không `customUnInstall`), điều khiển nút Hủy của wizard, rollback trên EXE 2.7.0 production.
 - Kết luận: giữ **PARTIAL**. Cài lại 2.7.0 và tương thích ngược dữ liệu 2.7.1 **chưa được kiểm chứng**, không coi là rollback hoàn chỉnh. Không thiết kế rollback tự động trong 2.7.1.
 
 ## 4. Hồ sơ cho người KCS

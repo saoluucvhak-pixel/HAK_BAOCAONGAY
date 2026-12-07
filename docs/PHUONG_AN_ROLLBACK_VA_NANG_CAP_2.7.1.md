@@ -5,7 +5,7 @@ Lập 06/12/2026. Chỉ trình phương án và giới hạn; **không tuyên b�
 ## 1. Hiện trạng Rollback (đọc từ mã)
 - `desktop-app/build/installer.nsh` chỉ có `customInit` và `customInstall` (install-guard, setup-fence, keep-license; kích hoạt chỉ khi keep-license thất bại). Không có `customUnInstall`; không có cơ chế tự khôi phục chương trình cũ khi Setup lỗi giữa chừng.
 - Dữ liệu người dùng, giấy phép (`license.haklic`, DPAPI) và `clock.json` nằm ngoài thư mục cài (`%LOCALAPPDATA%\HAK\BaoCaoNgay`), không bị Setup/Repair/Uninstall xóa. Vì vậy một lần nâng cấp lỗi **không làm mất dữ liệu**, nhưng chương trình cũ **không tự quay lại**.
-- Đã chứng minh trên CI: Setup bị kill trước khi chép tệp thì dữ liệu/chương trình cũ giữ nguyên và Setup thứ hai bị từ chối nếu hàng rào còn; có journal giao dịch dữ liệu thì Setup thoát 33/34 không đụng gì. Chưa có test ngắt Setup **giữa lúc chép tệp** và chưa điều khiển nút Hủy của wizard.
+- Đã chứng minh trên CI: Setup bị kill trước khi chép tệp thì dữ liệu/chương trình cũ giữ nguyên và Setup thứ hai bị từ chối nếu hàng rào còn; có journal giao dịch dữ liệu thì Setup thoát 33/34 không đụng gì. Test ngắt Setup **giữa lúc chép tệp** đã có từ 07/12/2026 (xem mục 1b, run 47778895644); chưa điều khiển nút Hủy của wizard.
 
 ## 1b. Đối chiếu bằng chứng phục hồi (07/12/2026) — kết luận PARTIAL, không tự thêm rollback
 | Yếu tố | Bằng chứng | Mức |

@@ -47,7 +47,7 @@ Trong thời gian chờ, các nhóm còn lại tiếp tục.
 - Giữ kiến trúc lưu trữ hiện hữu (không SQLite); đọc được dữ liệu lịch sử.
 - Cập nhật thông thường giữ nguyên giấy phép hợp lệ (băm tệp không đổi), tài khoản, dữ liệu công ty (CI: `windows-installer-upgrade.mjs`, `windows-production-equivalent-upgrade.mjs`).
 - Setup↔APP: `setup.lock`, `install-guard`, `app-busy.json` (TC-64 PASS); giao dịch registry có journal, roll-forward/rollback từng pha (`test-journal.js`); khôi phục dữ liệu có journal và khóa loại trừ (`test-restore-journal.mjs`).
-- Rollback bộ cài: cài lại bộ cài 2.7.0 chính thức (SHA-256 ở mục 1) đè lên; dữ liệu/giấy phép nằm ngoài thư mục chương trình nên được giữ; tệp `recovery-*.hak`/`install-id.hak` bị bản cũ bỏ qua (`HAK_RECOVERY_COMPATIBILITY_MATRIX.md`).
+- Rollback bộ cài: cài lại bộ cài 2.7.0 chính thức (SHA-256 ở mục 1) đè lên; dữ liệu/giấy phép nằm ngoài thư mục chương trình nên được giữ; tệp `recovery-*.hak`/`install-id.hak` bị bản cũ bỏ qua (`HAK_RECOVERY_COMPATIBILITY_MATRIX.md`). Bằng chứng CI 07/12/2026 (QA/khóa thử, run 47778895644 và 47742914809): cài lại 2.7.0 đè lên 2.7.1 phải kích hoạt lại (cài im lặng thoát mã 31), dữ liệu khớp snapshot; Setup bị dừng giữa lúc chép làm hỏng chương trình nhưng giữ nguyên dữ liệu/giấy phép, chạy lại Setup phục hồi. Chưa kiểm chứng trên EXE 2.7.0 production; không có tự quay lại chương trình cũ → PARTIAL.
 
 ## 5. Gate (trạng thái trung thực)
 | Gate | Trạng thái | Còn thiếu |

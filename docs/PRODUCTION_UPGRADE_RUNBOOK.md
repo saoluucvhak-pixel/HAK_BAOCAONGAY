@@ -15,3 +15,17 @@ Mục tiêu: chứng minh nâng cấp từ **V2.7.0 production** (`installer-v2.
 
 ## Kết quả cần ghi vào ma trận
 TC-66 và RC-59 chỉ chuyển PASS khi `bao-cao.json` có `ketQua = PASS` cho cả cài tương tác và silent, trên đúng SHA-256 của bộ cài ứng viên cuối; kèm bằng chứng từ bước mở app, đăng nhập và đối chiếu từng dòng/tổng cộng. Đính kèm báo cáo và SHA vào `WINDOWS_ACCEPTANCE_REPORT.md`.
+
+## Gói nghiệm thu cho EXE ứng viên cuối (cập nhật 07/12/2026)
+**Giá trị ghim (không đổi nếu không có lỗi sản phẩm mới):**
+- EXE: `Báo cáo ngày Setup 2.7.1.exe`, SHA-256 `793806e6d087975e0cca25a2f029ee78bbfdb49c151d98e9e3255df7a26cf457`, nguồn `b63e0863fb8f99008ffb205956702028157b1bae`, artifact `BaoCaoNgay-installer` của [run 47732148066](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47732148066) (cùng `BUILD_INFO.json`, `SHA256SUMS.txt`).
+- Xác minh nguồn gốc trước khi cài: `gh attestation verify "<EXE>" --repo saoluucvhak-pixel/HAK_BAOCAONGAY --signer-workflow saoluucvhak-pixel/HAK_BAOCAONGAY/.github/workflows/release-installer.yml --source-digest b63e0863fb8f99008ffb205956702028157b1bae`, rồi `Get-FileHash` khớp SHA-256 trên.
+
+**Chạy trên máy Windows QA cách ly (không qua GitHub Actions; không đăng mã/phản hồi lên Issue, PR, log công khai):**
+1. Làm theo "Chuẩn bị trên máy Windows thử nghiệm" ở trên (kích hoạt 2.7.0 bằng phản hồi do chủ sở hữu cấp qua kênh riêng). Lưu snapshot máy.
+2. Ca A: `./desktop-app/tests/verify-production-upgrade.ps1 -Candidate <EXE> -ExpectedCandidateSha256 793806e6…cf457 -ExpectedSourceSha b63e0863… -OutDir <thư mục A>` (tương tác). Khôi phục snapshot, Ca B: thêm `-Silent` (`-OutDir <thư mục B>`).
+3. Sau mỗi ca: mở app, đăng nhập tài khoản cũ, lập lại báo cáo cùng kỳ; đối chiếu bằng `node desktop-app/tests/production-upgrade-data.mjs compare truoc.json sau.json` và `node desktop-app/tests/compare-exports.mjs <xuất trước> <xuất sau>` (Excel/Word/PDF).
+4. Ca C (khôi phục): từ trạng thái sau nâng cấp, chạy lại bộ cài 2.7.0 chính thức (giao diện; bộ cài 2.7.0 đòi kích hoạt lại), mở app, so `truoc.json` với snapshot mới. Ghi nhận trung thực kể cả khi kích hoạt lại bị từ chối.
+5. Gửi lại chủ sở hữu/agent **chỉ** `bao-cao.json`, `so-sanh.txt`, `so-sanh-xuat.json`, SHA-256 các tệp (không gửi `license.haklic`, `account.hakaccount`, mã HAK4/HAKA4, `.haksetup`, mật khẩu).
+
+**Điều kiện ghi PASS:** TC-66, RC-59 chỉ PASS khi Ca A và Ca B đều `ketQua = PASS` trên đúng SHA-256 trên; BC-30 chỉ PASS khi đối chiếu xuất đủ phạm vi ma trận (kể cả ngân hàng, WO, 02-TNDN, tổng hợp, quý/năm, 5 tệp ngoài golden). Ca C chỉ bổ sung bằng chứng Rollback (vẫn PARTIAL nếu không có tự quay lại). Bằng chứng khóa thử/tập dượt không thay thế.
