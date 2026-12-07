@@ -2,7 +2,7 @@
 # ô tìm kiếm lọc danh sách; các nút (Mở dữ liệu, Thêm công ty…, Gia hạn, Gỡ, Đã gỡ…, Thoát); nút "Gỡ" trả đúng "REMOVE:<id>" cho công ty đang chọn; chọn sẵn công ty gần nhất nhưng KHÔNG tự mở.
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase, System.Windows.Forms
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class LauncherMouse {
@@ -112,6 +112,17 @@ function Click-Closing($dialog, $name) {
   if (-not $dialog.Process.WaitForExit(4000)) {
     $b = Find-ByName $dialog $name
     if ($b) { $r = $b.Current.BoundingRectangle; Write-Host "[chẩn đoán] nút '$name': rect=$($r.X),$($r.Y),$($r.Width),$($r.Height) enabled=$($b.Current.IsEnabled) offscreen=$($b.Current.IsOffscreen) cửaSổEnabled=$($dialog.Window.Current.IsEnabled) màn=$([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)" }
+    try {
+      $pt = New-Object System.Windows.Point(($r.X + $r.Width / 2), ($r.Y + $r.Height / 2))
+      $hit = [System.Windows.Automation.AutomationElement]::FromPoint($pt)
+      if ($hit) { Write-Host "[chẩn đoán] phần tử tại điểm bấm: tên='$($hit.Current.Name)' lớp=$($hit.Current.ClassName) pid=$($hit.Current.ProcessId) (hộp: pid=$($dialog.Process.Id))" }
+      foreach ($top in $AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+        $tr = $top.Current.BoundingRectangle
+        if ($tr.Contains($pt)) { Write-Host "[chẩn đoán] cửa sổ phủ điểm bấm: '$($top.Current.Name)' lớp=$($top.Current.ClassName) pid=$($top.Current.ProcessId)" }
+      }
+      $helperAlive = Get-Process -Id $dialog.Process.Id -ErrorAction SilentlyContinue
+      if ($helperAlive) { Write-Host "[chẩn đoán] tiến trình hộp: phản hồi=$($helperAlive.Responding) cpu=$($helperAlive.CPU)" }
+    } catch { Write-Host "[chẩn đoán] lỗi khi dò điểm bấm: $($_.Exception.Message)" }
   }
 }
 function Read-Answer($dialog) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content $dialog.Out -Raw).Trim())) }
