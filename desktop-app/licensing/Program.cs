@@ -884,6 +884,10 @@ internal static class Program
         bool published = Regex.IsMatch(url.AbsolutePath, @"^/spreadsheets/d/e/[^/]+/pub/?$") && query.GetValues("output")?[0] == "csv";
         bool exported = Regex.IsMatch(url.AbsolutePath, @"^/spreadsheets/d/[^/]+/export/?$") && query.GetValues("format")?[0] == "csv";
         if (!published && !exported) throw new InvalidDataException(label + " cần liên kết xuất CSV.");
+        // gid (nếu có) phải là đúng một số nguyên dương: không nhận gid lặp, rỗng hay chứa ký tự lạ.
+        var gids = query.GetValues("gid");
+        if (gids != null && (gids.Length != 1 || !Regex.IsMatch(gids[0] ?? "", @"^[0-9]{1,12}$")))
+            throw new InvalidDataException(label + " có gid không hợp lệ.");
     }
 
     private static byte[] Protect(string data)

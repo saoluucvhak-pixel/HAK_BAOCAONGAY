@@ -71,5 +71,34 @@ try {
   rejected({ ...required, HDNCC: 'http://docs.google.com/spreadsheets/d/e/X/pub?output=csv' }, 'HDNCC dùng http', /Hợp đồng NCC/);
   rejected({ ...required, Hosokeo: 'https://evil.example/spreadsheets/d/e/X/pub?output=csv' }, 'Hosokeo ngoài docs.google.com', /Hồ sơ keo/);
   rejected({ ...required, XuatHang: sheet('FIELDS-XH') }, 'XuatHang không phải liên kết cả file', /Xuất hàng/);
+  // LC-12: ma trận URL Google Sheets sai origin/path/gid cho từng trường liên kết CSV (PhieuCan, DNTT bắt buộc; HDNCC, Hosokeo tùy chọn).
+  const fields = [['PhieuCan', /Phiếu cân/], ['DNTT', /Đề nghị thanh toán/], ['HDNCC', /Hợp đồng NCC/], ['Hosokeo', /Hồ sơ keo/]];
+  const bad = {
+    'host giả có hậu tố': 'https://docs.google.com.evil.example/spreadsheets/d/e/X/pub?output=csv',
+    'userinfo đánh lừa host': 'https://docs.google.com@evil.example/spreadsheets/d/e/X/pub?output=csv',
+    'cổng không mặc định': 'https://docs.google.com:8443/spreadsheets/d/e/X/pub?output=csv',
+    'tên miền Google khác': 'https://drive.google.com/spreadsheets/d/e/X/pub?output=csv',
+    'sai đường dẫn (document)': 'https://docs.google.com/document/d/e/X/pub?output=csv',
+    'thiếu output=csv': 'https://docs.google.com/spreadsheets/d/e/X/pub',
+    'output=html': 'https://docs.google.com/spreadsheets/d/e/X/pub?output=html',
+    'đường dẫn thừa sau pub': 'https://docs.google.com/spreadsheets/d/e/X/pub/extra?output=csv',
+    'export sai định dạng': 'https://docs.google.com/spreadsheets/d/X/export?format=pdf',
+    'gid chữ': 'https://docs.google.com/spreadsheets/d/e/X/pub?gid=abc&single=true&output=csv',
+    'gid rỗng': 'https://docs.google.com/spreadsheets/d/e/X/pub?gid=&single=true&output=csv',
+    'gid lặp': 'https://docs.google.com/spreadsheets/d/e/X/pub?gid=1&gid=2&output=csv',
+    'gid âm': 'https://docs.google.com/spreadsheets/d/e/X/pub?gid=-1&output=csv',
+    'gid chèn ký tự': 'https://docs.google.com/spreadsheets/d/e/X/pub?gid=1%27&output=csv'
+  };
+  for (const [key, pattern] of fields) {
+    for (const [name, url] of Object.entries(bad)) rejected({ ...required, [key]: url }, 'LC-12 ' + key + ' ' + name, pattern);
+  }
+  const good = {
+    'pub gid số': 'https://docs.google.com/spreadsheets/d/e/OK-1/pub?gid=1612289204&single=true&output=csv',
+    'pub gid 0': 'https://docs.google.com/spreadsheets/d/e/OK-2/pub?gid=0&single=true&output=csv',
+    'export csv có gid': 'https://docs.google.com/spreadsheets/d/OK3/export?format=csv&gid=123'
+  };
+  for (const [key] of fields) {
+    for (const [name, url] of Object.entries(good)) accepted({ ...required, [key]: url }, 'LC-12 ' + key + ' ' + name);
+  }
   console.log('PASS: trường công ty ở helper C# thật — tùy chọn rỗng được nhận, bắt buộc thiếu/rỗng bị từ chối và không ghi giấy phép, tùy chọn sai URL bị từ chối.');
 } finally { rmSync(work, { recursive: true, force: true }); }
