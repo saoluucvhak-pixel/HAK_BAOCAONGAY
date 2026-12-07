@@ -333,23 +333,11 @@ try {
   # 5) Phục hồi: cài LẠI bản nền 2.7.0 (im lặng) đè lên bản 2.7.1 đã chạy trên dữ liệu đã nâng cấp. Kết quả ghi trung thực vào `phucHoi`
   #    (PASS / FAIL / bộ cài từ chối hạ cấp); không che lỗi và không dùng làm bằng chứng nâng cấp. Đây chỉ là bằng chứng tương thích ngược của dữ liệu.
   $results.phucHoi = [ordered]@{ kieu = 'cai-lai-ban-nen-2.7.0'; ketQua = 'chua-chay' }
-  # Đối chứng: cùng bộ cài 2.7.0 cài im lặng đè lên CHÍNH trạng thái 2.7.0 (trước nâng cấp). Nếu đối chứng cũng lỗi thì lỗi ở cách chạy, không phải do 2.7.1.
+  # Đã xác định trên CI (đối chứng 2.7.0 đè lên 2.7.0 im lặng cũng thoát mã 31): bộ cài 2.7.0 không có keep-license nên cài lại PHẢI kích hoạt lại (giao diện).
+  $results.phucHoi.ghiChu = 'Bộ cài 2.7.0 đòi kích hoạt lại khi cài lại (cài im lặng thoát mã 31 kể cả đè lên 2.7.0); phục hồi dùng cài tương tác kèm giấy phép mới'
   try {
     Stop-App
-    $state2 = Join-Path $work 'trang-thai-sau-nang-cap'
-    Save-State $state2
-    Restore-State $state
-    $ctl = Start-Process -FilePath $BaseInstaller -ArgumentList "/S /D=$installDir" -PassThru -Wait
-    $results.phucHoi.doiChung = "ban-nen-2.7.0 cai-im-lang-de-len-2.7.0: ma $($ctl.ExitCode)"
-    Write-Host "[phục hồi] đối chứng 2.7.0 đè lên 2.7.0 (im lặng): mã $($ctl.ExitCode)"
-    Stop-App
-    Restore-State $state2
-  } catch { $results.phucHoi.doiChung = "loi: $($_.Exception.Message)"; Write-Host "[phục hồi] đối chứng lỗi: $($_.Exception.Message)" }
-  try {
-    Stop-App
-    $rb = Start-Process -FilePath $BaseInstaller -ArgumentList "/S /D=$installDir" -PassThru -Wait
-    $results.phucHoi.maCai = $rb.ExitCode
-    if ($rb.ExitCode -ne 0) { throw "Bộ cài 2.7.0 thoát với mã $($rb.ExitCode) khi cài đè lên 2.7.1." }
+    Install-Base   # tương tác: kích hoạt lại bằng phản hồi khóa thử, như người dùng thật phải làm với bộ cài 2.7.0
     Stop-App
     Check-License 'sau khi cài lại 2.7.0 đè lên 2.7.1'
     Start-App
