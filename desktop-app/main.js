@@ -545,19 +545,21 @@ guarded('configure-account', 'account.manage', async (event, action) => {
 
 function validateCompanyConfig(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'Cấu hình gửi lên không hợp lệ.' };
+  // Do not accept inherited values from untrusted renderer/IPC objects.
+  const own = (key) => Object.prototype.hasOwnProperty.call(data, key) ? data[key] : undefined;
   const cfg = {
-    TenCty: String(data.TenCty || '').trim(),
-    MaHS: String(data.MaHS || '').trim(),
-    NhaMay: String(data.NhaMay || '').trim(),
-    PhieuCan: String(data.PhieuCan || '').trim(),
-    DNTT: String(data.DNTT || '').trim(),
-    HDNCC: String(data.HDNCC || '').trim(),
-    Hosokeo: String(data.Hosokeo || '').trim(),
-    XuatHang: String(data.XuatHang || data.XUATHANG || '').trim(),
-    MST: String(data.MST || '').trim(),
-    SDT: String(data.SDT || '').trim(),
-    DiaChi: String(data.DiaChi || '').trim(),
-    DiaChiThuMua: String(data.DiaChiThuMua || '').trim()
+    TenCty: String(own('TenCty') || '').trim(),
+    MaHS: String(own('MaHS') || '').trim(),
+    NhaMay: String(own('NhaMay') || '').trim(),
+    PhieuCan: String(own('PhieuCan') || '').trim(),
+    DNTT: String(own('DNTT') || '').trim(),
+    HDNCC: String(own('HDNCC') || '').trim(),
+    Hosokeo: String(own('Hosokeo') || '').trim(),
+    XuatHang: String(own('XuatHang') || own('XUATHANG') || '').trim(),
+    MST: String(own('MST') || '').trim(),
+    SDT: String(own('SDT') || '').trim(),
+    DiaChi: String(own('DiaChi') || '').trim(),
+    DiaChiThuMua: String(own('DiaChiThuMua') || '').trim()
   };
   if (!cfg.TenCty) return { ok: false, error: 'Cần nhập Tên công ty.' };
   if (!cfg.PhieuCan) return { ok: false, error: 'Cần nhập link Google Sheet "Phiếu cân" (bắt buộc).' };
