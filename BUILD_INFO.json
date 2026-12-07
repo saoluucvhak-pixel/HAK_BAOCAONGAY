@@ -21,13 +21,16 @@
   },
   "candidate": {
     "branch": "claude/acceptance-docs (PR #41)",
-    "commit": "185311c6de28feff171f79eab7139e0346c577aa",
-    "ciHead": "185311c6de28feff171f79eab7139e0346c577aa (CI 9 job xanh, run 47824089379)",
+    "commit": "a579b3c7bd836fe1abac81efec439de9932dcaa8",
+    "ciHead": "a579b3c7bd836fe1abac81efec439de9932dcaa8 (CI 9 job xanh, run 47886032006)",
     "installerBuilt": true,
-    "installerRun": 47824076624,
-    "installerSha256": "255297490d9694e773dd1b93c5f0c9c7208e8c1f57629e582bc18447fdc80775",
-    "ciRun": 47824089379,
-    "nextStep": "Đã dựng ứng viên (publish=false) và xác minh SHA-256/attestation. Còn: nghiệm thu nâng cấp 2.7.0 đã kích hoạt trên máy Windows QA (TC-66, RC-59, BC-30), chữ ký KCS của người, Authenticode, rồi chủ sở hữu phê duyệt merge/tag/publish."
+    "installerRun": 47890257742,
+    "installerSha256": "f1e898b881eb0afc77861b25b5d06e1ef6bc02024f5de8bb056bb69de94aad7c",
+    "ciRun": 47886032006,
+    "nextStep": "Đã dựng ứng viên (publish=false) và xác minh SHA-256/attestation. Còn: nghiệm thu nâng cấp 2.7.0 đã kích hoạt trên máy Windows QA (TC-66, RC-59, BC-30), chữ ký KCS của người, Authenticode, rồi chủ sở hữu phê duyệt merge/tag/publish.",
+    "installerArtifactId": 16091244306,
+    "attestation": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/77665640",
+    "verification": "Run 47890856308 (dry-run): tải artifact, SHA-256 khớp, BUILD_INFO.commit/installer.sha256 khớp, gh attestation verify đạt với source-digest a579b3c. Bước loopback trao đổi qua Issue công khai không có người phản hồi (không liên quan sản phẩm)."
   },
   "history": {
     "testBuild2_7_0": {
