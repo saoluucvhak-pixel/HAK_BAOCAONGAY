@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -30,9 +31,29 @@ internal static class Program
     private static readonly AccountStore Accounts = new AccountStore(
         Path.Combine(Path.GetDirectoryName(LicensePath), "account.hakaccount"), AuditPath);
 
+    [DllImport("kernel32.dll")] private static extern bool FreeConsole();
+    [DllImport("kernel32.dll")] private static extern uint GetConsoleProcessList(uint[] processList, uint processCount);
+    private static readonly Regex DialogCommand = new Regex("^(enroll|login|step-up|manage-users|install-auth|configure-account|choose-workspace|new-workspace|choose-removed|prompt-text)$");
+    /// <summary>
+    /// Lệnh có hộp thoại được ứng dụng gọi KHÔNG ẩn cửa sổ (nếu ẩn thì hộp thoại cũng bị ẩn). Helper là ứng dụng console, nên khi bên gọi là tiến trình GUI
+    /// (Electron, bộ cài) Windows tạo một cửa sổ console/Windows Terminal riêng, nó giành tiêu điểm và phủ lên hộp thoại (đã quan sát trên Windows CI).
+    /// Nếu console này chỉ có mình helper (không phải console của người dùng đang gõ lệnh) thì tách ra; đầu ra đã chuyển hướng (ống dẫn) vẫn hoạt động.
+    /// </summary>
+    private static void DetachOwnConsole(string[] args)
+    {
+        try
+        {
+            if (args.Length == 0 || !DialogCommand.IsMatch(args[0])) return;
+            var attached = new uint[4];
+            if (GetConsoleProcessList(attached, (uint)attached.Length) == 1) FreeConsole();
+        }
+        catch (Exception) { /* không có console hoặc API không dùng được: giữ nguyên hành vi cũ */ }
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
+        DetachOwnConsole(args);
         try
         {
             var policy = ReadPolicy();
