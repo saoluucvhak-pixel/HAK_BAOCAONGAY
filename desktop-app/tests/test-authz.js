@@ -84,6 +84,23 @@ const run = async () => {
     assert.equal(authz.can(id, 'data.write'), false);
   }
 
+  // ---- DRAINING + continuation: bước ghi của tác vụ đang chạy (bản sao lưu) được tiếp tục; việc mới, quyền nhạy cảm và vai trò không đủ quyền vẫn bị chặn ----
+  {
+    const authz = createAuthz({ audit: newAudit() });
+    const id = authz.openSession({ mode: 'account', role: 'entry' });
+    authz.drain();
+    assert.equal((await authz.authorize(id, 'backup.run')).ok, false, 'không có continuation: bị chặn');
+    assert.equal((await authz.authorize(id, 'backup.run', { continuation: true })).ok, true, 'continuation: bước ghi của bản sao lưu đang chạy được tiếp tục');
+    assert.equal((await authz.authorize(id, 'data.restore', { continuation: true, stepUp: async () => true })).ok, false, 'quyền cần step-up không được tiếp tục khi đóng');
+    const viewer = authz.openSession({ mode: 'account', role: 'view' });
+    authz.drain();
+    assert.equal((await authz.authorize(viewer, 'backup.run', { continuation: true })).ok, false, 'vai trò xem không có quyền sao lưu: vẫn bị chặn');
+    const other = createAuthz({ audit: newAudit() });
+    const revoked = other.openSession({ mode: 'account', role: 'admin' });
+    other.revoke('LOGOUT');
+    assert.equal((await other.authorize(revoked, 'backup.run', { continuation: true })).ok, false, 'phiên đã thu hồi: không tiếp tục');
+  }
+
   // ---- Hết hạn/đồng hồ bất thường giữa phiên: chỉ còn gia hạn và chọn công ty khác ----
   {
     const audit = newAudit();

@@ -308,21 +308,22 @@ async function checkSessionCredentials(sessionId, permission) {
   await lockRendererWrites('Mật khẩu hoặc trạng thái tài khoản đã thay đổi. Hãy mở lại ứng dụng để đăng nhập.');
 }
 
-const authorizeNow = async (permission) => {
+const authorizeNow = async (permission, continuation = false) => {
   const sessionId = authSessionId;
   await checkSessionCredentials(sessionId, permission);
-  return authz.authorize(sessionId, permission, { stepUp: stepUpWithLogin });
+  return authz.authorize(sessionId, permission, { stepUp: stepUpWithLogin, continuation });
 };
 const closeAuthSession = (reason) => { authz.revoke(reason); authSessionId = null; authIdentity = null; };
 
 /** Bọc endpoint IPC: nguồn tin cậy → quyền (+step-up) → handler. `denied` giữ đúng kiểu giá trị trả về cũ của từng endpoint. */
-function guarded(channel, permission, handler, denied = (reason) => ({ ok: false, error: reason })) {
+function guarded(channel, permission, handler, denied = (reason) => ({ ok: false, error: reason }), { continuesTask = '' } = {}) {
   ipcMain.handle(channel, async (event, ...args) => {
     if (!app.isPackaged || !event?.senderFrame || !isTrustedAppUrl(event.senderFrame.url)) {
       try { audit.append({ action: 'PERMISSION_DENIED', result: 'DENIED', errorCode: 'UNTRUSTED_SENDER', permission }); } catch { /* không đổi kết quả */ }
       return denied('Nguồn yêu cầu không được phép.');
     }
-    const decision = await authorizeNow(permission);
+    // Khi đang đóng tác vụ (draining), chỉ bước ghi của đúng tác vụ renderer đang chạy (continuesTask) được tiếp tục; việc mới vẫn bị từ chối.
+    const decision = await authorizeNow(permission, !!continuesTask && tasks.names().includes(continuesTask));
     if (!decision.ok) return denied(decision.safeMessage);
     // Mỗi handler đang chạy là một tác vụ: đổi công ty chờ chúng xong (trừ chính yêu cầu đổi công ty).
     const end = channel === 'switch-company' ? () => {} : tasks.begin(channel);
@@ -502,7 +503,7 @@ guarded('backup-key-import', 'config.paths', async () => {
   return backupFolder.importKey(chosen.filePaths[0], password);
 });
 guarded('backup-folder-get', 'report.view', () => backupFolder.folder(), () => '');
-guarded('backup-folder-save', 'backup.run', (_event, payload) => backupFolder.save(payload));
+guarded('backup-folder-save', 'backup.run', (_event, payload) => backupFolder.save(payload), undefined, { continuesTask: 'trang:sao-luu' });
 guarded('backup-folder-read', 'data.restore', (_event, name) => backupFolder.read(name));
 // Ô "Khôi phục dữ liệu" chọn file trực tiếp trong trình duyệt: preload chặn sự kiện change rồi hỏi main đường dẫn thật của file có hợp lệ không.
 guarded('hak-verify-restore-file', 'data.restore', (_event, filePath) => backupFolder.verifyPicked(filePath));
