@@ -4,12 +4,12 @@
 // Chạy trong CI sau bước đóng bộ cài: node desktop-app/tests/test-password-recovery.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash, createPrivateKey, generateKeyPairSync } from 'node:crypto';
+import { createHash, createPrivateKey, generateKeyPairSync, sign as edSign } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { issueGrant } from '../../docs/recovery-protocol-draft/hakr1-prototype.mjs';
+import { DOMAIN, canonicalize, issueGrant } from '../../docs/recovery-protocol-draft/hakr1-prototype.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const qaDir = process.env.HAK_QA_LICENSE_DIR;
@@ -112,6 +112,52 @@ try {
     const staleGrant = grantFor(first);
     prepare();
     rejects(staleGrant, 'yêu cầu đã bị thay bằng yêu cầu mới');
+  }
+  {
+    // RC-11 / RC-12 / LC-20 / TC-33: phản hồi được KÝ ĐÚNG bởi issuer thử nhưng một trường không khớp yêu cầu đang chờ/môi trường: helper C# phải từ chối vì TRƯỜNG sai
+    // (không phải vì chữ ký). Mỗi ca dùng một yêu cầu riêng để không dồn vào giới hạn 5 lần sai của một yêu cầu.
+    const admin2 = 'Admin2-pass-1x';
+    ok(['add-user-qa', 'admin2', admin2, 'admin'], 'TC-33: tạo tài khoản quản trị thứ hai');
+    const identity2 = JSON.parse(ok(['login'], 'TC-33: danh tính quản trị thứ hai', { HAK_QA_LOGIN_USER: 'admin2', HAK_QA_LOGIN_PASSWORD: admin2 }).stdout.trim().split(/\r?\n/).pop());
+    assert.match(String(identity2.userId), /^[0-9a-f]{32}$/);
+    const mid = (value) => value.slice(0, 5) + (value[5] === 'a' ? 'b' : 'a') + value.slice(6);   // đổi một ký tự giữa chuỗi: giữ nguyên định dạng
+    const forge = (wire, mutate) => {
+      const body = JSON.parse(Buffer.from(grantFor(wire).split('.')[1], 'base64url').toString('utf8'));
+      mutate(body);
+      const text = canonicalize(body);
+      const signature = edSign(null, Buffer.from(DOMAIN + text, 'utf8'), issuer);
+      return 'HAKRA1.' + Buffer.from(text, 'utf8').toString('base64url') + '.' + signature.toString('base64url');
+    };
+    const mismatches = [
+      ['RC-11 sai Product ID', (b) => { b.product = 'com.hakgroup.khac'; }],
+      ['RC-12 sai Machine binding', (b) => { b.machine = mid(b.machine); }],
+      ['sai installationId', (b) => { b.installationId = mid(b.installationId); }],
+      ['LC-20 sai purpose', (b) => { b.purpose = 'EXPORT_VAULT'; }],
+      ['LC-20 sai scope.kind', (b) => { b.scope = { kind: 'INSTALL_ADMIN', accountId: b.scope.accountId }; }],
+      ['LC-20 sai scope.mst', (b) => { b.scope.mst = '0401000002'; }],
+      ['LC-20 sai scope.databaseId', (b) => { b.scope.databaseId = '99999999-2222-4333-8444-555555555555'; }],
+      ['LC-20 sai scope.companyId', (b) => { b.scope.companyId = 'co-99999999-2222-4333-8444-666666666666'; }],
+      ['TC-33/LC-20 sai scope.accountId (phản hồi của tài khoản quản trị khác)', (b) => { b.scope.accountId = identity2.userId; }],
+      ['LC-20 sai requestId', (b) => { b.requestId = mid(b.requestId); }],
+      ['LC-20 sai requestHash', (b) => { b.requestHash = mid(b.requestHash); }],
+      ['sai loại phản hồi', (b) => { b.type = 'license-response'; }]
+    ];
+    for (const [label, mutate] of mismatches) {
+      const wire = prepare();
+      const before = lines('RECOVERY_REJECTED').length;
+      rejects(forge(wire, mutate), label);
+      const rejectedNow = lines('RECOVERY_REJECTED').slice(before);
+      assert(rejectedNow.length >= 1, label + ': phải có dòng RECOVERY_REJECTED');
+      assert(!rejectedNow.some((line) => /SIGNATURE/i.test(line)), label + ': chữ ký hợp lệ, phải bị từ chối vì trường sai, không phải vì chữ ký: ' + rejectedNow.join(' | '));
+      console.log('  từ chối đúng lý do trường [' + label + ']: ' + (rejectedNow[rejectedNow.length - 1].match(/code=([A-Z_]+)/) || [])[1]);
+    }
+    // TC-33: đặt lại đúng tài khoản A thành công và KHÔNG chạm tài khoản quản trị B.
+    const grantA = grantFor(prepare());
+    ok(['accept-reset-qa', (() => { const f = path.join(work, 'g-two-admins.txt'); writeFileSync(f, grantA); return f; })(), 'Hai-admin-pw6', KIND], 'TC-33: đặt lại tài khoản A');
+    ok(['login-qa', 'HAK', 'Hai-admin-pw6'], 'TC-33: A có mật khẩu mới');
+    ok(['login-qa', 'admin2', admin2], 'TC-33: tài khoản quản trị B giữ nguyên mật khẩu');
+    fails(['login-qa', 'admin2', 'Hai-admin-pw6'], 'TC-33: mật khẩu mới của A không dùng được cho B');
+    current = 'Hai-admin-pw6';
   }
   {
     // Q7: sai quá 5 lần cho một yêu cầu thì yêu cầu bị khóa — kể cả phản hồi ĐÚNG sau đó cũng bị từ chối; yêu cầu mới thì dùng được.

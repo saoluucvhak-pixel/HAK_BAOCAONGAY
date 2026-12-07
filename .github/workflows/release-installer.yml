@@ -183,6 +183,9 @@ jobs:
         working-directory: desktop-app
         run: node scripts/verify-fuses.mjs release/win-unpacked
 
+      - name: Scan the packaged production tree for test keys, private keys and QA policy (RC-58)
+        run: node desktop-app/scripts/scan-release-artifact.mjs desktop-app/release/win-unpacked
+
       - name: Verify the installer and record SHA-256
         run: ./desktop-app/scripts/audit-installer.ps1 -ReleaseDir ./desktop-app/release
 
