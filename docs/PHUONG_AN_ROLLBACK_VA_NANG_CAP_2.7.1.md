@@ -12,11 +12,11 @@ Lập 06/12/2026. Chỉ trình phương án và giới hạn; **không tuyên b�
 |---|---|---|
 | Dữ liệu và giấy phép nằm ngoài thư mục cài | Mã + test cài/gỡ/Repair giữ nguyên (CI 9/9) | Đạt |
 | Sao lưu | Có sao lưu dữ liệu và test sao lưu/khôi phục; luồng nâng cấp so sánh cây sao lưu trước/sau (`verify-production-upgrade.ps1`). **Không có bước tự sao lưu ép buộc ngay trước khi Setup chép tệp.** | Một phần |
-| Cài lại 2.7.0 đè lên | Chưa có test nào cài 2.7.0 lên dữ liệu đã chạy 2.7.1 | **Chưa kiểm chứng** |
-| Tương thích ngược dữ liệu sau 2.7.1 | 2.7.1 thêm tệp/định dạng mới trong thư mục dữ liệu: `hak-binding-v1` (`workspaces.js:148`, `schemaVersion: 1`), journal giao dịch, sổ công ty. Chưa có bằng chứng 2.7.0 đọc/bỏ qua được chúng | **Chưa kiểm chứng** |
+| Cài lại 2.7.0 đè lên 2.7.1 | **Mới (CI run 47742914809, job 146378031013, `production-upgrade-flow.ps1` bước 5 `phucHoi`)**: sau hai ca nâng cấp, cài tương tác lại bộ 2.7.0 (bản dựng khóa thử/QA) đè lên 2.7.1, kích hoạt lại, kiểm giấy phép, mở lại app, so snapshot với trước nâng cấp: PASS. Phát hiện: bộ cài 2.7.0 đòi kích hoạt lại (cài im lặng thoát mã 31, cả khi đè lên 2.7.0) nên rollback cần giấy phép mới | Đạt trên QA/khóa thử; chưa trên EXE production 2.7.0 |
+| Tương thích ngược dữ liệu sau 2.7.1 | Cùng ca trên: dữ liệu, tài khoản, khoản vay, báo cáo sau khi 2.7.0 mở lại khớp snapshot trước nâng cấp (không bao gồm dữ liệu do 2.7.1 tạo thêm sau nâng cấp, ví dụ nhiều công ty) | Một phần |
 | Mở lại ứng dụng sau nâng cấp | Có (test nâng cấp, cài đè hai lần, mở lại khớp dữ liệu) — chỉ theo chiều 2.7.0→2.7.1 | Đạt (một chiều) |
 
-Kết luận: phương án "cài lại 2.7.0" **chưa được kiểm chứng** và không được coi là rollback hoàn chỉnh. Việc kiểm cần bản 2.7.0 trên máy QA (cùng điều kiện với ca nâng cấp đã kích hoạt); chưa có thì giữ nguyên giới hạn này. Không thiết kế rollback tự động mới trong 2.7.1.
+Kết luận: có bằng chứng cài lại 2.7.0 phục hồi được dữ liệu trên bản dựng khóa thử; **chưa** có trên EXE 2.7.0 production đã kích hoạt, chưa có ca dữ liệu do 2.7.1 tạo thêm, và không có rollback tự động/ép sao lưu trước Setup. Rollback vẫn PARTIAL; không đổi tiêu chí.
 
 ## 2. Phương án đề xuất cho bản sau (không thuộc 2.7.1)
 1. **Giới hạn chấp nhận được (không đổi mã):** coi "khôi phục" = cài lại bộ cài 2.7.0 chính thức đè lên (dữ liệu và giấy phép giữ nguyên, đã có bằng chứng cài đè/Repair). Ghi vào hướng dẫn phát hành. Rủi ro: dữ liệu đã được 2.7.1 migrate có thể không đọc được bởi 2.7.0 — phải kiểm tính tương thích ngược của định dạng dữ liệu trước khi hứa hẹn.
