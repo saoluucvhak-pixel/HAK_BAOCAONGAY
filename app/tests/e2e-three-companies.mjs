@@ -218,7 +218,8 @@ async function verifyPackagedCompanyConfig(electron) {
 async function verifyConfigIpcSurface(electron, page, folder) {
   const { createHash } = await import('node:crypto');
   const digest = (file) => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null);
-  const listing = () => readdirSync(folder).sort().join('|');
+  // Chỉ tệp ở cấp trên cùng: thư mục bộ nhớ của Chromium (IndexedDB, Cache…) do renderer tự tạo khi chạy, không phải cấu hình; tệp cấu hình/giấy phép/tài khoản phải không đổi.
+  const listing = () => readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name).sort().join('|');
   const files = ['company-config.json', 'report.html'].map((name) => path.join(folder, name));
   const before = { hashes: files.map(digest), listing: listing() };
   const surface = await page.evaluate(() => ({ api: Object.keys(window.api || {}).sort(), leaks: ['require', 'ipcRenderer', 'electron', 'process'].filter((name) => typeof window[name] !== 'undefined') }));
