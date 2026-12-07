@@ -26,7 +26,7 @@
     "installerBuilt": true,
     "installerRun": 47732148066,
     "installerSha256": "793806e6d087975e0cca25a2f029ee78bbfdb49c151d98e9e3255df7a26cf457",
-    "ciRun": 47730343317,
+    "ciRun": 47748752723,
     "nextStep": "Dựng bộ cài production (workflow release-installer, publish=false) từ SHA ứng viên cuối, nghiệm thu đúng artifact (SHA-256, INSTALLER_SECURITY.json, provenance), rồi mới xin phép phát hành."
   },
   "history": {
