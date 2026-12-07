@@ -253,13 +253,18 @@ for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], [
     } finally { await close(electron); }
   }
   {
-    const { electron, page } = await open('E');
-    try {
-      assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' }, 'E mở lại sau S, M: vẫn khóa ghi, không khôi phục quyền');
-      assert.equal(await page.evaluate(() => localStorage.getItem('hak-roles-saved')), 'du-lieu-da-luu', 'dữ liệu của E vẫn đọc được và nguyên vẹn');
-      assert.equal(await page.evaluate(() => localStorage.getItem('hak-roles-chuoi')), null, 'E không thấy dấu của S/M');
-      assert((await electron.evaluate(() => globalThis.__asked)).some((title) => /Giấy phép không còn hợp lệ/.test(title)), 'E mở lại: hộp thoại hết hạn hiện lại');
-    } finally { await close(electron); }
+    // Giấy phép của E đã hết hạn: mở lại ở lần khởi động mới thì `check` thất bại → ứng dụng KHÔNG mở cửa sổ làm việc, chuyển sang kích hoạt lại (không khôi phục quyền ghi).
+    const eLicense = sha(path.join(ids.E.licenseDir, 'license.haklic')), eConfig = sha(path.join(ids.E.dataDir, 'company-config.json'));
+    const electron = await _electron.launch({ executablePath: exe, args: ['--hak-workspace=' + ids.E.id], env: { ...baseEnv, HAK_QA_INSTALL_AUTH: 'allow' }, timeout: 90_000 });
+    let windowOpened = true;
+    try { await electron.firstWindow({ timeout: 25_000 }); } catch { windowOpened = false; }
+    const helperUp = spawnSync('tasklist', ['/FI', 'IMAGENAME eq HAK-License-runtime.exe'], { encoding: 'utf8' }).stdout.includes('HAK-License-runtime.exe');
+    spawnSync('taskkill', ['/F', '/T', '/IM', 'HAK-License-runtime.exe'], { stdio: 'ignore' });
+    spawnSync('taskkill', ['/F', '/T', '/IM', path.basename(exe)], { stdio: 'ignore' });
+    assert.equal(windowOpened, false, 'E hết hạn mở lại: KHÔNG có cửa sổ làm việc, không lấy lại quyền ghi');
+    assert.equal(helperUp, true, 'E hết hạn mở lại: chuyển sang màn kích hoạt lại (trợ giúp C# chạy)');
+    assert.equal(sha(path.join(ids.E.licenseDir, 'license.haklic')), eLicense, 'giấy phép E không bị đổi khi mở lại');
+    assert.equal(sha(path.join(ids.E.dataDir, 'company-config.json')), eConfig, 'cấu hình E không đổi');
   }
   assert.deepEqual({ S: snap('S'), M: snap('M') }, beforeSM, 'giấy phép, cấu hình và databaseId của công ty khác không đổi sau khi E hết hạn và mở lại');
   step('E→S→M→E: E vẫn khóa, S/M nguyên vẹn, không rò dữ liệu (TC-04, LC-35)');
