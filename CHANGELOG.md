@@ -9,7 +9,7 @@ Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (
 ### Đợt đồng bộ HEAD `fa994c6` (07/12/2026)
 - Mã sản phẩm không đổi so với `b63e086`; EXE `793806e6…cf457`. Full CI 9/9 trên HEAD (run 47748752723).
 - Thêm ca phục hồi vào luồng nâng cấp tập dượt (cài lại 2.7.0 đè lên 2.7.1, kích hoạt lại, so snapshot: PASS trên QA/khóa thử). Ghi nhận bộ cài 2.7.0 đòi kích hoạt lại.
-- Ma trận: TC-66, RC-59 chuyển BLOCKED (thiếu máy Windows đã kích hoạt 2.7.0 hợp lệ); PASS 67 / PARTIAL 116 / BLOCKED 2 / NOT_RUN 12 / N/A 13.
+- Ma trận: TC-66, RC-59 BLOCKED (thiếu máy Windows đã kích hoạt 2.7.0 hợp lệ); RC-29, RC-34, RC-44 NOT_RUN→PARTIAL theo bằng chứng CI; PASS 67 / PARTIAL 119 / BLOCKED 2 / NOT_RUN 9 / N/A 13.
 - Test mới: Setup bị dừng giữa lúc chép/thay tệp chương trình (`windows-installer-upgrade.mjs`): dữ liệu/giấy phép giữ nguyên, chương trình hỏng cho tới khi chạy lại Setup, sau đó phục hồi. Không đổi mã sản phẩm.
 
 ### Sửa (đợt này)

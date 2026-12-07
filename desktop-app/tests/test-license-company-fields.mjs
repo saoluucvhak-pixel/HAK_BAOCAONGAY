@@ -71,6 +71,37 @@ try {
   rejected({ ...required, HDNCC: 'http://docs.google.com/spreadsheets/d/e/X/pub?output=csv' }, 'HDNCC dùng http', /Hợp đồng NCC/);
   rejected({ ...required, Hosokeo: 'https://evil.example/spreadsheets/d/e/X/pub?output=csv' }, 'Hosokeo ngoài docs.google.com', /Hồ sơ keo/);
   rejected({ ...required, XuatHang: sheet('FIELDS-XH') }, 'XuatHang không phải liên kết cả file', /Xuất hàng/);
+  // TC-02: phản hồi HAKA4 + .haksetup cấp cho yêu cầu của A bị nạp vào yêu cầu của B: bị từ chối và giấy phép đang có của B còn nguyên từng byte.
+  {
+    const mk = (name) => { const ws = path.join(work, name); mkdirSync(ws, { recursive: true }); return ws; };
+    const prepareDevice = (ws) => {
+      const request = path.join(ws, 'device.json');
+      const prepared = run(['prepare-install-qa', request], ws);
+      assert.equal(prepared.status, 0, 'prepare-install-qa: ' + prepared.stderr + prepared.stdout);
+      return JSON.parse(readFileSync(request, 'utf8')).device;
+    };
+    const issueFor = (ws, device, company, tag) => {
+      const now = Math.floor(Date.now() / 1000);
+      const setup = path.join(ws, tag + '.haksetup'), reply = path.join(ws, tag + '.txt');
+      writeFileSync(setup, JSON.stringify(packSetup(issuer, device, company, { issuedAt: now - 60, expiresAt: now + 86400 })));
+      writeFileSync(reply, response(issuer, device));
+      return [setup, reply];
+    };
+    const wsA = mk('ws-tc02-a'), wsB = mk('ws-tc02-b');
+    const deviceB1 = prepareDevice(wsB);
+    const [setupB1, replyB1] = issueFor(wsB, deviceB1, { ...required, TenCty: 'Công ty B' }, 'b1');
+    assert.equal(run(['accept-install-qa', setupB1, replyB1], wsB).status, 0, 'TC-02: B nhận giấy phép của chính mình');
+    const licenseB = readFileSync(path.join(wsB, 'license.haklic'));
+    const deviceA = prepareDevice(wsA);
+    const [setupA, replyA] = issueFor(wsA, deviceA, { ...required, TenCty: 'Công ty A' }, 'a');
+    prepareDevice(wsB);   // B mở yêu cầu mới (nonce mới) rồi bị nạp phản hồi của A
+    const crossed = run(['accept-install-qa', setupA, replyA], wsB);
+    assert.notEqual(crossed.status, 0, 'TC-02: phản hồi của A nạp vào yêu cầu của B phải bị từ chối: ' + crossed.stdout);
+    assert.deepEqual(readFileSync(path.join(wsB, 'license.haklic')), licenseB, 'TC-02: giấy phép cũ của B còn nguyên từng byte');
+    const crossedSetupOnly = run(['accept-install-qa', setupA, path.join(wsB, 'b1.txt')], wsB);
+    assert.notEqual(crossedSetupOnly.status, 0, 'TC-02: .haksetup của A với phản hồi cũ của B bị từ chối');
+    assert.deepEqual(readFileSync(path.join(wsB, 'license.haklic')), licenseB, 'TC-02: giấy phép của B vẫn nguyên');
+  }
   // LC-12: ma trận URL Google Sheets sai origin/path/gid cho từng trường liên kết CSV (PhieuCan, DNTT bắt buộc; HDNCC, Hosokeo tùy chọn).
   const fields = [['PhieuCan', /Phiếu cân/], ['DNTT', /Đề nghị thanh toán/], ['HDNCC', /Hợp đồng NCC/], ['Hosokeo', /Hồ sơ keo/]];
   const bad = {

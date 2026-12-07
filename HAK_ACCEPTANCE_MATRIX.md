@@ -27,8 +27,8 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | SHA mã `6f94dcd6903302e793cc99fd19cc60
 - TC (72): PASS 25, PARTIAL 39, BLOCKED 1, NOT_RUN 2, N/A 5
 - LC (48): PASS 9, PARTIAL 27, NOT_RUN 7, N/A 5
 - BC (30): PASS 26, PARTIAL 4
-- RC (60): PASS 7, PARTIAL 46, BLOCKED 1, NOT_RUN 3, N/A 3
-- **Tổng 210 tiêu chí (đếm bằng script từ bảng, 2026-12-06):** PASS 67, PARTIAL 116, BLOCKED 2 (TC-66, RC-59), NOT_RUN 12, N/A 13.
+- RC (60): PASS 7, PARTIAL 49, BLOCKED 1, N/A 3
+- **Tổng 210 tiêu chí (đếm bằng script từ bảng, 2026-12-06):** PASS 67, PARTIAL 119, BLOCKED 2 (TC-66, RC-59), NOT_RUN 9, N/A 13.
 - APP: PARTIAL 1, theo dõi riêng.
 
 ## TC — ứng dụng
@@ -224,12 +224,12 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | SHA mã `6f94dcd6903302e793cc99fd19cc60
 | RC-26 | Lùi đồng hồ | Xử lý theo clock policy | PARTIAL | NowChecked dùng ClockGuard nhưng chưa có test lùi đồng hồ cho khôi phục. [06/12/2026: có ClockGuardTests và test-recovery-qa-gaps trong CI (chỉ helper QA; production recovery TẮT) — docs/evidence/audit-tc30-tc71.md] |
 | RC-27 | Mất file clock | Không bypass | PARTIAL | Chưa có test mất file clock trong luồng khôi phục. [06/12/2026: test-recovery-qa-gaps RC-27 (a)-(d) mất/hỏng file clock chạy CI trong phạm vi QA; production recovery TẮT; chờ chủ sở hữu chốt chính sách khởi tạo lại đồng hồ — docs/evidence/audit-tc30-tc71.md] |
 | RC-28 | Khởi động lại trong phiên recovery | Không tự gia hạn | PARTIAL | Pending/journal lưu DPAPI, hạn dựa `expiresAt` nên khởi động lại không kéo dài; `recover()` sau mất điện hoàn tất/hủy đúng (6 pha, CI `2645cfd`). Chưa thử khởi động lại ứng dụng giữa hộp thoại. |
-| RC-29 | Hủy recovery | Không cấp quyền | NOT_RUN | Chưa có test hủy hộp thoại không đổi gì. |
+| RC-29 | Hủy recovery | Không cấp quyền | PARTIAL | Chưa có test hủy hộp thoại không đổi gì. **07/12/2026: NOT_RUN→PARTIAL theo bằng chứng.** Test trên hộp thoại thật `test-dialogs-ui.ps1` (RC-29 hủy: không đổi gì), xanh trên CI ([run 47817106667](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47817106667), job 146621958735, SHA `b314880`). Khóa thử/QA; HAKR1 production TẮT nên không PASS. |
 | RC-30 | Response cho tài khoản đã xóa | Từ chối | PARTIAL | Prototype: ACCOUNT_MISSING; C# IsActiveAdmin chưa có test riêng. |
 | RC-31 | Reset admin hợp lệ | Mật khẩu mới hoạt động | PARTIAL | Đặt lại company_admin thành công, đăng nhập bằng mật khẩu mới (test-password-recovery, chỉ bản QA). |
 | RC-32 | Mật khẩu cũ sau reset | Không còn hoạt động | PARTIAL | Mật khẩu cũ không còn đăng nhập được (test-password-recovery). |
 | RC-33 | Mật khẩu mới không hợp lệ | Không commit | PARTIAL | Mật khẩu mới quá ngắn không commit (test-password-recovery). |
-| RC-34 | Xác nhận mật khẩu không khớp | Không commit | NOT_RUN | Chưa có test xác nhận mật khẩu không khớp trong luồng khôi phục. |
+| RC-34 | Xác nhận mật khẩu không khớp | Không commit | PARTIAL | Chưa có test xác nhận mật khẩu không khớp trong luồng khôi phục. **07/12/2026: NOT_RUN→PARTIAL theo bằng chứng.** Test trên hộp thoại thật `test-dialogs-ui.ps1` (RC-34 xác nhận không khớp: không commit), xanh trên CI ([run 47817106667](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47817106667), job 146621958735, SHA `b314880`). Khóa thử/QA; không PASS. |
 | RC-35 | Crash trước commit | Credential cũ được bảo toàn | PARTIAL | Mất điện trước COMMITTING (after-prepared/verified/staged): rollback, credential cũ giữ nguyên, yêu cầu còn dùng được trong hạn (`test-password-recovery.mjs`, CI `2645cfd`, chỉ QA). |
 | RC-36 | Crash sau commit | Không replay; credential mới giữ nguyên | PARTIAL | Mất điện từ COMMITTING (after-committing/account/committed): roll-forward, credential mới và trạng thái đã dùng được giữ, phản hồi không dùng lại (CI `2645cfd`, chỉ QA). |
 | RC-37 | Lỗi ghi journal | Không mutation không kiểm soát | PASS | Vòng 4 (QA): `test-password-recovery.mjs` — journal không ghi được ⇒ không đổi mật khẩu, tài khoản không bị sửa; ghi sổ phát hành RC2 lỗi ⇒ không phát hành, không lộ mã (`windows-license-center-rc2-recovery.mjs`). |
@@ -239,7 +239,7 @@ Repo: saoluucvhak-pixel/HAK_BAOCAONGAY | SHA mã `6f94dcd6903302e793cc99fd19cc60
 | RC-41 | Verify thành công nhưng chưa đổi mật khẩu | Không vào nghiệp vụ | PARTIAL | Xác minh mã không đổi credential và không cấp phiên; quyền đặt lại hết hạn sau 5 phút (+60 giây) giữ nguyên credential cũ và yêu cầu chưa bị tiêu thụ (`HAK_QA_APPLY_DELAY_S`, CI `2645cfd`). |
 | RC-42 | Gọi IPC trực tiếp | Trusted authorization | PARTIAL | Khôi phục chạy trong helper C# do Main mở, không có kênh IPC khôi phục cho renderer (test-authz: kênh mặc định từ chối). |
 | RC-43 | Renderer tự khai admin | Từ chối | PARTIAL | Như RC-42: vai trò không lấy từ renderer. |
-| RC-44 | Reset khi license hết hạn | Không gia hạn hoặc bypass | NOT_RUN | Chưa có test khôi phục khi giấy phép hết hạn. |
+| RC-44 | Reset khi license hết hạn | Không gia hạn hoặc bypass | PARTIAL | Chưa có test khôi phục khi giấy phép hết hạn. **07/12/2026: NOT_RUN→PARTIAL theo bằng chứng.** `test-recovery-qa-gaps.mjs` RC-44: giấy phép hết hạn thật, đường production từ chối tạo yêu cầu và đặt lại, giấy phép nguyên byte, không gia hạn/bypass; xanh trên CI ([run 47817106667](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47817106667), job 146621958735, SHA `b314880`). Khóa thử/QA; đường QA ghi đè MST vẫn đặt lại được (ghi nhận). |
 | RC-45 | Reset khi lockout | Chỉ xóa lockout đích sau commit | PASS | Vòng 4 (QA): reset xóa khóa tạm chỉ của tài khoản đích, tài khoản khác vẫn bị khóa (`test-password-recovery.mjs`). |
 | RC-46 | Reset thành công | Thu hồi phiên cũ của tài khoản đích | PARTIAL | SHA `4dc5968`: Đã có thử thu hồi phiên qua Electron QA ở TC-55 và ca chống kết quả đến muộn. Ca APP→Quên mật khẩu→FSC RC2→APP đã chạy xanh trên CI (CI 47086141735): mật khẩu cũ bị từ chối sau reset, mật khẩu mới vào được APP. Phân biệt bằng chứng Windows RC2 với reset ở mức helper và với Recovery production. |
 | RC-47 | Reset Install Admin | Không mở nghiệp vụ công ty | N/A | Install Admin dùng Windows Authentication; không reset bằng HAKR1 (Recovery Master §05/D13, Group Master §08.1). Bằng chứng: mã `install_admin`/`sidHash` đã bỏ (commit a2d75a8, CI xanh); test-dialogs-ui.ps1 xác nhận không có liên kết; issuer từ chối. N/A. |
