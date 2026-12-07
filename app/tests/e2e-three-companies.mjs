@@ -161,7 +161,27 @@ async function verifyPackagedCompanyConfig(electron) {
     const inheritedExtra = Object.assign(Object.create({ MST: 'MST-KẾ-THỪA' }), base);
     const denied = context.validate(missingName);
     const accepted = context.validate(inheritedExtra);
+    const wrongTypes = [123, 0, true, {}, [], ['x']];
+    const matrix = { rejected: [], accepted: [] };
+    const check = (label, data, expectOk) => { const out = context.validate(data); (out.ok === expectOk ? matrix.accepted : matrix.rejected).push(label + (out.ok ? '' : ' :: ' + out.error)); return out; };
+    // rejected = kết quả KHÁC kỳ vọng; accepted = đúng kỳ vọng.
+    for (const bad of [null, undefined, 'x', 42, []]) check('đầu vào ' + JSON.stringify(bad), bad, false);
+    for (const key of ['TenCty', 'PhieuCan', 'DNTT']) {
+      const without = { ...base }; delete without[key];
+      check(key + ' thiếu', without, false);
+      for (const [label, value] of [['rỗng', ''], ['khoảng trắng', '   '], ['null', null], ['undefined', undefined]]) check(key + ' ' + label, { ...base, [key]: value }, false);
+      for (const wrong of wrongTypes) check(key + ' sai kiểu ' + JSON.stringify(wrong), { ...base, [key]: wrong }, false);
+      check(key + ' kế thừa prototype', Object.assign(Object.create({ [key]: base[key] }), without), false);
+    }
+    for (const bad of ['http://docs.google.com/spreadsheets/d/e/x/pub?output=csv', 'https://docs.google.com.evil.example/spreadsheets/d/e/x/pub?output=csv', 'https://docs.google.com@evil.example/spreadsheets/d/e/x/pub?output=csv', 'https://docs.google.com/spreadsheets/d/e/x/pub?gid=abc&output=csv', 'https://docs.google.com/spreadsheets/d/e/x/pub', 'javascript:alert(1)'])
+      for (const key of ['PhieuCan', 'DNTT', 'HDNCC', 'Hosokeo']) check(key + ' URL sai ' + bad, { ...base, [key]: bad }, false);
+    for (const key of ['MaHS', 'MST', 'SDT', 'DiaChi', 'DiaChiThuMua', 'HDNCC', 'Hosokeo', 'XuatHang']) for (const wrong of wrongTypes) check(key + ' sai kiểu ' + JSON.stringify(wrong), { ...base, [key]: wrong }, false);
+    const good = check('hợp lệ tối thiểu', base, true);
+    check('hợp lệ đủ trường', { ...base, MST: '0401000001', SDT: '0255', DiaChi: 'x', DiaChiThuMua: 'y', MaHS: 'z', HDNCC: sheet('hd'), Hosokeo: sheet('hs') }, true);
+    check('hợp lệ, URL cắt khoảng trắng', { ...base, PhieuCan: '  ' + base.PhieuCan + ' ' }, true);
+    const persistCalls = (source.match(/persistCompanyConfig\(/g) || []).length;
     return {
+      matrix, persistCalls, trimmedOk: good.config.PhieuCan === base.PhieuCan,
       packaged: appPath,
       rejectsInheritedRequired: denied.ok === false && !denied.config,
       ignoresInheritedOptional: accepted.ok === true && accepted.config.MST === '',
@@ -171,7 +191,40 @@ async function verifyPackagedCompanyConfig(electron) {
   assert.equal(result.rejectsInheritedRequired, true, 'TC-41 app.asar: không cho kế thừa trường bắt buộc');
   assert.equal(result.ignoresInheritedOptional, true, 'TC-41 app.asar: không nhận MST kế thừa');
   assert.equal(result.regularAccepted, true, 'TC-41 app.asar: cấu hình hợp lệ vẫn được nhận');
+  assert.deepEqual(result.matrix.rejected, [], 'TC-41 app.asar: mọi ca sai/thiếu/kế thừa/sai kiểu phải bị từ chối, ca hợp lệ phải được nhận: ' + result.matrix.rejected.join(' | '));
+  assert(result.matrix.accepted.length >= 100, 'TC-41 app.asar: số ca đã chạy: ' + result.matrix.accepted.length);
+  assert.equal(result.persistCalls, 2, 'TC-41 app.asar: persistCompanyConfig chỉ có định nghĩa và MỘT nơi gọi (applyProfile), không có đường ghi khác');
   step('TC-41 kiểm tra hàm mã đóng gói trên Electron thật: PASS');
+}
+
+// TC-41 qua IPC/UI thật: bề mặt window.api của bản đóng gói không có đường nhận cấu hình công ty từ renderer; gửi dữ liệu giả mạo vào mọi hàm có tham số
+// thì company-config.json và report.html (băm) không đổi, không có tệp mới trong thư mục dữ liệu.
+async function verifyConfigIpcSurface(electron, page, folder) {
+  const { createHash } = await import('node:crypto');
+  const digest = (file) => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null);
+  const listing = () => readdirSync(folder).sort().join('|');
+  const files = ['company-config.json', 'report.html'].map((name) => path.join(folder, name));
+  const before = { hashes: files.map(digest), listing: listing() };
+  const surface = await page.evaluate(() => ({ api: Object.keys(window.api || {}).sort(), leaks: ['require', 'ipcRenderer', 'electron', 'process'].filter((name) => typeof window[name] !== 'undefined') }));
+  assert.deepEqual(surface.api, ['backupFolder', 'chooseBackupFolder', 'chooseForestryExportFolder', 'configureAccount', 'exportBackupKey', 'forestryExportFolder', 'getAccountMode', 'importBackupKey', 'openConfig', 'readBackupFile', 'saveBackupFile', 'saveForestryExport', 'switchCompany'], 'window.api: bề mặt đóng gói đúng danh sách đã rà soát, không có hàm nhận cấu hình công ty (hàm mới phải qua rà soát TC-41)');
+  assert.deepEqual(surface.leaks, [], 'renderer không có require/ipcRenderer/electron/process');
+  const forged = { _hakCompanyProfile: true, TenCty: 'GIẢ MẠO', MST: '0999999999', PhieuCan: 'https://evil.example/x', DNTT: 'https://evil.example/y', __proto__: { TenCty: 'KẾ THỪA' } };
+  const outcomes = await page.evaluate(async (payload) => {
+    const out = {};
+    for (const [name, args] of [['saveBackupFile', [payload]], ['readBackupFile', [payload]], ['saveForestryExport', [payload]], ['configureAccount', [payload]], ['getAccountMode', [payload]], ['backupFolder', [payload]], ['forestryExportFolder', [payload]]]) {
+      try { const result = await window.api[name](...args); out[name] = result && typeof result === 'object' ? { ok: result.ok } : typeof result; } catch (error) { out[name] = 'throw'; }
+    }
+    // Kênh IPC thô: không có ipcRenderer, nên không thể gửi thẳng 'open-config' kèm cấu hình.
+    out.rawIpc = typeof window.ipcRenderer === 'undefined' && typeof window.require === 'undefined';
+    return out;
+  }, forged);
+  for (const name of ['saveBackupFile', 'readBackupFile', 'saveForestryExport', 'configureAccount']) assert.notEqual(outcomes[name] && outcomes[name].ok, true, name + ': dữ liệu giả mạo không được chấp nhận: ' + JSON.stringify(outcomes[name]));
+  assert.equal(outcomes.rawIpc, true);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.deepEqual({ hashes: files.map(digest), listing: listing() }, before, 'sau khi gửi dữ liệu giả mạo: cấu hình công ty, báo cáo và danh sách tệp không đổi');
+  const saved = JSON.parse(readFileSync(files[0], 'utf8'));
+  assert.notEqual(saved.TenCty, 'GIẢ MẠO');
+  step('TC-41 bề mặt IPC đóng gói: không có đường nhận cấu hình, dữ liệu giả mạo không đổi tệp');
 }
 
 const seen = [];
@@ -181,7 +234,7 @@ for (const [step, key] of ['A', 'B', 'C', 'A'].entries()) {
   const { electron, page, info } = await open(company);
   try {
     const folder = path.join(docs, key);
-    if (step === 0) await verifyPackagedCompanyConfig(electron);
+    if (step === 0) { await verifyPackagedCompanyConfig(electron); await verifyConfigIpcSurface(electron, page, folder); }
     assert.equal(path.resolve(info.userData).toLowerCase(), folder.toLowerCase(), key + ': userData phải là thư mục riêng của công ty');
     assert.equal(path.resolve(info.sessionData).toLowerCase(), folder.toLowerCase(), key + ': sessionData phải là thư mục riêng của công ty');
     const config = JSON.parse(readFileSync(path.join(folder, 'company-config.json'), 'utf8'));
@@ -550,5 +603,229 @@ let backupA = '';
   } finally { await closeApp(next.electron, 'kết thúc kiểm tra cách ly Sheets'); }
   seen.push('đọc Google Sheets đang chờ được hủy khi đổi công ty, APP A thoát và phản hồi muộn không sang B');
 }
+
+// 7) TC-65 — chuyển công ty khi đang có thao tác nghiệp vụ (ứng dụng đóng gói, 3 công ty A/B/C): đang ghi, bản nháp chưa lưu, đang sao lưu.
+// Đối chiếu dữ liệu thật (IndexedDB đọc lại sau khởi động lại, tệp sao lưu + manifest, băm giấy phép/cấu hình, journal), không chỉ thông báo trên giao diện.
+{
+  const { createHash } = await import('node:crypto');
+  const sha = (file) => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : null);
+  const identity = (key) => ({ license: sha(path.join(docs, key, 'license.haklic')) ?? sha(path.join(ids[key].licenseDir, 'license.haklic')), config: sha(path.join(docs, key, 'company-config.json')), databaseId: ids[key].databaseId });
+  const before = { A: identity('A'), B: identity('B'), C: identity('C') };
+  for (const key of ['A', 'B', 'C']) assert(before[key].databaseId, key + ': có databaseId');
+  const stubbed = async (company, tag) => {
+    const handle = await open(company);
+    const relaunched = path.join(tmp, 'relaunch-tc65-' + tag + '.json');
+    handle.relaunched = relaunched;
+    handle.appProcess = handle.electron.process();
+    await handle.electron.evaluate(({ app, dialog }, file) => {
+      globalThis.__asked = []; globalThis.__busyDetails = []; globalThis.__answers = { 'Đổi công ty': 0, 'Còn tác vụ đang chạy': 1, 'Có thay đổi chưa lưu': 0 }; globalThis.__sawBusy = false;
+      app.relaunch = (options) => process.getBuiltinModule('fs').writeFileSync(file, JSON.stringify(options));
+      dialog.showMessageBox = async (_parent, options) => {
+        globalThis.__asked.push(options.title);
+        if (options.title === 'Còn tác vụ đang chạy') { globalThis.__sawBusy = true; globalThis.__busyDetails.push(options.detail); }
+        const answer = globalThis.__answers[options.title];
+        return { response: answer === undefined ? 1 : answer };
+      };
+    }, relaunched);
+    handle.answer = (title, response) => handle.electron.evaluate((_e, a) => { globalThis.__answers[a.title] = a.response; }, { title, response });
+    return handle;
+  };
+  const exited = (handle, ms = 30_000) => Promise.race([new Promise((resolve) => handle.appProcess.once('exit', resolve)), new Promise((resolve) => setTimeout(() => resolve('timeout'), ms))]);
+  const killApp = (handle) => { try { process.kill(handle.appProcess.pid, 'SIGKILL'); } catch { /* đã thoát */ } spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' }); spawnSync('taskkill', ['/F', '/IM', 'HAK-License-runtime.exe'], { stdio: 'ignore' }); };
+  const recoverClean = () => { const result = createWorkspaces({ rootDir, defaultDataDir: roaming, documentsDir: docs }).recover(); assert.equal(result.ok, true, 'journal sau khởi động lại sạch: ' + JSON.stringify(result)); assert.deepEqual(result.results, [], 'không có giao dịch dở dang'); };
+  const readDb = (page, name) => page.evaluate((dbName) => new Promise((resolve, reject) => {
+    const request = indexedDB.open(dbName);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('kv')) { db.close(); resolve(null); return; }
+      const get = db.transaction('kv').objectStore('kv').get('owner');
+      get.onsuccess = () => { db.close(); resolve(get.result ?? null); };
+      get.onerror = () => { db.close(); reject(get.error); };
+    };
+  }), name);
+  const countAll = (page, dbName) => page.evaluate((name) => new Promise((resolve, reject) => {
+    const request = indexedDB.open(name);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result, stores = [...db.objectStoreNames];
+      if (!stores.length) { db.close(); resolve(0); return; }
+      const tx = db.transaction(stores); let total = 0, left = stores.length;
+      for (const store of stores) { const count = tx.objectStore(store).count(); count.onsuccess = () => { total += count.result; if (--left === 0) { db.close(); resolve(total); } }; count.onerror = () => reject(count.error); }
+    };
+  }), dbName);
+
+  // --- Nhóm A: đang GHI dữ liệu (giao dịch IndexedDB đang mở) rồi yêu cầu chuyển sang công ty khác. ---
+  {
+    const a = await stubbed(COMPANIES[0], 'write');
+    try {
+      await a.page.evaluate(() => {
+        window.hakHoldIdb = true;
+        window.hakIdbResult = new Promise((resolve, reject) => {
+          const openDb = indexedDB.open('hak-tc65-write', 1);
+          openDb.onupgradeneeded = () => openDb.result.createObjectStore('kv');
+          openDb.onerror = () => reject(openDb.error);
+          openDb.onsuccess = () => {
+            const db = openDb.result, tx = db.transaction('kv', 'readwrite'), store = tx.objectStore('kv');
+            tx.oncomplete = () => { db.close(); resolve('complete'); };
+            tx.onabort = () => { db.close(); reject(tx.error); };
+            store.put('ghi-cua-A', 'owner');
+            const keepAlive = () => { if (window.hakHoldIdb) store.get('owner').onsuccess = keepAlive; };
+            keepAlive(); window.hakIdbReady = true;
+          };
+        });
+      });
+      await a.page.waitForFunction(() => window.hakIdbReady);
+      // Hủy: không chuyển, không ép dừng, giao dịch vẫn sống.
+      const refused = await a.page.evaluate(() => window.api.switchCompany());
+      assert.equal(refused.canceled, true); assert.equal(refused.reason, 'TASKS_RUNNING', 'đang ghi: không chuyển công ty khi tác vụ chưa xong: ' + JSON.stringify(refused));
+      assert(!existsSync(a.relaunched), 'Hủy: ứng dụng không được mở lại sang công ty khác');
+      assert((await a.electron.evaluate(() => globalThis.__busyDetails)).some((detail) => detail.includes('trang:indexeddb')), 'Main chờ đúng giao dịch ghi IndexedDB');
+      // Chờ thêm: giao dịch kết thúc → việc chuyển công ty mới tiếp tục (hoàn thành an toàn).
+      await a.answer('Còn tác vụ đang chạy', 0);
+      await a.electron.evaluate(() => { globalThis.__sawBusy = false; });
+      void a.page.evaluate(() => window.api.switchCompany()).catch(() => null);
+      await a.electron.evaluate(() => new Promise((resolve) => { const timer = setInterval(() => { if (globalThis.__sawBusy) { clearInterval(timer); resolve(); } }, 100); }));
+      assert(!existsSync(a.relaunched), 'còn đang ghi: chưa chuyển');
+      assert.equal(await a.page.evaluate(async () => { window.hakHoldIdb = false; return window.hakIdbResult; }), 'complete', 'giao dịch ghi hoàn thành');
+      assert.equal(await exited(a), 0, 'sau khi ghi xong, ứng dụng A thoát bình thường để chuyển công ty');
+      assert(existsSync(a.relaunched), 'đã yêu cầu mở lại ở màn chọn công ty');
+      assert(!JSON.parse(readFileSync(a.relaunched, 'utf8')).args.some((arg) => arg.startsWith('--hak-workspace=')));
+    } finally { killApp(a); }
+    recoverClean();
+    for (const [index, key] of ['A', 'B', 'C'].entries()) {
+      const { electron, page } = await open(COMPANIES[index]);
+      try {
+        const value = await readDb(page, 'hak-tc65-write');
+        if (key === 'A') assert.equal(value, 'ghi-cua-A', 'A sau khởi động lại: dữ liệu đã ghi còn nguyên');
+        else assert.equal(value, null, key + ': không thấy dữ liệu A đã ghi (không ghi chéo công ty)');
+        assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((name) => /tc65/.test(name)).length), 0, key + ': không có khóa tc65 trong Local Storage');
+      } finally { await closeApp(electron, 'TC-65 nhóm A ' + key); }
+    }
+    seen.push('TC-65 nhóm A: đang ghi → Hủy giữ nguyên, Chờ thêm → hoàn thành rồi mới chuyển; dữ liệu chỉ ở A, B/C không thấy; journal sạch');
+  }
+
+  // --- Nhóm B: BẢN NHÁP chưa lưu. ---
+  {
+    const a = await stubbed(COMPANIES[0], 'draft');
+    let beforeCount;
+    try {
+      await openLoanTab(a.page);
+      beforeCount = await countAll(a.page, 'baocaongay-khoanvay');
+      await a.page.locator('#btnLoanAdd').click();
+      await a.page.locator('#loan_tongTienVay').click();
+      await a.page.keyboard.type('98765');
+      await a.answer('Có thay đổi chưa lưu', 0);   // Ở lại để lưu
+      const stay = await a.page.evaluate(() => window.api.switchCompany());
+      assert.equal(stay.reason, 'UNSAVED_CHANGES'); assert.equal(stay.canceled, true);
+      assert(!existsSync(a.relaunched), 'Ở lại: không chuyển');
+      assert.equal((await a.page.locator('#loan_tongTienVay').inputValue()).replace(/\D/g, ''), '98765', 'Hủy chuyển: bản nháp còn nguyên');
+      // Chính sách: "Bỏ thay đổi và đổi công ty" mới bỏ bản nháp; bản nháp chưa lưu KHÔNG được ghi sang kho dữ liệu của bất kỳ công ty nào.
+      await a.answer('Có thay đổi chưa lưu', 1);
+      void a.page.evaluate(() => window.api.switchCompany()).catch(() => null);
+      assert.equal(await exited(a), 0, 'bỏ bản nháp theo chính sách: A thoát bình thường');
+      assert(existsSync(a.relaunched));
+    } finally { killApp(a); }
+    recoverClean();
+    for (const [index, key] of ['A', 'B', 'C'].entries()) {
+      const { electron, page } = await open(COMPANIES[index]);
+      try {
+        await openLoanTab(page);
+        if (key === 'A') assert.equal(await countAll(page, 'baocaongay-khoanvay'), beforeCount, 'A: bản nháp bị bỏ không được lưu thành dòng khoản vay');
+        const leaked = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)).includes('98765') || document.body.innerText.includes('98765'));
+        assert.equal(leaked, false, key + ': không thấy bản nháp của A (giao diện và Local Storage)');
+      } finally { await closeApp(electron, 'TC-65 nhóm B ' + key); }
+    }
+    seen.push('TC-65 nhóm B: bản nháp chưa lưu → Ở lại giữ nguyên; Bỏ thay đổi theo chính sách → không lưu, A/B/C không thấy bản nháp');
+  }
+
+  // --- Nhóm C: ĐANG SAO LƯU. ---
+  {
+    const backupDir = path.join(docs, 'backup-A');
+    const listing = () => readdirSync(backupDir).sort();
+    const baseline = listing();
+    const holdBackup = (page) => page.evaluate(() => {
+      const original = Blob.prototype.arrayBuffer;
+      Blob.prototype.arrayBuffer = function (...args) { Blob.prototype.arrayBuffer = original; return new Promise((resolve) => { window.hakReleaseBackup = resolve; }).then(() => original.apply(this, args)); };
+    });
+    const startBackup = async (a, year) => {
+      await openConfigTab(a.page);
+      await a.page.locator('#backupYear').fill(year);
+      await holdBackup(a.page);
+      void a.page.locator('#btnBackupData').click();
+      await a.page.waitForFunction(() => typeof window.hakReleaseBackup === 'function');
+    };
+    // C1: đang sao lưu → chuyển bị chặn (Hủy); chưa có tệp nào (không có bản sao lưu "hoàn thành giả").
+    let created;
+    {
+      const a = await stubbed(COMPANIES[0], 'backup');
+      try {
+        await startBackup(a, '2031');
+        const refused = await a.page.evaluate(() => window.api.switchCompany());
+        assert.equal(refused.reason, 'TASKS_RUNNING', 'đang sao lưu: bị cổng tác vụ chặn: ' + JSON.stringify(refused));
+        assert((await a.electron.evaluate(() => globalThis.__busyDetails)).some((detail) => detail.includes('trang:sao-luu')), 'Main chờ đúng tác vụ sao lưu');
+        assert.deepEqual(listing(), baseline, 'chưa có tệp sao lưu/manifest/tệp tạm khi sao lưu chưa xong');
+        assert(!existsSync(a.relaunched));
+        // C2: Chờ thêm → sao lưu xong rồi mới chuyển.
+        await a.answer('Còn tác vụ đang chạy', 0);
+        await a.electron.evaluate(() => { globalThis.__sawBusy = false; });
+        void a.page.evaluate(() => window.api.switchCompany()).catch(() => null);
+        await a.electron.evaluate(() => new Promise((resolve) => { const timer = setInterval(() => { if (globalThis.__sawBusy) { clearInterval(timer); resolve(); } }, 100); }));
+        assert.deepEqual(listing(), baseline, 'vẫn chưa có tệp khi tác vụ còn chạy');
+        await a.page.evaluate(() => window.hakReleaseBackup());
+        assert.equal(await exited(a), 0, 'sao lưu xong → A thoát để chuyển công ty');
+      } finally { killApp(a); }
+      const added = listing().filter((name) => !baseline.includes(name));
+      created = added.find((name) => /\.json$/.test(name) && !/manifest/.test(name));
+      assert(created && added.includes(created + '.manifest.json') && added.length === 2, 'có đúng một tệp sao lưu và một manifest, không tệp tạm: ' + added.join(', '));
+      const manifestText = readFileSync(path.join(backupDir, created + '.manifest.json'), 'utf8');
+      const manifest = JSON.parse(manifestText);
+      assert.equal(manifest.productId, 'com.hakgroup.baocaongay');
+      assert.equal(manifest.databaseId, ids.A.databaseId, 'manifest mang đúng databaseId của A');
+      assert.equal(manifest.companyId, ids.A.id, 'manifest mang đúng companyId của A');
+      assert.equal(String(manifest.mst).replace(/\D/g, ''), COMPANIES[0].MST.replace(/\D/g, ''), 'manifest mang đúng MST của A');
+      for (const other of ['B', 'C']) assert(!manifestText.includes(ids[other].databaseId) && !manifestText.includes(ids[other].id), 'manifest không mang định danh ' + other);
+      const body = readFileSync(path.join(backupDir, created));
+      assert.equal(manifest.files[0].sha256, createHash('sha256').update(body).digest('hex'), 'băm trong manifest khớp tệp sao lưu');
+      assert.equal(manifest.files[0].size, body.length, 'kích thước trong manifest khớp');
+      assert.equal(manifest.backupType, 'yearly');
+      recoverClean();
+    }
+    // B và C không dùng được bản sao lưu của A: thư mục sao lưu riêng, đọc/khôi phục tệp của A bị từ chối.
+    for (const [index, key] of [[1, 'B'], [2, 'C']]) {
+      const { electron, page } = await open(COMPANIES[index]);
+      try {
+        assert.notEqual(await page.evaluate(() => window.api.backupFolder()), backupDir, key + ': không dùng thư mục sao lưu của A');
+        assert.notEqual((await page.evaluate((name) => window.api.readBackupFile(name), created)).ok, true, key + ': không đọc được bản sao lưu của A');
+        assert.deepEqual(listing().filter((name) => !baseline.includes(name)).length, 2, key + ': không làm đổi thư mục sao lưu của A');
+      } finally { await closeApp(electron, 'TC-65 nhóm C ' + key); }
+    }
+    // C3: sao lưu LỖI GIỮA CHỪNG (ứng dụng bị kill khi đang sao lưu): không có tệp dở, khởi động lại bình thường, dữ liệu A còn nguyên.
+    {
+      const mid = listing();
+      const a = await stubbed(COMPANIES[0], 'backup-kill');
+      try {
+        await a.page.evaluate(() => localStorage.setItem('hak-tc65-marker', 'du-lieu-A'));
+        await startBackup(a, '2032');
+        killApp(a);
+      } finally { killApp(a); }
+      assert.deepEqual(listing(), mid, 'kill giữa chừng: không có tệp sao lưu, manifest hoặc tệp tạm dở dang');
+      recoverClean();
+      const { electron, page } = await open(COMPANIES[0]);
+      try {
+        assert.equal(await page.evaluate(() => localStorage.getItem('hak-tc65-marker')), 'du-lieu-A', 'dữ liệu A còn nguyên sau khi sao lưu bị gián đoạn');
+        await openConfigTab(page);
+        await page.locator('#backupYear').fill('2032');
+        await page.locator('#btnBackupData').click();
+        await page.waitForFunction(() => /^(Đã|Lỗi)/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''));
+        assert.match(await page.locator('#backupRestoreStatus').textContent(), /Đã lưu file sao lưu/, 'sau gián đoạn, sao lưu chạy lại thành công');
+      } finally { await closeApp(electron, 'TC-65 nhóm C sau kill'); }
+    }
+    seen.push('TC-65 nhóm C: đang sao lưu → cổng tác vụ chặn, chưa có tệp; Chờ thêm → tệp+manifest đúng A; B/C không dùng được; kill giữa chừng không để tệp dở, chạy lại thành công');
+  }
+  // Danh tính, giấy phép, cấu hình của cả ba công ty không đổi sau toàn bộ kịch bản.
+  assert.deepEqual({ A: identity('A'), B: identity('B'), C: identity('C') }, before, 'TC-65: giấy phép, cấu hình và databaseId của A/B/C không đổi');
+}
+
 rmSync(tmp, { recursive: true, force: true });
 console.log('PASS: E2E 3 công ty trên Electron thật (A→B→C→A, relaunch), userData/sessionData/giấy phép/Local Storage/IndexedDB riêng; sao lưu của A bị chặn ở B, khôi phục đúng A được:\n- ' + seen.join('\n- '));

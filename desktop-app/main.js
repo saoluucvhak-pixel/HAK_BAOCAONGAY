@@ -547,6 +547,11 @@ function validateCompanyConfig(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'Cấu hình gửi lên không hợp lệ.' };
   // Do not accept inherited values from untrusted renderer/IPC objects.
   const own = (key) => Object.prototype.hasOwnProperty.call(data, key) ? data[key] : undefined;
+  // Sai kiểu (số, đối tượng, mảng, boolean) bị từ chối thay vì ép chuỗi ("[object Object]" không được thành tên công ty). null/undefined coi như để trống.
+  for (const key of ['TenCty', 'MaHS', 'NhaMay', 'PhieuCan', 'DNTT', 'HDNCC', 'Hosokeo', 'XuatHang', 'XUATHANG', 'MST', 'SDT', 'DiaChi', 'DiaChiThuMua']) {
+    const value = own(key);
+    if (value !== undefined && value !== null && typeof value !== 'string') return { ok: false, error: 'Trường ' + key + ' phải là chuỗi.' };
+  }
   const cfg = {
     TenCty: String(own('TenCty') || '').trim(),
     MaHS: String(own('MaHS') || '').trim(),

@@ -309,7 +309,7 @@ jobs:
           if ((Get-AuthenticodeSignature $env:HAK_QA_NEW).Status -ne 'Valid') { throw 'QA installer signature invalid.' }
           node app/tests/windows-installer-upgrade.mjs $env:HAK_QA_OLD $env:HAK_QA_NEW
       - name: E2E three companies on the real Electron app (A to B to C to A)
-        timeout-minutes: 8
+        timeout-minutes: 25
         run: node app/tests/e2e-three-companies.mjs
       - name: E2E roles on the real Electron app (Single, Admin, Entry, View)
         timeout-minutes: 8

@@ -69,6 +69,16 @@ for (const bad of [sheet('PC'), 'https://docs.google.com/spreadsheets/d/e/PC/pub
 }
 assert.equal(validate({ ...base, XuatHang: wholeSheet }).ok, true);
 
+// ---- Sai kiểu: không ép chuỗi ("[object Object]" không thành tên công ty), không ghi gì ----
+for (const key of [...Object.keys(REQUIRED), ...OPTIONAL]) {
+  for (const wrong of [123, 0, true, false, {}, { toString: () => 'x' }, [], ['a'], () => 'x']) {
+    const result = validate({ ...base, [key]: wrong });
+    assert.equal(result.ok, false, key + ' sai kiểu phải bị từ chối: ' + typeof wrong);
+    assert.equal(result.config, undefined, key + ': không trả cấu hình khi sai kiểu');
+    assert.match(result.error, new RegExp(key), 'nêu đúng trường ' + key);
+  }
+}
+
 // ---- Dữ liệu không phải đối tượng ----
 for (const bad of [null, undefined, 'chuỗi', 42, [], [base]]) assert.equal(validate(bad).ok, false, 'đầu vào không phải đối tượng bị từ chối: ' + JSON.stringify(bad));
 
