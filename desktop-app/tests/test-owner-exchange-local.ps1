@@ -1,4 +1,4 @@
-# P0-03/P0-04: kiểm thử kênh trao đổi RIÊNG (không qua GitHub) bằng dữ liệu QA vô hại. Mô phỏng chủ sở hữu bằng exchange-cli (cùng giao thức với hak-owner-exchange.html).
+﻿# P0-03/P0-04: kiểm thử kênh trao đổi RIÊNG (không qua GitHub) bằng dữ liệu QA vô hại. Mô phỏng chủ sở hữu bằng exchange-cli (cùng giao thức với hak-owner-exchange.html).
 # Dương: phản hồi đúng phiên được nhận. Âm: sai nhãn, sai Run ID, hết hạn, bị sửa, dùng lại phản hồi cũ cho yêu cầu mới. Log và thư mục trao đổi không chứa dữ liệu nhạy cảm.
 # KHÔNG phải kích hoạt production; mọi giá trị là tổng hợp, không phải giấy phép.
 $ErrorActionPreference = 'Stop'
@@ -14,11 +14,11 @@ $FAKE_RESPONSE = 'HAKA4.QA-SYNTHETIC-NOT-A-LICENSE'
 $FAKE_SETUP = 'QA-SYNTHETIC-HAKSETUP-CONTENT'
 $FAKE_SETUP_B64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($FAKE_SETUP))
 $run = '777001'
-function Cli { param([string[]]$A) $o = & node $cli @A 2>&1; if ($LASTEXITCODE) { throw ("cli $($A[0]): " + ($o -join ' ')) }; $o }
+function Invoke-QaCli { param([string[]]$A) $o = & node $cli @A 2>&1; if ($LASTEXITCODE) { throw ("cli $($A[0]): " + ($o -join ' ')) }; $o }
 
 try {
-  Cli @('keygen', '--dir', $ownerDir, '--name', 'owner') | Out-Null
-  $ownerFp = (Cli @('fingerprint', '--id', (Join-Path $ownerDir 'owner.id')))[0].Trim()
+  Invoke-QaCli @('keygen', '--dir', $ownerDir, '--name', 'owner') | Out-Null
+  $ownerFp = (Invoke-QaCli @('fingerprint', '--id', (Join-Path $ownerDir 'owner.id')))[0].Trim()
 
   # Mô phỏng chủ sở hữu: đọc fingerprint runner (ngoài kênh), mở yêu cầu, cấp phản hồi tổng hợp theo kịch bản.
   $ownerScript = {
