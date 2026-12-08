@@ -21,16 +21,18 @@
   },
   "candidate": {
     "branch": "claude/acceptance-docs (PR #41)",
-    "commit": "a579b3c7bd836fe1abac81efec439de9932dcaa8",
-    "ciHead": "a579b3c7bd836fe1abac81efec439de9932dcaa8 (CI 9 job xanh, run 47886032006)",
+    "commit": "19d898bbf31997a43548ef219363cd05d9b7df1f",
+    "ciHead": "19d898bbf31997a43548ef219363cd05d9b7df1f (CI 9 job xanh, run 47964553129)",
     "installerBuilt": true,
-    "installerRun": 47890257742,
-    "installerSha256": "f1e898b881eb0afc77861b25b5d06e1ef6bc02024f5de8bb056bb69de94aad7c",
-    "ciRun": 47886032006,
+    "installerRun": 47967783938,
+    "installerSha256": "fa7640bc844acd0017ebfabcb7933fb2031cd22f85c9ccf317ee33c666dd0e64",
+    "ciRun": 47964553129,
     "nextStep": "Đã dựng ứng viên (publish=false) và xác minh SHA-256/attestation. Còn: nghiệm thu nâng cấp 2.7.0 đã kích hoạt trên máy Windows QA (TC-66, RC-59, BC-30), chữ ký KCS của người, Authenticode, rồi chủ sở hữu phê duyệt merge/tag/publish.",
-    "installerArtifactId": 16091244306,
-    "attestation": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/77665640",
-    "verification": "Run 47890856308 (dry-run): tải artifact, SHA-256 khớp, BUILD_INFO.commit/installer.sha256 khớp, gh attestation verify đạt với source-digest a579b3c. Bước loopback trao đổi qua Issue công khai không có người phản hồi (không liên quan sản phẩm)."
+    "installerArtifactId": 16125084641,
+    "attestation": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/77842837",
+    "verification": "Run 47968105776 (dry-run, bước 8): tải artifact 16125084641, SHA-256 khớp, BUILD_INFO.commit/installer.sha256 khớp, gh attestation verify đạt với source-digest 19d898bbf31997a43548ef219363cd05d9b7df1f.",
+    "lockfileSha256": "33e1c943efedf2494881bebab026c6379b9754007d71d9179da09cc6e07bc315",
+    "dependencyChange": "app/package.json overrides unzipper=0.12.5 (GHSA-2756-j7rr-9464); npm audit --audit-level=high sạch; còn 5 moderate (glob qua archiver-utils của exceljs, đường ghi xlsx)."
   },
   "history": {
     "testBuild2_7_0": {
