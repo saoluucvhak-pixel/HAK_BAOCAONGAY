@@ -845,6 +845,33 @@ let backupA = '';
     }
     seen.push('TC-65 nhóm C: đang sao lưu → cổng tác vụ chặn, chưa có tệp; Chờ thêm → tệp+manifest đúng A; B/C không dùng được; kill giữa chừng không để tệp dở, chạy lại thành công');
   }
+  // --- Nhóm D (TC-65): khôi phục ĐANG ĐỌC file, không được đổi công ty giữa giao dịch. ---
+  {
+    const a = await stubbed(COMPANIES[0], 'restore');
+    try {
+      await openConfigTab(a.page);
+      await a.page.evaluate(() => {
+        const original = File.prototype.text;
+        File.prototype.text = function (...args) {
+          File.prototype.text = original;
+          return new Promise((resolve) => { window.hakReleaseRestore = resolve; }).then(() => original.apply(this, args));
+        };
+      });
+      await a.page.locator('#btnRestoreDataInput').setInputFiles(backupA);
+      await a.page.waitForFunction(() => typeof window.hakReleaseRestore === 'function');
+      const denied = await a.page.evaluate(() => window.api.switchCompany());
+      assert.equal(denied.canceled, true, 'TC-65 restore: chuyển công ty bị hủy khi tác vụ đang chạy');
+      assert.equal(denied.reason, 'TASKS_RUNNING');
+      assert((await a.electron.evaluate(() => globalThis.__busyDetails)).some((v) => v.includes('trang:khoi-phuc')), 'Main nhận diện tác vụ khôi phục đang chạy');
+      assert(!existsSync(a.relaunched), 'chưa mở công ty khác trong khi restore chờ đọc file');
+      await a.page.evaluate(() => window.hakReleaseRestore());
+      await a.page.waitForFunction(() => /Đã khôi phục|Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''), { timeout: 30_000 });
+      assert.match(await a.page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/, 'giải phóng tác vụ restore: khôi phục công ty A thành công');
+      assert(!existsSync(a.relaunched), 'hủy chuyển công ty không tự mở lại sau khi restore');
+    } finally { killApp(a); }
+    recoverClean();
+    seen.push('TC-65 nhóm D: đang khôi phục → hủy chuyển, chờ tác vụ xong; không tự chuyển công ty');
+  }
   // Danh tính, giấy phép, cấu hình của cả ba công ty không đổi sau toàn bộ kịch bản.
   assert.deepEqual({ A: identity('A'), B: identity('B'), C: identity('C') }, before, 'TC-65: giấy phép, cấu hình và databaseId của A/B/C không đổi');
 }
