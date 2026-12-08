@@ -91,7 +91,8 @@ function Get-LocalApproval {
           $seenSealed[$foundB64] = 1
           $found = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($foundB64.Trim()))
           $lines = @(($found -replace "`r", '') -split "`n" | Where-Object { $_.Trim().Length -gt 0 })
-          if ($lines.Count -ge 2) { [IO.File]::WriteAllText($responsePacket, ($lines[1..($lines.Count - 1)] -join '').Trim()) }
+          # Gói là MỘT dòng JSON (dòng thứ hai); bỏ mọi dòng sau (ví dụ chân trang do công cụ đăng bình luận tự thêm).
+          if ($lines.Count -ge 2) { [IO.File]::WriteAllText($responsePacket, $lines[1].Trim()) }
         }
       }
       if (Test-Path -LiteralPath $responsePacket) {
