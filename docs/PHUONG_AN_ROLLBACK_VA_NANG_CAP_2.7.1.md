@@ -26,9 +26,9 @@ Kết luận: có bằng chứng cài lại 2.7.0 phục hồi được dữ li�
 
 ## 3. Chuẩn bị nâng cấp production thật (chưa chạy)
 Điều kiện chạy: workflow `release-installer.yml`, input `production_upgrade=true`, ghim **đúng EXE cuối**:
-- `candidate_run` = `47967783938`
-- `candidate_sha256` = `fa7640bc844acd0017ebfabcb7933fb2031cd22f85c9ccf317ee33c666dd0e64`
-- `candidate_source_sha` = `19d898bbf31997a43548ef219363cd05d9b7df1f`
+- `candidate_run` = `47976423143`
+- `candidate_sha256` = `ea2b49e9ff41d1e78413466d07805d790d16b03f92dd5d47bfd014446bc97f90`
+- `candidate_source_sha` = `47dfbc4347491713273b442b564ac694f436a020`
 (mặc định input trong workflow có thể còn trỏ EXE cũ; khi chạy phải nhập đúng ba giá trị trên. Script `verify-production-upgrade.ps1` đã kiểm SHA-256, nguồn, attestation, bảo toàn giấy phép/tài khoản/databaseId/MST/thư mục/sao lưu và `--hak-check-license` sau nâng cấp; `compare-exports.mjs` kiểm mẫu xuất.)
 Bước kích hoạt bản 2.7.0 cần giấy phép production do chủ sở hữu cấp qua **kênh riêng**; `allow_public_exchange` mặc định tắt vì Issue/Actions log công khai. Không dùng giấy phép giả hay khóa thử thay cho bằng chứng production. Chỉ khi có điều kiện này mới ghi TC-66/RC-59/BC-30 trên EXE cuối.
 

@@ -21,18 +21,19 @@
   },
   "candidate": {
     "branch": "claude/acceptance-docs (PR #41)",
-    "commit": "19d898bbf31997a43548ef219363cd05d9b7df1f",
-    "ciHead": "19d898bbf31997a43548ef219363cd05d9b7df1f (CI 9 job xanh, run 47964553129)",
+    "commit": "47dfbc4347491713273b442b564ac694f436a020",
+    "ciHead": "47dfbc4347491713273b442b564ac694f436a020 (CI 9 job xanh, run 47973963767)",
     "installerBuilt": true,
-    "installerRun": 47967783938,
-    "installerSha256": "fa7640bc844acd0017ebfabcb7933fb2031cd22f85c9ccf317ee33c666dd0e64",
-    "ciRun": 47964553129,
+    "installerRun": 47976423143,
+    "installerSha256": "ea2b49e9ff41d1e78413466d07805d790d16b03f92dd5d47bfd014446bc97f90",
+    "ciRun": 47973963767,
     "nextStep": "Đã dựng ứng viên (publish=false) và xác minh SHA-256/attestation. Còn: nghiệm thu nâng cấp 2.7.0 đã kích hoạt trên máy Windows QA (TC-66, RC-59, BC-30), chữ ký KCS của người, Authenticode, rồi chủ sở hữu phê duyệt merge/tag/publish.",
-    "installerArtifactId": 16125084641,
-    "attestation": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/77842837",
-    "verification": "Run 47968105776 (dry-run, bước 8): tải artifact 16125084641, SHA-256 khớp, BUILD_INFO.commit/installer.sha256 khớp, gh attestation verify đạt với source-digest 19d898bbf31997a43548ef219363cd05d9b7df1f.",
+    "installerArtifactId": 16130214373,
+    "attestation": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/77866137",
+    "verification": "Run 47976789414 (dry-run, bước 8): tải artifact 16130214373, SHA-256 khớp, BUILD_INFO.commit/installer.sha256 khớp, gh attestation verify đạt với source-digest 47dfbc4347491713273b442b564ac694f436a020.",
     "lockfileSha256": "33e1c943efedf2494881bebab026c6379b9754007d71d9179da09cc6e07bc315",
-    "dependencyChange": "app/package.json overrides unzipper=0.12.5 (GHSA-2756-j7rr-9464); npm audit --audit-level=high sạch; còn 5 moderate (glob qua archiver-utils của exceljs, đường ghi xlsx)."
+    "dependencyChange": "app/package.json overrides unzipper=0.12.5 (GHSA-2756-j7rr-9464); npm audit --audit-level=high sạch; còn 5 moderate (glob qua archiver-utils của exceljs, đường ghi xlsx).",
+    "securityFix": "TC-63: thay File.Replace bằng MoveFileEx một lệnh (AtomicFile) cho AccountStore/ClockGuard/Hakr1/Program — kill giữa File.Replace làm MẤT account.hakaccount (tái hiện ở run 47971085601); sau sửa crash-replay đạt 6/6 (run 47973963767)."
   },
   "history": {
     "testBuild2_7_0": {
