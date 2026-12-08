@@ -61,7 +61,7 @@ function Get-LocalApproval {
   Remove-Item -LiteralPath $responsePacket -Force -ErrorAction SilentlyContinue
   try {
     Invoke-ExchangeCli @('keygen', '--dir', $Dir, '--name', 'runner') | Out-Null
-    $runnerFp = (Invoke-ExchangeCli @('fingerprint', '--id', (Join-Path $Dir 'runner.id')))[0].Trim()
+    $runnerFp = @(Invoke-ExchangeCli @('fingerprint', '--id', (Join-Path $Dir 'runner.id')))[0].Trim()
     [IO.File]::WriteAllText($requestText, $Request)
     Invoke-ExchangeCli @('seal-request', '--to', $OwnerIdFile, '--expect-fp', $ExpectOwnerFp, '--key', (Join-Path $Dir 'runner.key'), '--in', $requestText, '--out', $requestPacket,
       '--meta-out', $meta, '--product', $Product, '--run', $Run, '--attempt', '1', '--session', $Label, '--purpose', $Purpose, '--ttl', '900') | Out-Null

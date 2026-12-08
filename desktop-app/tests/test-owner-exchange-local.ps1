@@ -18,7 +18,7 @@ function Invoke-QaCli { param([string[]]$A) $o = & node $cli @A 2>&1; if ($LASTE
 
 try {
   Invoke-QaCli @('keygen', '--dir', $ownerDir, '--name', 'owner') | Out-Null
-  $ownerFp = (Invoke-QaCli @('fingerprint', '--id', (Join-Path $ownerDir 'owner.id')))[0].Trim()
+  $ownerFp = @(Invoke-QaCli @('fingerprint', '--id', (Join-Path $ownerDir 'owner.id')))[0].Trim()
 
   # Mô phỏng chủ sở hữu: đọc fingerprint runner (ngoài kênh), mở yêu cầu, cấp phản hồi tổng hợp theo kịch bản.
   $ownerScript = {
