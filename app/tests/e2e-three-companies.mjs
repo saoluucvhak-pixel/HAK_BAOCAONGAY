@@ -107,7 +107,11 @@ async function closeApp(electron, label) {
       .map((box) => box.tagName + '#' + box.id + '.' + box.className)));
   } catch { /* cửa sổ đã đóng */ }
   step('khung nhập còn mở trước khi đóng: ' + openBoxes);
+  // Cổng before-quit hỏi "Còn tác vụ đang chạy" khi một tác vụ nền của renderer (ví dụ giao dịch IndexedDB lúc khởi động) chưa xong đúng lúc đóng; không có người trả lời hộp native nên chọn "Chờ thêm" (nút 0)
+  // và ghi lại tác vụ nào. Giới hạn 60 giây bên dưới vẫn áp dụng: tác vụ treo thật vẫn làm bài lỗi.
+  await electron.evaluate(({ dialog }) => { globalThis.__closeBusy = []; dialog.showMessageBox = async (_parent, options) => { if (options.title === 'Còn tác vụ đang chạy') { globalThis.__closeBusy.push(options.detail); return { response: 0 }; } return { response: 1 }; }; }).catch(() => null);
   const outcome = await Promise.race([electron.close().then(() => 'closed'), new Promise((resolve) => setTimeout(() => resolve('timeout'), 60_000))]);
+  if (outcome === 'closed') step('đóng xong ' + label);
   if (outcome === 'timeout') { spawnSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' }); throw new Error('Ứng dụng không đóng được trong 60 giây (' + label + '): cổng before-quit đang chờ tác vụ hoặc hộp thoại.'); }
 }
 async function open(company) {

@@ -108,7 +108,7 @@ internal static class CrashReplayTests
             KillAfter(Start("lockout", path), 200 + i * 130);
 
             var state = new AccountStore(path).Read();
-            Ensure(state != null && state.Users.Count == 1 && state.Users[0].UserId == userId, label + "đúng một tài khoản, cùng UserId (không nhân đôi/thay thế)");
+            Ensure(state != null && state.Users.Count == 1 && state.Users[0].UserId == userId, label + "đúng một tài khoản, cùng UserId (không nhân đôi/thay thế) — thực tế: " + (state == null ? "tệp không đọc được/không tồn tại (null); tệp tồn tại=" + File.Exists(path) : "số tài khoản=" + state.Users.Count + ", cùng UserId=" + (state.Users.Count > 0 && state.Users[0].UserId == userId)) + "; tệp trong thư mục: " + string.Join(",", Directory.GetFiles(Path.GetDirectoryName(path)).Select(Path.GetFileName)));
             var user = state.Users[0];
             bool locked = !string.IsNullOrEmpty(user.LockedUntil);
             int progress = (locked ? 1000 : 0) + user.FailedCount;
