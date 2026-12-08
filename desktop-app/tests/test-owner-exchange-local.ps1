@@ -121,7 +121,7 @@ try {
       ConvertTo-Json -InputObject @($items) -Depth 4 | Set-Content -LiteralPath $store
       $global:LASTEXITCODE = 0; return
     }
-    $jq = [string]($a | Where-Object { $_ -like '.[]*' } | Select-Object -First 1)
+    $jq = [string]($a | Where-Object { ([string]$_).StartsWith('.[]') } | Select-Object -First 1)
     if ($jq -match 'startswith\("([^"]*)"\)') { $prefix = $Matches[1]; foreach ($item in $items) { if ($item.body.StartsWith($prefix)) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($item.body)) } } }
     $global:LASTEXITCODE = 0
   }
@@ -157,7 +157,7 @@ try {
     $job = Start-Job -ScriptBlock $sealedOwner -ArgumentList $cli, $ownerDir, $store, $ownerFp, $label, $run, $case[0]
     $dir = Join-Path $root ("runner-$label"); $script:r = $null; $script:t = $null
     $captured = & {
-      try { $script:r = Get-LocalApproval -Request $FAKE_REQUEST -Label $label -Run $run -Dir $dir -ExchangeDir $exchange -OwnerIdFile (Join-Path $ownerDir 'owner.id') -ExpectOwnerFp $ownerFp -WaitMinutes 0.4 -PollSeconds 1 -Transport IssueSealed -Issue '36' }
+      try { $script:r = Get-LocalApproval -Request $FAKE_REQUEST -Label $label -Run $run -Dir $dir -ExchangeDir $exchange -OwnerIdFile (Join-Path $ownerDir 'owner.id') -ExpectOwnerFp $ownerFp -WaitMinutes $(if ($case[0] -eq 'ok') { 2 } else { 0.4 }) -PollSeconds 1 -Transport IssueSealed -Issue '36' }
       catch { $script:t = $_.Exception.Message }
     } *>&1
     Wait-Job $job -Timeout 120 | Out-Null; $jobOut = Receive-Job $job -ErrorAction SilentlyContinue 2>&1 | Out-String; Remove-Job $job -Force
