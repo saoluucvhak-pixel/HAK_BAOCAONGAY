@@ -29,3 +29,11 @@ TC-66 và RC-59 chỉ chuyển PASS khi `bao-cao.json` có `ketQua = PASS` cho c
 5. Gửi lại chủ sở hữu/agent **chỉ** `bao-cao.json`, `so-sanh.txt`, `so-sanh-xuat.json`, SHA-256 các tệp (không gửi `license.haklic`, `account.hakaccount`, mã HAK4/HAKA4, `.haksetup`, mật khẩu).
 
 **Điều kiện ghi PASS:** TC-66, RC-59 chỉ PASS khi Ca A và Ca B đều `ketQua = PASS` trên đúng SHA-256 trên; BC-30 chỉ PASS khi đối chiếu xuất đủ phạm vi ma trận (kể cả ngân hàng, WO, 02-TNDN, tổng hợp, quý/năm, 5 tệp ngoài golden). Ca C chỉ bổ sung bằng chứng Rollback (vẫn PARTIAL nếu không có tự quay lại). Bằng chứng khóa thử/tập dượt không thay thế.
+
+## Bổ sung cho người vận hành máy Windows 10 QA (SmartScreen, kết quả, dọn môi trường)
+1. **SmartScreen thực tế (TC-66 phần cảnh báo):** trên Windows 10 sạch có SmartScreen bật, chạy bản cài ứng viên vừa tải về như người dùng thật (không tắt SmartScreen, không bỏ chặn tệp). Chụp màn hình cảnh báo (nếu có: "Windows protected your PC"/nhà phát hành không xác định), ghi chính xác chữ hiển thị, lựa chọn đã bấm và kết quả. EXE hiện NotSigned nên cảnh báo là kết quả mong đợi, không phải lỗi cài; ghi nhận để so với bản đã ký sau khi chủ sở hữu duyệt ký số.
+2. **Trước nâng cấp:** `node desktop-app/tests/production-upgrade-data.mjs capture truoc.json` (dữ liệu, tài khoản/vai trò, databaseId, giấy phép — chỉ băm), lưu bảng xuất; lưu snapshot VM.
+3. **Sau nâng cấp (mỗi ca tương tác và silent):** `production-upgrade-data.mjs capture sau.json` rồi `compare truoc.json sau.json`; mở app, đăng nhập từng vai trò (Admin, Entry, View), kiểm giấy phép còn hiệu lực, thư mục sao lưu còn trỏ đúng, thực hiện một sao lưu và một khôi phục thử trên bản sao.
+4. **Rollback:** Ca C ở trên; ghi cả trường hợp kích hoạt lại bị từ chối (không che giấu).
+5. **Dọn môi trường:** khôi phục snapshot; xóa `*.hakx`, `*.key`, `.haksetup`, mã HAK4/HAKA4 khỏi máy và khỏi mọi tệp gửi đi; chỉ gửi `bao-cao.json`, `so-sanh*.json/txt`, ảnh SmartScreen và các SHA-256.
+6. **Yêu cầu cấp phép thật (một lần):** theo `docs/evidence/qa-owner-package-2.7.0-to-2.7.1.md`; sinh HAK4 trên chính máy QA này; gửi qua `desktop-app/tests/exchange` (ký + mã hóa, đối chiếu fingerprint qua điện thoại). Không tạo HAK4 giả; không đăng lên Issue/PR/log.
