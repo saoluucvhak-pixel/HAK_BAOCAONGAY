@@ -87,7 +87,8 @@ try {
   const topJs = readdirSync(out).filter((name) => /\.js$/.test(name) && statSync(path.join(out, name)).isFile()).sort();
   const expectedTop = files.filter((name) => !name.includes('/')).sort();
   assert.deepEqual(topJs, expectedTop, 'tệp .js cấp trên cùng của app.asar: ' + topJs.join(','));
-  ok('Mã trong app.asar của EXE ứng viên giống nguồn ' + sourceSha.slice(0, 12) + ' (' + files.length + ' tệp, bỏ khác biệt kết thúc dòng); không có tệp .js lạ');
+  assert(!existsSync(path.join(out, 'node_modules')), 'app.asar không chứa node_modules (thư viện công cụ dựng không đi vào EXE)');
+  ok('Mã trong app.asar của EXE ứng viên giống nguồn ' + sourceSha.slice(0, 12) + ' (' + files.length + ' tệp, bỏ khác biệt kết thúc dòng); không có tệp .js lạ; không có node_modules');
 
   // 4) Helper C# đã cài có mã AtomicFile (TC-63) và không còn File.Replace trong các tệp trạng thái.
   for (const name of selfTest ? [] : ['HAK-License.exe', path.join('resources', 'HAK-License-runtime.exe')]) {
@@ -98,4 +99,4 @@ try {
   }
   ok('TC-63: helper C# trong gói (HAK-License.exe, HAK-License-runtime.exe) có AtomicFile.ReplaceOrMove');
 } finally { if (!selfTest) rmSync(out, { recursive: true, force: true }); }
-console.log('TỔNG KẾT: ' + results.length + '/4 nhóm kiểm tra trên EXE ứng viên đã cài đạt.');
+console.log('TỔNG KẾT: ' + results.length + '/4 nhóm kiểm tra trên gói EXE ứng viên đạt.');

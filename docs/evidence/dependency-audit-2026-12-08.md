@@ -19,3 +19,11 @@ Phạm vi khai thác thực tế trước khi sửa: glob chỉ bị gọi qua `
 - Khả năng khai thác: các thư viện này chỉ chạy trên máy/runner dựng với dữ liệu do chính kho mã cung cấp, không chạy trong ứng dụng đã cài và không xử lý dữ liệu người dùng; advisory glob cần `ignore` tuyệt đối + `root` có dấu ngoặc nhọn; minimatch DoS cần mẫu glob do kẻ tấn công điều khiển — đều không có trong chuỗi dựng.
 - Kiểm soát thay thế: cổng `npm audit --audit-level=high` giữ nguyên cho cả hai gói (đạt); bộ dựng chạy trên runner tạm của CI; EXE có attestation và quét RC-58.
 - Đề xuất: theo dõi bản electron-builder kế tiếp dùng `@electron/asar ≥4`; xem xét lại khi có.
+
+## Đối chiếu yêu cầu rà soát 11 Moderate (08/12/2026)
+1. **Có đi vào EXE/runtime không:** KHÔNG. Cả 11 gói là `devDependencies` của công cụ dựng (`electron-builder`, `@electron/asar`, `app-builder-lib`, `rimraf`, `temp`, `glob`, `minimatch`…). `package.json > build.files` là danh sách trắng (18 tệp mã + `app/**/*`); kiểm chứng trên chính EXE ứng viên `4324dccd…dde799` (dry-run 47985717253): `app.asar` **không có `node_modules`** và không có tệp `.js` lạ.
+2. **Runner dựng cách ly:** dựng chỉ trên GitHub-hosted `windows-latest` (VM tạm, hủy sau mỗi lượt), `publish=false`, quyền workflow tối thiểu; đầu vào dựng là mã nguồn của PR/nhánh đã review + lockfile; EXE có attestation Sigstore gắn source SHA.
+3. **Đầu vào quy trình dựng:** từ kho đáng tin cậy; không nhận mẫu glob/đường dẫn từ người dùng cuối hay dữ liệu khách hàng (điều kiện khai thác của cả hai advisory).
+4. **Cổng giữ nguyên:** `npm audit --audit-level=high` cho `app/` và `desktop-app/` (đạt).
+5. **Theo dõi bản vá:** khi `electron-builder` phát hành bản dùng `@electron/asar ≥4` (glob ^14.0.6+/minimatch ^11.0.8+) thì nâng và chạy lại bộ dựng + `verify-candidate-installed.mjs`.
+6. **Trạng thái:** CHƯA được duyệt. Chủ sở hữu/người có thẩm quyền quyết định chấp nhận ngoại lệ có điều kiện (các mục 1–5) hoặc yêu cầu nghiên cứu thay thế công cụ đóng gói. Nếu không duyệt: tiếp tục thử nâng `@electron/asar`/`electron-builder` ở nhánh riêng với kiểm thử dựng đầy đủ.
