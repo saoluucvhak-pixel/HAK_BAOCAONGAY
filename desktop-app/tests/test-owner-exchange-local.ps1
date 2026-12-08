@@ -180,3 +180,4 @@ try {
   foreach ($file in Get-ChildItem -LiteralPath $exchange -File) { if ($file.Extension -notin @('.hakx', '.fp')) { throw "Thư mục trao đổi có tệp lạ: $($file.Name)" } }
   Write-Host 'PASS: thư mục trao đổi chỉ chứa gói mã hóa và fingerprint công khai.'
 } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+exit 0
