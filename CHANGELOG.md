@@ -7,14 +7,14 @@
 Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
 
 ### Đợt 08/12/2026 (HEAD `3ba8409` trở đi)
-- Bảo mật phụ thuộc: `app/` `npm audit` 0 lỗ hổng (overrides `unzipper 0.12.5`, `glob 15.0.2`); `desktop-app/` 11 Moderate ở công cụ dựng — hồ sơ ngoại lệ chờ duyệt (`docs/evidence/dependency-audit-2026-12-08.md`).
-- TC-63: thay `File.Replace` bằng `AtomicFile` (MoveFileEx một lệnh) cho tài khoản/đồng hồ/sổ khôi phục/giấy phép; `atomic-file.js` cho trạng thái thư mục sao lưu/xuất kiểm lâm; fail-before run 47971085601, pass-after run 47978760381.
+- Bảo mật phụ thuộc: `app/` `npm audit` 0 lỗ hổng (overrides `unzipper 0.12.5`, `glob 15.0.2`); `desktop-app/` 11 Moderate ở công cụ dựng đã khắc phục bằng overrides (`@electron/asar 4.3.4`, `glob 14.0.8`, `minimatch 11.0.11`, `rimraf 6.1.3`): `npm audit` 0 ở cả hai gói; không còn ngoại lệ (`docs/evidence/dependency-audit-2026-12-08.md`).
+- TC-63: thay `File.Replace` bằng `AtomicFile` (MoveFileEx một lệnh) cho tài khoản/đồng hồ/sổ khôi phục/giấy phép; `atomic-file.js` cho trạng thái thư mục sao lưu/xuất kiểm lâm; fail-before run 47971085601, pass-after run 48027788106.
 - Kênh cấp giấy phép: cấm Issue công khai cho production thật; kênh riêng `Get-LocalApproval` + `private_machine`; test dương/âm `test-owner-exchange-local.ps1`.
 - Gói nghiệm thu Windows Desktop `HAK_BAOCAONGAY_WINDOWS_QA` (`desktop-app/qa-package/`), dựng bằng `release-installer.yml qa_package=true`, tự kiểm dương/âm.
 - Mã 31 (cài im lặng không giấy phép) có test; không bypass.
 
 ### Đợt đồng bộ HEAD `fa994c6` (07/12/2026)
-- EXE ứng viên hiện hành `4324dccd…dde799` (run 47983606342, nguồn `d4e9874`, CI 9/9 run 47978760381); EXE `793806e6…` (nguồn `b63e086`) là lịch sử.
+- EXE ứng viên hiện hành `df7af46a…7067c9` (run 48058652297, nguồn `244a17a`, CI 9/9 run 48027788106); EXE `793806e6…` (nguồn `b63e086`) là lịch sử.
 - Thêm ca phục hồi vào luồng nâng cấp tập dượt (cài lại 2.7.0 đè lên 2.7.1, kích hoạt lại, so snapshot: PASS trên QA/khóa thử). Ghi nhận bộ cài 2.7.0 đòi kích hoạt lại.
 - Ma trận: TC-66, RC-59 BLOCKED (thiếu máy Windows đã kích hoạt 2.7.0 hợp lệ); RC-29, RC-34, RC-44 NOT_RUN→PARTIAL theo bằng chứng CI; PASS 67 / PARTIAL 119 / BLOCKED 2 / NOT_RUN 9 / N/A 13.
 - Test mới: Setup bị dừng giữa lúc chép/thay tệp chương trình (`windows-installer-upgrade.mjs`): dữ liệu/giấy phép giữ nguyên, chương trình hỏng cho tới khi chạy lại Setup, sau đó phục hồi. Không đổi mã sản phẩm.

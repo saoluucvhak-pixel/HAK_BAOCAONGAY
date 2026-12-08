@@ -18,12 +18,12 @@ TC-66 và RC-59 chỉ chuyển PASS khi `bao-cao.json` có `ketQua = PASS` cho c
 
 ## Gói nghiệm thu cho EXE ứng viên cuối (cập nhật 07/12/2026)
 **Giá trị ghim (không đổi nếu không có lỗi sản phẩm mới):**
-- EXE: `Báo cáo ngày Setup 2.7.1.exe`, SHA-256 `4324dccde6860f94496fd5be004786071c3ff2400135ee301559809e39dde799`, nguồn `d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1`, artifact `BaoCaoNgay-installer` của [run 47983606342](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47983606342) (cùng `BUILD_INFO.json`, `SHA256SUMS.txt`).
-- Xác minh nguồn gốc trước khi cài: `gh attestation verify "<EXE>" --repo saoluucvhak-pixel/HAK_BAOCAONGAY --signer-workflow saoluucvhak-pixel/HAK_BAOCAONGAY/.github/workflows/release-installer.yml --source-digest d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1`, rồi `Get-FileHash` khớp SHA-256 trên.
+- EXE: `Báo cáo ngày Setup 2.7.1.exe`, SHA-256 `df7af46a58a644d0df9ef9848e04bae395e7ce5ac4d8076bdec2c4369c7067c9`, nguồn `244a17a9f9c6c238f79bb3315f2609ea71bc1f90`, artifact `BaoCaoNgay-installer` của [run 48058652297](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48058652297) (cùng `BUILD_INFO.json`, `SHA256SUMS.txt`).
+- Xác minh nguồn gốc trước khi cài: `gh attestation verify "<EXE>" --repo saoluucvhak-pixel/HAK_BAOCAONGAY --signer-workflow saoluucvhak-pixel/HAK_BAOCAONGAY/.github/workflows/release-installer.yml --source-digest 244a17a9f9c6c238f79bb3315f2609ea71bc1f90`, rồi `Get-FileHash` khớp SHA-256 trên.
 
 **Chạy trên máy Windows QA cách ly (không qua GitHub Actions; không đăng mã/phản hồi lên Issue, PR, log công khai):**
 1. Làm theo "Chuẩn bị trên máy Windows thử nghiệm" ở trên (kích hoạt 2.7.0 bằng phản hồi do chủ sở hữu cấp qua kênh riêng). Lưu snapshot máy.
-2. Ca A: `./desktop-app/tests/verify-production-upgrade.ps1 -Candidate <EXE> -ExpectedCandidateSha256 4324dccd…dde799 -ExpectedSourceSha d4e98741… -OutDir <thư mục A>` (tương tác). Khôi phục snapshot, Ca B: thêm `-Silent` (`-OutDir <thư mục B>`).
+2. Ca A: `./desktop-app/tests/verify-production-upgrade.ps1 -Candidate <EXE> -ExpectedCandidateSha256 df7af46a…7067c9 -ExpectedSourceSha 244a17a9… -OutDir <thư mục A>` (tương tác). Khôi phục snapshot, Ca B: thêm `-Silent` (`-OutDir <thư mục B>`).
 3. Sau mỗi ca: mở app, đăng nhập tài khoản cũ, lập lại báo cáo cùng kỳ; đối chiếu bằng `node desktop-app/tests/production-upgrade-data.mjs compare truoc.json sau.json` và `node desktop-app/tests/compare-exports.mjs <xuất trước> <xuất sau>` (Excel/Word/PDF).
 4. Ca C (khôi phục): từ trạng thái sau nâng cấp, chạy lại bộ cài 2.7.0 chính thức (giao diện; bộ cài 2.7.0 đòi kích hoạt lại), mở app, so `truoc.json` với snapshot mới. Ghi nhận trung thực kể cả khi kích hoạt lại bị từ chối.
 5. Gửi lại chủ sở hữu/agent **chỉ** `bao-cao.json`, `so-sanh.txt`, `so-sanh-xuat.json`, SHA-256 các tệp (không gửi `license.haklic`, `account.hakaccount`, mã HAK4/HAKA4, `.haksetup`, mật khẩu).

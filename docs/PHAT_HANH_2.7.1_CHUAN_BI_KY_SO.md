@@ -6,10 +6,10 @@ Agent không ký Authenticode, không tag, không merge, không phát hành. Tà
 | Mục | Giá trị |
 |---|---|
 | Tệp | `Báo cáo ngày Setup 2.7.1.exe` |
-| Source SHA | `d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1` |
-| Run dựng / artifact | 47983606342 / 16132164756 (`publish=false`) |
-| SHA-256 trước ký | `4324dccde6860f94496fd5be004786071c3ff2400135ee301559809e39dde799` |
-| Attestation | https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/77882820 |
+| Source SHA | `244a17a9f9c6c238f79bb3315f2609ea71bc1f90` |
+| Run dựng / artifact | 48058652297 / 16167036373 (`publish=false`) |
+| SHA-256 trước ký | `df7af46a58a644d0df9ef9848e04bae395e7ce5ac4d8076bdec2c4369c7067c9` |
+| Attestation | https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/78058870 |
 | Đi kèm | `BUILD_INFO.json`, `SHA256SUMS.txt`, `INSTALLER_SECURITY.json` (cùng artifact) |
 | Product ID | `com.hakgroup.baocaongay` (không đổi) |
 
@@ -26,7 +26,7 @@ Agent không ký Authenticode, không tag, không merge, không phát hành. Tà
 ## 4. Điều kiện phát hành (tất cả phải đạt)
 - [ ] Chủ sở hữu duyệt merge PR #41 (Agent không merge).
 - [ ] CI 9/9 trên source SHA cuối; không còn lỗi cổng `npm audit --audit-level=high`.
-- [ ] Ngoại lệ rủi ro 11 Moderate của công cụ dựng được duyệt (`docs/evidence/dependency-audit-2026-12-08.md`) hoặc đã nâng công cụ.
+- [x] 11 Moderate của công cụ dựng đã khắc phục (npm audit 0; `docs/evidence/dependency-audit-2026-12-08.md`); không còn ngoại lệ chờ duyệt.
 - [ ] KCS độc lập ký trên đúng EXE (SHA-256 + source SHA).
 - [ ] TC-66, RC-59 PASS trên máy Windows 10 đã kích hoạt production (hoặc chủ sở hữu chấp nhận bằng văn bản); BC-30 đối chiếu đủ phạm vi.
 - [ ] LC-01 production: vector issuer chính thức (hoặc chủ sở hữu chấp nhận giữ PARTIAL).

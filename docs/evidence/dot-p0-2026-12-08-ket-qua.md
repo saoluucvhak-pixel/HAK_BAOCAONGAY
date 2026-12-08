@@ -40,3 +40,6 @@ TC-66, RC-59 (BLOCKED), BC-30 (PARTIAL): máy Windows 10 QA + HAKA4 thật. LC-0
 | 3. Bản đóng gói QA cùng nguồn chạy Electron thật | e2e-three-companies (app.asar + IPC giả mạo, băm không đổi) | crash-replay trên helper QA | nhóm A–D, thu hồi phiên |
 | 4. Bản cài production + giấy phép HAK thật | CHƯA CHẠY | CHƯA CHẠY | CHƯA CHẠY |
 Tầng 4 cần máy Windows 10 QA + HAKA4 thật → xem `yeu-cau-ho-tro-duy-nhat-2.7.1.md`. Vì thiếu tầng 4 nên TC-41, TC-63, TC-65 giữ PARTIAL.
+
+## Cập nhật cuối ngày 08/12/2026 (thay thế ứng viên `4324dccd…dde799`)
+Công cụ dựng đổi (overrides desktop-app) nên EXE được dựng lại. Ứng viên cuối: SHA-256 `df7af46a58a644d0df9ef9848e04bae395e7ce5ac4d8076bdec2c4369c7067c9`, nguồn `244a17a9f9c6c238f79bb3315f2609ea71bc1f90`, run dựng 48058652297 (`publish=false`), artifact 16167036373, attestation 78058870, Authenticode NotSigned. CI HEAD 9/9: run 48027788106. Dry-run xác minh 48059111462 (4/4 nhóm kiểm tra mã trong gói). Gói QA: run 48059398988, zip SHA-256 `1f4892de57c0b84a254f290fd1bdf936419071ddefaaac77f5b6a8fa6cb268cb`.

@@ -21,19 +21,21 @@
   },
   "candidate": {
     "branch": "claude/acceptance-docs (PR #41)",
-    "commit": "d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1",
-    "ciHead": "d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1 (CI 9 job xanh, run 47978760381)",
+    "commit": "244a17a9f9c6c238f79bb3315f2609ea71bc1f90",
+    "ciHead": "244a17a9f9c6c238f79bb3315f2609ea71bc1f90 (CI 9 job xanh, run 48027788106)",
     "installerBuilt": true,
-    "installerRun": 47983606342,
-    "installerSha256": "4324dccde6860f94496fd5be004786071c3ff2400135ee301559809e39dde799",
-    "ciRun": 47978760381,
+    "installerRun": 48058652297,
+    "installerSha256": "df7af46a58a644d0df9ef9848e04bae395e7ce5ac4d8076bdec2c4369c7067c9",
+    "ciRun": 48027788106,
     "nextStep": "Đã dựng ứng viên (publish=false) và xác minh SHA-256/attestation. Còn: nghiệm thu nâng cấp 2.7.0 đã kích hoạt trên máy Windows QA (TC-66, RC-59, BC-30), chữ ký KCS của người, Authenticode, rồi chủ sở hữu phê duyệt merge/tag/publish.",
-    "installerArtifactId": 16132164756,
-    "attestation": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/77882820",
-    "verification": "Run 47983969769 (dry-run, bước 8): tải artifact 16132164756, SHA-256 khớp, BUILD_INFO.commit/installer.sha256 khớp, gh attestation verify đạt với source-digest d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1.",
+    "installerArtifactId": 16167036373,
+    "attestation": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/78058870",
+    "verification": "Dry-run 48059111462: SHA-256, BUILD_INFO.commit, attestation khớp; mã trong app.asar giống nguồn 244a17a (18 tệp), không node_modules; TC-41 119 ca; IPC 13/14; helper có AtomicFile.",
     "lockfileSha256": "b03ba743480defd74ac73e8a9e600d1722803e0672335d5de45682d58386bf4c",
-    "dependencyChange": "app/package.json overrides unzipper=0.12.5, glob=15.0.2, uuid=11.1.1: npm audit app/ = 0 lỗ hổng (run 47978760381). desktop-app/: 11 moderate ở công cụ dựng (devDependencies), ngoại lệ rủi ro chờ duyệt — docs/evidence/dependency-audit-2026-12-08.md.",
-    "securityFix": "TC-63: AtomicFile (MoveFileEx) cho AccountStore/ClockGuard/Hakr1/Program + atomic-file.js (temp+fsync+rename) cho backup-folder/forestry-export; fail-before run 47971085601 (mất account.hakaccount), pass-after run 47978760381 (6/6)."
+    "dependencyChange": "app/: overrides unzipper 0.12.5, glob 15.0.2, uuid 11.1.1 → npm audit 0. desktop-app/: overrides @electron/asar 4.3.4, glob 14.0.8, minimatch 11.0.11, rimraf 6.1.3 → npm audit 0 (công cụ dựng; EXE đã dựng lại và kiểm lại: run 48058652297, E2E CI 48027788106).",
+    "securityFix": "TC-63: AtomicFile (MoveFileEx) cho AccountStore/ClockGuard/Hakr1/Program + atomic-file.js (temp+fsync+rename) cho backup-folder/forestry-export; fail-before run 47971085601 (mất account.hakaccount), pass-after run 48027788106 (6/6).",
+    "desktopLockfileSha256": "9853803cf9275fd8e117a0fce61e9561bd2d960d30c39c962bb82299bfbf712e",
+    "qaPackage": "Run 48059398988, artifact HAK_BAOCAONGAY_WINDOWS_QA, zip SHA-256 1f4892de57c0b84a254f290fd1bdf936419071ddefaaac77f5b6a8fa6cb268cb"
   },
   "history": {
     "testBuild2_7_0": {
