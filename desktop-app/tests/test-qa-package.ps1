@@ -4,7 +4,7 @@ param([Parameter(Mandatory)][string]$PackageDir, [Parameter(Mandatory)][string]$
 $ErrorActionPreference = 'Stop'
 $work = Join-Path $env:RUNNER_TEMP ('hak-qa-selftest-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $work | Out-Null
 function Run([string]$Script, [string[]]$A) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PackageDir $Script) @A 2>&1 | ForEach-Object { Write-Host "    $_" }; return $LASTEXITCODE }
-function Expect([string]$Name, [int]$Actual, [int]$Expected) { if ($Actual -ne $Expected) { throw "$Name: mã thoát $Actual, mong đợi $Expected" }; Write-Host "PASS: $Name (mã $Actual)" }
+function Expect([string]$Name, [int]$Actual, [int]$Expected) { if ($Actual -ne $Expected) { throw "${Name}: mã thoát $Actual, mong đợi $Expected" }; Write-Host "PASS: $Name (mã $Actual)" }
 try {
   Copy-Item -LiteralPath $Installer -Destination (Join-Path $PackageDir (Split-Path -Leaf $Installer)) -Force
   $ev = Join-Path $work 'evidence'
