@@ -6,6 +6,9 @@
 
 Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
 
+## [2.7.1] — Stable nội bộ, 08/12/2026
+- Bản phát hành [installer-v2.7.1-81.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.1-81.1), commit `d6f912ad39937c5547d20c4fd93aed5a4878608a`, SHA-256 `d39b5049fa9cae9afe271ed8e62c3cfe2439b483c4eca5025cd15660b0a8d7ab`, CI 9/9 run 48079616167, run phát hành 48084013885. Chưa ký Authenticode.
+
 ### Chốt nghiệm thu Master V4.0 (08/12/2026)
 - Áp dụng nghiệm thu tinh gọn V4.0 (`HAK_ACCEPTANCE.md`): bỏ yêu cầu Windows QA riêng, Code Signing, SmartScreen Desktop, Artifact Attestation, cấp mã giấy phép production; ma trận V3.3 chỉ còn làm lịch sử.
 - CI 9/9 xanh trên `74784f2` (run 48070739960): 77/77 test ứng dụng, E2E Electron đóng gói, cài/nâng cấp/rollback trên Windows GitHub-hosted, `npm audit` 0.
