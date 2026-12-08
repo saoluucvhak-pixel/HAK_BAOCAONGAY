@@ -1,8 +1,8 @@
-// Kiểm tra mã trong app.asar của chính EXE ứng viên ĐÃ CÀI (TC-41, TC-63, TC-65 phần đồng nhất mã) — chạy trên Windows CI sau khi cài tệp có đúng SHA-256 ứng viên.
+// Kiểm tra mã trong app.asar của chính EXE ứng viên (TC-41, TC-63, TC-65 phần đồng nhất mã) — chạy trên Windows CI sau khi giải nén gói của tệp có đúng SHA-256 ứng viên (bộ cài production đòi giấy phép HAK nên không cài silent được).
 // Giới hạn trung thực: EXE production nhúng khóa công khai HAK chính thức và tắt cờ gỡ lỗi nên không có giấy phép thử nào kích hoạt/điều khiển được; vì vậy phép thử là
-// (1) chạy ma trận TC-41 và bề mặt IPC trên mã LẤY RA TỪ app.asar ĐÃ CÀI, (2) chứng minh từng tệp mã trong app.asar giống hệt nguồn đã chạy CI (chỉ khác kết thúc dòng),
-// (3) helper C# đã cài có mã AtomicFile. Kết quả E2E Electron của TC-41/TC-63/TC-65 trên bản QA cùng nguồn nhờ đó áp dụng cho mã của EXE này.
-// Dùng: node verify-candidate-installed.mjs <thư-mục-cài> <source-sha> <thư-mục-chứa-@electron/asar> <thư-mục-repo>
+// (1) chạy ma trận TC-41 và bề mặt IPC trên mã LẤY RA TỪ app.asar của EXE ứng viên, (2) chứng minh từng tệp mã trong app.asar giống hệt nguồn đã chạy CI (chỉ khác kết thúc dòng),
+// (3) helper C# trong gói có mã AtomicFile. Kết quả E2E Electron của TC-41/TC-63/TC-65 trên bản QA cùng nguồn nhờ đó áp dụng cho mã của EXE này.
+// Dùng: node verify-candidate-installed.mjs <thư-mục-gói-đã-giải-nén (chứa resources/app.asar)> <source-sha> <thư-mục-chứa-@electron/asar> <thư-mục-repo>
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -13,7 +13,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const [installDir, sourceSha, asarPrefix, repo] = process.argv.slice(2);
-if (!installDir || !/^[0-9a-f]{40}$/.test(sourceSha || '') || !asarPrefix || !repo) throw new Error('Cách dùng: <thư-mục-cài> <source-sha 40 ký tự> <thư-mục-@electron/asar> <repo>');
+if (!installDir || !/^[0-9a-f]{40}$/.test(sourceSha || '') || !asarPrefix || !repo) throw new Error('Cách dùng: <thư-mục-gói-đã-giải-nén (chứa resources/app.asar)> <source-sha 40 ký tự> <thư-mục-@electron/asar> <repo>');
 // HAK_VERIFY_EXTRACTED=<thư-mục>: chỉ để tự kiểm script ở máy không có EXE (bỏ qua giải nén và kiểm helper); CI không đặt biến này.
 const selfTest = process.env.HAK_VERIFY_EXTRACTED || '';
 const asarFile = path.join(installDir, 'resources', 'app.asar');
@@ -58,7 +58,7 @@ try {
   assert.deepEqual(bad, [], 'ca sai kỳ vọng: ' + bad.join(' | '));
   assert(cases >= 100, 'số ca: ' + cases);
   assert.equal((main.match(/persistCompanyConfig\(/g) || []).length, 2, 'persistCompanyConfig chỉ có định nghĩa và MỘT nơi gọi');
-  ok('TC-41 trên app.asar ĐÃ CÀI: ' + cases + ' ca (thiếu/rỗng/sai kiểu/prototype/URL/gid) đúng kỳ vọng; một đường ghi cấu hình duy nhất');
+  ok('TC-41 trên app.asar của EXE ứng viên: ' + cases + ' ca (thiếu/rỗng/sai kiểu/prototype/URL/gid) đúng kỳ vọng; một đường ghi cấu hình duy nhất');
 
   // 2) Bề mặt IPC: preload chỉ phơi đúng danh sách đã rà soát; main không có kênh nhận cấu hình công ty ngoài kênh đã guard.
   const preload = read('preload.js');
@@ -70,7 +70,7 @@ try {
   const guardedChannels = [...main.matchAll(/guarded\('([^']+)'/g)].map((match) => match[1]);
   assert(!handles.some((name) => /company-config|persist|set-config/i.test(name)), 'không có kênh IPC ghi cấu hình công ty: ' + handles.join(','));
   assert(guardedChannels.length >= 10, 'các kênh nhạy cảm đi qua guarded: ' + guardedChannels.length);
-  ok('Bề mặt IPC trên app.asar ĐÃ CÀI: ' + expected.length + ' hàm window.api đúng danh sách; ' + guardedChannels.length + ' kênh guarded; không có kênh ghi cấu hình');
+  ok('Bề mặt IPC trên app.asar của EXE ứng viên: ' + expected.length + ' hàm window.api đúng danh sách; ' + guardedChannels.length + ' kênh guarded; không có kênh ghi cấu hình');
 
   // 3) Đồng nhất mã với nguồn đã chạy CI (so từng tệp, bỏ khác biệt kết thúc dòng).
   const norm = (buffer) => createHash('sha256').update(buffer.toString('utf8').replace(/\r\n/g, '\n')).digest('hex');
@@ -87,7 +87,7 @@ try {
   const topJs = readdirSync(out).filter((name) => /\.js$/.test(name) && statSync(path.join(out, name)).isFile()).sort();
   const expectedTop = files.filter((name) => !name.includes('/')).sort();
   assert.deepEqual(topJs, expectedTop, 'tệp .js cấp trên cùng của app.asar: ' + topJs.join(','));
-  ok('Mã trong app.asar ĐÃ CÀI giống nguồn ' + sourceSha.slice(0, 12) + ' (' + files.length + ' tệp, bỏ khác biệt kết thúc dòng); không có tệp .js lạ');
+  ok('Mã trong app.asar của EXE ứng viên giống nguồn ' + sourceSha.slice(0, 12) + ' (' + files.length + ' tệp, bỏ khác biệt kết thúc dòng); không có tệp .js lạ');
 
   // 4) Helper C# đã cài có mã AtomicFile (TC-63) và không còn File.Replace trong các tệp trạng thái.
   for (const name of selfTest ? [] : ['HAK-License.exe', path.join('resources', 'HAK-License-runtime.exe')]) {
@@ -96,6 +96,6 @@ try {
     const bytes = readFileSync(file);
     assert(bytes.includes(Buffer.from('AtomicFile', 'utf8')) && bytes.includes(Buffer.from('ReplaceOrMove', 'utf8')), name + ' phải có AtomicFile.ReplaceOrMove (TC-63)');
   }
-  ok('TC-63: helper C# đã cài (HAK-License.exe, HAK-License-runtime.exe) có AtomicFile.ReplaceOrMove');
+  ok('TC-63: helper C# trong gói (HAK-License.exe, HAK-License-runtime.exe) có AtomicFile.ReplaceOrMove');
 } finally { if (!selfTest) rmSync(out, { recursive: true, force: true }); }
 console.log('TỔNG KẾT: ' + results.length + '/4 nhóm kiểm tra trên EXE ứng viên đã cài đạt.');

@@ -97,29 +97,33 @@ jobs:
           if ($LASTEXITCODE) { throw 'Chứng thực GitHub của ứng viên không đạt.' }
           "HAK_CANDIDATE=$($exe[0].FullName)" >> $env:GITHUB_ENV
           Write-Host "Ứng viên: $($exe[0].Name) sha256=$hash commit=$($info.commit)"
-      - name: Install the exact candidate silently and verify the INSTALLED code (TC-41, TC-63, TC-65 code identity)
+      - name: Unpack the exact candidate payload (7-Zip) and verify the packaged code (TC-41, TC-63, TC-65 code identity)
         if: ${{ inputs.dry_run }}
         shell: pwsh
         run: |
-          $dest = Join-Path $env:RUNNER_TEMP 'hak-candidate-installed'
+          # Bộ cài production đòi kích hoạt giấy phép HAK nên không cài silent được trên runner; giải nén đúng tệp ứng viên đã xác minh SHA-256 (NSIS -> app-64.7z -> app.asar).
+          $work = Join-Path $env:RUNNER_TEMP 'hak-candidate-payload'
+          $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
+          if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+          if (-not (Test-Path -LiteralPath $sevenZip)) { throw 'Không thấy 7-Zip trên runner.' }
           git fetch --depth=1 origin '${{ inputs.candidate_source_sha }}'
           if ($LASTEXITCODE) { throw 'Không lấy được SHA nguồn của ứng viên để đối chiếu.' }
-          $setup = Start-Process -FilePath $env:HAK_CANDIDATE -ArgumentList @('/S', "/D=$dest") -Wait -PassThru
-          if ($setup.ExitCode) { throw "Cài ứng viên thất bại (mã $($setup.ExitCode))." }
+          & $sevenZip x -y "-o$work\outer" $env:HAK_CANDIDATE | Out-Null
+          if ($LASTEXITCODE) { throw 'Không giải nén được bộ cài ứng viên.' }
+          $payload = @(Get-ChildItem -LiteralPath "$work\outer" -Recurse -Filter 'app-64.7z')
+          if ($payload.Count -ne 1) { throw "Cần đúng một app-64.7z trong bộ cài, thấy $($payload.Count)." }
+          & $sevenZip x -y "-o$work\app" $payload[0].FullName | Out-Null
+          if ($LASTEXITCODE) { throw 'Không giải nén được app-64.7z.' }
           $tool = Join-Path $env:RUNNER_TEMP 'asar-tool'
           New-Item -ItemType Directory -Force $tool | Out-Null
           npm install --prefix $tool --no-save --ignore-scripts @electron/asar@3.4.1
           if ($LASTEXITCODE) { throw 'Không cài được @electron/asar để đọc app.asar.' }
-          node desktop-app/tests/verify-candidate-installed.mjs $dest '${{ inputs.candidate_source_sha }}' $tool $PWD.Path
-          if ($LASTEXITCODE) { throw 'Kiểm tra mã của ứng viên ĐÃ CÀI thất bại.' }
-      - name: Remove the installed candidate
+          node desktop-app/tests/verify-candidate-installed.mjs "$work\app" '${{ inputs.candidate_source_sha }}' $tool $PWD.Path
+          if ($LASTEXITCODE) { throw 'Kiểm tra mã của ứng viên thất bại.' }
+      - name: Remove the unpacked candidate
         if: ${{ always() && inputs.dry_run }}
         shell: pwsh
-        run: |
-          $dest = Join-Path $env:RUNNER_TEMP 'hak-candidate-installed'
-          $uninstaller = Get-ChildItem -LiteralPath $dest -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($uninstaller) { Start-Process -FilePath $uninstaller.FullName -ArgumentList @('/S', "_?=$dest") -Wait | Out-Null }
-          Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
+        run: Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'hak-candidate-payload') -Recurse -Force -ErrorAction SilentlyContinue
       - name: Dry run - public Issue loopback (ONLY when the owner allowed the public exchange for this run)
         if: ${{ inputs.dry_run && inputs.allow_public_exchange }}
         shell: pwsh
