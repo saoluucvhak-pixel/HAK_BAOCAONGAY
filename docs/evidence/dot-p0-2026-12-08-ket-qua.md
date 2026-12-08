@@ -2,15 +2,23 @@
 
 | Hạng mục | Kết quả | Bằng chứng |
 |---|---|---|
-| CI HEAD | 9/9 xanh trên `47dfbc4347491713273b442b564ac694f436a020` | run 47973963767 (và 19d898b: run 47964553129) |
+| CI HEAD | 9/9 xanh trên `d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1` | run 47978760381 (và 19d898b: run 47964553129) |
 | npm audit High (unzipper Zip Slip GHSA-2756-j7rr-9464) | Sửa: overrides unzipper 0.12.5 + lockfile (7106541); `npm audit --audit-level=high` đạt; test `app/tests/test-dependency-security.mjs` (phiên bản khóa, exceljs ghi/đọc bộ đệm/tệp/luồng, từ chối tệp hỏng) trong CI. Còn 5 moderate (glob qua archiver-utils/exceljs, đường ghi xlsx; npm đề xuất hạ exceljs 1.7.0 — không chấp nhận) | build-test run 47957395402, 47964553129 |
 | TC-65 nhóm D (restore đang chạy) | Đạt trên Electron đóng gói | desktop-upgrade-tests run 47964553129 |
 | TC-65 thu hồi phiên khi đang ghi | Đạt (e2e-roles) | cùng job |
 | Owner-exchange | Lỗi cũ (run 47890856308) là harness: bước chờ người trả lời trên Issue công khai. Gỡ khỏi workflow phát hành (guard test-not-in-production cấm tham chiếu tests/exchange). Tự kiểm 24 ca chạy xanh trên Windows trong job desktop-production-mode-install (không qua mạng, dữ liệu giả); chỉ chứng minh kênh QA, không chứng minh kích hoạt production | run 47964553129; dry-run 47968105776 |
 | Flake đã xử lý | Hộp "Còn tác vụ đang chạy" khi đóng app (harness chọn Chờ thêm, giữ giới hạn 60s); TC-63 CrashReplayTests lỗi ở run 47961841428 → là lỗi sản phẩm thật (xem dòng trên), đã sửa | |
-| Lỗi sản phẩm TC-63 (bảo mật) | Kill giữa `File.Replace` làm MẤT `account.hakaccount` (tái hiện 1/6, run 47971085601, repeat 3: chỉ còn `~RF*.TMP`). Sửa 47dfbc4: `AtomicFile.ReplaceOrMove` (MoveFileEx một lệnh) cho AccountStore, ClockGuard, Hakr1, Program (giấy phép); test `AtomicReplace`. Sau sửa crash-replay đạt 6/6 | run 47973963767 (desktop-windows-tests) |
-| EXE ứng viên mới (thay `fa7640bc…`, mã sản phẩm đã đổi) | `ea2b49e9ff41d1e78413466d07805d790d16b03f92dd5d47bfd014446bc97f90`, nguồn `47dfbc4347491713273b442b564ac694f436a020`, artifact 16130214373, run 47976423143 (`publish=false`), attestation 77866137, Authenticode NotSigned | dry-run 47976789414 bước 8 xác minh SHA-256, BUILD_INFO.commit, attestation |
+| Lỗi sản phẩm TC-63 (bảo mật) | Kill giữa `File.Replace` làm MẤT `account.hakaccount` (tái hiện 1/6, run 47971085601, repeat 3: chỉ còn `~RF*.TMP`). Sửa d4e9874: `AtomicFile.ReplaceOrMove` (MoveFileEx một lệnh) cho AccountStore, ClockGuard, Hakr1, Program (giấy phép); test `AtomicReplace`. Sau sửa crash-replay đạt 6/6 | run 47978760381 (desktop-windows-tests) |
+| EXE ứng viên mới (thay `fa7640bc…`, mã sản phẩm đã đổi) | `4324dccde6860f94496fd5be004786071c3ff2400135ee301559809e39dde799`, nguồn `d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1`, artifact 16132164756, run 47983606342 (`publish=false`), attestation 77866137, Authenticode NotSigned | dry-run 47983969769 bước 8 xác minh SHA-256, BUILD_INFO.commit, attestation |
 | EXE cũ `f1e898b8…` | Lịch sử; không dùng cho ứng viên này (lockfile/dependency đổi) | |
 
 ## Còn lại (không tự xử lý được)
 TC-66, RC-59 (BLOCKED), BC-30 (PARTIAL): máy Windows 10 QA + HAKA4 thật. LC-01 production: vector issuer chính thức. KCS độc lập, ký số, merge/tag/publish: thẩm quyền chủ sở hữu/KCS. 
+
+## Cập nhật đợt cuối (08/12/2026)
+| Hạng mục | Kết quả | Bằng chứng |
+|---|---|---|
+| glob (Moderate) trong `app/` | Vá bằng `overrides.glob=15.0.2`; `npm audit` = 0 lỗ hổng; test tương thích Excel (đa sheet/ngày/công thức/Unicode/ô gộp) | CI run 47978760381 job build-test |
+| glob/minimatch (Moderate) trong `desktop-app/` (công cụ dựng) | KHÔNG vá được an toàn: @electron/asar 3.4.1 (ghim bởi electron-builder 26.18.0, bản mới nhất) gãy với glob ≥15; nâng asar 4.3.4 chỉ 11→10. Ngoại lệ rủi ro chờ chủ sở hữu duyệt | docs/evidence/dependency-audit-2026-12-08.md |
+| TC-63 ghi trạng thái | C#: AtomicFile; JS: atomic-file.js cho trạng thái thư mục sao lưu/xuất kiểm lâm; test AtomicFile gồm đích bị khóa/chỉ-đọc. Fail-before (run 47971085601) / pass-after (6/6 run 47978760381). Chưa chạy trên chính EXE production cuối; chưa có xác nhận KCS | desktop-windows-tests |
+| EXE ứng viên cuối | `4324dccde6860f94496fd5be004786071c3ff2400135ee301559809e39dde799`, nguồn `d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1`, artifact 16132164756, run 47983606342, attestation 77882820, NotSigned | dry-run 47983969769 bước 8 |
