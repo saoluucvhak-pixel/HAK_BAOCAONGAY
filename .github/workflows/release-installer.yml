@@ -97,8 +97,16 @@ jobs:
           if ($LASTEXITCODE) { throw 'Chứng thực GitHub của ứng viên không đạt.' }
           "HAK_CANDIDATE=$($exe[0].FullName)" >> $env:GITHUB_ENV
           Write-Host "Ứng viên: $($exe[0].Name) sha256=$hash commit=$($info.commit)"
-      - name: Dry run - exchange loopback (fake request, no install)
+      - name: Dry run - private encrypted exchange self-test on Windows (synthetic data, no network, no install)
         if: ${{ inputs.dry_run }}
+        shell: pwsh
+        run: |
+          node desktop-app/tests/exchange/test-exchange.mjs
+          if ($LASTEXITCODE) { throw 'Tự kiểm thử kênh trao đổi mã hóa thất bại.' }
+          node desktop-app/tests/exchange/test-not-in-production.mjs
+          if ($LASTEXITCODE) { throw 'Công cụ trao đổi lọt vào bản production.' }
+      - name: Dry run - public Issue loopback (ONLY when the owner allowed the public exchange for this run)
+        if: ${{ inputs.dry_run && inputs.allow_public_exchange }}
         shell: pwsh
         run: ./desktop-app/tests/test-owner-exchange.ps1 -Run $env:GITHUB_RUN_ID -Issue '${{ inputs.exchange_issue }}' -Expect 'THU-PHAN-HOI-GIA' -WaitMinutes 20
       - name: Install poppler (pdftotext) for the Excel/Word/PDF export comparison
