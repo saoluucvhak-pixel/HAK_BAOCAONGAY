@@ -349,7 +349,7 @@ jobs:
       - name: Syntax-check the production upgrade kit scripts
         shell: pwsh
         run: |
-          foreach ($file in @('desktop-app/tests/verify-production-upgrade.ps1', 'desktop-app/tests/verify-production-source.ps1', 'desktop-app/tests/test-launcher-ui.ps1', 'desktop-app/tests/production-upgrade-flow.ps1', 'desktop-app/tests/uia-lib.ps1', 'desktop-app/tests/test-helper-no-console-window.ps1', 'desktop-app/tests/export-gate.ps1', 'desktop-app/tests/test-export-gate.ps1', 'desktop-app/tests/answer-credui.ps1', 'desktop-app/tests/owner-exchange.ps1', 'desktop-app/tests/test-owner-exchange.ps1', 'desktop-app/tests/test-installer-silent-unlicensed.ps1')) {
+          foreach ($file in @('desktop-app/tests/verify-production-upgrade.ps1', 'desktop-app/tests/verify-production-source.ps1', 'desktop-app/tests/test-launcher-ui.ps1', 'desktop-app/tests/production-upgrade-flow.ps1', 'desktop-app/tests/uia-lib.ps1', 'desktop-app/tests/test-helper-no-console-window.ps1', 'desktop-app/tests/export-gate.ps1', 'desktop-app/tests/test-export-gate.ps1', 'desktop-app/tests/answer-credui.ps1', 'desktop-app/tests/owner-exchange.ps1', 'desktop-app/tests/test-owner-exchange.ps1', 'desktop-app/tests/test-installer-silent-unlicensed.ps1', 'desktop-app/tests/test-owner-exchange-local.ps1')) {
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors) | Out-Null
             if ($errors.Count) { $errors | ForEach-Object { Write-Host "$file : $($_.Message) (dòng $($_.Extent.StartLineNumber))" }; throw "Lỗi cú pháp trong $file" }
@@ -638,6 +638,8 @@ jobs:
         run: |
           node desktop-app/tests/exchange/test-exchange.mjs
           if ($LASTEXITCODE) { throw "Tự kiểm công cụ trao đổi mã hóa thất bại (mã $LASTEXITCODE)." }
+          ./desktop-app/tests/test-owner-exchange-local.ps1
+          if ($LASTEXITCODE) { throw "Kiểm thử kênh trao đổi riêng (PowerShell) thất bại (mã $LASTEXITCODE)." }
       - name: Verify the exchange tool is not packaged in production, and no private key is in the repo
         shell: pwsh
         run: |

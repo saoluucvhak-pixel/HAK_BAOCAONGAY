@@ -14,6 +14,11 @@ param(
   [string]$IssuerPem = '',
   [string]$ExchangeIssue = '',
   [string]$ExchangeRun = '',
+  # Kênh RIÊNG cho giấy phép thật (không qua GitHub): -ExchangeMode Local + thư mục trao đổi cục bộ + định danh công khai và fingerprint của chủ sở hữu (xem owner-exchange.ps1).
+  [ValidateSet('Issue', 'Local')][string]$ExchangeMode = 'Issue',
+  [string]$ExchangeDir = '',
+  [string]$OwnerIdFile = '',
+  [string]$ExpectOwnerFp = '',
   [string]$ExpectedProductionVersion = '2.7.0',
   [string]$ExpectedCandidateVersion = '2.7.1',
   [switch]$Rehearsal,
@@ -22,7 +27,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Chỉ chạy trên runner CI.' }
-if (-not $IssuerPem -and (-not $ExchangeIssue -or -not $ExchangeRun)) { throw 'Thiếu -IssuerPem (tập dượt) hoặc -ExchangeIssue/-ExchangeRun (chủ sở hữu cấp).' }
+if ($ExchangeMode -eq 'Local') {
+  if ($IssuerPem) { throw '-IssuerPem (khóa thử) không dùng với kênh riêng.' }
+  if (-not $ExchangeDir -or -not $OwnerIdFile -or -not $ExpectOwnerFp -or -not $ExchangeRun) { throw 'Kênh riêng cần -ExchangeDir, -OwnerIdFile, -ExpectOwnerFp, -ExchangeRun.' }
+} elseif (-not $IssuerPem -and (-not $ExchangeIssue -or -not $ExchangeRun)) { throw 'Thiếu -IssuerPem (tập dượt) hoặc -ExchangeIssue/-ExchangeRun (chủ sở hữu cấp).' }
 if ($IssuerPem -and -not $Rehearsal) { throw 'Khóa thử chỉ được dùng cùng -Rehearsal.' }
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $here 'export-gate.ps1')
@@ -82,6 +90,7 @@ function Get-Approval([string]$request, [string]$label) {
     return [pscustomobject]@{ Response = (Get-Content (Join-Path $dir 'response.txt') -Raw).Trim(); SetupFile = (Join-Path $dir 'approved.haksetup') }
   }
   # Chủ sở hữu cấp: đăng yêu cầu HAK4 lên Issue, chờ bình luận phản hồi (xem owner-exchange.ps1).
+  if ($ExchangeMode -eq 'Local') { return Get-LocalApproval -Request $request -Label $label -Run $ExchangeRun -Dir $dir -ExchangeDir $ExchangeDir -OwnerIdFile $OwnerIdFile -ExpectOwnerFp $ExpectOwnerFp }
   return Get-OwnerApproval -Request $request -Label $label -Run $ExchangeRun -Issue $ExchangeIssue -Dir $dir
 }
 

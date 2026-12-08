@@ -37,3 +37,25 @@ TC-66 và RC-59 chỉ chuyển PASS khi `bao-cao.json` có `ketQua = PASS` cho c
 4. **Rollback:** Ca C ở trên; ghi cả trường hợp kích hoạt lại bị từ chối (không che giấu).
 5. **Dọn môi trường:** khôi phục snapshot; xóa `*.hakx`, `*.key`, `.haksetup`, mã HAK4/HAKA4 khỏi máy và khỏi mọi tệp gửi đi; chỉ gửi `bao-cao.json`, `so-sanh*.json/txt`, ảnh SmartScreen và các SHA-256.
 6. **Yêu cầu cấp phép thật (một lần):** theo `docs/evidence/qa-owner-package-2.7.0-to-2.7.1.md`; sinh HAK4 trên chính máy QA này; gửi qua `desktop-app/tests/exchange` (ký + mã hóa, đối chiếu fingerprint qua điện thoại). Không tạo HAK4 giả; không đăng lên Issue/PR/log.
+
+## Giấy phép THẬT qua KÊNH RIÊNG trên máy Windows QA có kiểm soát (quyết định chủ sở hữu 08/12/2026)
+Lý do: runner GitHub-hosted không nhận được bí mật động một cách riêng tư (Issue/Actions log/artifact của kho công khai là công khai), nên **cấm** `allow_public_exchange` cho giấy phép production thật (workflow từ chối). Run `48012154950` (kênh Issue) đã được hủy an toàn: không có phản hồi nào được đăng; bằng chứng kỹ thuật duy nhất là bộ cài 2.7.0 production đã xác minh hash và sinh được mã yêu cầu HAK4 thật.
+
+### Chuẩn bị một lần (người vận hành máy QA + chủ sở hữu)
+1. Máy Windows QA cách ly (VM có snapshot; khuyến nghị Windows 10 để quan sát SmartScreen). Đăng ký làm **self-hosted runner** của kho với nhãn `self-hosted, windows, hak-qa` (GitHub → Settings → Actions → Runners). Chỉ chạy workflow từ nhánh đã review; máy không chứa dữ liệu thật khác; sau nghiệm thu khôi phục snapshot/gỡ runner.
+2. Máy có Node 22 và Git (workflow tự checkout). Tạo thư mục `C:\HAK-QA\exchange`.
+3. **Chủ sở hữu** mở `desktop-app/tests/exchange/hak-owner-exchange.html` (offline; kiểm SHA-256 theo `SHA256SUMS`), mục 1 tạo danh tính, tải **`owner.id` (công khai)** copy vào `C:\HAK-QA\owner.id` trên máy QA; **đọc fingerprint** cho người vận hành qua kênh KHÁC (điện thoại). Khóa riêng `owner.key` ở lại với chủ sở hữu.
+
+### Mỗi lượt nghiệm thu
+1. Dispatch `release-installer.yml`: `production_upgrade=true`, `dry_run=false`, **`private_machine=true`**, `owner_fp=<fingerprint chủ sở hữu>`, và ba giá trị ứng viên cuối (`candidate_run`, `candidate_sha256`, `candidate_source_sha` — xem mục "Giá trị ghim"). KHÔNG đặt `allow_public_exchange`.
+2. Runner tải 2.7.0 production, kiểm SHA-256, cài bằng giao diện, sinh **HAK4 thật** và ghi **gói yêu cầu mã hóa + ký** `C:\HAK-QA\exchange\request-cai-nen.hakx` cùng fingerprint công khai của runner (`request-cai-nen.fp`, cũng in ra log; fingerprint là công khai theo thiết kế). Mã HAK4 KHÔNG xuất hiện trong log/Issue/artifact.
+3. Người vận hành chuyển `request-cai-nen.hakx` cho chủ sở hữu **ngoài GitHub** (USB/thư mục chia sẻ nội bộ) và đọc cho chủ sở hữu qua điện thoại: fingerprint runner, Run ID, nhãn `cai-nen`, mục đích `qa-upgrade-2.7.0-to-2.7.1`, sản phẩm `com.hakgroup.baocaongay`, lần thử `1`.
+4. Chủ sở hữu (offline): mục 2 của công cụ — nhập các giá trị vừa nghe (không chép từ gói), **Xác thực và mở yêu cầu**; dùng **`HAK-CapPhep.html` chính thức** (SHA-256 `fa40884c…0349`) cấp HAKA4 + `.haksetup` cho đúng mã HAK4 vừa mở (đối chiếu Product ID, pháp nhân QA); mục 3: dán **hai dòng** vào "Phản hồi giấy phép": dòng 1 `HAKA4.…`, dòng 2 **base64 của tệp `.haksetup`**; **Mã hóa + ký gói phản hồi**, lưu thành `response-cai-nen.hakx`.
+5. Chuyển `response-cai-nen.hakx` về `C:\HAK-QA\exchange` trên máy QA (trong vòng 15 phút kể từ khi gói yêu cầu được tạo). Runner kiểm chữ ký, nhãn, Run ID, hạn, nonce; sai một điều kiện là bị từ chối và vẫn chờ gói đúng.
+6. Runner kích hoạt, tạo dữ liệu, nâng cấp tương tác và silent, đối chiếu. Sau lượt: xóa gói/khóa tạm; chủ sở hữu bấm "Xóa mọi thứ khỏi bộ nhớ trang", xóa `owner.key` tạm nếu tạo mới cho phiên, xóa `request-*.hakx`, `response-*.hakx`.
+7. Nếu cần thêm yêu cầu cấp phép (ví dụ cài lại 2.7.0 ở Ca C), runner tạo gói mới với nhãn khác; lặp bước 3–5.
+
+### Kiểm soát và giới hạn
+- Kênh đã được kiểm thử tự động (24 ca Node + `test-owner-exchange-local.ps1`: dương; âm: sai nhãn, sai Run ID, hết hạn, bị sửa, dùng lại phản hồi cũ; log/thư mục trao đổi không chứa dữ liệu nhạy cảm) — chỉ chứng minh kênh QA, **không** chứng minh kích hoạt production.
+- Gói chỉ có hiệu lực ≤ 15 phút, dùng một lần (sổ nonce), gắn Run ID/nhãn/mục đích/sản phẩm; chỉ runner giữ khóa riêng phiên (xóa sau phiên).
+- Không dùng máy GitHub-hosted cho giấy phép thật; không bỏ qua cơ chế từ chối cài im lặng khi chưa có giấy phép (mã 31).
