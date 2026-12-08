@@ -1,27 +1,32 @@
 {
   "schemaVersion": 1,
   "standardVersion": "3.3",
-  "status": "IN_PROGRESS_SURVEY",
+  "status": "IN_PROGRESS_ACCEPTANCE",
   "repository": {
     "url": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY",
     "baseBranch": "main",
-    "baseSha": "4e994de3a4b77ac33c375153473dd15cdf80e925",
-    "workBranch": "claude/admiring-newton-5fwfib",
-    "headSha": "95b184d4de891358becc1a999f556da423f29b3b (mã sản phẩm = c5d0365)",
-    "pullRequest": null,
-    "sourceVersion": "2.6.1",
-    "targetVersion": "2.7.0 (đề xuất, chưa được chủ dự án duyệt; package.json đã nâng để dựng bộ cài thử, có thể hoàn nguyên)"
+    "baseSha": "d8c56a48574d76435ea39b8b0438855ce92de779",
+    "workBranch": "claude/acceptance-docs",
+    "headSha": "6f94dcd6903302e793cc99fd19cc60b484ea7bbb",
+    "pullRequest": "#41",
+    "sourceVersion": "2.7.0",
+    "targetVersion": "2.7.1",
+    "productionSha": "2715777a03c978ce644d3c7bd82a0412f8ecffa0",
+    "evidenceSha": "4dc5968b0e2ad6886c338cd25607fcb2d30c30bc",
+    "latestGreenCiSha": "244a17a",
+    "latestGreenCiRun": "47718490299",
+    "note": "CI chín job xanh trên latestGreenCiSha 244a17a (run 48027788106, EXE dựng cùng SHA; trước đó 91a2f80 run 47781827911; 8345f26 run 47778895644; trước đó fa994c6 run 47748752723; mã sản phẩm vẫn b63e086, run 47730343317; EXE run 48058652297 sha256 df7af46a58a644d0df9ef9848e04bae395e7ce5ac4d8076bdec2c4369c7067c9; trước đó 93047a3, run 47718490299, lượt chạy thứ 2 sau khi chạy lại hai job chập chờn; lượt 1 đỏ: cổng xuất ca2 có thể do vượt nửa đêm UTC chưa chứng minh, và hết 30 giây chờ tab trong windows-installer-upgrade.mjs:360; trước đó 47676606608 xanh ở b48bce3; mã sản phẩm không đổi so với 487c11b, chỉ thêm test) gồm BKX 32/32, BKX-Q 9/9, test-helper-lifecycle, test-isolation-abca, cài đè bản nguyên vẹn. EXE ứng viên cuối dựng ở release-installer run 47665588252 (nguồn 487c11b), SHA-256 7d8eb173f527d9a32023edfc90ee9e887b80f4e03ccccd277c2342b044d6e1b0; CI chín job xanh run 47663642544; chưa chạy nâng cấp 2.7.0→2.7.1 trên EXE này (TC-66/RC-59 giữ PARTIAL)."
   },
   "permissions": {
     "commit": true,
     "push": true,
     "pullRequest": true,
-    "merge": false,
-    "release": false,
+    "merge": "cấp từng lần theo PR (#35, #37, #38, #39, #40 đã gộp theo quyền đó)",
+    "release": "từng lần theo yêu cầu của chủ sở hữu (2.7.0 đã phát hành); bản kế tiếp chưa có",
     "tag": false,
     "sign": false,
-    "production": false,
-    "note": "commit/push trên nhánh claude/admiring-newton-5fwfib và PR nháp #35 theo yêu cầu của người dùng trong phiên; chưa giao merge, release, tag, ký số, production"
+    "production": "không tự thay đổi cấu hình production; Recovery production TẮT",
+    "note": "Không tự mở rộng quyền merge/tag/ký/phát hành."
   },
   "identity": {
     "appName": "Báo cáo ngày HAK",
@@ -59,7 +64,7 @@
   },
   "license": {
     "protocol": "HAK4/HAKA4/.haksetup haksetup-ed25519-v4 (LicenseProtocol.cs)",
-    "issuerPublicFingerprint": "desktop-app/licensing/HAK-PublicKey.jwk (cần tính fingerprint)",
+    "issuerPublicFingerprint": "SHA-256 của JWK x (32 byte giải mã Base64URL): d30874bfa60984599b21222284e9b1a14bcd41146f947771531b99b3cf07b34a",
     "bindingPolicy": null,
     "clockPolicy": "licensing/ClockGuard.cs: %LOCALAPPDATA%\\\\HAK\\\\BaoCaoNgay\\\\license\\\\clock.json (DPAPI, chung mọi hồ sơ); lùi >10 phút → CLOCK_ANOMALY (mã thoát 32), tăng tối đa 14 ngày/lần; thiếu/hỏng → khởi tạo + audit",
     "capabilities": {
@@ -82,7 +87,7 @@
     "goldenFixtures": []
   },
   "auth": {
-    "installAdmin": "Xác thực tài khoản Windows hiện tại (licensing/InstallAuth.cs, lệnh install-auth); CHƯA biên dịch trên Windows CI",
+    "installAdmin": "Xác thực tài khoản Windows đang chạy ứng dụng. CI Windows biên dịch helper và kiểm CredUI với tài khoản thử.",
     "roles": [
       "admin",
       "entry",
@@ -140,7 +145,14 @@
   },
   "migration": {
     "supportedSources": [],
-    "previousProductionInstaller": null,
+    "previousProductionInstaller": {
+      "tag": "installer-v2.7.0-44.1",
+      "sourceSha": "2715777a03c978ce644d3c7bd82a0412f8ecffa0",
+      "bytes": 127427221,
+      "sha256": "3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c",
+      "provenance": "Đã xác minh chứng thực GitHub SLSA từ chính EXE, đúng workflow release-installer.yml và SHA nguồn.",
+      "authenticode": "NotSigned"
+    },
     "journal": "desktop-app/journal.js -> <root>/system/operations/<operationId>.json (+ .d/ bản chụp); CREATE/REMOVE/REATTACH_COMPANY, RENEW_LICENSE; recover() ở PREFLIGHT",
     "rollback": "rollbackCreate: chỉ xóa file allowlist có hash/databaseId khớp; fail closed RECOVERY_REQUIRED"
   },
@@ -155,7 +167,7 @@
       ".github/workflows/ci.yml",
       ".github/workflows/release-installer.yml"
     ],
-    "qaProductionSeparation": null
+    "qaProductionSeparation": "Candidate 2.7.1 dùng public key HAK chính thức, qa=false, recovery=false, không có biến QA. BUILD_INFO.json khai báo SHA nguồn và SHA-256 EXE."
   },
   "business": {
     "invariants": [],
@@ -236,17 +248,36 @@
         "job": "desktop-windows-tests",
         "result": "success",
         "note": "ClockGuardTests PASS trên Windows, helper build 0 error"
+      },
+      {
+        "sha": "ffdfe19cb696de43b37f5951f48d8791c9b0a5ca",
+        "runId": 46940842185,
+        "runAttempt": 1,
+        "result": "6/6 success",
+        "note": "Đường cơ sở trước loạt sửa chốt nghiệm thu. Mỗi SHA mới cần CI riêng."
+      },
+      {
+        "sha": "bc7334823e46aee1ce6f21fc81408ef48c44b1a4",
+        "runId": 47050206652,
+        "result": "PARTIAL",
+        "url": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47050206652"
+      },
+      {
+        "sha": "4dc5968b0e2ad6886c338cd25607fcb2d30c30bc",
+        "runId": 47086141735,
+        "runAttempt": 1,
+        "result": "6/6 success",
+        "url": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/47086141735",
+        "note": "Sáu job xanh trên SHA bằng chứng. Commit tài liệu sau đó cần CI riêng."
       }
     ],
     "artifacts": []
   },
   "progress": {
     "blockers": [
-      "Giao thức khôi phục HAKR1 chưa có phê duyệt riêng theo Recovery Master (wire, domain, trust, binding, TTL, migration, rollout); HAKR1 bị chặn khỏi production (helper policy.qa, issuer mặc định từ chối)",
-      "install_admin đã gỡ khỏi sản phẩm (Recovery Master §05/D13); RC-47 N/A có bằng chứng",
-      "Nâng cấp từ production 2.6.1 và BC-30 cần giấy phép ký bằng khóa HAK thật (CI không có)",
-      "Chưa thử tay hộp thoại Windows (CredUI) và E2E 3 công ty",
-      "Issuer MoiApp chưa có bước xác minh quyền người yêu cầu (RC-52)"
+      "TC-66/RC-59: cần máy Windows thử đã kích hoạt bằng phản hồi HAK chính thức cho mã HAK4 của máy.",
+      "Cần đủ CI đúng SHA và kết quả xác minh artifact ứng viên trước khi nghiệm thu. Recovery production giữ TẮT.",
+      "Chưa chứng minh lỗi thiết bị thật, rollback khi mất điện giữa pha chép chương trình và các phạm vi còn PARTIAL trong ma trận."
     ],
     "decisions": [
       "Issuer chính thức: HAK-CapPhep-MoiApp.html (chủ dự án chọn)",
@@ -254,7 +285,8 @@
       "Danh mục app của issuer: baocaongay, xuathang",
       "Chưa giao quyền merge/release/tag/ký số"
     ],
-    "nextAction": "Chủ dự án duyệt giao thức khôi phục (V1.1 trong HAK_RECOVERY_PROTOCOL_DRAFT_V1.1.md) và phương án chuyển tiếp khỏi khôi phục HAKA4 của 2.6.1; thử tay Windows theo E2E_3_CONG_TY.md; nâng cấp từ production 2.6.1 cần giấy phép thật"
+    "nextAction": "Bàn giao PR #41, chạy workflow release-installer.yml với publish=false sau khi sáu job trên đúng SHA đều thành công.",
+    "summary": "Ma trận 210 tiêu chí: PASS 75, PARTIAL 104, BLOCKED 2, NOT_RUN 16, N/A 13."
   },
   "notes": "Template only: null means unverified, not N/A. Do not put secrets, passwords, private keys or real licenses here. Permissions false until explicitly granted.",
   "decisions": []

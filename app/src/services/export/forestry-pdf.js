@@ -107,7 +107,8 @@ function drawPage(doc, page) {
 /** @returns {ArrayBuffer} nội dung file PDF, mỗi biểu mẫu bắt đầu ở trang mới theo hướng giấy của mẫu. */
 export function forestryPdf({ jsPDF }, pages) {
   const first = pages[0];
-  const doc = new jsPDF({ orientation: first?.landscape === false ? 'portrait' : 'landscape', unit: 'mm', format: 'a4' });
+  // compress: nén luồng nội dung (Flate). Không nén, mỗi trang ~85–100 KB nên báo cáo cả năm vượt giới hạn 50 MB của desktop; nén không đổi chữ, số, bảng hay vị trí.
+  const doc = new jsPDF({ orientation: first?.landscape === false ? 'portrait' : 'landscape', unit: 'mm', format: 'a4', compress: true });
   registerFonts(doc);
   pages.forEach((page, index) => {
     if (index > 0) doc.addPage('a4', page.landscape ? 'landscape' : 'portrait');

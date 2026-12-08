@@ -18,7 +18,7 @@ const matrix = createAuthz().matrix;
 for (const [channel, permission] of guardedChannels) assert(matrix[permission], 'kênh ' + channel + ' dùng quyền không có trong ma trận: ' + permission);
 // guarded() kiểm tra nguồn tin cậy, quyền, và đăng ký tác vụ.
 const guardedBody = main.slice(main.indexOf('function guarded('), main.indexOf('ipcMain.on(\'hak-form-dirty\''));
-for (const required of ['app.isPackaged', 'senderFrame', 'isTrustedAppUrl', 'authorizeNow(permission)', 'tasks.begin(channel)']) assert(guardedBody.includes(required), 'guarded phải có: ' + required);
+for (const required of ['app.isPackaged', 'senderFrame', 'isTrustedAppUrl', 'authorizeNow(permission, ', 'tasks.begin(channel)']) assert(guardedBody.includes(required), 'guarded phải có: ' + required);
 
 // 2) Renderer chỉ gọi các kênh invoke đã guarded; kênh send chỉ là tín hiệu (form-dirty, tác vụ) do main kiểm tra nguồn.
 const invoked = [...preload.matchAll(/ipcRenderer\.invoke\('([a-z-]+)'/g)].map((m) => m[1]);
@@ -53,7 +53,7 @@ assert(!/items\.length === 1 && !items\[0\]\.missing\) return items\[0\]/.test(m
 assert(main.includes("'license-status'") && (main.match(/'license-status'/g) || []).length === 1, 'trạng thái giấy phép của mọi công ty lấy bằng MỘT lần chạy helper');
 assert(/wanted === 'last'/.test(main), 'mở công ty gần nhất chỉ khi có tham số tường minh');
 const launcher = main.slice(main.indexOf('async function runLauncherAction'), main.indexOf('async function startApp'));
-for (const required of ["authorizeInstall('company.remove')", "authorizeInstall('license.update')", 'confirmMst: typed', 'workspaces.reattachCompany(id)', 'workspaces.verifyBinding(entry)', "workspaces.renewal.begin", 'workspaces.assertCompatible(entry, next)']) assert(launcher.includes(required), 'hành động Launcher phải có: ' + required);
+for (const required of ["authorizeInstall('company.remove')", "authorizeInstall('license.update')", "authorizeInstall('config.paths')", 'workspaces.relinkCompany(id', 'confirmMst: typed', 'workspaces.reattachCompany(id)', 'workspaces.verifyBinding(entry)', "workspaces.renewal.begin", 'workspaces.assertCompatible(entry, next)']) assert(launcher.includes(required), 'hành động Launcher phải có: ' + required);
 assert(!/authorizeInstall\('company\.switch'\)/.test(main), 'đổi/chọn công ty không đòi Install Admin');
 const picker = main.slice(main.indexOf('function pickWorkspaceSync'), main.indexOf("let activeWorkspace = {"));
 assert(!picker.includes('authorizeInstall'), 'màn chọn công ty không xác thực Install Admin chỉ để chọn');

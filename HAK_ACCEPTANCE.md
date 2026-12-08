@@ -1,0 +1,37 @@
+# HAK_ACCEPTANCE — Nghiệm thu tinh gọn Master V4.0 — Báo cáo ngày HAK 2.7.1
+
+Căn cứ: chỉ đạo chốt nghiệm thu của chủ sở hữu (08/12/2026) áp dụng **Master V4.0 (tinh gọn)**, thay các thủ tục V3.3. Ma trận 210 tiêu chí V3.3 (`HAK_ACCEPTANCE_MATRIX.md`) giữ làm **lịch sử/tham chiếu kỹ thuật**, không còn là điều kiện phát hành.
+Phạm vi: phần mềm báo cáo ngày (nhập, sửa, tổng hợp, lọc, công thức, xuất Excel/PDF, in), lưu dữ liệu, phân quyền, cách ly công ty, backup/restore, giấy phép offline (không thiết kế lại), bộ cài Windows.
+Không còn bắt buộc (V4.0): máy Windows QA riêng, Code Signing/Authenticode, SmartScreen Desktop, Artifact Attestation (vẫn tạo attestation nếu có). Giấy phép QA do Agent tự kiểm thử; chủ sở hữu không phải cấp mã.
+
+## 1. Bằng chứng theo điều khoản chỉ đạo
+CI nghiệm thu: **9/9 job xanh trên `74784f2`** (không phải HEAD tài liệu `81e88b9`; HEAD chỉ khác tài liệu) ([run 48070739960](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48070739960)), Windows GitHub-hosted. Mã sản phẩm/đóng gói của `74784f2` **giống hệt** `244a17a` (kiểm bằng `git diff 244a17a HEAD` trên main.js, preload.js, authz.js, atomic-file.js, licensing/, build/, app/src, package.json: rỗng); các commit sau chỉ đổi test, workflow, tài liệu.
+
+| # | Điều khoản V4.0 | Kết quả | Bằng chứng (chạy trong CI run 48070739960; tệp `app/tests/test-*.mjs` chạy qua `npm test` = `run-all.mjs`, 77/77) |
+|---|---|---|---|
+| 2 | UX-01 đơn giản, dễ nhập/xem/in | ĐẠT trong phạm vi đã thống nhất | Launcher chọn công ty trên cửa sổ Windows thật bằng UI Automation (`test-launcher-ui.ps1`: tên, MST, hạn giấy phép, tìm kiếm chuột/phím, nút); nhập số (`test-number-input`, `test-number-parse-strict`), ngày (`test-date-validity`), kiểm điều khiển/bố cục (`test-control-style`, `test-dashboard-fit`, `test-glass-themes`) |
+| 3 | Nhập báo cáo ngày, sửa, tổng hợp, lọc thời gian và đối tượng | ĐẠT | `test-report-service`, `test-report-upgrade`, `test-report-tonghop-bank`, `test-report-xuathang-tau`, `test-report-hotro-hoahong`, `test-export-filter-period`, `test-new-features`, `test-reload-no-duplicates`, `test-data-integrity` |
+| 4 | Công thức, số liệu tổng hợp, đối chiếu dữ liệu nguồn | ĐẠT | `test-accounting-invariants`, `test-unit-conversion`, `test-dm-recalc`, `test-khoanvay*`, `test-tienvay-*`, `test-perf-equivalence`, `regression-baseline-production.mjs` (đối chiếu từng dòng với bản production 2.7.0), `test-v4-golden`, `test-export-golden` |
+| 5 | Xuất Excel, in, phân trang, bố cục | ĐẠT | `test-export-golden`, `test-export-libs`, `test-excel-template-ab`, `test-print-blankpage`, `test-print-total-row`, `test-pdf-*`, `test-forestry-pdf*`, `test-forestry-report`, `test-forestry-format`; `test-dependency-security.mjs` (exceljs đa sheet/ngày/công thức/Unicode) |
+| 6 | Lưu dữ liệu, phân quyền, cách ly công ty, backup, restore | ĐẠT | `test-storage-restore`, `test-restore-gate`, `test-restore-journal`, `test-yearly-backup`, `test-backup-noidb`, `test-readonly-guard*`; Electron đóng gói: A→B→C→A, dữ liệu/bản nháp/sao lưu/khôi phục đang chạy, thu hồi phiên, vai trò Single/Admin/Entry/View (`e2e-three-companies.mjs`, `e2e-roles.mjs`); `test-isolation-abca`, `test-multi-company`, `test-backup-folder`; crash-replay TC-63 (6/6 lần lặp) và `AtomicFile` |
+| 7 | Giấy phép offline giữ nguyên | ĐẠT (không đổi thiết kế) | Không sửa giao thức. Bản tham chiếu Node: `test-v4-golden`, `test-license-*` (qua `npm test`). Verifier C# trên Windows: bước CI "Historical issuers (2.6.0, 2.6.1)… accepted by the current C# verifier", `test-license-company-fields`, `windows-license-center-rc2-recovery`, `accept-install-qa` trong các job Windows (lưu ý: `test-v4-golden` tự ghi chưa nạp vào `HAK-License.exe`; bằng chứng C# là các job Windows này) |
+| 8 | Agent tự kiểm giấy phép QA | ĐẠT | Cài, kích hoạt bằng khóa thử, từ chối giấy phép sai/hết hạn/sửa/của ứng dụng khác, bảo toàn khi nâng cấp, phục hồi — `windows-installer-upgrade.mjs`, `windows-production-equivalent-upgrade.mjs`, `production-upgrade-flow.ps1 -Rehearsal`, E2E hết hạn; kết quả QA **không** dùng làm bằng chứng production |
+| 10 | Build, cài, khởi động, nâng cấp trên GitHub-hosted Windows | ĐẠT | `desktop-upgrade-tests` (cài 2.6.1→ứng viên, khôi phục dữ liệu), `desktop-production-mode-install` (cài/gỡ/cài lại bằng UI thật, nâng cấp tập dượt tương tác + `/S`, rollback), `desktop-production-equivalent-upgrade`; cài im lặng không giấy phép bị từ chối mã 31 |
+| 11 | Sửa lỗi nghiệp vụ/vận hành nghiêm trọng còn tồn tại | ĐÃ SỬA | Trong đợt cuối: mất `account.hakaccount` khi sập giữa ghi (TC-63) → `AtomicFile`; sao lưu đang chạy bị từ chối ghi khi chuyển công ty (TC-65); validator URL nhận `gid` sai (TC-41); lỗ hổng phụ thuộc: `npm audit` = 0 ở `app/` và `desktop-app/` (unzipper Zip Slip; glob/minimatch công cụ dựng). Ma trận V3.3 không có FAIL (các mục BLOCKED/PARTIAL xem mục 2, chỉ còn là lịch sử theo V4.0) |
+
+## 2. Giới hạn đã biết (không chặn phát hành nội bộ theo V4.0)
+- Bộ cài chưa ký Authenticode; SmartScreen có thể cảnh báo "chưa nhận dạng". Phân phối nội bộ kèm SHA-256 và `BUILD_INFO.json` (`docs/PHAN_PHOI_BO_CAI_CHUA_KY_VA_SMARTSCREEN.md`).
+- Nâng cấp thật 2.7.0 → ứng viên với giấy phép HAK production đã chạy ngày 05/12/2026 trên ứng viên trước (run 47569361624, PASS tương tác và `/S`, 521 dòng không khác biệt); chưa lặp lại với EXE cuối vì V4.0 không yêu cầu cấp mã production. Tập dượt bằng khóa thử trên EXE cuối: PASS.
+- Tiêu chí V3.3 BLOCKED/PARTIAL (TC-66, RC-59, BC-30, LC-01…) giữ nguyên trạng thái trong ma trận cũ làm lịch sử; không tự đánh PASS.
+- E2E hành vi Electron chạy trên bản đóng gói QA cùng mã nguồn. Mã trong EXE ứng viên được đối chiếu với nguồn bằng `verify-candidate-installed.mjs` trong workflow phát hành (dry-run [48059111462](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48059111462), 4/4 nhóm), không nằm trong CI `ci.yml`.
+- UX-01: kiểm tra bằng UI Automation và test kỹ thuật, không phải thử nghiệm người dùng; giữ chữ "trong phạm vi đã thống nhất".
+
+## 3. Kiểm tra độc lập (08/12/2026)
+Thực hiện bởi một agent riêng (ngữ cảnh mới, chỉ đọc), không dùng báo cáo của tác giả: đối chiếu từng điều khoản với mã nguồn và log CI run 48070739960.
+- Kết luận: **không có phát hiện chặn phát hành**; "CÓ THỂ phát hành nội bộ theo V4.0". 9/9 job xanh, 77/77 test, `npm audit` 0 ở cả hai gói, mã đóng gói không đổi từ `244a17a` (`git diff` rỗng), không có khóa riêng/token trong repo, không có test bị bỏ qua hay hạ ngưỡng.
+- Hạn chế của kiểm tra này: đây là kiểm tra chéo bằng agent, không phải chữ ký KCS của người có thẩm quyền; không tự kiểm lại các run lịch sử 05/12.
+- Điều kiện kèm theo đã xử lý: (1) hai chỗ diễn đạt quá mức đã sửa ở trên; (2) sự cố mã kích hoạt đi qua Issue #36 (`docs/BAO_CAO_SU_CO_BAO_MAT_MA_KICH_HOAT.md`): các mã đó thuộc các lượt chạy ngày 05/12 trên runner tạm; giấy phép gắn thiết bị nên vô dụng ngoài runner đã hủy; việc kết luận loại giấy phép (QA hay production) và hủy/để hết hạn **thuộc chủ sở hữu**, ghi nhận là rủi ro tồn dư, không chặn phát hành theo V4.0 vì V4.0 bỏ cấp mã production; từ nay mọi nghiệm thu dùng giấy phép QA.
+- Lượt 08/12: các mã do chủ sở hữu cấp cho run 48062280985 chỉ đi qua GitHub dưới dạng gói mã hóa; run đã hủy, runner bị hủy; HAKA4 dạng rõ chỉ nằm trong phiên chat.
+
+## 4. Phát hành
+Điền sau khi merge và phát hành (link bộ cài, phiên bản, SHA-256, commit, CI Run ID).

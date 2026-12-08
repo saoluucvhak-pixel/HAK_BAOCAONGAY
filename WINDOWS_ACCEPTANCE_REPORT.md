@@ -1,11 +1,19 @@
 # WINDOWS_ACCEPTANCE_REPORT — Bộ cài Báo cáo ngày HAK 2.7.0
 
+## Vòng 3 — SHA `d8c56a4` (PR #40; CI 6 job xanh trên `9398a4a`)
+- Runner Windows (Electron thật + helper C# thật + UI Automation): E2E 3 công ty A→B→C→A; E2E vai trò Single/Admin/Entry/View (đăng nhập thật); UIA màn chọn công ty (hạn, chế độ, tìm kiếm, nút); RC-57 (HTML cấp phép chính thức → verifier C#); `keep-license` nhiều công ty; khôi phục mật khẩu QA; cập nhật giữ giấy phép (băm không đổi).
+- Nâng cấp: từ 1.0.0 (thật), nguồn 2.6.1 production-mode (khóa thử), cài đè/gỡ/cài lại giữ dữ liệu và giấy phép. Bộ cài 2.7.0 đã công bố: CI tải artifact và kiểm SHA-256 `3f37a64a…298c`, không có lệnh QA.
+- Chưa: nâng cấp từ bộ cài 2.7.0 thật (BLOCKED — cần phê duyệt ký bằng khóa HAK chính thức), Repair, cập nhật khi đang ghi dữ liệu, cài gián đoạn/rollback. Chưa có bộ cài ứng viên dựng từ main sau 2.7.0.
+
+---
+_Phần dưới là lịch sử các vòng trước; số liệu và SHA trong đó có thể đã lỗi thời. Trạng thái hiện hành là phần ngay trên._
+
 Chỉ ghi điều **đã chạy**. Mọi kết quả dưới đây là từ runner Windows của GitHub Actions (CI), **không phải thử tay**. Mục chưa chạy ghi rõ.
 
 ## 1. Bản dựng
 | Mục | Giá trị |
 |---|---|
-| Phiên bản package | 2.7.0 (production hiện hành là 2.6.1, tag `installer-v2.6.1-27.1`); chưa tag, chưa phát hành |
+| Phiên bản package | 2.7.1 (production hiện hành là 2.7.0, tag `installer-v2.7.0-44.1`); chưa tag, chưa phát hành |
 | Quy trình | `Release installer`, `publish = false` (chỉ tạo artifact, không release/tag) |
 | Chữ ký | Chưa ký Authenticode (`NotSigned`); Windows Defender trên runner: không phát hiện |
 | Cờ Electron | Đạt (`verify-fuses`) |

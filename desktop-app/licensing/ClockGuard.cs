@@ -110,8 +110,7 @@ internal sealed class ClockGuard
                 stream.Write(sealedBytes, 0, sealedBytes.Length);
                 stream.Flush(true);
             }
-            if (File.Exists(path)) File.Replace(temporary, path, null);
-            else File.Move(temporary, path);
+            AtomicFile.ReplaceOrMove(temporary, path);
         }
         finally { File.Delete(temporary); }
     }

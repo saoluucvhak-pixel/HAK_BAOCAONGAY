@@ -1,0 +1,9 @@
+# Không bao giờ commit khóa riêng/bản rõ/sổ nhân bản của kênh trao đổi
+*.key
+*.dec
+*.dec2
+*.meta.json
+*.ledger
+ledger*
+*.hakx
+*.id.local

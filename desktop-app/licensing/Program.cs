@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -30,9 +31,29 @@ internal static class Program
     private static readonly AccountStore Accounts = new AccountStore(
         Path.Combine(Path.GetDirectoryName(LicensePath), "account.hakaccount"), AuditPath);
 
+    [DllImport("kernel32.dll")] private static extern bool FreeConsole();
+    [DllImport("kernel32.dll")] private static extern uint GetConsoleProcessList(uint[] processList, uint processCount);
+    private static readonly Regex DialogCommand = new Regex("^(enroll|login|step-up|manage-users|install-auth|configure-account|choose-workspace|new-workspace|choose-removed|prompt-text)$");
+    /// <summary>
+    /// Lệnh có hộp thoại được ứng dụng gọi KHÔNG ẩn cửa sổ (nếu ẩn thì hộp thoại cũng bị ẩn). Helper là ứng dụng console, nên khi bên gọi là tiến trình GUI
+    /// (Electron, bộ cài) Windows tạo một cửa sổ console/Windows Terminal riêng, nó giành tiêu điểm và phủ lên hộp thoại (đã quan sát trên Windows CI).
+    /// Nếu console này chỉ có mình helper (không phải console của người dùng đang gõ lệnh) thì tách ra; đầu ra đã chuyển hướng (ống dẫn) vẫn hoạt động.
+    /// </summary>
+    private static void DetachOwnConsole(string[] args)
+    {
+        try
+        {
+            if (args.Length == 0 || !DialogCommand.IsMatch(args[0])) return;
+            var attached = new uint[4];
+            if (GetConsoleProcessList(attached, (uint)attached.Length) == 1) FreeConsole();
+        }
+        catch (Exception) { /* không có console hoặc API không dùng được: giữ nguyên hành vi cũ */ }
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
+        DetachOwnConsole(args);
         try
         {
             var policy = ReadPolicy();
@@ -42,6 +63,23 @@ internal static class Program
             // mặc định để thay mặt mọi công ty: giữ nếu BẤT KỲ giấy phép nào (mặc định hoặc của một công ty trong danh mục) còn hợp lệ — một công ty hết hạn/hỏng
             // không ép cả bản cài kích hoạt lại (công ty đó được gia hạn trong ứng dụng). Không nới verifier: kiểm tra vẫn đủ chữ ký/máy/bản cài/hạn.
             // KHÔNG có giấy phép hợp lệ nào (kể cả khi danh mục còn công ty) → mã 1 → bộ cài chạy luồng kích hoạt đầy đủ.
+            // Cổng cài đặt (TC-64): bộ cài KHÔNG chạy khi ứng dụng/giao dịch đang ghi dữ liệu. Chặn (mã 33) nếu: còn journal giao dịch chưa kết thúc hoặc không đọc được, khóa danh mục do
+            // tiến trình còn sống giữ, hoặc ứng dụng đang báo bận (đang có tác vụ ghi). Không ép đóng tiến trình, không xóa journal/dữ liệu.
+            // Hàng rào Setup↔APP (TC-64): Setup giữ system/setup.lock trong SUỐT lúc cập nhật; APP không mở/ghi khi lock còn của Setup đang sống, Setup thứ hai bị từ chối (mã 34).
+            // Chủ lock = pid + thời điểm khởi chạy của tiến trình Setup (pid bị tái sử dụng hay Setup bị dừng cưỡng chế thì lock coi là hết hiệu lực).
+            if (args.Length == 3 && args[0] == "setup-fence" && (args[1] == "acquire" || args[1] == "release"))
+            {
+                int pid;
+                if (!int.TryParse(args[2], out pid) || pid <= 0) throw new ArgumentException("Mã tiến trình Setup không hợp lệ.");
+                return SetupFence(Path.GetDirectoryName(LicensePath), args[1] == "acquire", pid) ? 0 : 34;
+            }
+            if (args.Length == 1 && args[0] == "install-guard")
+            {
+                string reason = InstallGuardReason(Path.GetDirectoryName(LicensePath));
+                if (reason == null) return 0;
+                Console.Error.WriteLine(reason);
+                return 33;
+            }
             if (args.Length == 1 && args[0] == "keep-license")
                 return KeepLicense(policy) ? 0 : 1;
             if (args.Length == 1 && args[0] == "enroll-install")
@@ -73,6 +111,12 @@ internal static class Program
                 if (!loggedIn) return 1;
                 WriteIdentity(who); // vai trò thật của phiên để ứng dụng phân quyền; không có mật khẩu hay hash
                 return 0;
+            }
+            // Phiên còn hiệu lực? (0 = còn; 1 = đã bị thu hồi: tài khoản bị xóa/vô hiệu hoặc mật khẩu đã đổi/đặt lại). Không mở giao diện.
+            if (args.Length == 3 && args[0] == "session-check")
+            {
+                if (!Regex.IsMatch(args[1], @"\A[0-9a-f]{32}\z") || !Regex.IsMatch(args[2], @"\A[0-9a-f]{16}\z")) return 1;
+                return Accounts.SessionValid(args[1], args[2]) ? 0 : 1;
             }
             // Xác thực lại ĐÚNG tài khoản của phiên hiện tại (step-up cho thao tác nhạy cảm). 0 = đúng, 1 = hủy/sai.
             if (args.Length == 2 && args[0] == "step-up")
@@ -287,7 +331,7 @@ internal static class Program
                 if (args[2] != Hakr1.KindCompany) throw new RecoveryException("UNSUPPORTED", "Phạm vi khôi phục không được hỗ trợ (Install Admin dùng Windows Authentication).");
                 long backdate = args.Length == 4 ? long.Parse(args[3]) : 0;
                 var env = BuildRecoveryEnv(policy);
-                string account = Accounts.ResolveRecoveryTarget(null);
+                string account = Accounts.ResolveRecoveryTarget(QaRecoveryUser());
                 string wire = Hakr1.CreateRequest(Recovery, env.Product, env.Machine, env.Install, env.Company, Accounts.UserIdOf(account), env.Mst, env.Database,
                     NowChecked(), backdate);
                 AuditRecovery("RECOVERY_REQUEST_CREATED", account, "kind=" + Hakr1.KindCompany);
@@ -301,7 +345,7 @@ internal static class Program
                 var env = BuildRecoveryEnv(policy);
                 string grantText = File.ReadAllText(args[1], Utf8);
                 long verifyNow = NowChecked();
-                var verified = VerifyAndAudit(policy, grantText, env, verifyNow, Accounts.UserIdOf(Accounts.ResolveRecoveryTarget(null)));
+                var verified = VerifyAndAudit(policy, grantText, env, verifyNow, Accounts.UserIdOf(Accounts.ResolveRecoveryTarget(QaRecoveryUser())));
                 string crashAt = Environment.GetEnvironmentVariable("HAK_QA_CRASH_AT");
                 long delay = long.Parse(Environment.GetEnvironmentVariable("HAK_QA_APPLY_DELAY_S") ?? "0");   // mô phỏng người dùng chậm nhập mật khẩu mới
                 Hakr1.Apply(Recovery, Accounts, AuditPath, verified, args[2], verifyNow + delay,
@@ -370,6 +414,13 @@ internal static class Program
         catch (Exception) { /* không chặn đăng nhập; lần khôi phục kế tiếp sẽ báo JOURNAL_BUSY nếu còn dở */ }
     }
 
+    /// <summary>Khóa công khai dùng để xác minh HAKRA1. Production: khóa ghim của bản dựng. CHỈ bản QA của CI mới được ghim khóa công khai QA của License Center RC2 (HAK_QA_RECOVERY_PUBLIC_KEY, 43 ký tự base64url).</summary>
+    private static string RecoveryKey(Policy policy)
+    {
+        string qaKey = policy.qa ? Environment.GetEnvironmentVariable("HAK_QA_RECOVERY_PUBLIC_KEY") : null;
+        return !string.IsNullOrEmpty(qaKey) && Regex.IsMatch(qaKey, @"\A[A-Za-z0-9_-]{43}\z") ? qaKey : policy.publicKey;
+    }
+
     private static void AuditRecovery(string action, string target, string detail)
     {
         try { AuditLog.Append(AuditPath, action, target, detail); } catch (Exception) { /* nhật ký bổ sung: không đổi kết quả */ }
@@ -380,7 +431,7 @@ internal static class Program
     {
         try
         {
-            var verified = Hakr1.VerifyGrant(grantText, policy.publicKey, env, Recovery, now);
+            var verified = Hakr1.VerifyGrant(grantText, RecoveryKey(policy), env, Recovery, now);
             AuditRecovery("RECOVERY_RESPONSE_VERIFIED", Accounts.UsernameOf((string)((IDictionary<string, object>)verified.Grant["scope"])["accountId"]) ?? "", "kind=" + Hakr1.KindCompany);
             return verified;
         }
@@ -435,7 +486,7 @@ internal static class Program
         {
             // Kiểm tra lại trạng thái ngay trước khi đổi, NHƯNG giữ hạn quyền đặt lại ban đầu (tối đa 5 phút kể từ lúc xác minh).
             long now = NowChecked();
-            var again = Hakr1.VerifyGrant(grantText, policy.publicKey, env, Recovery, now);
+            var again = Hakr1.VerifyGrant(grantText, RecoveryKey(policy), env, Recovery, now);
             again.GrantExpiresAt = verified.GrantExpiresAt;
             Hakr1.Apply(Recovery, Accounts, AuditPath, again, password, now);
         }, true, null, target);   // xong: quay lại màn đăng nhập, người dùng phải đăng nhập lại bằng mật khẩu mới
@@ -484,7 +535,7 @@ internal static class Program
     /// <summary>In danh tính phiên (không có mật khẩu/hash). Không có danh tính thì in dòng trống.</summary>
     private static void WriteIdentity(AccountStore.Identity who)
     {
-        Console.WriteLine(who == null ? "" : Json.Serialize(new { userId = who.UserId, username = who.Username, role = who.Role }));
+        Console.WriteLine(who == null ? "" : Json.Serialize(new { userId = who.UserId, username = who.Username, role = who.Role, epoch = who.Epoch }));
     }
 
     private static void WriteAccountMode()
@@ -497,6 +548,186 @@ internal static class Program
     private static bool EnsureAccountMode()
     {
         return Accounts.Read() != null || AccountDialog.ChooseMode(Accounts);
+    }
+
+    private static long? ProcessStartMs(int pid)
+    {
+        try { using (var process = System.Diagnostics.Process.GetProcessById(pid)) return new DateTimeOffset(process.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds(); }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>
+    /// Chủ (pid + thời điểm khởi chạy) còn sống? Không có thời điểm ghi (dấu định dạng cũ) thì chỉ xét pid. Tiến trình tồn tại nhưng không đọc được thời điểm khởi chạy
+    /// (ví dụ Setup chạy quyền quản trị còn tiến trình này thì không) = còn sống: KHÔNG được phá lock chỉ vì không đọc được.
+    /// </summary>
+    private static bool OwnerLive(Dictionary<string, object> data, string startKey)
+    {
+        object pid, start;
+        if (data == null || !data.TryGetValue("pid", out pid)) return false;
+        int id = Convert.ToInt32(pid);
+        if (!ProcessAlive(id)) return false;
+        if (!data.TryGetValue(startKey, out start) || start == null) return true;
+        var actual = ProcessStartMs(id);
+        return !actual.HasValue || Math.Abs(actual.Value - Convert.ToInt64(start)) <= 10000;
+    }
+
+    /// <summary>true nếu nội dung lock Setup còn hiệu lực: tiến trình còn sống VÀ đúng thời điểm khởi chạy đã ghi (khác xa = pid đã đổi chủ). Nội dung hỏng/rỗng = không còn chủ nào chứng minh được.</summary>
+    private static bool SetupLockTextLive(string text)
+    {
+        try
+        {
+            var data = new JavaScriptSerializer().DeserializeObject(text) as Dictionary<string, object>;
+            return data != null && data.ContainsKey("startMs") && OwnerLive(data, "startMs");
+        }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>true nếu lock Setup còn hiệu lực. Lock đang bị giữ mở (Setup khác đang ghi nó) = còn hiệu lực. Không có lock = không.</summary>
+    private static bool SetupLockLive(string file)
+    {
+        string text;
+        try { text = File.ReadAllText(file, Utf8); }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+        catch (IOException) { return true; }   // đang bị Setup khác mở để ghi: coi là sống, không phá
+        catch (UnauthorizedAccessException) { return true; }
+        return SetupLockTextLive(text);
+    }
+
+    /// <summary>
+    /// Thu hồi lock CŨ một cách nguyên tử: đọc nội dung, xác định đã hết hiệu lực, đổi tên sang tên duy nhất (chỉ một bên đổi tên được), đọc lại và chỉ xóa nếu nội dung đúng là bản đã xét.
+    /// Nếu nội dung đã đổi (ta vừa lấy nhầm lock MỚI của Setup khác) thì trả nguyên tử về chỗ cũ, KHÔNG bao giờ xóa. Trả true khi lock cũ đã được dọn (hoặc không còn).
+    /// </summary>
+    private static bool ReclaimStaleSetupLock(string file)
+    {
+        string text;
+        try { text = File.ReadAllText(file, Utf8); }
+        catch (FileNotFoundException) { return true; }
+        catch (DirectoryNotFoundException) { return true; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+        if (SetupLockTextLive(text)) return false;
+        string moved = file + ".stale-" + Guid.NewGuid().ToString("N");
+        try { File.Move(file, moved); }
+        catch (IOException) { return false; }                 // đã bị bên khác đổi tên/xóa hoặc đang mở: vòng sau xét lại
+        catch (UnauthorizedAccessException) { return false; }
+        string movedText = null;
+        try { movedText = File.ReadAllText(moved, Utf8); } catch (Exception) { /* không đọc lại được: coi như khác */ }
+        if (movedText == text)
+        {
+            try { File.Delete(moved); } catch (Exception) { /* tệp tạm .stale-* còn lại không ảnh hưởng hàng rào */ }
+            return true;
+        }
+        try { File.Move(moved, file); } catch (Exception) { /* có lock mới khác đã được tạo: giữ bản đã đổi tên làm bằng chứng, không xóa */ }
+        return false;
+    }
+
+    private static bool SetupFence(string root, bool acquire, int pid)
+    {
+        string dir = Path.Combine(root, "system"), file = Path.Combine(dir, "setup.lock");
+        Directory.CreateDirectory(dir);
+        if (!acquire)
+        {
+            try
+            {
+                var data = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(file, Utf8)) as Dictionary<string, object>;
+                object owner;
+                if (data != null && data.TryGetValue("pid", out owner) && Convert.ToInt32(owner) == pid) File.Delete(file);
+            }
+            catch (Exception) { /* không có lock của mình: không làm gì */ }
+            return true;
+        }
+        var started = ProcessStartMs(pid);
+        if (!started.HasValue) throw new InvalidOperationException("Không đọc được tiến trình Setup.");
+        // Tuần tự hóa việc giành/thu hồi giữa các Setup bằng mutex hệ điều hành (tự nhả khi tiến trình chết). Không tạo được mutex thì vẫn an toàn nhờ CreateNew + đổi tên nguyên tử ở dưới.
+        System.Threading.Mutex gate = null;
+        bool held = false;
+        try
+        {
+            string id;
+            using (var sha = SHA256.Create()) id = BitConverter.ToString(sha.ComputeHash(Utf8.GetBytes(dir.ToLowerInvariant()))).Replace("-", "").Substring(0, 32);
+            gate = new System.Threading.Mutex(false, "Global\\HAK_SetupFence_" + id);
+            try { held = gate.WaitOne(20000); }
+            catch (System.Threading.AbandonedMutexException) { held = true; }   // chủ trước chết khi đang giữ: ta nhận quyền
+            if (!held) { gate.Dispose(); gate = null; Console.Error.WriteLine("Không giành được hàng rào Setup."); return false; }
+        }
+        catch (UnauthorizedAccessException) { if (gate != null) { gate.Dispose(); gate = null; } }
+        catch (System.Threading.WaitHandleCannotBeOpenedException) { if (gate != null) { gate.Dispose(); gate = null; } }
+        try
+        {
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    using (var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        var bytes = Utf8.GetBytes(new JavaScriptSerializer().Serialize(new { pid = pid, startMs = started.Value, at = DateTime.UtcNow.ToString("o") }));
+                        stream.Write(bytes, 0, bytes.Length);
+                    }
+                    return true;
+                }
+                catch (IOException)
+                {
+                    if (SetupLockLive(file)) { Console.Error.WriteLine("Có một Setup khác đang cập nhật ứng dụng."); return false; }
+                    // Lock cũ: chỉ thu hồi bằng đổi tên nguyên tử + kiểm chứng nội dung; KHÔNG File.Delete trực tiếp (có thể xóa nhầm lock mới của Setup khác).
+                    ReclaimStaleSetupLock(file);
+                }
+            }
+            Console.Error.WriteLine("Không giành được hàng rào Setup.");
+            return false;
+        }
+        finally { if (gate != null) { if (held) { try { gate.ReleaseMutex(); } catch (Exception) { } } gate.Dispose(); } }
+    }
+
+    private static bool ProcessAlive(int pid)
+    {
+        System.Diagnostics.Process process;
+        try { process = System.Diagnostics.Process.GetProcessById(pid); }
+        catch (Exception) { return false; }   // không có tiến trình mang pid này
+        using (process)
+        {
+            try { return !process.HasExited; }
+            catch (System.ComponentModel.Win32Exception) { return true; }   // tồn tại nhưng không đủ quyền xem trạng thái (Setup quyền quản trị): coi là còn sống
+            catch (Exception) { return false; }
+        }
+    }
+
+    /// <summary>null = an toàn để cài; ngược lại là lý do chặn. Mọi trạng thái không đọc được đều chặn (fail closed).</summary>
+    private static string InstallGuardReason(string root)
+    {
+        var serializer = new JavaScriptSerializer { MaxJsonLength = 1 << 20 };
+        try
+        {
+            string operations = Path.Combine(root, "system", "operations");
+            if (Directory.Exists(operations))
+                foreach (var file in Directory.GetFiles(operations, "*.json"))
+                {
+                    var op = serializer.DeserializeObject(File.ReadAllText(file, Utf8)) as Dictionary<string, object>;
+                    object phase;
+                    if (op == null || !op.TryGetValue("phase", out phase) || !(phase is string))
+                        return "Có giao dịch dữ liệu không đọc được (" + Path.GetFileName(file) + "). Hãy mở ứng dụng để phục hồi trước khi cài.";
+                    if ((string)phase != "CLEANED" && (string)phase != "FAILED")
+                        return "Còn giao dịch dữ liệu chưa kết thúc. Hãy mở và đóng ứng dụng bình thường để hoàn tất trước khi cài.";
+                }
+            string lockFile = Path.Combine(root, "companies.json.lock");
+            if (File.Exists(lockFile))
+            {
+                var token = serializer.DeserializeObject(File.ReadAllText(lockFile, Utf8)) as Dictionary<string, object>;
+                if (OwnerLive(token, "start"))
+                    return "Ứng dụng đang cập nhật danh mục công ty. Hãy đợi xong rồi cài.";
+            }
+            string fence = Path.Combine(root, "system", "setup.lock");
+            if (File.Exists(fence) && SetupLockLive(fence)) return "Một Setup khác đang cập nhật ứng dụng. Hãy đợi Setup đó xong.";
+            string busy = Path.Combine(root, "system", "app-busy.json");
+            if (File.Exists(busy))
+            {
+                var marker = serializer.DeserializeObject(File.ReadAllText(busy, Utf8)) as Dictionary<string, object>;
+                if (OwnerLive(marker, "startMs"))   // pid đã tái sử dụng bởi tiến trình khác (khởi chạy lệch thời điểm ghi) thì dấu cũ không chặn mãi
+                    return "Ứng dụng đang ghi dữ liệu (sao lưu, khôi phục, nhập hoặc đồng bộ). Hãy đợi xong và đóng ứng dụng bình thường rồi cài.";
+            }
+        }
+        catch (Exception error) { return "Không kiểm tra được trạng thái dữ liệu nên không cài (" + error.Message + ")."; }
+        return null;
     }
 
     private static bool KeepLicense(Policy policy)
@@ -578,6 +809,13 @@ internal static class Program
         Console.WriteLine(Convert.ToBase64String(Utf8.GetBytes(Json.Serialize(license.company))));
     }
 
+    /// <summary>Chỉ dùng trong các lệnh *-qa (đã nằm sau cổng policy.qa): chọn tài khoản quản trị đích khi có nhiều quản trị viên.</summary>
+    private static string QaRecoveryUser()
+    {
+        string name = Environment.GetEnvironmentVariable("HAK_QA_RECOVERY_USER");
+        return string.IsNullOrEmpty(name) ? null : name;
+    }
+
     private static Policy ReadPolicy()
     {
         using (Stream resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("hak-license-policy.json"))
@@ -646,6 +884,10 @@ internal static class Program
         bool published = Regex.IsMatch(url.AbsolutePath, @"^/spreadsheets/d/e/[^/]+/pub/?$") && query.GetValues("output")?[0] == "csv";
         bool exported = Regex.IsMatch(url.AbsolutePath, @"^/spreadsheets/d/[^/]+/export/?$") && query.GetValues("format")?[0] == "csv";
         if (!published && !exported) throw new InvalidDataException(label + " cần liên kết xuất CSV.");
+        // gid (nếu có) phải là đúng một số nguyên dương: không nhận gid lặp, rỗng hay chứa ký tự lạ.
+        var gids = query.GetValues("gid");
+        if (gids != null && (gids.Length != 1 || !Regex.IsMatch(gids[0] ?? "", @"^[0-9]{1,12}$")))
+            throw new InvalidDataException(label + " có gid không hợp lệ.");
     }
 
     private static byte[] Protect(string data)
@@ -685,8 +927,7 @@ internal static class Program
 
     private static void ReplaceFile(string source, string destination)
     {
-        if (File.Exists(destination)) File.Replace(source, destination, null);
-        else File.Move(source, destination);
+        AtomicFile.ReplaceOrMove(source, destination);
     }
 
     public sealed class InstalledAuthorization

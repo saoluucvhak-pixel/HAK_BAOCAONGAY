@@ -24,6 +24,7 @@ import { listLoans, saveLoan, deleteLoans, importLoans } from '../services/loan-
 import { parseExcelTableInWorker } from '../services/excel-import-worker.js';
 import { logger } from '../services/logger.js';
 import { renderStatCards } from './stat-cards.js';
+import { trackTask } from '../utils/track-task.js';
 
 const PAGE_SIZE = 50;
 /** Thời gian chờ bấm lần 2 để xác nhận xoá. */
@@ -317,10 +318,14 @@ export function initLoanEditor(changed) {
   $('#btnLoanSave').addEventListener('click', onSaveLoan);
   $('#loanModalOverlay').addEventListener('click', (e) => { if (e.target.id === 'loanModalOverlay') closeLoanModal(); });
   $('#loanModalOverlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLoanModal(); if (e.key === 'Enter' && e.target.tagName === 'INPUT') onSaveLoan(); });
-  $('#tienVayFileInput').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) onImportFile(f); });
+  $('#tienVayFileInput').addEventListener('change', (event) => {
+    const file = event.target.files?.[0];
+    if (file) trackTask('nhap-excel', () => onImportFile(file));
+  });
   $('#btnLoanImportCancel').addEventListener('click', closeImport);
-  $('#btnLoanImportAppend').addEventListener('click', () => runImport('append'));
-  $('#btnLoanImportReplace').addEventListener('click', (e) => confirmClick(e.currentTarget, 'Bấm lần nữa để THAY TOÀN BỘ', () => runImport('replace')));
+  $('#btnLoanImportAppend').addEventListener('click', () => trackTask('ghi-nhap-excel', () => runImport('append')));
+  $('#btnLoanImportReplace').addEventListener('click', (event) =>
+    confirmClick(event.currentTarget, 'Bấm lần nữa để THAY TOÀN BỘ', () => trackTask('ghi-nhap-excel', () => runImport('replace'))));
   $('#tbl-khoanvay').addEventListener('click', onTableClick);
   $('#loanPager').addEventListener('click', (e) => {
     if (e.target.id === 'loanPrev' && ui.page > 0) { ui.page--; renderTable(); }

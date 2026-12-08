@@ -80,18 +80,20 @@ function createAuthz({ audit = null, installAudit = null, now = () => Date.now()
    * Guard bắt buộc trước tác vụ nhạy cảm. `stepUp` là hàm async xác thực lại admin hiện tại (do main cấp), trả true/false.
    * Trả { ok:true, operationId } hoặc { ok:false, code, safeMessage, operationId, retryable }.
    */
-  async function authorize(sessionId, permission, { stepUp = null } = {}) {
+  async function authorize(sessionId, permission, { stepUp = null, continuation = false } = {}) {
     const operationId = crypto.randomUUID();
     const base = { permission, operationId };
     const deny = (code, message, audit_code = code) => {
       tryRecord({ ...base, action: 'PERMISSION_DENIED', result: 'DENIED', errorCode: audit_code, role: session?.role, actorId: session?.actorId, companyId: session?.companyId, mode: session?.mode });
       return fail(code, message, operationId);
     };
+    const deniedByLicense = () => session.state === 'restricted' && !session.allowed.has(permission);
+    const denyExpired = () => deny('LICENSE_EXPIRED', 'Giấy phép không còn hợp lệ nên chỉ gia hạn giấy phép hoặc chọn công ty khác được thực hiện.', 'SESSION_RESTRICTED');
     if (!session || session.sessionId !== sessionId) return deny('AUTH_REQUIRED', 'Cần đăng nhập để thực hiện thao tác này.');
-    if (session.state === 'restricted' && !session.allowed.has(permission)) {
-      return deny('LICENSE_EXPIRED', 'Giấy phép không còn hợp lệ nên chỉ gia hạn giấy phép hoặc chọn công ty khác được thực hiện.', 'SESSION_RESTRICTED');
-    }
-    if (session.state !== 'active' && session.state !== 'restricted') return deny('PERMISSION_DENIED', 'Ứng dụng đang đóng tác vụ; không nhận thao tác mới.', 'SESSION_DRAINING');
+    if (deniedByLicense()) return denyExpired();
+    // `continuation`: bước cuối của một tác vụ ĐÃ chạy trước khi đóng (ví dụ ghi tệp của bản sao lưu đang chạy). Chỉ áp dụng cho quyền thường (không step-up/Install Admin) mà vai trò đang có; không mở thao tác mới.
+    const continuing = continuation === true && session.state === 'draining' && MATRIX[permission]?.[session.role] === true;
+    if (session.state !== 'active' && session.state !== 'restricted' && !continuing) return deny('PERMISSION_DENIED', 'Ứng dụng đang đóng tác vụ; không nhận thao tác mới.', 'SESSION_DRAINING');
     const rule = MATRIX[permission];
     if (!rule || rule[session.role] === undefined || rule[session.role] === false) return deny('PERMISSION_DENIED', 'Bạn không có quyền thực hiện thao tác này.');
     const need = rule[session.role];
@@ -102,6 +104,7 @@ function createAuthz({ audit = null, installAudit = null, now = () => Date.now()
         let ok = false;
         try { ok = typeof stepUp === 'function' ? (await stepUp()) === true : false; } catch { ok = false; }
         if (!session || session.sessionId !== sessionId || (session.state !== 'active' && session.state !== 'restricted')) return deny('AUTH_REQUIRED', 'Phiên đã kết thúc.');
+        if (deniedByLicense()) return denyExpired();
         if (!ok) return deny('AUTH_REQUIRED', 'Cần xác thực lại để thực hiện thao tác này.', 'STEP_UP_FAILED');
         grants.set(permission, now() + stepUpTtlMs);
       }
@@ -113,6 +116,7 @@ function createAuthz({ audit = null, installAudit = null, now = () => Date.now()
           let ok = false;
           try { ok = (await installAuth({ permission })) === true; } catch { ok = false; }
           if (!session || session.sessionId !== sessionId || (session.state !== 'active' && session.state !== 'restricted')) return deny('AUTH_REQUIRED', 'Phiên đã kết thúc.');
+          if (deniedByLicense()) return denyExpired();
           if (!ok) return deny('AUTH_REQUIRED', 'Cần xác thực quản trị bản cài.', 'INSTALL_AUTH_FAILED');
           installGrants.set(permission, now() + stepUpTtlMs);
         }

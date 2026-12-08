@@ -1,0 +1,27 @@
+{
+  "_ghiChu": "Mẫu kết quả. Điền bằng QA_CHECKLIST.html (nút 'Tạo QA_RESULT.json') hoặc sửa tay. KHÔNG ghi mã HAK4/HAKA4, nội dung giấy phép, khóa hay token vào tệp này.",
+  "phienBan": "2.7.1",
+  "commitNguon": "",
+  "sha256BoCai": "",
+  "nguoiThucHien": "",
+  "ngay": "",
+  "windows": "",
+  "cacBuoc": {
+    "kiemTraBoCai_SHA256": "CHUA_CHAY",
+    "smartScreen_cuaSoCanhBao": "CHUA_CHAY",
+    "caiMoi_2_7_0_production": "CHUA_CHAY",
+    "kichHoat_giayPhepThat": "CHUA_CHAY",
+    "taoDuLieu_vaSaoLuu": "CHUA_CHAY",
+    "chupDuLieu_truoc": "CHUA_CHAY",
+    "nangCap_tuongTac_2_7_1": "CHUA_CHAY",
+    "nangCap_silent_2_7_1": "CHUA_CHAY",
+    "giayPhepConNguyen": "CHUA_CHAY",
+    "taiKhoanVaVaiTro": "CHUA_CHAY",
+    "duLieuKhopTruocSau": "CHUA_CHAY",
+    "baoCaoVaXuat": "CHUA_CHAY",
+    "sapLuuVaKhoiPhuc": "CHUA_CHAY",
+    "rollback_caiLai_2_7_0": "CHUA_CHAY",
+    "khoiDongLaiSauSuCo": "CHUA_CHAY"
+  },
+  "ghiChu": ""
+}

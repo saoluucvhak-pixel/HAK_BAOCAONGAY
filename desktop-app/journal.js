@@ -9,7 +9,7 @@ const { RegistryError, atomicWrite } = require('./registry');
 
 const PHASES = ['PREPARED', 'STAGED', 'VERIFIED', 'COMMITTING', 'COMMITTED', 'CLEANED'];
 const TERMINAL = new Set(['CLEANED', 'FAILED']);
-const TYPES = new Set(['CREATE_COMPANY', 'REMOVE_COMPANY', 'REATTACH_COMPANY', 'RENEW_LICENSE']);
+const TYPES = new Set(['CREATE_COMPANY', 'REMOVE_COMPANY', 'REATTACH_COMPANY', 'RENEW_LICENSE', 'RELINK_COMPANY', 'BIND_LEGACY_MST']);
 const MAX_BYTES = 64 * 1024;
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -59,20 +59,19 @@ function createJournal({ rootDir, now = () => new Date() }) {
     advance(op, phase, patch = {}) {
       const from = PHASES.indexOf(op.phase), to = PHASES.indexOf(phase);
       if (to < 0 || to <= from) throw new RegistryError('MIGRATION_FAILED', 'Chuyển pha journal không hợp lệ: ' + op.phase + ' → ' + phase);
-      op.phase = phase;
-      op.details = { ...op.details, ...patch };
-      op.history.push({ phase, at: stamp() });
-      write(op);
+      const next = { ...op, phase, details: { ...op.details, ...patch }, history: [...op.history, { phase, at: stamp() }] };
+      write(next);
+      Object.assign(op, next);
       return op;
     },
 
     /** Kết thúc không thành công: FAILED = đã hoàn tác sạch; RECOVERY_REQUIRED = cần xử lý thủ công. */
     close(op, state, note = '') {
       if (state !== 'FAILED' && state !== 'RECOVERY_REQUIRED') throw new RegistryError('MIGRATION_FAILED', 'Trạng thái đóng không hợp lệ.');
-      op.details = { ...op.details, note: String(note).slice(0, 300), lastPhase: op.phase === 'RECOVERY_REQUIRED' ? op.details.lastPhase : op.phase };
-      op.phase = state;
-      op.history.push({ phase: state, at: stamp() });
-      write(op);
+      const details = { ...op.details, note: String(note).slice(0, 300), lastPhase: op.phase === 'RECOVERY_REQUIRED' ? op.details.lastPhase : op.phase };
+      const next = { ...op, phase: state, details, history: [...op.history, { phase: state, at: stamp() }] };
+      write(next);
+      Object.assign(op, next);
       return op;
     },
 

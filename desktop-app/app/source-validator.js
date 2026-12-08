@@ -27,6 +27,9 @@
       if (!id || id === 'e') return 'Nhập link của cả file Google Sheet XUATHANG dạng /spreadsheets/d/…/edit.';
       return '';
     }
+    // gid (nếu có) phải là một số nguyên, thống nhất với bộ kiểm tra của HAK-License (LC-12).
+    const gids = url.searchParams.getAll('gid');
+    if (gids.length > 1 || (gids.length === 1 && !/^\d+$/.test(gids[0]))) return 'Tham số gid phải là một số nguyên.';
     const published = /^\/spreadsheets\/d\/e\/[^/]+\/pub\/?$/.test(url.pathname) && url.searchParams.get('output') === 'csv';
     const exported = /^\/spreadsheets\/d\/[^/]+\/export\/?$/.test(url.pathname) && url.searchParams.get('format') === 'csv';
     if (!published && !exported) return 'Phải dùng liên kết xuất CSV (Xuất bản lên web hoặc export?format=csv).';

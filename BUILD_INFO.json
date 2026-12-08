@@ -2,58 +2,87 @@
   "product": "Báo cáo ngày HAK",
   "productId": "com.hakgroup.baocaongay",
   "appId": "com.hakgroup.baocaongay",
-  "targetVersion": "2.7.0",
-  "currentProductionVersion": "2.6.1",
-  "currentProductionTag": "installer-v2.6.1-27.1",
-  "status": "NOT_RELEASED",
-  "note": "Bản dựng thử 2.7.0: chưa ký, chưa phát hành, chưa gắn tag. Dùng để cài thử và nghiệm thu; không gửi khách hàng.",
-  "latestTestBuild": {
-    "version": "2.7.0",
-    "commit": "f4d43541b9d024e38a4fe6b55502017e0367fb97",
-    "productCodeEquivalentTo": "f4d43541b9d024e38a4fe6b55502017e0367fb97",
-    "includes": [
-      "HAKR1 company_admin chỉ ở bản QA; production dùng khôi phục 2.6.1; issuer mặc định từ chối HAKR1Q",
-      "xác thực quản trị cài đặt đã sửa tách tên tài khoản (CheckLogon)",
-      "version 2.7.0",
-      "NSIS warningsAsErrors",
-      "sổ tác vụ, phiên DRAINING, serialize đổi công ty, gate thoát, hỏi form chưa lưu (kể cả hộp thoại của ứng dụng)",
-      "xác minh binding kho (hak-binding.json ↔ registry) trước khi mở hồ sơ",
-      "Recovery V1.0 (HAKR1/HAKRA1) chỉ ở bản QA; production dùng khôi phục 2.6.1",
-      "drain D10 (relaunch lỗi ⇒ fail closed)",
-      "Recovery: khóa yêu cầu sau 5 lần xác minh sai (QA)",
-      "sửa theo rà soát: khôi phục legacy dùng đúng tài khoản đích, dirty tracker chỉ tính hộp thoại, thoát không hỏi form khi hết cửa sổ"
-    ],
-    "workflow": "Release installer (publish=false)",
-    "runId": 46810449434,
-    "artifact": "BaoCaoNgay-installer",
-    "installer": "Báo cáo ngày Setup 2.7.0.exe",
-    "sha256": "19bdf91cd448fc55b97f9d042a04cc3e2bae6f21f3f3fad870101143522e0e1f",
-    "authenticode": "NotSigned",
-    "defender": "completed_no_detection",
-    "electronFuses": "passed",
-    "provenance": "GitHub build provenance created",
-    "ciOnCommit": {
-      "build-test": "success",
-      "desktop-security-tests": "success",
-      "desktop-windows-tests": "success",
-      "desktop-upgrade-tests": "success",
-      "desktop-production-equivalent-upgrade": "success",
-      "desktop-production-mode-install": "success"
-    },
-    "supersedes": [
-      {
-        "commit": "5bdc3ab",
-        "sha256": "9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a",
-        "reason": "Chưa có HAKR1"
-      }
-    ],
-    "limits": [
-      "Chưa nâng cấp được từ production 2.6.1 trong CI (cần giấy phép ký bằng khóa HAK thật).",
-      "Chưa thử tay hộp thoại mật khẩu Windows (CredUI) và E2E 3 công ty.",
-      "HAKR1 chưa có chữ ký duyệt chính thức; chưa có giới hạn 5 lần xác minh sai (Q7)."
-    ]
-  },
+  "targetVersion": "2.7.1 (package.json đã tăng theo chỉ đạo của chủ sở hữu; chưa tag, chưa phát hành)",
+  "currentProductionVersion": "2.7.0",
+  "currentProductionTag": "installer-v2.7.0-44.1",
+  "status": "PRODUCTION_2.7.0_RELEASED_UNSIGNED",
+  "note": "Production hiện hành là 2.7.0 (đã phát hành, chưa ký Authenticode). Ứng viên 2.7.1 dựng từ nhánh claude/acceptance-docs (PR #41, chưa merge) trong block candidate; chưa tag, chưa ký, chưa phát hành.",
   "publicKeyX": "aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E",
   "qaBuildPolicy": "Bản QA (HAK_LICENSE_QA=1) chỉ dùng CI, không phát hành.",
-  "signing": "Chưa có chứng chỉ ký; quyền ký/tag/publish chưa được giao."
+  "signing": "Chưa có chứng chỉ Authenticode; trạng thái ký ghi NotSigned. Quyền ký/tag/publish cấp từng lần.",
+  "currentProductionInstaller": {
+    "file": "Bao.cao.ngay.Setup.2.7.0.exe",
+    "sha256": "3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c",
+    "runId": 46821031127,
+    "authenticode": "NotSigned",
+    "defender": "no_detection",
+    "provenance": "GitHub build provenance",
+    "policy": "qa=false, khóa công khai HAK chính thức, Recovery HAKR1 TẮT"
+  },
+  "candidate": {
+    "branch": "claude/acceptance-docs (PR #41)",
+    "commit": "244a17a9f9c6c238f79bb3315f2609ea71bc1f90",
+    "ciHead": "244a17a9f9c6c238f79bb3315f2609ea71bc1f90 (CI 9 job xanh, run 48027788106)",
+    "installerBuilt": true,
+    "installerRun": 48058652297,
+    "installerSha256": "df7af46a58a644d0df9ef9848e04bae395e7ce5ac4d8076bdec2c4369c7067c9",
+    "ciRun": 48027788106,
+    "nextStep": "Đã dựng ứng viên (publish=false) và xác minh SHA-256/attestation. Còn: nghiệm thu nâng cấp 2.7.0 đã kích hoạt trên máy Windows QA (TC-66, RC-59, BC-30), chữ ký KCS của người, Authenticode, rồi chủ sở hữu phê duyệt merge/tag/publish.",
+    "installerArtifactId": 16167036373,
+    "attestation": "https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/78058870",
+    "verification": "Dry-run 48059111462: SHA-256, BUILD_INFO.commit, attestation khớp; mã trong app.asar giống nguồn 244a17a (18 tệp), không node_modules; TC-41 119 ca; IPC 13/14; helper có AtomicFile.",
+    "lockfileSha256": "b03ba743480defd74ac73e8a9e600d1722803e0672335d5de45682d58386bf4c",
+    "dependencyChange": "app/: overrides unzipper 0.12.5, glob 15.0.2, uuid 11.1.1 → npm audit 0. desktop-app/: overrides @electron/asar 4.3.4, glob 14.0.8, minimatch 11.0.11, rimraf 6.1.3 → npm audit 0 (công cụ dựng; EXE đã dựng lại và kiểm lại: run 48058652297, E2E CI 48027788106).",
+    "securityFix": "TC-63: AtomicFile (MoveFileEx) cho AccountStore/ClockGuard/Hakr1/Program + atomic-file.js (temp+fsync+rename) cho backup-folder/forestry-export; fail-before run 47971085601 (mất account.hakaccount), pass-after run 48027788106 (6/6).",
+    "desktopLockfileSha256": "9853803cf9275fd8e117a0fce61e9561bd2d960d30c39c962bb82299bfbf712e",
+    "qaPackage": "Run 48059398988, artifact HAK_BAOCAONGAY_WINDOWS_QA, zip SHA-256 1f4892de57c0b84a254f290fd1bdf936419071ddefaaac77f5b6a8fa6cb268cb"
+  },
+  "history": {
+    "testBuild2_7_0": {
+      "version": "2.7.0",
+      "commit": "f4d43541b9d024e38a4fe6b55502017e0367fb97",
+      "productCodeEquivalentTo": "f4d43541b9d024e38a4fe6b55502017e0367fb97",
+      "includes": [
+        "HAKR1 company_admin chỉ ở bản QA; production dùng khôi phục 2.6.1; issuer mặc định từ chối HAKR1Q",
+        "xác thực quản trị cài đặt đã sửa tách tên tài khoản (CheckLogon)",
+        "version 2.7.0",
+        "NSIS warningsAsErrors",
+        "sổ tác vụ, phiên DRAINING, serialize đổi công ty, gate thoát, hỏi form chưa lưu (kể cả hộp thoại của ứng dụng)",
+        "xác minh binding kho (hak-binding.json ↔ registry) trước khi mở hồ sơ",
+        "Recovery V1.0 (HAKR1/HAKRA1) chỉ ở bản QA; production dùng khôi phục 2.6.1",
+        "drain D10 (relaunch lỗi ⇒ fail closed)",
+        "Recovery: khóa yêu cầu sau 5 lần xác minh sai (QA)",
+        "sửa theo rà soát: khôi phục legacy dùng đúng tài khoản đích, dirty tracker chỉ tính hộp thoại, thoát không hỏi form khi hết cửa sổ"
+      ],
+      "workflow": "Release installer (publish=false)",
+      "runId": 46810449434,
+      "artifact": "BaoCaoNgay-installer",
+      "installer": "Báo cáo ngày Setup 2.7.0.exe",
+      "sha256": "19bdf91cd448fc55b97f9d042a04cc3e2bae6f21f3f3fad870101143522e0e1f",
+      "authenticode": "NotSigned",
+      "defender": "completed_no_detection",
+      "electronFuses": "passed",
+      "provenance": "GitHub build provenance created",
+      "ciOnCommit": {
+        "build-test": "success",
+        "desktop-security-tests": "success",
+        "desktop-windows-tests": "success",
+        "desktop-upgrade-tests": "success",
+        "desktop-production-equivalent-upgrade": "success",
+        "desktop-production-mode-install": "success"
+      },
+      "supersedes": [
+        {
+          "commit": "5bdc3ab",
+          "sha256": "9688024da07216ac3d572861e2fa216f31451fb77e2b0091d352e25ac0851a5a",
+          "reason": "Chưa có HAKR1"
+        }
+      ],
+      "limits": [
+        "Chưa nâng cấp được từ production 2.6.1 trong CI (cần giấy phép ký bằng khóa HAK thật).",
+        "Chưa thử tay hộp thoại mật khẩu Windows (CredUI) và E2E 3 công ty.",
+        "HAKR1 chưa có chữ ký duyệt chính thức; chưa có giới hạn 5 lần xác minh sai (Q7)."
+      ]
+    }
+  }
 }

@@ -31,7 +31,11 @@ const csvRows = genPhieuCan(3).map((row) => ({
 const payments = genDNTT(csvRows, 2).map((row) => ({
   ...row, 'Ngày thanh toán': '16/6/2026', 'Thành tiền': '500000'
 }));
-const sources = { PhieuCan: csvRows, DNTT: payments, HDNCC: genHDNCC(payments), Hosokeo: genHosokeo(2) };
+const forests = genHosokeo(2).map((row, index) => ({
+  ...row, 'Ngày nhập': '15/6/2026', 'Khối lượng (Tấn)': ['12.250', '7.125'][index],
+  'Đơn giá': '1000000', 'Thanh toán': ['12250000', '7125000'][index]
+}));
+const sources = { PhieuCan: csvRows, DNTT: payments, HDNCC: genHDNCC(payments), Hosokeo: forests };
 const sheets = Object.fromEntries(Object.entries(sources).map(([key, rows]) => [
   `https://docs.google.com/spreadsheets/d/e/hak-windows-qa-${key}/pub?output=csv`, toCSV(rows)
 ]));
@@ -110,9 +114,17 @@ async function snapshot(page) {
   await page.locator('#fFrom').fill('2026-06-01');
   await page.locator('#fTo').fill('2026-06-30');
   await page.locator('#btnLapBC').click();
-  return page.evaluate(() => Object.fromEntries(['nhapkeo', 'congno', 'tienvay'].map((key) => [
-    key, [...document.querySelectorAll(`#tbl-${key} tfoot td`)].map((cell) => cell.textContent.trim())
-  ])));
+  return page.evaluate(() => {
+    const tables = ['nhapkeo', 'xecho', 'thanhtoan', 'congno', 'hotro', 'trogia', 'tonghoptro', 'hoahong',
+      'tonghop', 'bklsct', 'bklsth', 'tautonghop', 'tienvay', 'thtt', 'tndn', 'pnk'];
+    const text = (table, selector) => [...table.querySelectorAll(selector)].map((row) =>
+      [...row.cells].map((cell) => cell.textContent.trim()));
+    return Object.fromEntries(tables.map((key) => {
+      const table = document.querySelector(`#tbl-${key}`);
+      if (!table?.tHead) throw new Error('Missing rendered report table ' + key);
+      return [key, { head: text(table, 'thead tr'), rows: text(table, 'tbody tr'), totals: text(table, 'tfoot tr') }];
+    }));
+  });
 }
 
 async function saveBackup(electron, page, filename) {
@@ -145,7 +157,7 @@ async function stageApproval(installerFile) {
   if (result.error) throw result.error;
   assert.equal(result.status, 0, 'Tạo yêu cầu ngẫu nhiên cho lần cài.');
   await copyFile(path.join(licenses, 'approved-response.txt'), path.join(path.dirname(installerFile), 'HAK-PhanHoi.txt'));
-  await copyFile(path.join(licenses, 'approved.haksetup'), path.join(path.dirname(installerFile), 'HAK-CaiDat.haksetup'));
+  await copyFile(path.join(licenses, 'approved-forestry.haksetup'), path.join(path.dirname(installerFile), 'HAK-CaiDat.haksetup'));
 }
 
 console.log('Cài nguồn production 2.6.1 (QA, khóa thử) có giấy phép và tạo dữ liệu qua giao diện.');
@@ -156,10 +168,16 @@ let original, backupBefore;
 try {
   assert.equal(before.appInfo.version, '2.6.1');
   await seedData(before.page);
-  original = { totals: await snapshot(before.page), loans: await saveBackup(before.electron, before.page, path.join(dir, 'before.json')) };
+  original = { reports: await snapshot(before.page), loans: await saveBackup(before.electron, before.page, path.join(dir, 'before.json')) };
   backupBefore = JSON.parse(await readFile(path.join(dir, 'before.json'), 'utf8'));
-  assert(original.totals.nhapkeo.includes('3.600.000'));
-  assert(original.totals.tienvay.includes('200.000.000'));
+  assert.equal(original.reports.nhapkeo.rows.length, 3, 'Ba phiếu cân thực sự có mặt trong báo cáo.');
+  assert.equal(original.reports.bklsct.rows.length, 2, 'Hai hồ sơ lâm sản thực sự có mặt trong báo cáo. Dòng thực tế: ' + JSON.stringify(original.reports.bklsct.rows) + ' | trạng thái: ' + await before.page.locator('#statusText').textContent());
+  for (const amount of ['12.250.000', '7.125.000']) {
+    assert(original.reports.bklsct.rows.some((row) => row.includes(amount)), 'Từng dòng hồ sơ phải mang giá trị fixture: ' + amount);
+  }
+  assert(original.reports.bklsct.totals.flat().includes('19.375.000'));
+  assert(original.reports.nhapkeo.totals.flat().includes('3.600.000'));
+  assert(original.reports.tienvay.totals.flat().includes('200.000.000'));
   assert.equal(original.loans.rows.length, 1);
 } finally {
   await before.electron.close();
@@ -181,15 +199,17 @@ try {
   await waitForReport(after.page, true);
   const configAfter = JSON.parse(await readFile(path.join(after.appInfo.userData, 'company-config.json'), 'utf8'));
   assert.equal(configAfter.TenCty, company);
-  assert.equal(configAfter.TenCty, configBefore.TenCty);
-  assert.equal(configAfter.MST ?? '', configBefore.MST ?? '', 'MST không đổi sau nâng cấp.');
-  assert.deepEqual(await snapshot(after.page), original.totals, 'Số liệu báo cáo trước/sau nâng cấp khớp từng dòng.');
+  assert.deepEqual(configAfter, configBefore, 'MST và tất cả nguồn dữ liệu/cấu hình giữ nguyên sau nâng cấp.');
+  const reportsAfter = await snapshot(after.page);
+  for (const [key, report] of Object.entries(original.reports)) {
+    assert.deepEqual(reportsAfter[key], report, key + ': tiêu đề, từng dòng và tổng cộng trước/sau nâng cấp.');
+  }
   assert.deepEqual(await saveBackup(after.electron, after.page, path.join(dir, 'after.json')), original.loans, 'Khoản vay trước/sau khớp.');
   const backupAfter = JSON.parse(await readFile(path.join(dir, 'after.json'), 'utf8'));
   // So sánh toàn bộ sao lưu theo khóa dữ liệu: in mọi khác biệt (siêu dữ liệu như thời điểm sao lưu được phép khác); khóa dữ liệu người dùng phải khớp.
-  const result = compareBackups(backupBefore, backupAfter, { allow: ['exportedAt', 'ngaySaoLuu', 'appVersion', 'version', 'phienBan', 'createdAt'] });
-  console.log('So sánh sao lưu trước/sau:', result.identical ? 'GIỐNG NHAU' : JSON.stringify(result.differences));
-  assert.equal(result.differences.filter((difference) => /phieu|tienvay|khoanVay|vay|bank|tau|forestry/i.test(difference.key)).length, 0, 'Dữ liệu nghiệp vụ không được khác: ' + JSON.stringify(result.differences));
+  const result = compareBackups(backupBefore, backupAfter, { allow: ['exportedAt', 'appVersion'] });
+  assert.deepEqual(result.differences, [], 'Tất cả khóa nghiệp vụ trong file sao lưu phải khớp trước/sau.');
+  assert.deepEqual(backupAfter.data, backupBefore.data, 'Mọi hồ sơ và danh mục sao lưu phải khớp chính xác từng trường.');
 } finally {
   await after.electron.close();
 }

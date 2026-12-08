@@ -283,11 +283,56 @@ const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
     assert.equal((await api.read(pName)).code, 'BACKUP_INVALID');
     const noProv = JSON.parse(pOriginal); delete noProv.provenance; restore(noProv);
     assert.equal((await api.read(pName)).code, 'BACKUP_INVALID', 'manifest v2 thiếu nguồn gốc không được coi là v1');
-    // Manifest v1 (bản do 2.7.0 tạo) vẫn khôi phục được, có audit nguồn gốc cũ, không đòi xác thực thêm.
+    // Manifest v1 khi kho NÀY đã từng tạo v2 (khóa nguồn gốc tồn tại): không còn tự nhận (chống hạ cấp). Phải qua hộp xác nhận + Install Admin.
     const v1 = JSON.parse(pOriginal); v1.backupFormatVersion = 1; delete v1.provenance; restore(v1);
-    assert.equal((await api.read(pName)).ok, true);
-    assert(events.some((e) => e.action === 'RESTORE_ORIGIN_LEGACY_MANIFEST'));
-    assert.deepEqual(authAsked, []);
+    {
+      answers = []; authAsked.length = 0;
+      const denied = await api.read(pName);
+      assert.equal(denied.ok, false); assert.equal(denied.code, 'OPERATION_CANCELLED', 'v1 sau khi đã có v2: mặc định Hủy, không tự nhận');
+      
+      answers = [1]; authAnswer = false; authAsked.length = 0;
+      assert.equal((await api.read(pName)).code, 'AUTH_REQUIRED', 'xác nhận nhưng không có Install Admin: từ chối');
+      assert.deepEqual(authAsked, ['LEGACY']);
+      answers = [1]; authAnswer = true; authAsked.length = 0;
+      assert.equal((await api.read(pName)).ok, true, 'bản cũ thật khôi phục được khi có xác nhận + Install Admin');
+      assert(events.some((e) => e.action === 'DOWNGRADED_BACKUP_ACCEPTED'));
+      authAsked.length = 0;
+    }
+    // Kho CHƯA từng tạo v2 (không có khóa): CHÍNH SÁCH LEGACY V1 (chủ sở hữu chốt) — v1 KHÔNG còn tự nhận. Phải qua hộp xác nhận + Install Admin, rồi mới khôi phục được.
+    // (Test cũ khẳng định "v1 thật đọc được không cần xác thực"; đổi vì checksum không chứng minh nguồn gốc.)
+    {
+      const freshUser = fs.mkdtempSync(path.join(os.tmpdir(), 'hak-backup-legacy-ud-'));
+      const mk = () => createBackupFolder({ dialog, getWindow: () => null, userDataDir: freshUser, identity: () => who, audit: (event) => events.push(event), installAuth: async (kind) => { authAsked.push(kind); return authAnswer; } });
+      const legacyApi = mk();
+      await legacyApi.choose();
+      assert.equal(fs.existsSync(path.join(freshUser, 'backup-provenance.key')), false);
+      events.length = 0; authAsked.length = 0;
+      answers = []; authAnswer = true;
+      assert.equal((await legacyApi.read(pName)).code, 'OPERATION_CANCELLED', 'kho chưa từng có v2: v1 mặc định Hủy, không tự nhận');
+      assert.deepEqual(authAsked, [], 'chưa xác nhận thì chưa hỏi xác thực');
+      answers = [1]; authAnswer = false;
+      assert.equal((await legacyApi.read(pName)).code, 'AUTH_REQUIRED', 'xác nhận nhưng xác thực sai/hủy: từ chối');
+      answers = [1]; authAnswer = true; authAsked.length = 0;
+      const okRead = await legacyApi.read(pName);
+      assert.equal(okRead.ok, true, 'xác nhận + Install Admin thì v1 hợp lệ khôi phục được');
+      assert.deepEqual(authAsked, ['LEGACY']);
+      assert(events.some((e) => e.action === 'LEGACY_V1_BACKUP_ACCEPTED'));
+      assert.equal(fs.existsSync(path.join(freshUser, 'backup-provenance.key')), false, 'đọc/khôi phục không tạo khóa');
+      // Định danh vẫn bắt buộc: khác MST bị từ chối TRƯỚC khi hỏi xác nhận/xác thực.
+      answers = [1]; authAsked.length = 0;
+      who = { ...who, mst: '0100000009' };
+      assert.equal((await legacyApi.read(pName)).code, 'MST_MISMATCH');
+      assert.deepEqual(authAsked, []);
+      who = { ...who, mst: '0100000001' };
+      // Cùng MST khác databaseId: sau xác thực vẫn phải xác nhận THAY THẾ; Hủy ở bước này thì từ chối.
+      who = { ...who, databaseId: 'db-KHAC' };
+      answers = [1, 0]; authAnswer = true;
+      assert.equal((await legacyApi.read(pName)).code, 'OPERATION_CANCELLED', 'khác databaseId: hủy thay thế thì từ chối');
+      answers = [1, 1];
+      assert.equal((await legacyApi.read(pName)).ok, true, 'khác databaseId: xác nhận thay thế + Install Admin thì khôi phục');
+      who = { ...who, databaseId: 'db-A' };
+      fs.rmSync(freshUser, { recursive: true, force: true });
+    }
     // Bản của kho khác (khóa khác): chỉ khôi phục sau xác thực quản trị bản cài.
     restore(pm);
     const keyPath = path.join(userData, 'backup-provenance.key');

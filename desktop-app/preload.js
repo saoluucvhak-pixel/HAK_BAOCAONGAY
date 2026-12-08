@@ -55,7 +55,8 @@ installRestoreGate(document, {
 function installFormDirtyTracker(doc, report) {
   const dirty = new Set();
   let last = false;
-  const publish = () => { const now = dirty.size > 0; if (now !== last) { last = now; try { report(now); } catch { /* main không trả lời: bỏ qua */ } } };
+  // Chỉ khung còn mở mới giữ trạng thái "chưa lưu": khung đã đóng (hoặc rời DOM) mà chưa có thay đổi thuộc tính để dọn thì không được chặn việc đóng ứng dụng.
+  const publish = () => { for (const box of [...dirty]) if (!isOpen(box)) dirty.delete(box); const now = dirty.size > 0; if (now !== last) { last = now; try { report(now, [...dirty].map((box) => box.tagName + '#' + box.id + '.' + box.className + (box.isConnected === false ? ' (rời DOM)' : '')).join(',').slice(0, 300)); } catch { /* main không trả lời: bỏ qua */ } } };
   // Khung nhập: <dialog> hoặc lớp phủ hộp thoại của ứng dụng (form cài đặt nội tuyến không tính: không có thao tác "lưu" riêng) (div role="dialog" / .modalOverlay, mở khi có class "active").
   const holder = (node) => (node && node.closest ? node.closest('dialog, [role="dialog"], .modalOverlay') : null);
   const isOpen = (box) => box.isConnected !== false && (box.tagName === 'DIALOG' ? box.open === true : !(box.classList && box.classList.contains('modalOverlay')) || box.classList.contains('active'));
@@ -70,16 +71,20 @@ function installFormDirtyTracker(doc, report) {
   doc.addEventListener('reset', clear, true);
   doc.addEventListener('close', clear, true);
   // Hộp thoại đóng bằng cách đổi class/thuộc tính (nút Lưu/Huỷ của ứng dụng): kiểm lại khung còn mở không.
-  if (typeof MutationObserver === 'function' && doc.documentElement) {
-    new MutationObserver(prune).observe(doc.documentElement, { attributes: true, attributeFilter: ['class', 'open'], subtree: true });
+  // Preload chạy trước khi trang có phần tử gốc: nếu chưa có thì gắn bộ quan sát khi tài liệu đã nạp (không thì khung đóng bằng class không bao giờ được dọn).
+  if (typeof MutationObserver === 'function') {
+    const arm = () => { if (doc.documentElement) new MutationObserver(prune).observe(doc.documentElement, { attributes: true, attributeFilter: ['class', 'open'], childList: true, subtree: true }); };
+    if (doc.documentElement) arm(); else doc.addEventListener('DOMContentLoaded', arm, { once: true });
   }
+  // Dự phòng không phụ thuộc bộ quan sát: sau mỗi cú nhấp/phím, kiểm lại khung còn mở không (nút Lưu/Hủy/Esc đóng khung bằng class).
+  for (const type of ['click', 'keydown', 'keyup']) doc.addEventListener(type, () => { if (dirty.size) setTimeout(prune, 0); }, true);
   // Tải lại/điều hướng trang: biểu mẫu cũ không còn, trạng thái "chưa lưu" cũng hết.
   if (doc.defaultView && doc.defaultView.addEventListener) doc.defaultView.addEventListener('pagehide', () => { dirty.clear(); publish(); });
   return { isDirty: () => dirty.size > 0 };
 }
 
 // Form chưa lưu: báo cho main (đổi công ty phải hỏi trước khi bỏ). Chỉ gửi khi trạng thái đổi.
-installFormDirtyTracker(document, (dirty) => ipcRenderer.send('hak-form-dirty', dirty === true));
+installFormDirtyTracker(document, (dirty, boxes) => ipcRenderer.send('hak-form-dirty', dirty === true, String(boxes || '')));
 
 // Main yêu cầu hủy các tác vụ ĐỌC của trang khi đóng/đổi công ty (hoặc nối lại khi người dùng ở lại).
 ipcRenderer.on('hak-task-abort', () => { webFrame.executeJavaScript('window.__hakAbortReads && window.__hakAbortReads()').catch(() => {}); });

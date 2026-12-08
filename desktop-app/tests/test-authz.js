@@ -84,6 +84,23 @@ const run = async () => {
     assert.equal(authz.can(id, 'data.write'), false);
   }
 
+  // ---- DRAINING + continuation: bước ghi của tác vụ đang chạy (bản sao lưu) được tiếp tục; việc mới, quyền nhạy cảm và vai trò không đủ quyền vẫn bị chặn ----
+  {
+    const authz = createAuthz({ audit: newAudit() });
+    const id = authz.openSession({ mode: 'account', role: 'entry' });
+    authz.drain();
+    assert.equal((await authz.authorize(id, 'backup.run')).ok, false, 'không có continuation: bị chặn');
+    assert.equal((await authz.authorize(id, 'backup.run', { continuation: true })).ok, true, 'continuation: bước ghi của bản sao lưu đang chạy được tiếp tục');
+    assert.equal((await authz.authorize(id, 'data.restore', { continuation: true, stepUp: async () => true })).ok, false, 'quyền cần step-up không được tiếp tục khi đóng');
+    const viewer = authz.openSession({ mode: 'account', role: 'view' });
+    authz.drain();
+    assert.equal((await authz.authorize(viewer, 'backup.run', { continuation: true })).ok, false, 'vai trò xem không có quyền sao lưu: vẫn bị chặn');
+    const other = createAuthz({ audit: newAudit() });
+    const revoked = other.openSession({ mode: 'account', role: 'admin' });
+    other.revoke('LOGOUT');
+    assert.equal((await other.authorize(revoked, 'backup.run', { continuation: true })).ok, false, 'phiên đã thu hồi: không tiếp tục');
+  }
+
   // ---- Hết hạn/đồng hồ bất thường giữa phiên: chỉ còn gia hạn và chọn công ty khác ----
   {
     const audit = newAudit();
@@ -116,6 +133,17 @@ const run = async () => {
     assert.equal(authz.restrict([]) && authz.current().state, 'restricted');
     authz.revoke('TEST');
     assert.equal(authz.restrict(['license.update']), false, 'không có phiên thì không hạn chế được');
+    for (const mode of ['account', 'direct']) {
+      let finish;
+      const authenticate = () => new Promise(resolve => { finish = resolve; });
+      const guarded = createAuthz({ audit: newAudit(), installAuth: authenticate });
+      const sessionId = guarded.openSession({ mode, role: mode === 'account' ? 'admin' : 'single', actorId: 'test', companyId: 'cty1' });
+      const pending = guarded.authorize(sessionId, 'data.restore', { stepUp: authenticate });
+      assert.equal(typeof finish, 'function');
+      guarded.restrict(['license.update', 'company.switch', 'report.view', 'report.export']);
+      finish(true);
+      assert.equal((await pending).code, 'LICENSE_EXPIRED', mode + ': không ghi sau khi giấy phép hết hạn giữa lúc xác thực');
+    }
   }
 
   // ---- INSTALL_AUTH (xác thực Windows): không có cơ chế → từ chối; hủy/lỗi → từ chối; đúng → cho phép, hiệu lực ngắn theo quyền ----
@@ -194,9 +222,9 @@ const run = async () => {
   // ---- Audit: chỉ trường cho phép, không lộ secret, quay file ----
   {
     const audit = newAudit();
-    audit.append({ action: 'AUTH_RESET', result: 'OK', password: 'matkhau123', token: 'abc', licensePayload: 'xyz', errorCode: 'mật khẩu: 123 !' });
+    audit.append({ action: 'AUTH_RESET', result: 'OK', password: 'matkhau123', token: 'ZQtokenZQ', licensePayload: 'XYZpayloadQX', errorCode: 'mật khẩu: 123 !' });
     const line = fs.readFileSync(path.join(audit.dir, fs.readdirSync(audit.dir)[0]), 'utf8');
-    assert.equal(/matkhau123|abc|xyz|password|token|licensePayload/.test(line), false);
+    assert.equal(/matkhau123|ZQtokenZQ|XYZpayloadQX|password|token|licensePayload/.test(line), false);
     assert.equal(JSON.parse(line).errorCode, 'INVALID', 'giá trị lạ không được ghi nguyên văn');
     assert.throws(() => audit.append({ result: 'OK' }), /action/);
     assert.match(fs.readdirSync(audit.dir)[0], /^audit-\d{6}\.jsonl$/);

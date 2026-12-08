@@ -33,6 +33,12 @@ const tampered = { ...valid, body: (valid.body[0] === 'A' ? 'B' : 'A') + valid.b
 fixture('tampered.haklic', tampered);
 fixture('tampered.haksetup', tampered);
 fixture('approved.haksetup', valid);
+// Cùng công ty và tên như approved.haksetup nhưng có thêm nguồn HD_NCC và Hồ sơ keo, để kiểm thử nghiệp vụ lâm sản (BKLSCT) trên bộ cài thật.
+fixture('approved-forestry.haksetup', packSetup(issuer, device, {
+  ...company,
+  HDNCC: 'https://docs.google.com/spreadsheets/d/e/hak-windows-qa-HDNCC/pub?output=csv',
+  Hosokeo: 'https://docs.google.com/spreadsheets/d/e/hak-windows-qa-Hosokeo/pub?output=csv'
+}));
 fixture('approved-upgrade.haksetup', packSetup(issuer, device, {
   ...company, TenCty: 'HAK Windows QA', MaHS: '4401220088', NhaMay: 'HAK-QA',
   HDNCC: 'https://docs.google.com/spreadsheets/d/e/hak-windows-qa-HDNCC/pub?output=csv',

@@ -190,5 +190,192 @@ for (const [phase, expectRemoved, outcome] of [['COMMITTING', false, 'rolled_bac
   assert.equal(state.items.find((i) => i.id === made.entry.id).databaseId, made.entry.databaseId, 'giữ identity');
 }
 
+// ---- Tìm lại thư mục dữ liệu bị di chuyển (RELINK_COMPANY) ----
+{
+  const c = setup();
+  const dir = path.join(c.docs, 'R');
+  const made = c.ws.create({ folder: dir, licenseFile: c.license, company: company('0100000020') });
+  c.ws.confirmCreate(made.operationId);
+  fs.writeFileSync(path.join(dir, 'du-lieu.txt'), 'giữ');
+  const moved = path.join(c.base, 'o-moi', 'R-chuyen');
+  fs.mkdirSync(path.dirname(moved), { recursive: true });
+  fs.renameSync(dir, moved);   // người dùng di chuyển thư mục
+  assert.equal(c.ws.list().items.find((i) => i.id === made.entry.id).missing, true, 'thư mục cũ mất: đánh dấu thiếu');
+  // Thư mục sai (không có file định danh) hoặc thuộc công ty khác bị từ chối, danh mục không đổi.
+  const empty = path.join(c.base, 'o-moi', 'trong'); fs.mkdirSync(empty);
+  assert.throws(() => c.ws.relinkCompany(made.entry.id, empty), (e) => e.code === 'BINDING_UNVERIFIED');
+  const other = c.ws.create({ folder: path.join(c.docs, 'R2'), licenseFile: c.license, company: company('0100000021') });
+  c.ws.confirmCreate(other.operationId);
+  assert.throws(() => c.ws.relinkCompany(made.entry.id, path.join(c.docs, 'R2')), (e) => ['BINDING_MISMATCH', 'DATA_DIR_CONFLICT'].includes(e.code), 'dữ liệu công ty khác bị từ chối');
+  assert.equal(c.ws.registry.snapshot().items.find((i) => i.id === made.entry.id).dataDir, dir, 'sai thư mục: danh mục giữ nguyên');
+  // Đúng thư mục: crash trước/sau commit rồi phục hồi; cuối cùng thành công, giữ nguyên identity và dữ liệu.
+  const crashPre = c.open(crashAt('COMMITTING'));
+  assert.throws(() => crashPre.relinkCompany(made.entry.id, moved), (e) => e.crash);
+  assert.deepEqual(c.open().recover().results.map((r) => r.outcome), ['rolled_back']);
+  assert.equal(c.open().registry.snapshot().items.find((i) => i.id === made.entry.id).dataDir, dir);
+  const crashPost = c.open(crashAt('REGISTRY_COMMITTED'));
+  assert.throws(() => crashPost.relinkCompany(made.entry.id, moved), (e) => e.crash);
+  assert.deepEqual(c.open().recover().results.map((r) => r.outcome), ['rolled_forward']);
+  const item = c.open().registry.snapshot().items.find((i) => i.id === made.entry.id);
+  assert.deepEqual([item.dataDir, item.databaseId, item.mst], [moved, made.entry.databaseId, made.entry.mst]);
+  assert.equal(c.ws.list().items.find((i) => i.id === made.entry.id).missing, false);
+  assert.equal(fs.readFileSync(path.join(moved, 'du-lieu.txt'), 'utf8'), 'giữ');
+  assert.equal(c.open().verifyBinding(item).state, 'verified');
+}
+// ---- Gắn MST cho dữ liệu legacy (BIND_LEGACY_MST): crash giữa chừng hoàn nguyên đúng cấu hình cũ; registry đã ghi MST thì tiến tới ----
+{
+  const c = setup();
+  const dataDir = path.join(c.base, 'roaming');
+  const config = path.join(dataDir, 'company-config.json');
+  fs.writeFileSync(config, JSON.stringify({ TenCty: 'Cty cũ', MST: '' }));
+  const op = c.ws.beginLegacyBind({ companyId: 'default', mst: '0100000030', dataDir, evidence: 'ten+dia chi' });
+  fs.writeFileSync(config, JSON.stringify({ TenCty: 'Cty cũ', MST: '0100000030' }));   // đã đổi cấu hình rồi bị ngắt trước khi ghi registry
+  const result = c.open().recover();
+  assert.deepEqual(result.results.map((r) => r.outcome), ['rolled_back']);
+  assert.equal(JSON.parse(fs.readFileSync(config, 'utf8')).MST, '', 'cấu hình cũ được hoàn nguyên');
+  assert.equal(opsOf(c.ws).find((o) => o.operationId === op.operationId).phase, 'FAILED');
+  // Registry đã ghi MST (ngắt sau commit): tiến tới, giữ cấu hình mới.
+  const second = setup();
+  const dir2 = path.join(second.docs, 'L');
+  const made = second.ws.create({ folder: dir2, licenseFile: second.license, company: company('0100000031') }); second.ws.confirmCreate(made.operationId);
+  const op2 = second.ws.beginLegacyBind({ companyId: made.entry.id, mst: '0100000031', dataDir: dir2, evidence: 'x' });
+  fs.writeFileSync(path.join(dir2, 'company-config.json'), '{"MST":"0100000031"}');
+  assert.deepEqual(second.open().recover().results.map((r) => r.outcome), ['rolled_forward']);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir2, 'company-config.json'), 'utf8')).MST, '0100000031');
+  assert.equal(opsOf(second.ws).find((o) => o.operationId === op2.operationId).phase, 'CLEANED');
+  // Hoàn tất bình thường.
+  const third = setup();
+  fs.writeFileSync(path.join(third.base, 'roaming', 'company-config.json'), '{"MST":""}');
+  const op3 = third.ws.beginLegacyBind({ companyId: 'default', mst: '0100000032', dataDir: path.join(third.base, 'roaming') });
+  third.ws.finishLegacyBind(op3);
+  assert.equal(opsOf(third.ws).find((o) => o.operationId === op3.operationId).phase, 'CLEANED');
+  assert.deepEqual(third.ws.recover(), { ok: true, results: [] });
+}
+
+function injectDiskFault(method, code, matches, test) {
+  const original = fs[method];
+  let hits = 0;
+  fs[method] = function (...args) {
+    if (matches(args)) {
+      hits++;
+      // Mô phỏng ghi dở thực tế trước khi hệ điều hành báo hết dung lượng/lỗi ghi.
+      if (method === 'writeFileSync') original.call(this, args[0], args[1].slice(0, 5));
+      throw Object.assign(new Error('Injected ' + code + ' in ' + method), { code });
+    }
+    return original.apply(this, args);
+  };
+  try { test(); } finally { fs[method] = original; }
+  assert.ok(hits > 0, 'fault did not hit ' + method + '/' + code);
+}
+
+for (const code of ['ENOSPC', 'EIO', 'EACCES']) {
+  // Không có ảnh chụp bền thì không đổi hồ sơ. Kể cả lỗi ghi dở, tệp/dữ liệu gốc phải còn đúng byte.
+  for (const boundary of ['journal', 'snapshot', 'cutover-marker']) {
+    const c = setup();
+    const dataDir = path.join(c.base, 'roaming');
+    const config = path.join(dataDir, 'company-config.json');
+    const old = Buffer.from('{"TenCty":"Công ty cũ","MST":""}\r\n');
+    fs.writeFileSync(config, old);
+    const bind = () => c.ws.beginLegacyBind({ companyId: 'default', mst: '0100000040', dataDir });
+    if (boundary === 'journal') {
+      injectDiskFault('writeFileSync', code, ([fd, data]) =>
+        typeof fd === 'number' && typeof data === 'string' && data.includes('"type": "BIND_LEGACY_MST"'),
+      () => assert.throws(bind, { code }));
+    } else {
+      injectDiskFault('renameSync', code, ([from, to]) => boundary === 'snapshot'
+        ? path.basename(to) === 'company-config.json' && to.startsWith(c.ws.journal.dir + path.sep)
+        : to.startsWith(c.ws.journal.dir + path.sep) && path.extname(to) === '.json' &&
+          JSON.parse(fs.readFileSync(from, 'utf8')).phase === 'COMMITTING',
+      () => assert.throws(bind, { code }));
+    }
+    assert.deepEqual(fs.readFileSync(config), old, code + '/' + boundary);
+    assert.equal(fs.readdirSync(c.ws.journal.dir).filter((name) => name.includes('.tmp-')).length, 0);
+    assert.equal(c.open().recover().ok, true);
+    assert.deepEqual(fs.readFileSync(config), old, 'pre-cutover replay must not overwrite the live configuration');
+    assert.deepEqual(c.open().recover().results, []);
+  }
+
+  // Migration v1 và cắt chuyển v2: lỗi khi công bố danh mục mới không đụng tệp nguồn hoặc kho nghiệp vụ.
+  {
+    const c = setup();
+    const dataDir = path.join(c.base, 'roaming');
+    const business = path.join(dataDir, 'business.json');
+    const original = Buffer.from('{"records":[{"tons":10.125},{"tons":20.625}],"total":30.75}');
+    fs.writeFileSync(business, original);
+    fs.mkdirSync(c.root, { recursive: true });
+    const legacy = path.join(c.root, 'workspaces.json');
+    const v2 = path.join(c.root, 'companies.json');
+    const legacyData = Buffer.from(JSON.stringify({ lastId: 'default', items: [
+      { id: 'default', name: 'Công ty cũ', mst: '0100000041', dataDir, licenseDir: c.root },
+    ] }));
+    fs.writeFileSync(legacy, legacyData);
+    injectDiskFault('renameSync', code, ([, to]) => to === v2,
+      () => assert.throws(() => c.ws.registry.snapshot(), { code }));
+    assert.equal(fs.existsSync(v2), false);
+    assert.deepEqual(fs.readFileSync(legacy), legacyData);
+    assert.deepEqual(fs.readFileSync(business), original);
+    assert.equal(fs.readdirSync(c.root).some((name) => name.includes('.tmp-')), false);
+    const migrated = c.open().registry.snapshot();
+    assert.equal(migrated.items.length, 1);
+    assert.equal(migrated.items[0].dataDir, dataDir);
+    const before = fs.readFileSync(v2);
+    injectDiskFault('readFileSync', code, ([target]) => target === v2,
+      () => assert.throws(() => c.ws.registry.snapshot(), { code }));
+    assert.deepEqual(fs.readFileSync(v2), before);
+    assert.deepEqual(fs.readFileSync(legacy), legacyData);
+  }
+
+  // Lỗi ở cutover danh mục sau staging: giấy phép nguồn không mất, không để công ty trắng trong danh mục.
+  {
+    const c = setup();
+    const folder = path.join(c.docs, 'Target');
+    const src = fs.readFileSync(c.license);
+    const v2 = path.join(c.root, 'companies.json');
+    injectDiskFault('renameSync', code, ([, to]) => to === v2, () => {
+      const result = c.ws.create({ folder, licenseFile: c.license, company: company('0100000042') });
+      assert.equal(result.ok, false, result.error);
+    });
+    assert.deepEqual(fs.readFileSync(c.license), src);
+    assert.equal(fs.existsSync(v2), false);
+    assert.equal(fs.existsSync(folder), false);
+    assert.deepEqual(c.open().recover().results, []);
+  }
+
+  // Rollback gia hạn bị lỗi tiếp: giữ bản chụp và giấy phép gốc, báo RECOVERY_REQUIRED, rồi thử lại được.
+  {
+    const c = setup();
+    const made = c.ws.create({ folder: path.join(c.docs, 'Renew'), licenseFile: c.license, company: company('0100000043') });
+    assert.equal(made.ok, true, made.error);
+    c.ws.confirmCreate(made.operationId);
+    const config = path.join(made.entry.dataDir, 'company-config.json');
+    const license = path.join(made.entry.licenseDir, 'license.haklic');
+    const session = 'b'.repeat(32);
+    const pending = license + '.pending-' + session;
+    const oldConfig = Buffer.from('{"TenCty":"Công ty cũ","MST":"0100000043"}\r\n');
+    const newConfig = Buffer.from('{"TenCty":"Mới"}');
+    const oldLicense = fs.readFileSync(license);
+    fs.writeFileSync(config, oldConfig);
+    fs.writeFileSync(pending, 'NEW-LICENSE');
+    const op = c.ws.renewal.begin({ companyId: made.entry.id, session });
+    assert.equal(c.ws.renewal.advance(op, 'COMMITTING').phase, 'COMMITTING');
+    fs.writeFileSync(config, newConfig);
+    injectDiskFault('renameSync', code, ([, to]) => to === config, () => {
+      const result = c.open().recover();
+      assert.equal(result.ok, false);
+      assert.equal(result.code, 'RECOVERY_REQUIRED');
+      assert.equal(result.results[0].outcome, 'recovery_required');
+    });
+    assert.deepEqual(fs.readFileSync(config), newConfig);
+    assert.deepEqual(fs.readFileSync(license), oldLicense);
+    assert.deepEqual(fs.readFileSync(path.join(c.ws.journal.filesDir(op), 'company-config.json')), oldConfig);
+    assert.equal(fs.readFileSync(pending, 'utf8'), 'NEW-LICENSE');
+    assert.deepEqual(c.open().recover().results.map((result) => result.outcome), ['rolled_back']);
+    assert.deepEqual(fs.readFileSync(config), oldConfig);
+    assert.deepEqual(fs.readFileSync(license), oldLicense);
+    assert.equal(fs.existsSync(pending), false);
+    assert.deepEqual(c.open().recover().results, []);
+  }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log('PASS: journal — crash từng pha tạo/gỡ/đăng ký lại, rollback/roll-forward, journal hỏng/ngoài phạm vi, replay idempotent.');
+console.log('PASS: journal — crash/replay and 21 ENOSPC/EIO/EACCES cases across journal writes, staging, v1 migration, cutover and rollback.');

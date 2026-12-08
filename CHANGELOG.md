@@ -2,11 +2,37 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
-## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3 (đích: 2.7.0)
+## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3 (đích: 2.7.1)
 
-Version package đã nâng lên 2.7.0 (chưa tag, chưa phát hành). Production hiện hành: 2.6.1.
+Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
+
+### Chốt nghiệm thu Master V4.0 (08/12/2026)
+- Áp dụng nghiệm thu tinh gọn V4.0 (`HAK_ACCEPTANCE.md`): bỏ yêu cầu Windows QA riêng, Code Signing, SmartScreen Desktop, Artifact Attestation, cấp mã giấy phép production; ma trận V3.3 chỉ còn làm lịch sử.
+- CI 9/9 xanh trên `74784f2` (run 48070739960): 77/77 test ứng dụng, E2E Electron đóng gói, cài/nâng cấp/rollback trên Windows GitHub-hosted, `npm audit` 0.
+- Kênh IssueSealed: runner chỉ đọc dòng gói (bỏ chân trang tự thêm); test có chân trang.
+
+### Đợt 08/12/2026 (HEAD `3ba8409` trở đi)
+- Bảo mật phụ thuộc: `app/` `npm audit` 0 lỗ hổng (overrides `unzipper 0.12.5`, `glob 15.0.2`); `desktop-app/` 11 Moderate ở công cụ dựng đã khắc phục bằng overrides (`@electron/asar 4.3.4`, `glob 14.0.8`, `minimatch 11.0.11`, `rimraf 6.1.3`): `npm audit` 0 ở cả hai gói; không còn ngoại lệ (`docs/evidence/dependency-audit-2026-12-08.md`).
+- TC-63: thay `File.Replace` bằng `AtomicFile` (MoveFileEx một lệnh) cho tài khoản/đồng hồ/sổ khôi phục/giấy phép; `atomic-file.js` cho trạng thái thư mục sao lưu/xuất kiểm lâm; fail-before run 47971085601, pass-after run 48027788106.
+- Kênh cấp giấy phép: cấm Issue công khai cho production thật; kênh riêng `Get-LocalApproval` + `private_machine`; test dương/âm `test-owner-exchange-local.ps1`.
+- Gói nghiệm thu Windows Desktop `HAK_BAOCAONGAY_WINDOWS_QA` (`desktop-app/qa-package/`), dựng bằng `release-installer.yml qa_package=true`, tự kiểm dương/âm.
+- Mã 31 (cài im lặng không giấy phép) có test; không bypass.
+
+### Đợt đồng bộ HEAD `fa994c6` (07/12/2026)
+- EXE ứng viên hiện hành `df7af46a…7067c9` (run 48058652297, nguồn `244a17a`, CI 9/9 run 48027788106); EXE `793806e6…` (nguồn `b63e086`) là lịch sử.
+- Thêm ca phục hồi vào luồng nâng cấp tập dượt (cài lại 2.7.0 đè lên 2.7.1, kích hoạt lại, so snapshot: PASS trên QA/khóa thử). Ghi nhận bộ cài 2.7.0 đòi kích hoạt lại.
+- Ma trận: TC-66, RC-59 BLOCKED (thiếu máy Windows đã kích hoạt 2.7.0 hợp lệ); RC-29, RC-34, RC-44 NOT_RUN→PARTIAL theo bằng chứng CI; PASS 67 / PARTIAL 119 / BLOCKED 2 / NOT_RUN 9 / N/A 13.
+- Test mới: Setup bị dừng giữa lúc chép/thay tệp chương trình (`windows-installer-upgrade.mjs`): dữ liệu/giấy phép giữ nguyên, chương trình hỏng cho tới khi chạy lại Setup, sau đó phục hồi. Không đổi mã sản phẩm.
+
+### Sửa (đợt này)
+- **Hộp thoại helper bị che ("Gỡ công ty" chập chờn)**: `HAK-License.exe` tự tách khỏi console của nó (`DetachOwnConsole`, chỉ với lệnh hộp thoại, khi là tiến trình duy nhất trong console) để không sinh cửa sổ console/Windows Terminal phủ hộp thoại khi được ứng dụng GUI chạy bằng ống dẫn. Test: `test-helper-no-console-window.ps1`; robot `test-launcher-ui.ps1` viết lại (một cú nhấp có kiểm soát, kiểm vị trí/tiến trình, chờ trạng thái, không Sleep tùy ý). Kiểm thử: chạy 5 lần liên tiếp xanh trên CI.
+- Test nâng cấp chờ trạng thái sẵn sàng của thẻ Cấu hình thay vì tăng thời gian chờ; so sánh xuất có guard nửa đêm UTC (không đổi công thức ngày nghiệp vụ).
+- **TC-36**: khi dữ liệu cũ chưa xác minh được công ty (`recovery_required`), ứng dụng hiện hộp giải thích trước khi thoát (trước đó thông báo không bao giờ hiện). **`prompt-text`/`choose-removed`** của helper là lệnh tương tác (trần 10 phút, dừng khi app thoát); móc dọn helper đăng ký một lần.
 
 ### Thêm (đợt này)
+- Cổng xuất báo cáo trong `production-upgrade-flow.ps1` (`export-gate.ps1`, test dương/âm `test-export-gate.ps1`): FAIL/NOT_RUN ở bước xuất làm lượt nâng cấp chưa đạt thay vì chỉ ghi vào JSON.
+- Kiểm thử: `test-helper-lifecycle.js` (stopLiveHelpers/exit/timeout, BKX-29), `test-isolation-abca.js` (A→B→C→A), khối "cài đè bản nguyên vẹn" trong `windows-installer-upgrade.mjs`; hồ sơ `docs/evidence/audit-*.md`.
+- **Kiểm thử xuất/nhập khóa sao lưu (BKX)**: robot UIA xử lý hộp thoại Lưu/Mở native, hộp xác nhận ghi đè và hộp lỗi đường dẫn (phân biệt hộp con theo window handle); 32/32 ca export và Q00–Q08 vai trò đạt trên CI #403.
 - **Đổi công ty an toàn** (V3.3 §12): mỗi thao tác đang chạy ở main được ghi vào sổ tác vụ; "Chọn công ty khác…" chờ chúng xong (tối đa 15 giây mỗi lần), hết hạn thì hỏi *Chờ thêm* hoặc *Hủy đổi công ty* (không ép dừng); nếu còn biểu mẫu nhập dở (form/hộp thoại) thì hỏi *Ở lại để lưu* hoặc *Bỏ thay đổi và đổi công ty*.
 - **HAKR1 không chạy trong production**: bản phát hành dùng lại đường khôi phục mật khẩu của 2.6.1 (HAK4/HAKA4); HAKR1 chỉ còn ở bản QA của CI; issuer mặc định từ chối `HAKR1 (yêu cầu)`. `install_admin` đã gỡ.
 - NSIS: `warningsAsErrors` đặt tường minh.

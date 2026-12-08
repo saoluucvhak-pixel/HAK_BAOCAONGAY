@@ -428,7 +428,7 @@ function initEvents(){
 function boot(){
   // Phục hồi giao dịch khôi phục dữ liệu dở dang (mất điện/đóng app giữa chừng) TRƯỚC khi đọc dữ liệu; không phục hồi được thì dừng, không mở kho có thể sai lệch.
   recoverInterruptedRestore().then(function (r) { return r; }, function () { return { state: 'recovery_required', reason: 'journal-unreadable' }; }).then(function (r) {
-    if (r.state === 'recovery_required' && r.reason !== 'journal-unreadable') {
+    if (r.state === 'recovery_required') {
       document.body.innerHTML = '<div style="padding:32px;font:16px sans-serif;max-width:640px"><h2>Cần phục hồi dữ liệu</h2><p>Lần khôi phục dữ liệu trước bị gián đoạn và chưa hoàn nguyên được. Ứng dụng giữ nguyên dữ liệu và chưa mở để tránh sai lệch. Hãy liên hệ HAK để được hỗ trợ (RECOVERY_REQUIRED).</p></div>';
       return;
     }

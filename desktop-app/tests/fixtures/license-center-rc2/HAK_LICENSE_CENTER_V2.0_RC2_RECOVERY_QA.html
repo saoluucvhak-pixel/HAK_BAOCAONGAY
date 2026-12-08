@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAK License Center V2.0 RC1</title>
+<style>
+:root{font:14px/1.55 "Segoe UI",Arial,sans-serif;color:#243347;background:#f3f6fa;--nav:#142b40;--accent:#087e82;--border:#dbe3ec;--muted:#66778a;--surface:#fff}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button,a,input,select,summary{outline-offset:3px}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #40a7bd}input:focus,select:focus{outline:2px solid #72c5ce;border-color:#087e82}
+.shell{min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr)}aside{background:var(--nav);color:#e0eaf3;padding:24px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:20px}.brand{display:flex;align-items:center;gap:12px;padding:0 8px 22px;border-bottom:1px solid #ffffff24}.logo{background:#0b9696;color:white;border-radius:10px;padding:10px;font-weight:800;letter-spacing:.04em}.brand strong{font-size:16px;display:block;color:white}.brand small{color:#a7bfd0}.nav-label{font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:#a7bfd0;padding-left:12px;margin-bottom:5px}nav{display:grid;gap:5px}nav a{display:flex;align-items:center;gap:10px;color:#d8e5ee;text-decoration:none;padding:11px 12px;border-radius:7px;font-weight:600}nav a:hover,nav a[aria-current=page]{background:#264960;color:#fff}nav a[aria-current=page]{box-shadow:inset 3px 0 #52d0c8}.navicon{display:inline-grid;place-items:center;width:20px;font-size:16px}.aside-foot{margin-top:auto;font-size:12px;color:#b2c8d8;padding:12px 8px;border-top:1px solid #ffffff24}
+main{min-width:0;max-width:none;padding:0 32px 36px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0;border-bottom:1px solid var(--border);margin-bottom:24px}.eyebrow{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}h1{font-size:26px;line-height:1.3;margin:3px 0 0;color:#182d42}h2{font-size:19px;margin:0 0 8px;color:#182d42}h3{font-size:15px;margin:16px 0 8px}p{margin:0 0 12px}small,.subtle{color:var(--muted)}.chip{border:1px solid #d4e4df;background:#eaf6f1;color:#23624f;border-radius:20px;padding:6px 10px;font-size:12px;font-weight:700;white-space:nowrap}.release{background:#fff6dd;color:#80550b;border-color:#f0d89a}.top-right{display:flex;gap:8px;flex-wrap:wrap}.intro{color:var(--muted);margin:-8px 0 22px}
+section,.help,.auth-strip{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;margin:0 0 18px;box-shadow:0 2px 7px #18304408}.auth-strip{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 18px;background:#eef6f7}.auth-strip label{margin:0;flex:1;max-width:440px}.auth-strip p{margin:0;color:#426575;font-size:12px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}.metric{border:1px solid var(--border);border-radius:10px;background:#f8fafc;padding:18px;color:var(--muted);font-weight:600;border-top:3px solid #087e82}.metric:nth-child(3){border-top-color:#bf624d}.metric:nth-child(4){border-top-color:#c89b3c}.metric strong{display:block;color:#1b344c;font-size:30px;line-height:1.25;margin-top:7px;font-variant-numeric:tabular-nums}.product-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:16px}.product{padding:13px;border:1px solid var(--border);border-radius:8px;display:flex;gap:11px;align-items:center}.product-mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;background:#e6f3f3;color:#087e82;font-weight:800}.product small{display:block;overflow-wrap:anywhere;font-size:11px}.product strong{display:block}
+label{display:block;font-weight:600;margin:0 0 14px;color:#34485d}input,select{display:block;width:100%;min-width:0;border:1px solid #bdcbd9;border-radius:7px;background:#fff;padding:10px 11px;margin:5px 0 0;color:#182d42;min-height:42px}input[readonly]{background:#f4f7fa;font-family:Consolas,monospace}input[type=checkbox]{min-height:0;accent-color:#087e82}input[type=file]{font-size:13px}button{background:#087e82;color:#fff;border:1px solid transparent;border-radius:7px;padding:10px 16px;min-height:42px;font-weight:650;cursor:pointer}button:hover{background:#066b70}button:disabled{opacity:.55;cursor:wait}button.secondary{background:#edf3f7;border-color:#d7e1eb;color:#28475e;margin:6px 8px 6px 0}button.secondary:hover{background:#e0ecf1}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}.form-grid .wide{grid-column:1/-1}.panel-title{font-size:14px;color:#426575;font-weight:700;display:block;margin:0 0 12px}.step{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:8px;background:#e0f0f0;color:#087e82;border-radius:6px;font-size:12px;font-weight:800}.form-box{padding:18px;border:1px solid var(--border);border-radius:9px;margin:16px 0;background:#fbfcfe}details{margin:14px 0}details summary{cursor:pointer;font-weight:700;color:#25465e;padding:10px 0}details[open] summary{margin-bottom:10px;border-bottom:1px solid var(--border)}.help ol{padding-left:20px}.help li{margin:8px 0}.help code{overflow-wrap:anywhere}.profiles{margin:16px 0}.status{margin:12px 0 0;overflow-wrap:anywhere;color:#315c60}.status:not(:empty){padding:10px 12px;background:#edf6f7;border-radius:7px}.error{color:#a52332!important;background:#fff0f1!important}.warning{background:#fff7e5;border:1px solid #edd69a;padding:15px;border-radius:8px;color:#765416}.scroll{overflow:auto;margin-top:18px;border:1px solid var(--border);border-radius:8px}table{width:100%;border-collapse:collapse;font-size:13px;min-width:700px}th,td{text-align:left;padding:12px;border-bottom:1px solid #e4eaf0;overflow-wrap:anywhere}th{background:#edf3f7;color:#3b5066;white-space:nowrap;font-size:12px}tbody tr:nth-child(even){background:#f8fafc}tbody tr:hover{background:#eef7f7}.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:14px 0}.filters label{margin:0}.empty{color:var(--muted);padding:18px;text-align:center}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.footnote{font-size:12px;color:var(--muted);margin-top:20px}.section-head{display:flex;justify-content:space-between;align-items:start;gap:12px}.section-head p{color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:1000px){.shell{grid-template-columns:210px minmax(0,1fr)}main{padding:0 20px 24px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.auth-strip{align-items:stretch;flex-direction:column}}
+@media(max-width:700px){.shell{display:block}aside{position:static;height:auto;padding:14px}.brand{padding-bottom:10px}nav{display:flex;flex-wrap:wrap;gap:4px}nav a{padding:8px}.nav-label,.aside-foot{display:none}main{padding:0 12px 20px}.topbar{align-items:start;flex-direction:column}.form-grid,.filters{grid-template-columns:1fr}section,.help{padding:16px}.metrics{gap:8px}.metric{padding:12px}}
+@media print{aside,.topbar,.auth-strip,button,.filters{display:none!important}.shell{display:block}main{padding:0}section{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="shell"><aside><div class="brand"><div class="logo">HAK</div><div><strong>License Center</strong><small>Quản trị cấp phép · V2.0</small></div></div><div><div class="nav-label">Không gian quản trị</div><nav aria-label="Điều hướng chính"><a href="#dashboard"><span class="navicon">▦</span>Tổng quan</a><a href="#issue-title"><span class="navicon">＋</span>Cấp phép</a><a href="#issuerTitle"><span class="navicon">◆</span>Kho khóa</a><a href="#history"><span class="navicon">▤</span>Sổ phát hành</a><a href="#recovery"><span class="navicon">↺</span>Khôi phục</a><a href="#issuerGuide"><span class="navicon">?</span>Hướng dẫn</a></nav></div><div class="aside-foot">HAK GROUP · OFFLINE<br>Không kết nối máy chủ cấp phép.<br>Recovery production chưa kích hoạt.</div></aside><main><header class="topbar"><div><div class="eyebrow">HAK Group / Quản trị giấy phép</div><h1 id="pageTitle">Tổng quan</h1></div><div class="top-right"><span class="chip">Chạy offline</span><span class="chip release">RC2 · Recovery QA</span></div></header><p class="intro" id="pageSubtitle">Quản lý giấy phép tập trung cho 7 ứng dụng HAK.</p><div class="auth-strip" id="authStrip"><div><strong>Xác thực thao tác ký</strong><p>Nhập lại mật khẩu kho khóa trước khi ký hoặc xuất bản sao khóa.</p></div><label id="unlockIssuerLabel" hidden>Mật khẩu xác thực lại trước mỗi lần ký
+      <input id="unlockIssuerPassword" type="password" autocomplete="off">
+    </label></div>
+  <section id="dashboard"><h2>Tổng quan</h2><div class="metrics"><div class="metric">Ứng dụng<strong>7</strong></div><div class="metric">Đã lập phản hồi<strong id="countIssued">0</strong></div><div class="metric">Hết hạn<strong id="countExpired">0</strong></div><div class="metric">Đến hạn ≤ 30 ngày<strong id="countSoon">0</strong></div></div><p>Thống kê theo sổ cục bộ, không phản ánh trạng thái máy khách.</p><h3>Danh mục ứng dụng</h3><div id="productList"></div><div class="actions" style="margin-top:20px"><a href="#issue-title" style="color:#087e82;font-weight:700">Bắt đầu cấp phép →</a><a href="#history" style="color:#426575;font-weight:600">Xem sổ phát hành →</a></div></section>
+  <details class="help" id="issuerGuide">
+    <summary>Hướng dẫn cấp phép nhiều app</summary>
+    <h3>1. Chuẩn bị một lần tại HAK</h3>
+    <ol>
+      <li>Mở <strong>Tạo hoặc khôi phục khóa</strong>, đặt mật khẩu rồi bấm <strong>Tạo khóa chung</strong>. Giữ bản sao <code>HAK-KhoaChung.hakkey</code> đã mã hóa và mật khẩu tại HAK.</li>
+      <li>Bấm <strong>Tải khóa công khai để đóng bộ cài</strong>. Dùng cùng file <code>HAK-PublicKey.jwk</code> cho các app HAK đã tích hợp cấp phép và cho các lần nâng cấp. File này dùng để kiểm tra phản hồi đã được HAK cấp.</li>
+      <li>Bộ cài Báo cáo ngày dùng khóa công khai đã lưu trong kho mã nguồn. Với app mới, cung cấp cùng khóa công khai cho công cụ đóng gói của app đó. Khi dùng GitHub <strong>Release installer</strong>, có thể chỉ định khóa công khai qua biến <code>HAK_LICENSE_PUBLIC_KEY</code> hoặc ô <code>issuer_public_key</code>.</li>
+    </ol>
+    <h3>2. Cấp phép cho một máy</h3>
+    <ol>
+      <li>Người cài mở Setup, sao chép mã yêu cầu <code>HAK4.…</code>, gửi HAK và giữ cửa sổ đang mở.</li>
+      <li>Dán mã vào trang này. Đối chiếu <strong>Ứng dụng</strong> và <strong>Máy</strong> hiện dưới ô mã rồi chọn ngày hết hạn. Mọi app nhận thông tin công ty trong file: <strong>bắt buộc</strong> Tên công ty, Địa chỉ, Mã số thuế (10 hoặc 13 số) và Số điện thoại; Nhà máy là tùy chọn. Báo cáo ngày cần thêm Địa chỉ thu mua, Mã HS và các link Google Sheets; Quản lý xuất hàng cần thêm Mã HS. <strong>Đổi thông tin công ty = tạo lại mã và file</strong> rồi gửi người dùng cập nhật.</li>
+      <li>Bấm <strong>Tạo mã và file HAK</strong>. Gửi cả mã phản hồi và file <code>.haksetup</code>. Người cài kiểm tra mã rồi nạp file vào Setup. Khi chuyển sang cấp cho app khác, dán mã yêu cầu của app đó vào cùng trang này.</li>
+    </ol>
+    <h3>3. Chuyển máy quản trị hoặc khôi phục sau sự cố</h3>
+    <p>Mở HTML trên máy mới, nạp <code>HAK-KhoaChung.hakkey</code> và nhập mật khẩu cũ, rồi bấm <strong>Khôi phục khóa</strong>. Dùng <strong>Sao lưu danh sách công ty</strong> nếu cần chuyển cả hồ sơ công ty.</p>
+  </details>
+  <section aria-labelledby="issuerTitle">
+    <h2 id="issuerTitle">Khóa cấp phép chung HAK</h2>
+    <p id="issuerStatus" class="status" role="status"></p>
+    <details id="issuerDetails">
+      <summary>Tạo hoặc khôi phục khóa</summary>
+      <form id="initializeIssuer">
+        <label>Mật khẩu bảo vệ khóa <input id="newIssuerPassword" type="password" autocomplete="new-password" minlength="12" required></label>
+        <label>Nhập lại mật khẩu <input id="repeatIssuerPassword" type="password" autocomplete="new-password" minlength="12" required></label>
+        <button type="submit">Tạo khóa chung</button>
+      </form>
+      <form id="restoreIssuerForm">
+        <label>Nạp bản sao khóa HAK <input id="restoreIssuer" type="file" accept=".hakkey" required></label>
+        <label>Mật khẩu bản sao <input id="restoreIssuerPassword" type="password" autocomplete="off" required></label>
+        <button class="secondary" type="submit">Khôi phục khóa</button>
+      </form>
+      <button class="secondary" id="exportIssuer" type="button" hidden>Tải bản sao khóa đã mã hóa</button>
+      <button class="secondary" id="exportVerificationKey" type="button" hidden>Tải khóa công khai để đóng bộ cài</button>
+    </details>
+    
+  </section>
+  <section aria-labelledby="issue-title">
+    <h2 id="issue-title">Tạo phản hồi cho máy cần cài</h2>
+    <form id="issueForm"><div class="form-box"><span class="panel-title"><span class="step">1</span>Yêu cầu và thời hạn</span>
+      <label>Mã yêu cầu từ máy cần cài <input id="requestCode" type="text" spellcheck="false" autocomplete="off" placeholder="HAK4.…" maxlength="1024"></label>
+      <p id="requestSummary" class="status" hidden></p>
+      <label>Ngày hết hạn của file phản hồi <input id="expiry" type="date" required></label>
+      </div><div class="form-box"><span class="panel-title"><span class="step">2</span>Hồ sơ công ty</span><div class="profiles" id="companyChooser">
+        <label>Công ty đã lưu
+          <select id="savedCompany"></select>
+        </label>
+        <button class="secondary" id="newCompany" type="button">Thêm công ty</button>
+      </div>
+      <details id="companyDetails">
+        <summary>Thông tin công ty và nguồn Google Sheets</summary><div class="form-grid">
+        <label>Tên công ty (bắt buộc) <input id="TenCty" maxlength="200"></label>
+        <label>Địa chỉ công ty (bắt buộc) <input id="DiaChi" maxlength="300"></label>
+        <label>Mã số thuế (bắt buộc — 10 số, 10 số-3 số hoặc 13 số, ví dụ 0401447476-001) <input id="MST" maxlength="40" inputmode="numeric" placeholder="0401447476"></label>
+        <label>Số điện thoại (bắt buộc) <input id="SDT" maxlength="40"></label>
+        <label>Địa chỉ thu mua <input id="DiaChiThuMua" maxlength="300"></label>
+        <label>Mã HS (bắt buộc với Báo cáo ngày và Quản lý xuất hàng — 10 số, ví dụ 4401220090) <input id="MaHS" maxlength="32"></label>
+        <label>Nhà máy (tùy chọn) <input id="NhaMay" maxlength="80"></label>
+        <label>Link Google Sheets phiếu cân <input id="PhieuCan" maxlength="2000" inputmode="url"></label>
+        <label>Link Google Sheets đề nghị thanh toán <input id="DNTT" maxlength="2000" inputmode="url"></label>
+        <label>Link Google Sheets hợp đồng NCC (tùy chọn) <input id="HDNCC" maxlength="2000" inputmode="url"></label>
+        <label>Link Google Sheets hồ sơ keo (tùy chọn) <input id="Hosokeo" maxlength="2000" inputmode="url"></label>
+        <label>Link Google Sheet xuất hàng (XUATHANG, tùy chọn) <input id="XuatHang" maxlength="2000" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…/edit"></label>
+        </div><button class="secondary" id="saveCompany" type="button">Lưu công ty</button>
+      </details>
+      </div><div class="form-box"><span class="panel-title"><span class="step">3</span>Xác nhận phát hành</span><label>Loại phát hành<select id="issueKind"><option value="activation">Kích hoạt</option><option value="renewal">Gia hạn</option><option value="reissue">Cấp lại</option></select></label>
+      <label>Lý do / ghi chú (không nhập bí mật)<input id="issueNote" maxlength="200" required></label>
+      <label style="font-weight:normal"><input style="display:inline;width:auto" type="checkbox" id="issueConfirm" required> Đã xác minh người yêu cầu, công ty, ứng dụng và quyền cấp phép. Với gia hạn/cấp lại, đã đối chiếu hồ sơ trước.</label>
+      <button type="submit" value="kit">Tạo mã và file HAK</button></div>
+    </form>
+    <details class="profiles">
+      <summary>Sao lưu danh sách công ty</summary>
+      <button class="secondary" id="exportCompanies" type="button">Tải danh sách</button>
+      <label>Nạp danh sách vào HTML mới
+        <input id="importCompanies" type="file" accept=".json,application/json">
+      </label>
+    </details>
+    <div id="replyPanel" hidden>
+      <label>Mã trả lời <input id="replyCode" readonly></label>
+      <button class="secondary" id="copyReply" type="button">Sao chép mã trả lời</button>
+    </div>
+    <p id="issueStatus" class="status" role="status"></p>
+  </section>
+  <section id="history"><h2>Sổ phát hành</h2><p>Nhật ký cục bộ; không phải chứng nhận đã kích hoạt. Không lưu mã yêu cầu, khóa riêng hoặc file phản hồi.</p><button id="exportHistory" type="button">Xuất sổ JSON</button><button id="exportCsv" type="button" class="secondary">Xuất CSV</button><p id="historyStatus" role="status"></p><div class="filters"><label>Tìm trong sổ phát hành<input id="ledgerSearch" type="search" placeholder="MST, tên ứng dụng…"></label><label>Ứng dụng<select id="ledgerProduct"><option value="">Tất cả ứng dụng</option></select></label><label>Trạng thái<select id="ledgerState"><option value="">Tất cả trạng thái</option><option>Đã lập phản hồi</option><option>Hết hạn</option><option>Chưa hoàn tất</option></select></label></div><p id="ledgerCount" class="subtle" aria-live="polite"></p><div class="scroll"><table><thead><tr><th>Thời điểm</th><th>Ứng dụng</th><th>MST</th><th>Loại</th><th>Hết hạn</th><th>Trạng thái</th></tr></thead><tbody id="historyRows"></tbody></table></div></section>
+  <section id="recovery"><h2>Khôi phục mật khẩu quản trị · QA</h2><p class="warning">Chỉ thử nghiệm với khóa QA tạo riêng tại đây. Không dùng cho máy production. Hai giao thức hiện có được nhận diện riêng; không chuyển đổi mã giữa các APP.</p>
+<h3>1. Kho khóa thử nghiệm</h3><p id="rqKeyStatus" class="status"></p><form id="rqKeyForm"><label>Mật khẩu kho QA (ít nhất 12 ký tự)<input id="rqNew" type="password" autocomplete="new-password" minlength="12" required></label><label>Nhập lại mật khẩu<input id="rqRepeat" type="password" autocomplete="new-password" required></label><button type="submit">Tạo khóa QA riêng</button></form><button id="rqPublic" type="button" class="secondary" hidden>Xuất public key QA cho verifier thử nghiệm</button>
+<h3>2. Kiểm tra yêu cầu</h3><form id="rqForm"><label>Mã yêu cầu HAKR1<textarea id="rqWire" rows="4" maxlength="2048" spellcheck="false" required></textarea></label><button id="rqInspect" type="button" class="secondary">Kiểm tra yêu cầu</button><pre id="rqDetails" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><label>Kênh xác minh độc lập<select id="rqChannel" required><option value="">Chọn kênh</option><option>Gọi lại số đã đăng ký</option><option>Đối chiếu người được ủy quyền trực tiếp</option><option>Hồ sơ ủy quyền đã xác minh</option></select></label><label>Người thực hiện<input id="rqOperator" maxlength="100" required></label><label>Lý do khôi phục<input id="rqReason" maxlength="240" required></label><label><input type="checkbox" id="rqVerified" required> Đã xác minh quyền người yêu cầu qua kênh độc lập và đối chiếu đúng tài khoản đích.</label><label>Mật khẩu kho khóa QA<input id="rqPassword" type="password" autocomplete="off" required></label><button id="rqSign" type="submit" disabled>Tạo mã khôi phục HAKRA1 (QA)</button></form><p id="rqStatus" role="status"></p><div id="rqResult" hidden><label>Mã phản hồi<textarea id="rqReply" rows="5" readonly></textarea></label><button id="rqCopy" type="button">Sao chép mã</button><button id="rqClear" type="button" class="secondary">Xóa mã khỏi màn hình</button></div>
+<h3>3. Sổ khôi phục QA</h3><p>Chỉ ghi nhận phát hành; không xác nhận APP đã đổi mật khẩu.</p><button id="rqExport" type="button" class="secondary">Xuất sổ JSON</button><div style="overflow:auto"><table><thead><tr><th>Thời điểm</th><th>APP</th><th>Phạm vi</th><th>MST</th><th>Hết hạn</th><th>Trạng thái</th></tr></thead><tbody id="rqRows"></tbody></table></div></section>
+<div class="footnote">HAK License Center V2.0 RC1 · Bản nâng cấp giao diện · HAK V4 · Dữ liệu lưu cục bộ trên trình duyệt.</div></main></div>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const companyFields = ['TenCty', 'DiaChi', 'MST', 'SDT', 'DiaChiThuMua', 'MaHS', 'NhaMay', 'PhieuCan', 'DNTT', 'HDNCC', 'Hosokeo', 'XuatHang'];
+const profilesFormat = 'hak-company-profiles-v1';
+const setupFormat = 'haksetup-ed25519-v4';
+const reportingProduct = 'com.hakgroup.baocaongay';
+const vaultFormat = 'hak-ed25519-issuer-v1';
+const encoder = new TextEncoder();
+let issuerKey; // legacy display only; signing always decrypts anew
+const PRODUCTS = Object.freeze({
+ 'com.hakgroup.khodamkeo':'Kho dăm keo', 'com.hakgroup.luongoffline':'Lương Offline',
+ 'com.hakgroup.dgvc':'Vận chuyển nội bộ', 'com.hakgroup.vccost':'Vận chuyển HHH',
+ 'com.hakgroup.hakqn':'Hồ sơ FSC', 'com.hakgroup.xuathang':'Xuất hàng', 'com.hakgroup.baocaongay':'Báo cáo ngày'
+});
+const HISTORY='hak-issuance-ledger-v2-rc1';
+const dateText = x => new Date(x*1000).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});
+function readHistory(){const raw=localStorage.getItem(HISTORY); if(raw===null)return [];const a=JSON.parse(raw);if(!Array.isArray(a)||a.some(r=>!r||typeof r.id!=='string'||!Object.hasOwn(PRODUCTS,r.product)||!normalizeMst(r.mst)||!Number.isSafeInteger(r.issuedAt)||!Number.isSafeInteger(r.expiresAt)||!['generated','prepared'].includes(r.state)))throw Error('Sổ phát hành hỏng; không cấp phép.');return a;}
+function saveHistory(a){localStorage.setItem(HISTORY,JSON.stringify(a));}
+function refreshHistory(){try{const a=readHistory(),now=Date.now()/1000,g=a.filter(r=>r.state==='generated');$('countIssued').textContent=g.length;$('countExpired').textContent=g.filter(r=>r.expiresAt<=now).length;$('countSoon').textContent=g.filter(r=>r.expiresAt>now&&r.expiresAt<=now+30*86400).length;const rows=a.slice().reverse().map(r=>{const tr=document.createElement('tr');for(const x of [dateText(r.issuedAt),PRODUCTS[r.product],r.mst,r.kind,dateText(r.expiresAt),r.state==='prepared'?'Chưa hoàn tất':r.expiresAt<=now?'Hết hạn':'Đã lập phản hồi']){const td=document.createElement('td');td.textContent=x;tr.append(td);}return tr;});$('historyRows').replaceChildren(...rows);$('historyStatus').textContent='';}catch(e){$('historyStatus').textContent=e.message;}}
+async function exclusiveIssue(fn){if(!navigator.locks)throw Error('Trình duyệt không hỗ trợ khóa nhiều tab; không cấp phép.');return navigator.locks.request('hak-license-center-issue',fn);}
+async function fingerprint(s){return toBase64Url(await crypto.subtle.digest('SHA-256',encoder.encode(s)));}
+
+$('expiry').value = new Date(Date.now() + 90 * 86400000 + 7 * 3600000).toISOString().slice(0, 10);
+
+function toBase64Url(bytes) {
+  return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+function fromBase64Url(text, expectedLength) {
+  if (typeof text !== 'string' || !/^[A-Za-z0-9_-]+$/.test(text)) throw new Error('Dữ liệu HAK không hợp lệ.');
+  const bytes = Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (character) => character.charCodeAt(0));
+  if (toBase64Url(bytes) !== text || (expectedLength && bytes.length !== expectedLength))
+    throw new Error('Dữ liệu HAK không hợp lệ.');
+  return bytes;
+}
+function parseRequest(wire) {
+  if (!wire.startsWith('HAK4.') || wire.length > 1024) throw new Error('Dán mã yêu cầu HAK4 trên máy cần cài.');
+  const request = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(fromBase64Url(wire.slice(5))));
+  if (!Object.hasOwn(PRODUCTS, request?.product))
+    throw new Error('Product ID không nằm trong danh mục 7 ứng dụng HAK.');
+  fromBase64Url(request.machine, 16);
+  fromBase64Url(request.nonce, 16);
+  fromBase64Url(request.key, 32);
+  return request;
+}
+async function passwordKey(password, salt) {
+  const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 },
+    material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+function validateVault(vault) {
+  if (vault?.format !== vaultFormat || vault.publicKey?.kty !== 'OKP' || vault.publicKey.crv !== 'Ed25519' ||
+      Object.hasOwn(vault.publicKey, 'd')) throw new Error('File sao lưu khóa HAK không hợp lệ.');
+  fromBase64Url(vault.publicKey.x, 32);
+  fromBase64Url(vault.iv, 12);
+  fromBase64Url(vault.salt, 16);
+  fromBase64Url(vault.encrypted);
+  return vault;
+}
+function readVault() {
+  const data = localStorage.getItem(vaultFormat);
+  return data === null ? null : validateVault(JSON.parse(data));
+}
+function showVault() {
+  const vault = readVault();
+  $('initializeIssuer').hidden = Boolean(vault);
+  $('restoreIssuerForm').hidden = Boolean(vault);
+  $('exportIssuer').hidden = !vault;
+  $('exportVerificationKey').hidden = !vault;
+  $('unlockIssuerLabel').hidden = !vault;
+  report($('issuerStatus'), vault
+    ? (issuerKey ? 'Khóa HAK đã mở cho phiên này.' : 'Đã lưu khóa chung HAK trên máy này.')
+    : 'Tạo khóa một lần hoặc nạp bản sao để cấp phép cho các app HAK.');
+}
+function issuerAction(handler) {
+  return async (event) => {
+    try { await handler(event); }
+    catch (error) { report($('issuerStatus'), error.message, true); }
+  };
+}
+$('initializeIssuer').addEventListener('submit', issuerAction(async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    if (readVault()) throw new Error('Máy đã lưu khóa HAK.');
+    const password = $('newIssuerPassword').value;
+    if (password.length < 12 || password !== $('repeatIssuerPassword').value)
+      throw new Error('Mật khẩu cần ít nhất 12 ký tự và hai ô phải khớp.');
+    const pair = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+    const { kty, crv, x } = await crypto.subtle.exportKey('jwk', pair.publicKey);
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const privateBytes = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+    try {
+      const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(x) },
+        await passwordKey(password, salt), privateBytes);
+      if (readVault()) throw new Error('Máy đã lưu khóa HAK.');
+      const vault = { format: vaultFormat, publicKey: { kty, crv, x },
+        salt: toBase64Url(salt), iv: toBase64Url(iv), encrypted: toBase64Url(encrypted) };
+      localStorage.setItem(vaultFormat, JSON.stringify(vault));
+      issuerKey = undefined;
+      form.reset();
+      showVault();
+      download('HAK-KhoaChung.hakkey', vault);
+    } finally {
+      privateBytes.fill(0);
+    }
+  } finally {
+    button.disabled = false;
+  }
+}));
+$('restoreIssuerForm').addEventListener('submit', issuerAction(async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const file = $('restoreIssuer').files[0];
+    if (!file || file.size > 8192 || readVault()) throw new Error('Chỉ nạp bản sao hợp lệ trên máy chưa lưu khóa HAK.');
+    const vault = validateVault(JSON.parse(await file.text()));
+    const key = await decryptVault(vault, $('restoreIssuerPassword').value);
+    if (readVault()) throw new Error('Máy đã lưu khóa HAK.');
+    localStorage.setItem(vaultFormat, JSON.stringify(vault));
+    issuerKey = undefined;
+    form.reset();
+    showVault();
+  } finally {
+    button.disabled = false;
+  }
+}));
+$('exportIssuer').addEventListener('click', issuerAction(async () => { await unlockIssuer(); download('HAK-KhoaChung.hakkey', readVault()); }));
+$('exportVerificationKey').addEventListener('click', issuerAction(() => download('HAK-PublicKey.jwk', readVault().publicKey)));
+
+async function decryptVault(vault, password) {
+  let privateBytes;
+  try {
+    privateBytes = new Uint8Array(await crypto.subtle.decrypt({
+      name: 'AES-GCM', iv: fromBase64Url(vault.iv, 12), additionalData: encoder.encode(vault.publicKey.x)
+    }, await passwordKey(password, fromBase64Url(vault.salt, 16)), fromBase64Url(vault.encrypted)));
+    const key = await crypto.subtle.importKey('pkcs8', privateBytes, 'Ed25519', false, ['sign']);
+    const publicKey = await crypto.subtle.importKey('jwk', vault.publicKey, 'Ed25519', false, ['verify']);
+    const proof = encoder.encode(vaultFormat);
+    if (!(await crypto.subtle.verify('Ed25519', publicKey, await crypto.subtle.sign('Ed25519', key, proof), proof)))
+      throw new Error();
+    return key;
+  } catch {
+    throw new Error('Sai mật khẩu hoặc file sao lưu khóa HAK bị lỗi.');
+  } finally {
+    privateBytes?.fill(0);
+  }
+}
+
+async function unlockIssuer() {
+  const vault = readVault();
+  if (!vault) throw new Error('Tạo khóa chung HAK hoặc nạp bản sao trước khi cấp phép.');
+  const password = $('unlockIssuerPassword').value;
+  if (!password) throw new Error('Nhập mật khẩu mở khóa HAK.');
+  $('unlockIssuerPassword').value = '';
+  return decryptVault(vault, password);
+}
+
+$('requestCode').addEventListener('input', () => {
+  const summary = $('requestSummary');
+  let needsProfile = true;
+  try {
+    const request = parseRequest($('requestCode').value.replace(/\s+/g, ''));
+    summary.textContent = 'Ứng dụng ' + PRODUCTS[request.product] + ' (' + request.product + ')' + ' · Máy ' + request.machine;
+    summary.hidden = false;
+    needsProfile = true; // mọi app HAK đều nhận thông tin công ty trong .haksetup
+  } catch {
+    summary.hidden = true;
+  }
+  $('companyChooser').hidden = !needsProfile;
+  $('companyDetails').hidden = !needsProfile;
+});
+
+async function createSetup(wire, request, company, issuedAt, expiresAt, key) {
+  const ephemeral = await crypto.subtle.generateKey('X25519', true, ['deriveBits']);
+  const recipient = await crypto.subtle.importKey('raw', fromBase64Url(request.key, 32), 'X25519', false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'X25519', public: recipient }, ephemeral.privateKey, 256));
+  const context = encoder.encode(wire);
+  try {
+    const material = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+    const cipher = await crypto.subtle.deriveKey({
+      name: 'HKDF', hash: 'SHA-256', salt: context, info: encoder.encode('hak-company-v4')
+    }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: context },
+      cipher, encoder.encode(JSON.stringify(company)));
+    const body = toBase64Url(encoder.encode(JSON.stringify({
+      request: wire, issuedAt, expiresAt, ephemeral: toBase64Url(await crypto.subtle.exportKey('raw', ephemeral.publicKey)),
+      iv: toBase64Url(iv), ciphertext: toBase64Url(ciphertext)
+    })));
+    const signature = toBase64Url(await crypto.subtle.sign('Ed25519', key, encoder.encode('hak-setup-v4\n' + body)));
+    return { format: setupFormat, body, signature };
+  } finally {
+    shared.fill(0);
+  }
+}
+try { showVault(); }
+catch (error) { report($('issuerStatus'), error.message, true); }
+
+function download(filename, value) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function report(status, text, error = false) {
+  status.textContent = text;
+  status.classList.toggle('error', error);
+}
+
+/** full = true (cấp cho Báo cáo ngày): bắt buộc link phiếu cân + đề nghị thanh toán; app khác chỉ cần tên công ty. */
+/** MST hợp lệ: 10 số hoặc 13 số (10 số + 3 số chi nhánh, ví dụ 0401447476-001). Trả về dạng chuẩn hoặc null. */
+function normalizeMst(value) {
+  const match = /^(\d{10})(?:-?(\d{3}))?$/.exec(String(value || '').replace(/[\s.]/g, ''));
+  return match ? match[1] + (match[2] ? '-' + match[2] : '') : null;
+}
+const identityLabels = { TenCty: 'Tên công ty', DiaChi: 'Địa chỉ công ty', MST: 'Mã số thuế', SDT: 'Số điện thoại' };   // Nhà máy: tùy chọn với mọi app
+const reportingLabels = { DiaChiThuMua: 'Địa chỉ thu mua' };
+/** App cần mã HS trong giấy phép (BKLS xuất khẩu / báo cáo): bắt buộc nhập đủ 10 số. */
+const hsProducts = new Set([reportingProduct, 'com.hakgroup.xuathang']);
+/** strict = true (lưu công ty / xuất file): bắt buộc nhập đủ thông tin và MST đúng định dạng. */
+function requireCompanyDetails(company, full, needsHs) {
+  for (const [field, label] of Object.entries({ ...identityLabels, ...(full ? reportingLabels : {}), ...(needsHs ? { MaHS: 'Mã HS' } : {}) })) {
+    if (!String(company[field] ?? '').trim()) throw new Error('Nhập ' + label + '.');
+  }
+  if ((company.SDT.match(/\d/g) || []).length < 8) throw new Error('Số điện thoại không hợp lệ: nhập ít nhất 8 chữ số (ví dụ 0255 3 888 888).');
+  const mst = normalizeMst(company.MST);
+  if (!mst) throw new Error('Mã số thuế không đúng định dạng: nhập 10 số (0401447476), 10 số-3 số cho chi nhánh (0401447476-001) hoặc 13 số liền (0401447476001).');
+  company.MST = mst;
+  if (needsHs) {
+    const hs = String(company.MaHS).replace(/[\s.]/g, '');
+    if (!/^\d{10}$/.test(hs)) throw new Error('Mã HS không đúng định dạng: nhập đủ 10 số, ví dụ 4401220090 (hoặc 4401.22.00.90).');
+    company.MaHS = hs;
+  }
+}
+function validateCompanyProfile(company, full = false, strict = false, needsHs = full) {
+  for (const field of companyFields) {
+    if (typeof company[field] !== 'string' || company[field].length > $(field).maxLength)
+      throw new Error('Thông tin công ty trong cấu hình không hợp lệ.');
+  }
+  if (!company.TenCty) throw new Error('Nhập tên công ty.');
+  if (strict) requireCompanyDetails(company, full, needsHs);
+  const required = full ? ['PhieuCan', 'DNTT'] : [];
+  for (const field of [...required, 'HDNCC', 'Hosokeo', 'XuatHang']) {
+    const address = company[field];
+    if (!address && !required.includes(field)) continue;
+    let url;
+    try { url = new URL(address); } catch { throw new Error('Nhập liên kết Google Sheets cho ' + $(field).parentElement.firstChild.textContent.trim() + '.'); }
+    if (url.origin !== 'https://docs.google.com' || url.username || url.password || /['"`<>\\\r\n]/.test(address))
+      throw new Error('Chỉ dùng liên kết Google Sheets.');
+    if (field === 'XuatHang') {
+      const id = url.pathname.match(/^\/spreadsheets\/d\/([\w-]+)(?:\/|$)/)?.[1];
+      if (!id || id === 'e') throw new Error('Nhập link của cả file Google Sheet XUATHANG dạng /spreadsheets/d/…/edit.');
+      continue;
+    }
+    const published = /^\/spreadsheets\/d\/e\/[^/]+\/pub\/?$/.test(url.pathname) && url.searchParams.get('output') === 'csv';
+    const exported = /^\/spreadsheets\/d\/[^/]+\/export\/?$/.test(url.pathname) && url.searchParams.get('format') === 'csv';
+    if (published || exported) continue;
+    const sheet = url.pathname.match(/^\/spreadsheets\/d\/([\w-]+)\/edit\/?$/);
+    if (!sheet || sheet[1] === 'e') throw new Error('Dùng link Google Sheets /edit hoặc link xuất CSV.');
+    const gid = new URLSearchParams(url.hash.slice(1)).get('gid') ?? url.searchParams.get('gid');
+    if (gid === null || !/^\d+$/.test(gid)) {
+      throw new Error($(field).parentElement.firstChild.textContent.trim() + ': mở đúng tab rồi sao chép link có gid, hoặc dùng link CSV.');
+    }
+    const csv = new URL('/spreadsheets/d/' + sheet[1] + '/export', url.origin);
+    csv.searchParams.set('format', 'csv');
+    csv.searchParams.set('gid', gid);
+    const resourceKey = url.searchParams.get('resourcekey');
+    if (resourceKey) csv.searchParams.set('resourcekey', resourceKey);
+    if (csv.href.length > $(field).maxLength) throw new Error('Link Google Sheets quá dài.');
+    company[field] = csv.href;
+  }
+}
+
+function companyFromForm() {
+  return Object.fromEntries(companyFields.map((field) => [field, $(field).value.trim()]));
+}
+
+function showCompany(company = {}) {
+  for (const field of companyFields) $(field).value = company[field] ?? '';
+  $('companyDetails').open = true;
+}
+
+function companyKey(company) {
+  const mst=normalizeMst(company.MST); if(!mst)throw Error('Hồ sơ cũ thiếu MST hợp lệ; giữ nguyên nguồn và sửa bản sao JSON trước khi nạp.'); return mst;
+}
+
+function decodeCompanies(data) {
+  if (data?.format !== profilesFormat || !Array.isArray(data.companies))
+    throw new Error('Chọn file danh sách công ty HAK (.json) hợp lệ.');
+  const companies = new Map();
+  for (const entry of data.companies) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry))
+      throw new Error('Thông tin công ty trong danh sách không hợp lệ.');
+    const company = Object.fromEntries(companyFields.map((field) => [
+      field, typeof entry[field] === 'string' ? entry[field].trim() : entry[field] ?? ''
+    ]));
+    validateCompanyProfile(company);
+    const key = companyKey(company);
+    if (companies.has(key)) throw new Error('Danh sách có MST trùng; cần đối chiếu thủ công, không ghi đè.');
+    companies.set(key, company);
+  }
+  return companies;
+}
+
+function readCompanies() {
+  const raw = localStorage.getItem(profilesFormat);
+  return raw === null ? new Map() : decodeCompanies(JSON.parse(raw));
+}
+
+function showCompanyList(companies, selected = '') {
+  const select = $('savedCompany');
+  const entries = [...companies].sort(([, left], [, right]) => left.TenCty.localeCompare(right.TenCty, 'vi'));
+  select.replaceChildren(new Option('Chọn công ty', ''), ...entries.map(([key, company]) => new Option(company.TenCty + " · " + key, key)));
+  select.value = selected;
+}
+
+function companyBackup(companies) {
+  return { format: profilesFormat, companies: [...companies.values()] };
+}
+
+function saveCompanies(companies) {
+  localStorage.setItem(profilesFormat, JSON.stringify(companyBackup(companies)));
+}
+
+function companyAction(action) {
+  return async (event) => {
+    try {
+      const message = await action(event);
+      if (message) report($('issueStatus'), message);
+    } catch (error) {
+      report($('issueStatus'), error.message, true);
+    }
+  };
+}
+
+$('newCompany').addEventListener('click', companyAction(() => {
+  $('savedCompany').value = '';
+  showCompany();
+  $('TenCty').focus();
+  return 'Điền thông tin rồi bấm Lưu công ty.';
+}));
+$('savedCompany').addEventListener('change', companyAction(() => {
+  const key = $('savedCompany').value;
+  if (!key) {
+    showCompany();
+    return;
+  }
+  const company = readCompanies().get(key);
+  if (!company) throw new Error('Danh sách đã thay đổi. Mở lại HTML rồi chọn công ty.');
+  showCompany(company);
+  return 'Đã chọn ' + company.TenCty + '.';
+}));
+$('saveCompany').addEventListener('click', companyAction(() => {
+  const company = companyFromForm();
+  validateCompanyProfile(company, false, true);
+  $('MST').value = company.MST;
+  const companies = readCompanies();
+  const previous = $('savedCompany').value;
+  const key = companyKey(company);
+  if (previous && previous !== key) throw Error('Không thay MST hồ sơ hiện có; chọn Thêm công ty.');
+  if (previous !== key && companies.has(key)) throw Error('MST này đã tồn tại.');
+  if (previous) companies.delete(previous);
+  companies.set(key, company);
+  saveCompanies(companies);
+  showCompanyList(companies, key);
+  return 'Đã lưu ' + company.TenCty + '.';
+}));
+$('exportCompanies').addEventListener('click', companyAction(() => {
+  const companies = readCompanies();
+  if (!companies.size) throw new Error('Chưa có công ty nào để tải.');
+  download('HAK-DanhSachCongTy.json', companyBackup(companies));
+}));
+$('importCompanies').addEventListener('change', companyAction(async (event) => {
+  const input = event.currentTarget;
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) throw new Error('File danh sách công ty vượt quá 5 MB.');
+  const incoming = decodeCompanies(JSON.parse(await file.text()));
+  const companies = readCompanies();
+  let added = 0;
+  for (const [key, company] of incoming) {
+    if (companies.has(key)) continue;
+    companies.set(key, company);
+    added++;
+  }
+  saveCompanies(companies);
+  showCompanyList(companies, $('savedCompany').value);
+  return 'Đã thêm ' + added + ' công ty. Các công ty trùng MST giữ dữ liệu đang lưu.';
+}));
+try {
+  showCompanyList(readCompanies());
+} catch {
+  showCompanyList(new Map());
+  report($('issueStatus'), 'Chưa đọc được danh sách công ty đã lưu trong trình duyệt.', true);
+}
+
+$('issueForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const status = $('issueStatus');
+  const buttons = [...event.currentTarget.querySelectorAll('button[type="submit"]')];
+  buttons.forEach((button) => { button.disabled = true; });
+  $('replyPanel').hidden = true;
+  $('replyCode').value = '';
+  try {
+    if (!crypto.subtle) throw new Error('Mở công cụ bằng Chrome hoặc Edge đã cập nhật.');
+    await exclusiveIssue(async()=>{
+    const wire = $('requestCode').value.replace(/\s+/g, '');
+    const request = parseRequest(wire);
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const expiresAt = Math.floor(Date.parse($('expiry').value + 'T23:59:59+07:00') / 1000);
+    if (!Number.isFinite(expiresAt) || expiresAt <= issuedAt)
+      throw new Error('Ngày hết hạn phải ở trong tương lai.');
+    const company = companyFromForm();
+    validateCompanyProfile(company, request.product === reportingProduct, true, hsProducts.has(request.product));
+    if (!$('issueConfirm').checked || !$('issueNote').value.trim()) throw Error('Cần xác minh và ghi lý do.');
+    const history=readHistory();
+    const key = await unlockIssuer();
+    const rec={id:crypto.randomUUID(),product:request.product,mst:company.MST,kind:$('issueKind').value,note:$('issueNote').value.trim(),issuedAt,expiresAt,requestHash:await fingerprint(wire),keyFingerprint:await fingerprint(readVault().publicKey.x),state:'prepared'};
+    history.push(rec); saveHistory(history);
+    const kit = await createSetup(wire, request, company, issuedAt, expiresAt, key);
+    if (encoder.encode(JSON.stringify(kit)).length > 32768)
+      throw new Error('File cài đặt vượt quá 32 KB. Hãy rút gọn thông tin trước khi tạo lại.');
+    const response = await crypto.subtle.sign('Ed25519', key, encoder.encode('hak-unlock-v4\n' + wire));
+    rec.state='generated';saveHistory(history);refreshHistory();
+    $('replyCode').value = 'HAKA4.' + toBase64Url(response);
+    $('replyPanel').hidden = false;
+    download('HAK-CaiDat.haksetup', kit);
+    const expiryText = new Date(expiresAt * 1000).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+    report(status, 'Đã cấp cho ' + company.TenCty + ' (MST ' + company.MST + '), hết hạn ' + expiryText + '. Đã yêu cầu tải file; kiểm tra file tải về trước khi gửi.');
+    $('issueConfirm').checked=false;
+    });
+  } catch (error) {
+    report(status, error.message, true);
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+});
+$('copyReply').addEventListener('click', async () => {
+  const reply = $('replyCode');
+  try {
+    await navigator.clipboard.writeText(reply.value);
+    report($('issueStatus'), 'Đã sao chép mã trả lời.');
+  } catch {
+    reply.focus();
+    reply.select();
+    report($('issueStatus'), 'Bấm Ctrl+C để sao chép mã trả lời.');
+  }
+});
+
+$('productList').textContent=Object.entries(PRODUCTS).map(([k,v])=>v+' — '+k).join(' | ');
+$('exportHistory').addEventListener('click',companyAction(()=>download('HAK-SoPhatHanh.json',{format:HISTORY,records:readHistory()})));
+$('exportCsv').addEventListener('click',companyAction(()=>{const esc=x=>'"'+String(x??'').replace(/^[\s]*[=+@-]/,"'$&").replace(/"/g,'""')+'"';const a=readHistory();const cols=['id','product','mst','kind','issuedAt','expiresAt','state','keyFingerprint'];const text='\ufeff'+[cols.join(','),...a.map(r=>cols.map(c=>esc(r[c])).join(','))].join('\r\n');const u=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));const l=document.createElement('a');l.href=u;l.download='HAK-SoPhatHanh.csv';l.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}));
+refreshHistory();
+</script>
+<script>
+(() => {
+  'use strict';
+  const byId=id=>document.getElementById(id);
+  const pages={
+    dashboard:[byId('dashboard'),'Tổng quan','Quản lý giấy phép tập trung cho 7 ứng dụng HAK.'],
+    'issue-title':[byId('issue-title').closest('section'),'Cấp phép','Tạo phản hồi HAKA4 và file .haksetup theo yêu cầu từ máy khách.'],
+    issuerTitle:[byId('issuerTitle').closest('section'),'Kho khóa','Quản lý khóa chung, bản sao mã hóa và khóa công khai.'],
+    history:[byId('history'),'Sổ phát hành','Tra cứu phản hồi đã lập; không phải trạng thái kích hoạt thực tế.'],
+    recovery:[byId('recovery'),'Khôi phục','Tạo mã khôi phục QA cho Báo cáo ngày và Xuất hàng; production vẫn tắt.'],
+    issuerGuide:[byId('issuerGuide'),'Hướng dẫn','Quy trình cấp phép, bảo quản khóa và chuyển máy quản trị.']
+  };
+  function navigate(){
+    const key=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'dashboard';
+    for(const [name,[node]] of Object.entries(pages))node.hidden=name!==key;
+    for(const a of document.querySelectorAll('aside nav a')){
+      if(a.hash==='#'+key)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+    }
+    byId('pageTitle').textContent=pages[key][1];byId('pageSubtitle').textContent=pages[key][2];
+    byId('authStrip').hidden=!(key==='issue-title'||key==='issuerTitle')||byId('unlockIssuerLabel').hidden;
+    if(key==='issuerGuide')byId('issuerGuide').open=true;
+    window.scrollTo(0,0);
+  }
+  window.addEventListener('hashchange',navigate);
+  new MutationObserver(()=>{const key=location.hash.slice(1);byId('authStrip').hidden=!(key==='issue-title'||key==='issuerTitle')||byId('unlockIssuerLabel').hidden;}).observe(byId('unlockIssuerLabel'),{attributes:true,attributeFilter:['hidden']});
+  const products=byId('productList');products.className='product-grid';products.replaceChildren();
+  for(const [id,name] of Object.entries(PRODUCTS)){
+    const card=document.createElement('div');card.className='product';
+    const mark=document.createElement('span');mark.className='product-mark';mark.textContent=name.split(' ').map(s=>s[0]).join('').slice(0,3);
+    const info=document.createElement('div'),title=document.createElement('strong'),sub=document.createElement('small');title.textContent=name;sub.textContent=id;info.append(title,sub);card.append(mark,info);products.append(card);
+    byId('ledgerProduct').add(new Option(name,name));
+  }
+  function filter(){
+    const term=byId('ledgerSearch').value.trim().toLocaleLowerCase('vi'),product=byId('ledgerProduct').value,state=byId('ledgerState').value;
+    const rows=[...byId('historyRows').rows];let shown=0;
+    for(const row of rows){row.hidden=!(row.textContent.toLocaleLowerCase('vi').includes(term)&&(!product||row.cells[1].textContent===product)&&(!state||row.cells[5].textContent===state));if(!row.hidden)shown++;}
+    byId('ledgerCount').textContent=rows.length?('Hiển thị '+shown+' / '+rows.length+' bản ghi · Xuất file gồm toàn bộ sổ.'):'Chưa có bản ghi phát hành.';
+  }
+  for(const id of ['ledgerSearch','ledgerProduct','ledgerState'])byId(id).addEventListener('input',filter);
+  new MutationObserver(filter).observe(byId('historyRows'),{childList:true});
+  filter();navigate();
+})();
+</script>
+
+<script>
+(() => {
+'use strict';
+const q=id=>document.getElementById(id), VK='hak-recovery-qa-vault-v1', LK='hak-recovery-qa-ledger-v1';
+const BC='com.hakgroup.baocaongay', XH='com.hakgroup.xuathang', prodX='aS9Vy_CfraLPjzI_TEcJWjDoccAnhxdN_E54iPQOE_E';
+const fail=m=>{throw Error(m)}, now=()=>Math.floor(Date.now()/1000);
+const b64=toBase64Url, unb64=fromBase64Url, rnd=()=>b64(crypto.getRandomValues(new Uint8Array(16)));
+const digest=async x=>new Uint8Array(await crypto.subtle.digest('SHA-256',typeof x==='string'?encoder.encode(x):x));
+const canon=x=>{if(typeof x==='string'&&x===x.normalize('NFC'))return JSON.stringify(x);if(Number.isSafeInteger(x))return String(x);if(x&&typeof x==='object'&&!Array.isArray(x))return '{'+Object.keys(x).sort().map(k=>canon(k)+':'+canon(x[k])).join(',')+'}';return fail('JSON không hợp lệ');};
+const keys=(x,expected)=>{if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).sort().join('|')!==expected.slice().sort().join('|'))fail('Sai tập trường yêu cầu');};
+const mst=s=>typeof s==='string'&&/^\d{10}(-\d{3})?$/.test(s);
+const ident=s=>typeof s==='string'&&/^[A-Za-z0-9-]{1,64}$/.test(s);
+const time=s=>Number.isSafeInteger(s)&&s>0;
+function parse(wire,t=now()){
+ if(!wire.startsWith('HAKR1.')||wire.length>2048)fail('Mã yêu cầu HAKR1 không hợp lệ');
+ const raw=new TextDecoder('utf-8',{fatal:true}).decode(unb64(wire.slice(6))), r=JSON.parse(raw);
+ if(canon(r)!==raw||r.v!==1)fail('Yêu cầu không chuẩn tắc');
+ if(r.product===BC){
+ keys(r,['v','type','product','purpose','machine','installationId','requestId','nonce','createdAt','expiresAt','scope']);
+ if(r.type!=='recovery-request'||r.purpose!=='RESET_ADMIN_PASSWORD')fail('Sai mục đích');
+ for(const k of ['machine','installationId','requestId','nonce'])unb64(r[k],16);
+ keys(r.scope,['kind','accountId','companyId','databaseId','mst']);
+ if(r.scope.kind!=='COMPANY_ADMIN'||!mst(r.scope.mst)||!ident(r.scope.accountId)||!ident(r.scope.companyId)||typeof r.scope.databaseId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(r.scope.databaseId))fail('Phạm vi Báo cáo ngày không hợp lệ');
+ if(!time(r.createdAt)||r.expiresAt!==r.createdAt+86400||t>r.expiresAt+60||r.createdAt>t+60)fail('Yêu cầu hết hạn hoặc lệch đồng hồ');
+ return {r,raw,wire,kind:'BC',id:r.requestId,scope:r.scope.kind,mst:r.scope.mst,account:r.scope.accountId,created:r.createdAt};
+ }
+ if(r.product===XH){
+ if(wire.length>1024||r.purpose!=='recovery'||!['company','install'].includes(r.scope))fail('Sai giao thức Xuất hàng');
+ keys(r,['v','purpose','scope','product','machine','rid','nonce','acct','ts',...(r.scope==='company'?['mst']:[])]);
+ for(const k of ['machine','rid','nonce'])unb64(r[k],16);
+ if(typeof r.acct!=='string'||!/^[A-Za-z0-9_-]{4,64}$/.test(r.acct)||(r.scope==='company'&&!mst(r.mst)))fail('Sai phạm vi Xuất hàng');
+ if(!time(r.ts)||r.ts>t+60||t>r.ts+86400+60)fail('Yêu cầu hết hạn hoặc lệch đồng hồ');
+ return {r,raw,wire,kind:'XH',id:r.rid,scope:r.scope,mst:r.mst||'',account:r.acct,created:r.ts};
+ }
+ fail('APP chưa có adapter Recovery QA trong License Center');
+}
+function vault(){const s=localStorage.getItem(VK);if(s===null)return null;const v=validateVault(JSON.parse(s));if(v.publicKey.x===prodX||v.publicKey.x===readVault()?.publicKey.x)fail('Khóa QA trùng khóa production');return v;}
+function ledger(){const s=localStorage.getItem(LK);if(s===null)return [];const a=JSON.parse(s);if(!Array.isArray(a))fail('Sổ QA hỏng');const seen=new Set();for(const r of a){if(!r||![BC,XH].includes(r.product)||typeof r.id!=='string'||typeof r.responseId!=='string'||typeof r.hash!=='string'||typeof r.keyRef!=='string'||!time(r.issuedAt)||r.expiresAt!==r.issuedAt+900||r.state!=='generated'||seen.has(r.product+':'+r.id))fail('Sổ QA hỏng');seen.add(r.product+':'+r.id);}return a;}
+function status(s,error=false){report(q('rqStatus'),s,error);}
+function clear(){q('rqReply').value='';q('rqResult').hidden=true;}
+function refresh(){const v=vault();q('rqKeyStatus').textContent=v?'Khóa QA đã tạo: '+v.publicKey.x:'Chưa có khóa QA. Tạo khóa mới, chỉ ghim public key vào verifier QA.';q('rqKeyForm').hidden=!!v;q('rqPublic').hidden=!v;const rows=ledger().slice().reverse().map(r=>{const tr=document.createElement('tr');for(const s of [dateText(r.issuedAt),PRODUCTS[r.product],r.scope,r.mst||'—',dateText(r.expiresAt),r.expiresAt<=now()?'Hết hạn':'Đã phát hành QA']){const td=document.createElement('td');td.textContent=s;tr.append(td);}return tr;});q('rqRows').replaceChildren(...rows);}
+async function locked(fn){if(!navigator.locks)fail('Thiếu Web Locks; không ký');return navigator.locks.request('hak-recovery-qa-v1',fn);}
+q('rqKeyForm').addEventListener('submit',async e=>{e.preventDefault();const btn=e.currentTarget.querySelector('button');btn.disabled=true;try{const pw=q('rqNew').value;if(pw.length<12||pw!==q('rqRepeat').value)fail('Mật khẩu không khớp hoặc quá ngắn');await locked(async()=>{if(vault())fail('Đã có khóa QA');const pair=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']),{kty,crv,x}=await crypto.subtle.exportKey('jwk',pair.publicKey);if(x===prodX||x===readVault()?.publicKey.x)fail('Trùng khóa production');const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),priv=new Uint8Array(await crypto.subtle.exportKey('pkcs8',pair.privateKey));try{const enc=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(x)},await passwordKey(pw,salt),priv);const v={format:vaultFormat,publicKey:{kty,crv,x},salt:b64(salt),iv:b64(iv),encrypted:b64(enc)};await decryptVault(v,pw);localStorage.setItem(VK,JSON.stringify(v));}finally{priv.fill(0);}});refresh();status('Đã tạo kho khóa QA riêng. Xuất public key cho bản APP QA.');}catch(err){status(err.message,true);}finally{q('rqNew').value='';q('rqRepeat').value='';btn.disabled=false;}});
+q('rqPublic').addEventListener('click',()=>{try{download('HAK-Recovery-QA-PublicKey.jwk',vault().publicKey);}catch(e){status(e.message,true);}});
+let inspected='';
+q('rqWire').addEventListener('input',()=>{inspected='';q('rqVerified').checked=false;q('rqSign').disabled=true;q('rqDetails').textContent='';clear();});
+q('rqInspect').addEventListener('click',()=>{try{clear();const p=parse(q('rqWire').value.trim());inspected=p.wire;q('rqDetails').textContent=['Thông tin tự khai — chưa xác minh',PRODUCTS[p.r.product]+' · '+p.kind,'Phạm vi: '+p.scope,'MST: '+(p.mst||'Không áp dụng'),'Tài khoản: '+p.account,'Máy: '+p.r.machine,'Bản cài: '+(p.r.installationId||'Không có trường riêng trong wire Xuất hàng'),'Công ty / DB: '+(p.r.scope?.companyId||'—')+' / '+(p.r.scope?.databaseId||'—'),'Tạo: '+dateText(p.created),'Yêu cầu: '+p.id].join('\n');q('rqVerified').checked=false;q('rqSign').disabled=false;status('Đã kiểm tra định dạng. Cần xác minh quyền độc lập.');}catch(e){inspected='';q('rqSign').disabled=true;status(e.message,true);}});
+q('rqForm').addEventListener('submit',async e=>{e.preventDefault();clear();q('rqSign').disabled=true;const pw=q('rqPassword').value;q('rqPassword').value='';const wire=q('rqWire').value.trim(),channel=q('rqChannel').value,operator=q('rqOperator').value.trim(),reason=q('rqReason').value.trim(),verified=q('rqVerified').checked;
+try{if(!inspected||wire!==inspected||!verified||!channel||!operator||!reason||!pw)fail('Thiếu xác minh hoặc thông tin bắt buộc');await locked(async()=>{const p=parse(wire),v=vault();if(!v)fail('Chưa tạo khóa QA');const key=await decryptVault(v,pw),t=now();parse(wire,t);const records=ledger();if(records.some(r=>r.product===p.r.product&&r.id===p.id))fail('Yêu cầu đã cấp; tạo yêu cầu mới');if(records.some(r=>r.issuedAt>t+60))fail('Đồng hồ lùi bất thường');const r=p.r,hash=b64(await digest(p.kind==='BC'?p.raw:wire)),responseId=rnd(),expiresAt=t+900,rawPublic=unb64(v.publicKey.x,32);let body,domain;
+if(p.kind==='BC'){const spki=new Uint8Array([48,42,48,5,6,3,43,101,112,3,33,0,...rawPublic]);body={v:1,type:'recovery-response',kid:b64(await digest(spki)).slice(0,11),responseId,requestHash:hash,product:r.product,purpose:r.purpose,machine:r.machine,installationId:r.installationId,requestId:r.requestId,scope:r.scope,issuedAt:t,expiresAt};domain='hak-recovery-response-v1\n';}
+else{body={v:1,purpose:'recovery',scope:r.scope,product:r.product,machine:r.machine,acct:r.acct,reqHash:hash,gid:responseId,iat:t,exp:expiresAt,kid:b64((await digest(rawPublic)).slice(0,16))};if(r.mst!==undefined)body.mst=r.mst;domain='hak-recovery-v1\n';}
+const txt=canon(body),msg=encoder.encode(domain+txt),sig=await crypto.subtle.sign('Ed25519',key,msg),pub=await crypto.subtle.importKey('jwk',v.publicKey,'Ed25519',false,['verify']);if(!await crypto.subtle.verify('Ed25519',pub,sig,msg))fail('Tự kiểm chữ ký thất bại');const response='HAKRA1.'+b64(encoder.encode(txt))+'.'+b64(sig);if(response.length>(p.kind==='BC'?4096:2048))fail('Phản hồi vượt giới hạn');if(q('rqWire').value.trim()!==wire||!q('rqVerified').checked||q('rqChannel').value!==channel||q('rqOperator').value.trim()!==operator||q('rqReason').value.trim()!==reason||location.hash!=='#recovery')fail('Ngữ cảnh đã đổi, hủy cấp');parse(wire);if(now()>=expiresAt)fail('Phản hồi đã hết hạn');records.push({product:r.product,id:p.id,responseId,hash,keyRef:b64(await digest(rawPublic)),scope:p.scope,mst:p.mst,accountRef:b64(await digest(p.account)),issuedAt:t,expiresAt,channel,operator,reason,state:'generated'});const serialized=JSON.stringify(records);localStorage.setItem(LK,serialized);if(localStorage.getItem(LK)!==serialized)fail('Không xác minh được sổ phát hành');refresh();q('rqReply').value=response;q('rqResult').hidden=false;status('Đã phát hành mã QA; hết hạn '+dateText(expiresAt)+'. Không dùng production.');});}catch(err){clear();status(err.message,true);}finally{q('rqSign').disabled=!inspected;q('rqVerified').checked=false;}});
+q('rqCopy').addEventListener('click',async()=>{try{if(!q('rqReply').value)fail('Không có mã');await navigator.clipboard.writeText(q('rqReply').value);status('Đã sao chép mã QA.');}catch(e){q('rqReply').focus();q('rqReply').select();status('Sao chép thủ công bằng Ctrl+C.');}});
+q('rqClear').addEventListener('click',clear);q('rqExport').addEventListener('click',()=>{try{download('HAK-Recovery-QA-Ledger.json',{format:LK,entries:ledger()});}catch(e){status(e.message,true);}});
+window.addEventListener('hashchange',()=>{clear();q('rqPassword').value='';q('rqVerified').checked=false;});
+try{refresh();}catch(e){status(e.message,true);}
+})();
+</script>
+</body>
+</html>
