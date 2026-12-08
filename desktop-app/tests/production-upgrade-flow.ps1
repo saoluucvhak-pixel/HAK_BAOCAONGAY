@@ -94,7 +94,7 @@ function Get-Approval([string]$request, [string]$label) {
     return [pscustomobject]@{ Response = (Get-Content (Join-Path $dir 'response.txt') -Raw).Trim(); SetupFile = (Join-Path $dir 'approved.haksetup') }
   }
   # Chủ sở hữu cấp: đăng yêu cầu HAK4 lên Issue, chờ bình luận phản hồi (xem owner-exchange.ps1).
-  if ($ExchangeMode -eq 'IssueSealed') { return Get-LocalApproval -Request $request -Label $label -Run $ExchangeRun -Dir $dir -ExchangeDir $ExchangeDir -OwnerIdFile $OwnerIdFile -ExpectOwnerFp $ExpectOwnerFp -Transport IssueSealed -Issue $ExchangeIssue -WaitMinutes 14 }
+  if ($ExchangeMode -eq 'IssueSealed') { return Get-LocalApproval -Request $request -Label $label -Run $ExchangeRun -Dir $dir -ExchangeDir $ExchangeDir -OwnerIdFile $OwnerIdFile -ExpectOwnerFp $ExpectOwnerFp -Transport IssueSealed -Issue $ExchangeIssue -WaitMinutes 45 }
   if ($ExchangeMode -eq 'Local') { return Get-LocalApproval -Request $request -Label $label -Run $ExchangeRun -Dir $dir -ExchangeDir $ExchangeDir -OwnerIdFile $OwnerIdFile -ExpectOwnerFp $ExpectOwnerFp }
   return Get-OwnerApproval -Request $request -Label $label -Run $ExchangeRun -Issue $ExchangeIssue -Dir $dir
 }
