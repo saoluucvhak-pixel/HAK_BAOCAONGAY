@@ -187,6 +187,16 @@ jobs:
           dotnet build desktop-app/tests/account-store/AccountStoreTests.csproj -c Release -o $testDir
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & (Join-Path $testDir 'AccountStoreTests.exe')
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Repeat the account store crash-replay suite (TC-63 flake evidence, 5 more runs)
+        run: |
+          $testDir = Join-Path $env:RUNNER_TEMP 'hak-account-tests'
+          $failures = 0
+          for ($i = 1; $i -le 5; $i++) {
+            & (Join-Path $testDir 'AccountStoreTests.exe') 2>&1 | Select-String -Pattern 'PASS: account store crash replay|Unhandled Exception|lockout crash|migration crash' | ForEach-Object { Write-Host "[repeat $i] $($_.Line)" }
+            if ($LASTEXITCODE) { $failures++; Write-Host "::error::Lặp $i thất bại (mã $LASTEXITCODE)" }
+          }
+          if ($failures) { throw "$failures/5 lần lặp thất bại." }
       - name: Compile the license helper and check install-auth rejects unknown purposes
         shell: pwsh
         run: |
