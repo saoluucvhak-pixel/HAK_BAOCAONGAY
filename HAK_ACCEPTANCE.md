@@ -33,5 +33,17 @@ Thực hiện bởi một agent riêng (ngữ cảnh mới, chỉ đọc), khôn
 - Điều kiện kèm theo đã xử lý: (1) hai chỗ diễn đạt quá mức đã sửa ở trên; (2) sự cố mã kích hoạt đi qua Issue #36 (`docs/BAO_CAO_SU_CO_BAO_MAT_MA_KICH_HOAT.md`): các mã đó thuộc các lượt chạy ngày 05/12 trên runner tạm; giấy phép gắn thiết bị nên vô dụng ngoài runner đã hủy; việc kết luận loại giấy phép (QA hay production) và hủy/để hết hạn **thuộc chủ sở hữu**, ghi nhận là rủi ro tồn dư, không chặn phát hành theo V4.0 vì V4.0 bỏ cấp mã production; từ nay mọi nghiệm thu dùng giấy phép QA.
 - Lượt 08/12: các mã do chủ sở hữu cấp cho run 48062280985 chỉ đi qua GitHub dưới dạng gói mã hóa; run đã hủy, runner bị hủy; HAKA4 dạng rõ chỉ nằm trong phiên chat.
 
-## 4. Phát hành
-Điền sau khi merge và phát hành (link bộ cài, phiên bản, SHA-256, commit, CI Run ID).
+## 4. Phát hành Stable nội bộ (08/12/2026)
+| Mục | Giá trị |
+|---|---|
+| Phiên bản | 2.7.1 |
+| Bản phát hành | https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.1-81.1 (không phải draft/prerelease; đăng 2026-12-08T14:41:37Z) |
+| Tệp bộ cài | `Báo cáo ngày Setup 2.7.1.exe` (GitHub đổi tên tài sản thành `Bao.cao.ngay.Setup.2.7.1.exe`), 127.461.740 byte; kèm 5 phần `BaoCaoNgay_Setup_00..04.part` + `GHEP_FILE.bat` |
+| SHA-256 | `d39b5049fa9cae9afe271ed8e62c3cfe2439b483c4eca5025cd15660b0a8d7ab` (đã tải lại và tính trên tệp phát hành: khớp `SHA256SUMS.txt` và `BUILD_INFO.json`) |
+| Commit nguồn | `d6f912ad39937c5547d20c4fd93aed5a4878608a` (merge PR #41 vào `main`) |
+| CI trên commit phát hành | 9/9 xanh, run [48079616167](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48079616167) |
+| Run phát hành | [48084013885](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48084013885) (`release-installer.yml`, `publish=true`, cổng "CI xanh đúng commit" đạt) |
+| Chính sách bản dựng | `qa=false`, khóa công khai HAK chính thức, Recovery tắt (`BUILD_INFO.json`) |
+| Ký số | Chưa ký Authenticode (V4.0 không bắt buộc); xác minh bằng SHA-256 theo `docs/PHAN_PHOI_BO_CAI_CHUA_KY_VA_SMARTSCREEN.md` |
+| Kiểm tra bản phát hành | Chưa chạy lại bộ test trên chính tệp phát hành vì bản phát hành được dựng từ `main` mới (khác EXE ứng viên `df7af46a…`); mã trong bản phát hành là mã đã qua CI 9/9 trên đúng commit `d6f912a` |
+
