@@ -22,3 +22,21 @@ TC-66, RC-59 (BLOCKED), BC-30 (PARTIAL): máy Windows 10 QA + HAKA4 thật. LC-0
 | glob/minimatch (Moderate) trong `desktop-app/` (công cụ dựng) | KHÔNG vá được an toàn: @electron/asar 3.4.1 (ghim bởi electron-builder 26.18.0, bản mới nhất) gãy với glob ≥15; nâng asar 4.3.4 chỉ 11→10. Ngoại lệ rủi ro chờ chủ sở hữu duyệt | docs/evidence/dependency-audit-2026-12-08.md |
 | TC-63 ghi trạng thái | C#: AtomicFile; JS: atomic-file.js cho trạng thái thư mục sao lưu/xuất kiểm lâm; test AtomicFile gồm đích bị khóa/chỉ-đọc. Fail-before (run 47971085601) / pass-after (6/6 run 47978760381). Chưa chạy trên chính EXE production cuối; chưa có xác nhận KCS | desktop-windows-tests |
 | EXE ứng viên cuối | `4324dccde6860f94496fd5be004786071c3ff2400135ee301559809e39dde799`, nguồn `d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1`, artifact 16132164756, run 47983606342, attestation 77882820, NotSigned | dry-run 47983969769 bước 8 |
+
+## Chốt CI trên HEAD (08/12/2026)
+| Mục | Kết quả | Bằng chứng |
+|---|---|---|
+| CI HEAD `f1ce82aaecb3a760b40118d5a5dd35da112f876d` | 9/9 xanh | run 47986074512 (job desktop-upgrade-tests 147206727512, desktop-windows-tests 147206727386, build-test 147206727558) |
+| CI HEAD `47b1a2e` (mới nhất) | 9/9 xanh | run 47986549349 (desktop-upgrade-tests 147208288230, desktop-windows-tests 147208287915, build-test 147208287840) |
+| Mã đóng gói so với EXE ứng viên | Không đổi từ `d4e987410c45db0ee45ca5c932bcf2e6be7d5eb1` (diff main.js, preload.js, authz.js, atomic-file.js, licensing/, build/, app/src, package.json, lockfile rỗng) ⇒ EXE `4324dccd…dde799` vẫn đúng, không dựng lại | `git diff d4e9874 HEAD` |
+| P0-06 mã 31 | Cài im lặng khi chưa có giấy phép thoát mã 31, không cài chương trình, không tạo giấy phép (test mới `test-installer-silent-unlicensed.ps1`); cơ chế giữ nguyên, không bypass. Giải nén 7-Zip chỉ phục vụ kiểm chứng mã gói, KHÔNG phải kiểm thử cài đặt production | run 47986549349, job desktop-upgrade-tests |
+| TC-65 / TC-41 / TC-63 | E2E (nhóm A–D, thu hồi phiên, crash-replay lặp 5/5) lại đạt trên HEAD mới nhất; chạy trên bản đóng gói QA cùng nguồn | cùng run |
+
+## Phân tầng mức bằng chứng (không gộp)
+| Tầng | TC-41 | TC-63 | TC-65 |
+|---|---|---|---|
+| 1. Mã nguồn / unit | ma trận cấu hình + validator | CrashReplayTests, AtomicFile | test-authz, task-registry |
+| 2. Gói EXE ứng viên (giải nén, đúng SHA-256) | 119 ca trên main.js trong app.asar, IPC, đồng nhất tệp (dry-run 47985717253) | helper có AtomicFile | đồng nhất mã |
+| 3. Bản đóng gói QA cùng nguồn chạy Electron thật | e2e-three-companies (app.asar + IPC giả mạo, băm không đổi) | crash-replay trên helper QA | nhóm A–D, thu hồi phiên |
+| 4. Bản cài production + giấy phép HAK thật | CHƯA CHẠY | CHƯA CHẠY | CHƯA CHẠY |
+Tầng 4 cần máy Windows 10 QA + HAKA4 thật → xem `yeu-cau-ho-tro-duy-nhat-2.7.1.md`. Vì thiếu tầng 4 nên TC-41, TC-63, TC-65 giữ PARTIAL.
