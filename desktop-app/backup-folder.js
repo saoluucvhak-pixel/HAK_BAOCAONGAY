@@ -10,6 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { writeFileAtomic } = require('./atomic-file');
 
 const MAX_BYTES = 100 * 1024 * 1024;
 const NAME = /^BaoCaoNgay_Backup_(?:Nam_\d{4}_)?\d{4}-\d{2}-\d{2}\.json$/;
@@ -95,14 +96,14 @@ function createBackupFolder({ dialog, getWindow, userDataDir, identity = null, a
     try { previous = fs.readFileSync(stateFile, 'utf8'); } catch { /* chưa có lựa chọn trước */ }
     try {
       if (!fs.statSync(selected).isDirectory()) throw new Error('not a directory');
-      fs.writeFileSync(stateFile, JSON.stringify({ folder: selected }), 'utf8');
+      writeFileAtomic(stateFile, JSON.stringify({ folder: selected }));
     } catch {
       return { ok: false, error: 'Không dùng được thư mục này. Hãy chọn thư mục khác.' };
     }
     if (validateFolder) {
       // Ghi vào danh mục công ty SAU CÙNG: lỗi ở các bước trên không để lại thư mục sao lưu "ma" trong danh mục.
       try { validateFolder(selected, true); } catch (error) {
-        try { if (previous === null) fs.rmSync(stateFile, { force: true }); else fs.writeFileSync(stateFile, previous, 'utf8'); } catch { /* giữ nguyên nếu không hoàn tác được */ }
+        try { if (previous === null) fs.rmSync(stateFile, { force: true }); else writeFileAtomic(stateFile, previous); } catch { /* giữ nguyên nếu không hoàn tác được */ }
         return rejected(error);
       }
     }

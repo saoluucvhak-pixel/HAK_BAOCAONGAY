@@ -140,6 +140,22 @@ internal static class CrashReplayTests
         Ensure(Directory.GetFiles(dir).Select(Path.GetFileName).SequenceEqual(new[] { "state.bin" }), "AtomicFile: không để lại tệp phụ (~RF*.TMP): " + string.Join(",", Directory.GetFiles(dir).Select(Path.GetFileName)));
         Reject<IOException>(() => AtomicFile.ReplaceOrMove(Path.Combine(dir, "khong-ton-tai.tmp"), target));   // nguồn thiếu: lỗi rõ, đích còn nguyên
         Ensure(File.ReadAllBytes(target).SequenceEqual(new byte[] { 2, 2 }), "AtomicFile: lỗi thì đích còn nguyên");
+        // Đích đang bị khóa (tiến trình khác đang mở không chia sẻ): thay thế thất bại rõ ràng, đích giữ NGUYÊN nội dung (không rỗng, không mất), nguồn còn để thử lại.
+        string third = Path.Combine(dir, "third.tmp");
+        File.WriteAllBytes(third, new byte[] { 3, 3, 3 });
+        using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Reject<IOException>(() => AtomicFile.ReplaceOrMove(third, target));
+        }
+        Ensure(File.Exists(third), "AtomicFile: đích bị khóa thì nguồn còn nguyên để thử lại");
+        Ensure(File.ReadAllBytes(target).SequenceEqual(new byte[] { 2, 2 }), "AtomicFile: đích bị khóa thì giữ nguyên nội dung cũ, không rỗng/không mất");
+        // Đích chỉ-đọc (thiếu quyền ghi): lỗi rõ, đích còn nguyên; bỏ cờ chỉ-đọc rồi thay thế thành công.
+        File.SetAttributes(target, FileAttributes.ReadOnly);
+        try { Reject<IOException>(() => AtomicFile.ReplaceOrMove(third, target)); }
+        finally { File.SetAttributes(target, FileAttributes.Normal); }
+        Ensure(File.ReadAllBytes(target).SequenceEqual(new byte[] { 2, 2 }), "AtomicFile: đích chỉ-đọc giữ nguyên nội dung cũ");
+        AtomicFile.ReplaceOrMove(third, target);   // thử lại sau khi hết khóa/hết chỉ-đọc
+        Ensure(File.ReadAllBytes(target).SequenceEqual(new byte[] { 3, 3, 3 }) && !File.Exists(third), "AtomicFile: thử lại thành công sau khi hết khóa");
     }
 
     private static void Ensure(bool condition, string message)

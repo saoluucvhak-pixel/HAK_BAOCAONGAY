@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { writeFileAtomic } = require('./atomic-file');
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -69,7 +70,7 @@ function createForestryExport({ dialog, getWindow, userDataDir, validateFolder =
     }
     try {
       if (!fs.statSync(selected).isDirectory()) throw new Error('not a directory');
-      fs.writeFileSync(stateFile, JSON.stringify({ folder: selected }), 'utf8');
+      writeFileAtomic(stateFile, JSON.stringify({ folder: selected }));
     } catch {
       return { ok: false, error: 'Không dùng được thư mục này. Hãy chọn thư mục khác.' };
     }

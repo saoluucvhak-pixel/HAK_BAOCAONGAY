@@ -7,7 +7,7 @@
 | glob ≤14.0.5 (GHSA-c6wh-w8c3-cv3g, Moderate) → archiver-utils → archiver/zip-stream → exceljs; rimraf | exceljs 4.4.0 → archiver ^5 | `overrides.glob=15.0.2` (rimraf không còn trong cây) |
 | uuid <11.1.1 | exceljs | đã ghim 11.1.1 từ trước |
 
-Kết quả: `npm audit` ở `app/` = **0 lỗ hổng**. `npm npm audit fix --force` KHÔNG dùng: nó đề xuất hạ exceljs xuống 1.7.0.
+Kết quả: `npm audit` ở `app/` = **0 lỗ hổng**. `npm audit fix --force` KHÔNG dùng: nó đề xuất hạ exceljs xuống 1.7.0.
 Tương thích: `app/tests/test-dependency-security.mjs` (trong CI) — khóa phiên bản unzipper/glob, `glob.sync` và `archiver-utils` nạp được, exceljs ghi/đọc bộ đệm-tệp-luồng với nhiều sheet, ngày, số, công thức, Unicode (cả tiếng Việt, CJK, emoji), ô gộp, từ chối tệp hỏng. Các bài hồi quy xuất Excel/PDF/golden của CI vẫn chạy trên cây phụ thuộc mới.
 Phạm vi khai thác thực tế trước khi sửa: glob chỉ bị gọi qua `archiver.glob()` (không dùng bởi exceljs); unzipper chỉ qua đọc xlsx (không giải nén ra đĩa). Vẫn vá vì yêu cầu bảo mật.
 
