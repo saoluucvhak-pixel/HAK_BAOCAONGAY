@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createPrivateKey } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -166,6 +166,39 @@ for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], [
     assert.equal((await page.evaluate(() => window.api.getAccountMode())).mode, 'account', 'trước reset: phiên admin hoạt động');
     assert.deepEqual(await writeStorage(page), { local: 'ok', idb: 'ok' });
     const original = await page.evaluate(() => localStorage.getItem('baocaongay_dmdl'));
+    // TC-65 (phiên + tác vụ đang ghi): giữ MỘT giao dịch ghi IndexedDB đang mở, yêu cầu đổi công ty (phải bị chặn TASKS_RUNNING, không relaunch),
+    // rồi thu hồi phiên bằng đổi mật khẩu quản trị. Phiên cũ không được dùng lại, tác vụ cũ không ghi sang công ty khác, bản nháp/cache không rò, audit ghi thu hồi.
+    const relaunchFile = path.join(tmp, 'relaunch-session-revoke.json');
+    await electron.evaluate(({ app, dialog }, file) => {
+      globalThis.__busy = [];
+      app.relaunch = (options) => process.getBuiltinModule('fs').writeFileSync(file, JSON.stringify(options));
+      dialog.showMessageBox = async (_parent, options) => {
+        if (options.title === 'Còn tác vụ đang chạy') { globalThis.__busy.push(options.detail); return { response: 1 }; }   // Hủy đổi công ty
+        return { response: options.title === 'Đổi công ty' ? 0 : 1 };
+      };
+    }, relaunchFile);
+    await page.evaluate(() => {
+      localStorage.setItem('hak-tc65-draft', 'ban-nhap-cua-M');
+      window.hakHoldIdb = true;
+      window.hakIdbResult = new Promise((resolve) => {
+        const openDb = indexedDB.open('hak-tc65-session', 1);
+        openDb.onupgradeneeded = () => openDb.result.createObjectStore('kv');
+        openDb.onerror = () => resolve('open-error:' + openDb.error?.name);
+        openDb.onsuccess = () => {
+          const db = openDb.result, tx = db.transaction('kv', 'readwrite'), store = tx.objectStore('kv');
+          tx.oncomplete = () => { db.close(); resolve('complete'); };
+          tx.onabort = () => { db.close(); resolve('abort:' + (tx.error?.name || 'khong-ro')); };
+          store.put('ghi-cua-phien-cu', 'owner');
+          const keepAlive = () => { if (window.hakHoldIdb) store.get('owner').onsuccess = keepAlive; };
+          keepAlive(); window.hakIdbReady = true;
+        };
+      });
+    });
+    await page.waitForFunction(() => window.hakIdbReady);
+    const refusedSwitch = await page.evaluate(() => window.api.switchCompany());
+    assert.equal(refusedSwitch.canceled, true); assert.equal(refusedSwitch.reason, 'TASKS_RUNNING', 'đang ghi: không chuyển công ty: ' + JSON.stringify(refusedSwitch));
+    assert((await electron.evaluate(() => globalThis.__busy)).some((detail) => detail.includes('trang:indexeddb')), 'Main chờ đúng giao dịch ghi IndexedDB');
+    assert(!existsSync(relaunchFile), 'không mở lại sang công ty khác khi tác vụ chưa xong');
     const recovery = { ...baseEnv, HAK_WORKSPACE_DIR: ids.M.licenseDir, HAK_COMPANY_ID: ids.M.id, HAK_DATABASE_ID: ids.M.databaseId, HAK_QA_COMPANY_MST: '0401000012' };
     const requestFile = path.join(tmp, 'revoke-request.txt'), grantFile = path.join(tmp, 'revoke-grant.txt');
     run(['prepare-reset-qa', requestFile, 'COMPANY_ADMIN'], recovery);
@@ -178,11 +211,33 @@ for (const [user, password, role] of [['quantri', 'Quan-tri-pass-1', 'admin'], [
     assert(denied(await page.evaluate(() => window.api.switchCompany())), 'sau reset: đổi công ty bằng phiên cũ cũng bị từ chối');
     assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' }, 'renderer đang mở phải khóa ghi cả Local Storage và IndexedDB');
     assert.equal(await page.evaluate(() => localStorage.getItem('baocaongay_dmdl')), original, 'bản ghi đã lưu trong phiên cũ giữ nguyên');
+    // Phiên đã thu hồi: mọi kênh có quyền (kể cả sao lưu/cấu hình tài khoản/đổi công ty) bị từ chối ở Main; không relaunch; tác vụ cũ không ghi sang công ty khác.
+    for (const [name, args] of [['saveBackupFile', [{ name: 'x.json', bytes: new Uint8Array([1]) }]], ['configureAccount', []], ['switchCompany', []], ['chooseBackupFolder', []]]) {
+      assert(denied(await page.evaluate(([fn, a]) => window.api[fn](...a), [name, args])), 'phiên đã thu hồi: ' + name + ' bị từ chối');
+    }
+    assert(!existsSync(relaunchFile), 'phiên đã thu hồi: không relaunch sang công ty khác');
+    await page.evaluate(() => { window.hakHoldIdb = false; });
+    const heldOutcome = await page.evaluate(() => Promise.race([window.hakIdbResult, new Promise((resolve) => setTimeout(() => resolve('timeout'), 10000))]));
+    assert.match(heldOutcome, /^(complete|abort:.*)$/, 'giao dịch ghi đang giữ kết thúc rõ ràng (hoàn tất hoặc bị hủy), không treo: ' + heldOutcome);
+    step('TC-65 phiên + tác vụ đang ghi: chặn đổi công ty, thu hồi phiên, kênh có quyền bị từ chối; giao dịch cũ: ' + heldOutcome);
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
     assert.deepEqual(await writeStorage(page), { local: 'NotAllowedError', idb: 'NotAllowedError' }, 'tải lại trang vẫn không cấp quyền ghi cho phiên đã thu hồi');
     step('thu hồi phiên đang chạy và khóa ghi renderer đạt');
   } finally { await close(electron); }
+  // Nhật ký audit của công ty M ghi việc thu hồi phiên (và không có sự kiện nào mang định danh công ty khác).
+  const auditDir = path.join(docs, 'M', 'audit');
+  const auditText = readdirSync(auditDir).filter((name) => /\.jsonl$/.test(name)).map((name) => readFileSync(path.join(auditDir, name), 'utf8')).join('\n');
+  assert(/SESSION_REVOKED/.test(auditText), 'audit của M có SESSION_REVOKED');
+  const foreign = auditText.split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.companyId && entry.companyId !== ids.M.id);
+  assert.deepEqual(foreign, [], 'audit của M không chứa sự kiện của công ty khác');
+  // Công ty S không thấy dữ liệu/bản nháp/giao dịch của phiên cũ ở M.
+  const probe = await open('S');
+  try {
+    const seen = await probe.page.evaluate(async () => ({ draft: localStorage.getItem('hak-tc65-draft'), dbs: (await indexedDB.databases()).map((db) => db.name) }));
+    assert.equal(seen.draft, null, 'S không thấy bản nháp của M');
+    assert(!seen.dbs.includes('hak-tc65-session'), 'S không có kho IndexedDB của phiên cũ ở M: ' + seen.dbs.join(','));
+  } finally { await close(probe.electron); }
 }
 {
   const { electron, page } = await open('M', { user: 'quantri', password: 'Moi-pass-9-xx' });
