@@ -7,6 +7,7 @@ app.commandLine.appendSwitch('lang', 'vi');
 const path = require('path');
 const fs = require('fs');
 const { validateUrl } = require('./app/source-validator.js');
+const { evaluateSessionCheck } = require('./session-check');
 const { assess, describe, splitOldData, assessLegacyBinding } = require('./company-change');
 
 let mainWindow = null;
@@ -287,6 +288,7 @@ const stepUpWithLogin = async () => {
 /** Thu hồi phiên (V3.3 Nhóm A): sau khi mật khẩu của tài khoản đổi/đặt lại (hoặc tài khoản bị xóa/vô hiệu), phiên cũ — kể cả ở tiến trình khác — bị đóng tại trusted Main
  *  trước MỌI thao tác có quyền. Kiểm tra qua helper (không mở giao diện), gộp lời gọi đồng thời, tái dùng kết quả "còn hiệu lực" tối đa 1 giây. */
 let sessionCheck = null;
+let lastSessionFailure = 'CREDENTIAL_CHANGED';
 async function sessionStillValid(sessionId) {
   if (!authIdentity || !authIdentity.epoch) return true;   // một người sử dụng / helper cũ không có dấu thế hệ
   if (sessionCheck?.sessionId === sessionId && Date.now() - sessionCheck.checkedAt < 1000) return true;
@@ -294,8 +296,9 @@ async function sessionStillValid(sessionId) {
     const identity = authIdentity;
     const check = { sessionId, checkedAt: 0, pending: null };
     sessionCheck = check;
-    check.pending = runLicense('session-check', [identity.userId, identity.epoch])
-      .then(() => { check.checkedAt = Date.now(); return true; }, (error) => (error && error.code === 1 ? false : true))
+    // FAIL-CLOSED: chỉ mã thoát 0 là hợp lệ; lỗi helper/hết thời gian không được coi là còn hiệu lực (xem session-check.js).
+    check.pending = evaluateSessionCheck(runLicense, identity.userId, identity.epoch)
+      .then((result) => { if (result.valid) check.checkedAt = Date.now(); else lastSessionFailure = result.reason; return result.valid; })
       .finally(() => { check.pending = null; });
   }
   return sessionCheck.pending;
@@ -303,9 +306,12 @@ async function sessionStillValid(sessionId) {
 
 async function checkSessionCredentials(sessionId, permission) {
   if (!sessionId || await sessionStillValid(sessionId) || authSessionId !== sessionId) return;
-  try { audit.append({ action: 'SESSION_REVOKED', result: 'DENIED', errorCode: 'CREDENTIAL_CHANGED', permission, actorId: authIdentity ? authIdentity.userId : undefined, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
-  closeAuthSession('CREDENTIAL_CHANGED');
-  await lockRendererWrites('Mật khẩu hoặc trạng thái tài khoản đã thay đổi. Hãy mở lại ứng dụng để đăng nhập.');
+  const reason = lastSessionFailure === 'SESSION_CHECK_FAILED' ? 'SESSION_CHECK_FAILED' : 'CREDENTIAL_CHANGED';
+  try { audit.append({ action: 'SESSION_REVOKED', result: 'DENIED', errorCode: reason, permission, actorId: authIdentity ? authIdentity.userId : undefined, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
+  closeAuthSession(reason);
+  await lockRendererWrites(reason === 'SESSION_CHECK_FAILED'
+    ? 'Không kiểm tra được trạng thái phiên đăng nhập nên ứng dụng khóa ghi và thao tác nhạy cảm. Hãy mở lại ứng dụng để đăng nhập.'
+    : 'Mật khẩu, vai trò hoặc trạng thái tài khoản đã thay đổi. Hãy mở lại ứng dụng để đăng nhập.');
 }
 
 const authorizeNow = async (permission, continuation = false) => {

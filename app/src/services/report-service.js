@@ -587,22 +587,28 @@ export function computeBankTNDN(dntt, phieucanBySoCT, hdnccBySoHopDong, fromKey,
 
 /** Phiếu nhập kho — tổng hợp PHIEUCAN theo ngày, Số CT tự sinh dạng YYYYMM_D. */
 export function computePhieuNhapKho(phieucan, fromKey, toKey) {
-  const byDay = {};
+  // Nhóm theo NGÀY CHUẨN HÓA (dateKey), không theo chuỗi thô: cùng một ngày nhưng khác định dạng ("2026-06-10", "6/10/2026",
+  // "2026-06-10 07:30") phải gộp một dòng — trước đây tách thành nhiều dòng và sinh TRÙNG "Số CT". Ngày hiển thị là của dòng ĐẦU TIÊN trong nhóm.
+  // Ngày không parse được (dateKey = null) vẫn nhóm theo chuỗi thô như cũ.
+  const byDay = new Map();
   phieucan.forEach((r) => {
     if (!inDateRange(r['Ngày cân 1'], fromKey, toKey)) return;
     const d = r['Ngày cân 1'];
-    if (!byDay[d]) byDay[d] = { kl: 0, tt: 0 };
-    byDay[d].kl += (parseNum(r['KL hàng (KG)']) || 0) / 1000;
-    byDay[d].tt += parseNum(r['Thành tiền']) || 0;
+    const k = dateKey(d);
+    const groupKey = k == null ? 'raw:' + d : k;
+    let g = byDay.get(groupKey);
+    if (!g) { g = { d, k, kl: 0, tt: 0 }; byDay.set(groupKey, g); }
+    g.kl += (parseNum(r['KL hàng (KG)']) || 0) / 1000;
+    g.tt += parseNum(r['Thành tiền']) || 0;
   });
-  const days = Object.keys(byDay).sort((a, b) => (dateKey(a) || 0) - (dateKey(b) || 0));
+  const groups = Array.from(byDay.values()).sort((a, b) => (a.k || 0) - (b.k || 0));
   let totalKL = 0, totalTT = 0;
-  const out = days.map((d, i) => {
-    const g = byDay[d], kl = g.kl, tt = g.tt, dg = kl ? tt / kl : 0;
+  const out = groups.map((g, i) => {
+    const kl = g.kl, tt = g.tt, dg = kl ? tt / kl : 0;
     totalKL += kl; totalTT += tt;
-    const k = dateKey(d), y = Math.floor(k / 10000), m = Math.floor((k % 10000) / 100), day = k % 100;
+    const k = g.k, y = Math.floor(k / 10000), m = Math.floor((k % 10000) / 100), day = k % 100;
     const soCT = y + (m < 10 ? '0' : '') + m + '_' + day;
-    return { STT: i + 1, 'Ngày nhập kho': d, 'Khối lượng': kl, 'Đơn giá thanh toán': dg, 'Thành tiền': tt, 'Số tiền bằng chữ': numToWordsVN(tt), 'Số CT': soCT };
+    return { STT: i + 1, 'Ngày nhập kho': g.d, 'Khối lượng': kl, 'Đơn giá thanh toán': dg, 'Thành tiền': tt, 'Số tiền bằng chữ': numToWordsVN(tt), 'Số CT': soCT };
   });
   return { rows: out, totalKL, totalTT };
 }

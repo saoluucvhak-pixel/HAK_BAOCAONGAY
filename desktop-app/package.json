@@ -28,6 +28,7 @@
       "company-change.js",
       "backup-folder.js",
       "atomic-file.js",
+      "session-check.js",
       "workspaces.js",
       "registry.js",
       "setup-fence.js",
