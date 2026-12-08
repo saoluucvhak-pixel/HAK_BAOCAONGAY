@@ -48,6 +48,8 @@ jobs:
       - name: Business regression against the production 2.7.0 source (BC-30, row-by-row)
         run: node tests/regression-baseline-production.mjs
       - run: npm audit --audit-level=high
+      - name: Dependency security regression (unzipper Zip Slip fix + exceljs read/write)
+        run: node tests/test-dependency-security.mjs
       - name: Audit Electron and packaging dependencies
         working-directory: desktop-app
         run: npm audit --audit-level=high
