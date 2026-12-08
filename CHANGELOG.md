@@ -6,6 +6,11 @@
 
 Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
 
+### Chốt nghiệm thu Master V4.0 (08/12/2026)
+- Áp dụng nghiệm thu tinh gọn V4.0 (`HAK_ACCEPTANCE.md`): bỏ yêu cầu Windows QA riêng, Code Signing, SmartScreen Desktop, Artifact Attestation, cấp mã giấy phép production; ma trận V3.3 chỉ còn làm lịch sử.
+- CI 9/9 xanh trên `74784f2` (run 48070739960): 77/77 test ứng dụng, E2E Electron đóng gói, cài/nâng cấp/rollback trên Windows GitHub-hosted, `npm audit` 0.
+- Kênh IssueSealed: runner chỉ đọc dòng gói (bỏ chân trang tự thêm); test có chân trang.
+
 ### Đợt 08/12/2026 (HEAD `3ba8409` trở đi)
 - Bảo mật phụ thuộc: `app/` `npm audit` 0 lỗ hổng (overrides `unzipper 0.12.5`, `glob 15.0.2`); `desktop-app/` 11 Moderate ở công cụ dựng đã khắc phục bằng overrides (`@electron/asar 4.3.4`, `glob 14.0.8`, `minimatch 11.0.11`, `rimraf 6.1.3`): `npm audit` 0 ở cả hai gói; không còn ngoại lệ (`docs/evidence/dependency-audit-2026-12-08.md`).
 - TC-63: thay `File.Replace` bằng `AtomicFile` (MoveFileEx một lệnh) cho tài khoản/đồng hồ/sổ khôi phục/giấy phép; `atomic-file.js` cho trạng thái thư mục sao lưu/xuất kiểm lâm; fail-before run 47971085601, pass-after run 48027788106.
