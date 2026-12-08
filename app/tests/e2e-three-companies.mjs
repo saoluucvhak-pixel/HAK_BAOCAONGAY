@@ -865,7 +865,7 @@ let backupA = '';
       assert((await a.electron.evaluate(() => globalThis.__busyDetails)).some((v) => v.includes('trang:khoi-phuc')), 'Main nhận diện tác vụ khôi phục đang chạy');
       assert(!existsSync(a.relaunched), 'chưa mở công ty khác trong khi restore chờ đọc file');
       await a.page.evaluate(() => window.hakReleaseRestore());
-      await a.page.waitForFunction(() => /Đã khôi phục|Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''), { timeout: 30_000 });
+      await a.page.waitForFunction(() => /Đã khôi phục|Không khôi phục được/.test(document.querySelector('#backupRestoreStatus')?.textContent || ''), null, { timeout: 30_000 });
       assert.match(await a.page.locator('#backupRestoreStatus').textContent(), /Đã khôi phục/, 'giải phóng tác vụ restore: khôi phục công ty A thành công');
       assert(!existsSync(a.relaunched), 'hủy chuyển công ty không tự mở lại sau khi restore');
     } finally { killApp(a); }
