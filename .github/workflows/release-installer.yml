@@ -274,9 +274,9 @@ jobs:
           $base = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'hak-prod-installer-v2.7.0-44.1') -Filter '*Setup*.exe')
           if ($base.Count -ne 1) { throw 'Không thấy bộ cài 2.7.0 production đã tải.' }
           if ('${{ inputs.private_machine }}' -eq 'true') {
-            $exchangeArgs = @('-ExchangeMode', 'Local', '-ExchangeDir', '${{ inputs.exchange_dir }}', '-OwnerIdFile', '${{ inputs.owner_id_file }}', '-ExpectOwnerFp', '${{ inputs.owner_fp }}', '-ExchangeRun', $env:GITHUB_RUN_ID)
+            $exchangeArgs = @{ ExchangeMode = 'Local'; ExchangeDir = '${{ inputs.exchange_dir }}'; OwnerIdFile = '${{ inputs.owner_id_file }}'; ExpectOwnerFp = '${{ inputs.owner_fp }}'; ExchangeRun = $env:GITHUB_RUN_ID }
           } else {
-            $exchangeArgs = @('-ExchangeMode', 'IssueSealed', '-ExchangeIssue', '${{ inputs.exchange_issue }}', '-OwnerIdFile', (Join-Path $env:RUNNER_TEMP 'owner.id'), '-ExpectOwnerFp', '${{ inputs.owner_fp }}', '-ExchangeRun', $env:GITHUB_RUN_ID)
+            $exchangeArgs = @{ ExchangeMode = 'IssueSealed'; ExchangeIssue = '${{ inputs.exchange_issue }}'; OwnerIdFile = (Join-Path $env:RUNNER_TEMP 'owner.id'); ExpectOwnerFp = '${{ inputs.owner_fp }}'; ExchangeRun = $env:GITHUB_RUN_ID }
           }
           ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $base[0].FullName -Candidate $env:HAK_CANDIDATE `
             -ExpectedCandidateSha256 '${{ inputs.candidate_sha256 }}' -ExpectedSourceSha '${{ inputs.candidate_source_sha }}' @exchangeArgs `
