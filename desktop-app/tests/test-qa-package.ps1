@@ -54,3 +54,4 @@ try {
   Remove-Item -LiteralPath (Join-Path $PackageDir (Split-Path -Leaf $Installer)) -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
+exit 0
