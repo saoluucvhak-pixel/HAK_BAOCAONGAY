@@ -21,6 +21,7 @@ import { dateKey, fmtDate, pad2, toExcelDate } from '../../utils/date-utils.js';
 import { $, $$, downloadBlob, esc } from '../../utils/dom-utils.js';
 import { fmtKL, fmtMoney } from '../../utils/number-utils.js';
 import { getPendingReport, RESULTS } from '../../store/report-runtime.js';
+import { ngayLapLabel, normalizeNoiLap } from '../../utils/noi-lap.js';
 import { ensurePdfFont, forcePdfMoneyColumnWidths } from './pdf-export.js';
 
 /* Thông tin báo cáo ngân hàng — nhập 1 lần qua modal, dùng cho mẫu 02/TNDN chính thức
@@ -48,6 +49,7 @@ function fillBankInfoForm(info){
   $('#bankDiaChi').value = info.diaChi || '';
   $('#bankSDT').value = info.soDienThoai || '';
   $('#bankDiaChiThuMua').value = info.diaChiThuMua || '';
+  $('#bankNoiLap').value = normalizeNoiLap(info.noiLap);
   $('#bankNhapTaiKho').value = info.nhapTaiKho || '';
   $('#bankDiaDiemPNK').value = info.diaDiemPNK || '';
   $('#bankNo').value = info.noPNK || '';
@@ -60,7 +62,7 @@ function fillBankInfoForm(info){
 function readBankInfoForm(){
   return {
     maSoThue: $('#bankMST').value.trim(), diaChi: $('#bankDiaChi').value.trim(), soDienThoai: $('#bankSDT').value.trim(),
-    diaChiThuMua: $('#bankDiaChiThuMua').value.trim(), nhapTaiKho: $('#bankNhapTaiKho').value.trim(),
+    diaChiThuMua: $('#bankDiaChiThuMua').value.trim(), noiLap: normalizeNoiLap($('#bankNoiLap').value), nhapTaiKho: $('#bankNhapTaiKho').value.trim(),
     diaDiemPNK: $('#bankDiaDiemPNK').value.trim(), noPNK: $('#bankNo').value.trim(), coPNK: $('#bankCo').value.trim(),
     nguoiGiao: $('#bankNguoiGiao').value.trim(), nguoiLap: $('#bankNguoiLap').value.trim(),
     thuKho: $('#bankThuKho').value.trim(), giamDoc: $('#bankGiamDoc').value.trim()
@@ -118,10 +120,7 @@ export function selectedPnkRows(rows){
   return rows.filter(function(r, i){ var c = chks[i]; return c && c.checked; });
 }
 export function closeBankInfoModal(){ $('#bankModalOverlay').classList.remove('active'); }
-function bankModalNgayLabel(noiLap){
-  var d = new Date();
-  return (noiLap||'Đà Nẵng') + ', ngày ' + pad2(d.getDate()) + ' tháng ' + pad2(d.getMonth()+1) + ' năm ' + d.getFullYear();
-}
+function bankModalNgayLabel(noiLap){ return ngayLapLabel(noiLap); }
 /* ---------- Mẫu 02/TNDN chính thức ---------- */
 function buildTNDNWorksheet(workbook, rows, info, ngayMax){
   var ws = workbook.addWorksheet('BK02_TNDN', { views:[{ state:'frozen', ySplit:11 }] });
@@ -189,7 +188,7 @@ function buildTNDNWorksheet(workbook, rows, info, ngayMax){
     ws.getCell(riOuter,NCOLS).border = Object.assign({}, ws.getCell(riOuter,NCOLS).border, { right:{style:OUTER_BORDER_STYLE, color:{argb:BRAND.headerFillARGB}} });
   }
   var r1 = totalRow+2;
-  mergeVal(r1,6,r1,10, bankModalNgayLabel('Đà Nẵng'), { font:{italic:true}, alignment:{horizontal:'center'} });
+  mergeVal(r1,6,r1,10, bankModalNgayLabel(info.noiLap), { font:{italic:true}, alignment:{horizontal:'center'} });
   mergeVal(r1+1,6,r1+1,10, 'Người lập bảng kê\n(Ký, họ tên)', { font:{bold:true}, alignment:{horizontal:'center',wrapText:true} });
   mergeVal(r1+1,1,r1+1,5, 'Giám đốc\n(Ký, họ tên, đóng dấu)', { font:{bold:true}, alignment:{horizontal:'center',wrapText:true} });
 
@@ -315,7 +314,7 @@ function buildTNDNPdf(rows, info, ngayMax){
   });
   var fy = doc.lastAutoTable.finalY + 10;
   doc.setFont('Roboto','normal'); doc.setFontSize(9);
-  doc.text(bankModalNgayLabel('Đà Nẵng'), pageW-10, fy, { align:'right' });
+  doc.text(bankModalNgayLabel(info.noiLap), pageW-10, fy, { align:'right' });
   doc.setFont('Roboto','bold');
   doc.text('Giám đốc\n(Ký, họ tên, đóng dấu)'.split('\n'), 30, fy+6, { align:'center' });
   doc.text('Người lập bảng kê\n(Ký, họ tên)'.split('\n'), pageW-30, fy+6, { align:'center' });

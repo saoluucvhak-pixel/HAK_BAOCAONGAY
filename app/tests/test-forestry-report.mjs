@@ -45,8 +45,11 @@ assert.equal(normalizeForestrySheet(FORESTRY_SOURCES.intake, headers, [
   { 'Ngày nhập': '01/31/2026', 'Khối lượng (Tấn)': '12,345.20' },
 ])[0]['Khối lượng (Tấn)'], 12345.2);
 assert.throws(() => normalizeForestrySheet(FORESTRY_SOURCES.intake, headers, [
-  { 'Ngày nhập': '31/01/2026', 'Khối lượng (Tấn)': '12,345' },
-]), /YYYY-MM-DD/);
+  { 'Ngày nhập': '31/02/2026', 'Khối lượng (Tấn)': '12,345' },
+]), /YYYY-MM-DD/); // ngày không tồn tại vẫn bị từ chối (trước đây ca này dùng 31/01/2026; từ nay 31/01 hợp lệ vì số đầu > 12 → Ngày/Tháng)
+assert.equal(normalizeForestrySheet(FORESTRY_SOURCES.intake, headers, [
+  { 'Ngày nhập': '31/01/2026', 'Khối lượng (Tấn)': '12.345,20' },
+])[0]['Ngày nhập'], '2026-01-31');
 // Excel keeps source precision and carries the same stock into every period.
 const preciseIntake = [
   { 'Ngày nhập': options.from, 'Khối lượng (Tấn)': 1.019, 'Số BKLS': 'BK-01' },

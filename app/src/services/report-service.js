@@ -589,19 +589,18 @@ export function computeBankTNDN(dntt, phieucanBySoCT, hdnccBySoHopDong, fromKey,
 export function computePhieuNhapKho(phieucan, fromKey, toKey) {
   // Nhóm theo NGÀY CHUẨN HÓA (dateKey), không theo chuỗi thô: cùng một ngày nhưng khác định dạng ("2026-06-10", "6/10/2026",
   // "2026-06-10 07:30") phải gộp một dòng — trước đây tách thành nhiều dòng và sinh TRÙNG "Số CT". Ngày hiển thị là của dòng ĐẦU TIÊN trong nhóm.
-  // Ngày không parse được (dateKey = null) vẫn nhóm theo chuỗi thô như cũ.
+  // Ngày không parse được đã bị inDateRange loại (hành vi cũ).
   const byDay = new Map();
   phieucan.forEach((r) => {
     if (!inDateRange(r['Ngày cân 1'], fromKey, toKey)) return;
     const d = r['Ngày cân 1'];
     const k = dateKey(d);
-    const groupKey = k == null ? 'raw:' + d : k;
-    let g = byDay.get(groupKey);
-    if (!g) { g = { d, k, kl: 0, tt: 0 }; byDay.set(groupKey, g); }
+    let g = byDay.get(k);
+    if (!g) { g = { d, k, kl: 0, tt: 0 }; byDay.set(k, g); }
     g.kl += (parseNum(r['KL hàng (KG)']) || 0) / 1000;
     g.tt += parseNum(r['Thành tiền']) || 0;
   });
-  const groups = Array.from(byDay.values()).sort((a, b) => (a.k || 0) - (b.k || 0));
+  const groups = Array.from(byDay.values()).sort((a, b) => a.k - b.k);
   let totalKL = 0, totalTT = 0;
   const out = groups.map((g, i) => {
     const kl = g.kl, tt = g.tt, dg = kl ? tt / kl : 0;

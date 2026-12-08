@@ -637,7 +637,7 @@ function buildMenu() {
         { label: 'Tải lại', accelerator: 'CmdOrCtrl+R', click: () => mainWindow && mainWindow.reload() },
         { type: 'separator' },
         ...(!app.isPackaged ? [{ label: 'Công cụ hỗ trợ (DevTools)', accelerator: 'CmdOrCtrl+Shift+I', click: () => mainWindow && mainWindow.webContents.toggleDevTools() }] : []),
-        ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: async () => { const decision = await authorizeNow('license.update'); if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; } importCompanyFile(); } }] : []),
+        ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: () => { menuOpenConfig(); } }] : []),
         ...(app.isPackaged ? [{ label: 'Quản lý người dùng…', click: manageUsers }] : []),
         ...(app.isPackaged ? [{ label: 'Chọn công ty khác…', click: () => { requestCompanySwitch().catch((error) => dialog.showErrorBox('Không đổi được công ty', error.message)); } }] : []),
         { role: 'quit', label: 'Thoát' }
@@ -988,6 +988,22 @@ function runPendingSplit() {
       : '\nDữ liệu cũ vẫn còn nguyên và đang được dùng.'));
   } catch (error) {
     try { dialog.showErrorBox('Không tách được dữ liệu cũ', error.message); } catch { /* không để lỗi này chặn mở app */ }
+  }
+}
+
+// Menu "Đổi cấu hình công ty…": cùng cổng quyền và cùng đăng ký tác vụ như IPC 'open-config' — đổi công ty/đóng app phải chờ bước này xong,
+// và lỗi không còn bị nuốt (trước đây importCompanyFile() chạy ngoài tasks.begin, rejection không ai bắt).
+async function menuOpenConfig() {
+  let end = () => {};
+  try {
+    const decision = await authorizeNow('license.update');
+    if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; }
+    end = tasks.begin('open-config');
+    await importCompanyFile();
+  } catch (error) {
+    try { dialog.showErrorBox('Không đổi được cấu hình công ty', String(error?.message || 'Lỗi không xác định.').slice(0, 300)); } catch { /* không để lỗi hộp thoại che lỗi gốc */ }
+  } finally {
+    end();
   }
 }
 

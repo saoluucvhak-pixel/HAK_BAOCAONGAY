@@ -10,20 +10,32 @@ function formatKeyDate(value) {
   return Number.isFinite(+date) && date.toISOString().slice(0, 10) === key ? key : '';
 }
 
+// Ngày: bỏ phần giờ ("2026-06-10 07:30", "2026-06-10T07:30:00", "6/10/2026 7:30 AM"), cùng quy tắc với parseDateParts:
+// "a/b/yyyy" mặc định Tháng/Ngày (dữ liệu nguồn Power Query), chỉ đọc Ngày/Tháng khi số đầu > 12 (một cách đọc hợp lệ duy nhất).
 function csvDate(value) {
   const text = String(value ?? '').trim();
-  const usDate = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!usDate) return formatKeyDate(text);
-  const [, month, day, year] = usDate;
+  const datePart = text.split(/[ T]/)[0];
+  const slash = datePart.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!slash) return formatKeyDate(datePart);
+  const [, a, b, year] = slash;
+  const dayFirst = +a > 12 && +b <= 12;
+  const month = dayFirst ? b : a, day = dayFirst ? a : b;
   return formatKeyDate([year, month.padStart(2, '0'), day.padStart(2, '0')].join('-'));
 }
 
+// Số: hỗ trợ 1,234.56 / 1,234,567 (US), 1.234,56 / 1.234.567 (Việt Nam), 12,5 và 12.5 (thập phân đơn).
+// "1.234" (một dấu chấm, đúng 3 chữ số) vẫn là số thập phân 1,234 như trước — mơ hồ nên không đổi hành vi US.
 function csvNumber(value) {
   const text = String(value ?? '').trim();
   if (/^[+-]?\d{1,3}(,\d{3})+(?:\.\d+)?%?$/.test(text)) return csvNumber(text.replaceAll(',', ''));
+  if (/^[+-]?\d{1,3}(\.\d{3})+(?:,\d+)?%?$/.test(text) && (text.match(/\./g) || []).length > 1 || /^[+-]?\d{1,3}(\.\d{3})+,\d+%?$/.test(text)) {
+    return csvNumber(text.replaceAll('.', '').replace(',', '.'));
+  }
   if (!/^[+-]?\d+(?:[.,]\d+)?%?$/.test(text)) return NaN;
   return Number(text.replace('%', '').replace(',', '.')) / (text.endsWith('%') ? 100 : 1);
 }
+
+export { csvDate as forestryCsvDate, csvNumber as forestryCsvNumber };
 
 export const FORESTRY_SOURCES = {
   intake: { label: 'HoSoKeo_DN', dates: ['Ngày nhập'], fields: ['Ngày nhập', 'Khối lượng (Tấn)'], numbers: ['Khối lượng (Tấn)'] },

@@ -8,12 +8,27 @@ const DB_NAME = 'baocaongay-restore-journal';
 const STORE = 'journal';
 const KEY = 'current';
 
+const OPEN_TIMEOUT_MS = 8000;
+// Mở nhật ký có hạn chờ và xử lý onblocked (giống loan-store.js): không treo vô hạn khi tab khác giữ kết nối/nâng cấp phiên bản.
 function openDb() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
+    if (typeof indexedDB === 'undefined' || !indexedDB) { reject(new Error('Trình duyệt không hỗ trợ nhật ký khôi phục (IndexedDB).')); return; }
+    let settled = false;
+    const fail = (error) => { if (!settled) { settled = true; clearTimeout(timer); reject(error); } };
+    const timer = setTimeout(() => fail(new Error('Không mở được nhật ký khôi phục (quá thời gian chờ) — đóng bớt cửa sổ app rồi thử lại.')), OPEN_TIMEOUT_MS);
+    let request;
+    try { request = indexedDB.open(DB_NAME, 1); } catch (error) { fail(error); return; }
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error('Không mở được nhật ký khôi phục.'));
+    request.onsuccess = () => {
+      const db = request.result;
+      // Kết nối đến sau khi đã quá hạn/đã báo lỗi: đóng để không giữ khóa kho.
+      if (settled) { try { db.close(); } catch { /* đã đóng */ } return; }
+      settled = true; clearTimeout(timer);
+      db.onversionchange = () => { try { db.close(); } catch { /* đã đóng */ } };
+      resolve(db);
+    };
+    request.onerror = () => fail(request.error || new Error('Không mở được nhật ký khôi phục.'));
+    request.onblocked = () => fail(new Error('Nhật ký khôi phục đang bị cửa sổ khác giữ — đóng bớt cửa sổ app rồi thử lại.'));
   });
 }
 async function withStore(mode, action) {
@@ -89,7 +104,12 @@ const LOCK_NAME = 'hak-restore-transaction';
 /** Loại trừ lẫn nhau giữa các tiến trình/cửa sổ/tab cùng kho (Web Locks, khóa nhả khi tiến trình chết): hai khôi phục không bao giờ chạy cùng lúc. */
 export async function runRestore(steps, at = () => {}) {
   if (typeof navigator === 'undefined' || !navigator.locks) {
-    throw new RestoreError('RESTORE_LOCK_UNAVAILABLE', 'Không tạo được khóa độc quyền để khôi phục. Dữ liệu chưa thay đổi.');
+    // Web Locks không có (vd. bản web đơn mở bằng file://, một số trình duyệt/ngữ cảnh không an toàn): KHÔNG chặn khôi phục.
+    // Vẫn an toàn nhờ nhật ký bền: runRestoreUnlocked từ chối khi còn giao dịch dở (RECOVERY_REQUIRED) và hoàn nguyên khi lỗi.
+    // Cảnh báo rõ để người dùng không mở khôi phục song song ở nhiều tab.
+    try { console.warn('[HAK] Trình duyệt không hỗ trợ Web Locks: khôi phục chạy không có khóa liên cửa sổ — chỉ mở MỘT cửa sổ app khi khôi phục.'); } catch { /* không có console */ }
+    at('NO_WEB_LOCKS');
+    return runRestoreUnlocked(steps, at);
   }
   return navigator.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
     if (!lock) throw new RestoreError('RESTORE_BUSY', 'Đang có một khôi phục khác chạy trên kho dữ liệu này. Hãy chờ khôi phục đó xong rồi thử lại.');

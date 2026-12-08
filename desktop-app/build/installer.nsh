@@ -62,3 +62,21 @@ hakLicenseOkay:
   Pop $0
   Pop $1
 !macroend
+
+; Người dùng bấm Hủy/đóng cửa sổ giữa wizard, hoặc cài đặt thất bại: nhả hàng rào Setup↔APP đã giữ ở customInit
+; để không để lại system\setup.lock mồ côi (APP không mở được cho đến khi khóa tự hết hạn theo tiến trình).
+; Gọi nhả khi chưa giữ khóa là vô hại (chỉ nhả khóa đúng pid này).
+!macro hakReleaseFenceOnAbort
+  System::Call 'kernel32::GetCurrentProcessId() i .r2'
+  nsExec::ExecToStack /TIMEOUT=30000 '"$PLUGINSDIR\HAK-License.exe" setup-fence release $2'
+  Pop $0
+  Pop $1
+!macroend
+
+Function .onUserAbort
+  !insertmacro hakReleaseFenceOnAbort
+FunctionEnd
+
+Function .onInstFailed
+  !insertmacro hakReleaseFenceOnAbort
+FunctionEnd

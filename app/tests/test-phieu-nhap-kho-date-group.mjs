@@ -26,7 +26,8 @@ assert.deepEqual(rows, snapshot, 'không sửa dữ liệu đầu vào');
 // Sắp theo ngày chuẩn hóa, không theo chuỗi: "9/1/2026" (Sep 1) đứng sau "2026-03-05".
 const sorted = computePhieuNhapKho([{ 'Ngày cân 1': '9/1/2026', 'KL hàng (KG)': '1000', 'Thành tiền': '1' }, { 'Ngày cân 1': '2026-03-05', 'KL hàng (KG)': '1000', 'Thành tiền': '1' }], null, null);
 assert.deepEqual(sorted.rows.map((r) => r['Số CT']), ['202603_5', '202609_1']);
-// Ngày không parse được vẫn nhóm theo chuỗi thô (hành vi cũ) và không làm hỏng các nhóm khác.
+// Ngày không parse được bị loại bởi inDateRange (hành vi cũ, giữ nguyên) và không làm hỏng các nhóm khác.
 const bad = computePhieuNhapKho([{ 'Ngày cân 1': 'abc', 'KL hàng (KG)': '1000', 'Thành tiền': '5' }, { 'Ngày cân 1': 'abc', 'KL hàng (KG)': '1000', 'Thành tiền': '5' }, { 'Ngày cân 1': '2026-06-01', 'KL hàng (KG)': '1000', 'Thành tiền': '5' }], null, null);
-assert.equal(bad.rows.length, 2, 'hai dòng "abc" gộp một nhóm, cộng một ngày hợp lệ');
+assert.equal(bad.rows.length, 1, 'dòng "abc" bị loại như trước, chỉ còn ngày hợp lệ');
+assert.equal(bad.rows[0]['Số CT'], '202606_1');
 console.log('PASS: Phiếu nhập kho — nhóm theo ngày chuẩn hóa: cùng ngày khác định dạng gộp một dòng, Số CT không trùng, ngày hiển thị của dòng đầu nhóm.');

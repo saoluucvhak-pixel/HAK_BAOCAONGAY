@@ -1,0 +1,45 @@
+name: Rebuild committed bundles
+# Dựng lại 3 tệp HTML đã commit (app/config.html, app/dist/index.html, desktop-app/app/index.html) khi mã nguồn app đổi.
+# Chỉ chạy trên nhánh claude/** và chỉ khi commit mới nhất có "[rebuild-bundles]"; commit kết quả vào CHÍNH nhánh đó.
+# Không chạy trên main, không phát hành, không đụng giấy phép.
+on:
+  push:
+    branches: ['claude/**']
+
+permissions: {}
+
+concurrency:
+  group: rebuild-bundles-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rebuild:
+    if: contains(github.event.head_commit.message, '[rebuild-bundles]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:config
+      - run: cp dist/index.html ../desktop-app/app/index.html
+      - name: Commit rebuilt bundles
+        working-directory: .
+        env:
+          HAK_BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/config.html app/dist/index.html desktop-app/app/index.html
+          if git diff --cached --quiet; then echo "Bundles already up to date."; exit 0; fi
+          git commit -m "build: rebuild committed HTML bundles"
+          git push origin "HEAD:refs/heads/$HAK_BRANCH"

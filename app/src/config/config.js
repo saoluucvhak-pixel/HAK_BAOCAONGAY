@@ -47,7 +47,7 @@ export const CONFIG = Object.freeze({
   // để điền sẵn lần mở modal ĐẦU TIÊN (chưa từng lưu gì) — xem loadBankInfo()/loadWOInfo() trong
   // legacy-app.js. Để trống ('') nghĩa là vẫn yêu cầu nhập tay như hành vi gốc (không đổi gì so
   // với trước khi có tính năng này). Công cụ `config.html` điền các giá trị này.
-  DEFAULT_BANK_INFO: Object.freeze({ maSoThue: company.MST || '', diaChi: company.DiaChi || '', soDienThoai: company.SDT || '', diaChiThuMua: company.DiaChiThuMua || '' }),
+  DEFAULT_BANK_INFO: Object.freeze({ maSoThue: company.MST || '', diaChi: company.DiaChi || '', soDienThoai: company.SDT || '', diaChiThuMua: company.DiaChiThuMua || '', noiLap: company.NoiLap || 'Đà Nẵng' }),
   DEFAULT_WO_INFO: Object.freeze({ maSoThue: company.MST || '', diaChiThuMua: company.DiaChiThuMua || '' }),
 
   // [2026-10-29] Sổ chi tiết tiền vay — dòng sổ phụ ngân hàng (tab "Cập nhật khoản vay") được tính là
