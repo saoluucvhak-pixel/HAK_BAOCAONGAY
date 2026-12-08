@@ -38,6 +38,7 @@ const sha256 = createHash('sha256').update(readFileSync(file)).digest('hex');
 const sums = readFileSync(path.join(releaseDir, 'SHA256SUMS.txt'), 'utf8').toLowerCase();
 if (!sums.includes(sha256)) fail('SHA-256 của bộ cài không có trong SHA256SUMS.txt.');
 
+const published = process.env.HAK_PUBLISH_RELEASE === 'true';
 const info = {
   product: 'Báo cáo ngày HAK', productId: 'com.hakgroup.baocaongay', version: pkg.version,
   commit: head, ref: process.env.GITHUB_REF || null, runId: process.env.GITHUB_RUN_ID || null, runAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
@@ -45,7 +46,10 @@ const info = {
   policy: { qa: policy.qa, publicKeyX: policy.publicKey, recovery: policy.recovery },
   checks: { sourceShaMatches: true, officialPublicKey: policy.publicKey === OFFICIAL_KEY_X, noQaEnvironment: true, recoveryOff: true },
   signing: 'Authenticode: xem INSTALLER_SECURITY.json (chưa ký nếu NotSigned)',
-  note: 'Bản dựng ứng viên (publish=false): không phải bản phát hành. Quyền tag/ký/publish do chủ sở hữu cấp từng lần.',
+  published: published,
+  note: published
+    ? 'Bản phát hành Stable nội bộ (publish=true) dựng từ commit đã qua CI xanh. Chưa ký Authenticode nếu INSTALLER_SECURITY.json ghi NotSigned.'
+    : 'Bản dựng ứng viên (publish=false): không phải bản phát hành. Quyền tag/ký/publish do chủ sở hữu cấp từng lần.',
 };
 writeFileSync(path.join(releaseDir, 'BUILD_INFO.json'), JSON.stringify(info, null, 2) + '\n');
 console.log('BUILD_INFO.json ghi tại ' + releaseDir + ' — ' + installers[0] + ' ' + sha256);

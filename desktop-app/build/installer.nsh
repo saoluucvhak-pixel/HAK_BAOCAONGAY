@@ -46,6 +46,10 @@ hakVerifyResponse:
 hakLaunchFailed:
   MessageBox MB_OK|MB_ICONSTOP "Khong mo duoc cong cu kich hoat HAK. May can Windows 10 ban 1903 tro len hoac .NET Framework 4.8."
 hakLicenseFailed:
+  ; Từ chối giấy phép: nhả hàng rào Setup↔APP đã giữ ở trên trước khi thoát (không để lại khóa).
+  nsExec::ExecToStack /TIMEOUT=30000 '"$PLUGINSDIR\HAK-License.exe" setup-fence release $2'
+  Pop $0
+  Pop $1
   SetErrorLevel 31
   Quit
 hakLicenseOkay:

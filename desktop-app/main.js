@@ -1208,7 +1208,7 @@ async function runLauncherAction(action) {
       const typed = await promptText('Gỡ công ty', 'Dữ liệu, giấy phép và sao lưu được giữ nguyên; chỉ gỡ khỏi danh sách. Gõ lại đúng mã số thuế "' + item.mst + '" của "' + item.ten + '" để xác nhận.');
       if (typed === null) { relaunchInto(''); return; }
       workspaces.removeCompany(id, { confirmMst: typed });
-      try { audit.append({ action: 'COMPANY_REMOVED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
+      try { installAudit.append({ action: 'COMPANY_REMOVED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
       await report('Đã gỡ công ty', 'Công ty "' + item.ten + '" đã được gỡ khỏi danh sách. Dữ liệu vẫn còn nguyên và có thể đăng ký lại trong mục "Đã gỡ…".');
     } else if (kind === 'REREGISTER') {
       const allowed = await authz.authorizeInstall('company.remove');
@@ -1220,7 +1220,7 @@ async function runLauncherAction(action) {
         try { workspaces.removeCompany(id, { confirmMst: entry.mst }); } catch { /* giữ nguyên nếu không hoàn lại được; vẫn báo lỗi */ }
         throw new Error(bound.safeMessage || 'Không đăng ký lại được vì dữ liệu không khớp.');
       }
-      try { audit.append({ action: 'COMPANY_REREGISTERED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
+      try { installAudit.append({ action: 'COMPANY_REREGISTERED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
       await report('Đã đăng ký lại công ty', 'Công ty "' + entry.name + '" đã quay lại danh sách sau khi kiểm tra đúng mã số thuế, mã dữ liệu và thư mục.');
     } else if (kind === 'RELINK') {
       if (!item) throw new Error('Không thấy công ty này trong danh mục.');
@@ -1230,7 +1230,7 @@ async function runLauncherAction(action) {
       if (picked.canceled || !picked.filePaths?.length) { relaunchInto(''); return; }
       // Chỉ chấp nhận thư mục có file định danh khớp đúng sản phẩm, mã dữ liệu và MST của công ty; không khớp thì giữ nguyên danh mục.
       const entry = workspaces.relinkCompany(id, picked.filePaths[0]);
-      try { audit.append({ action: 'COMPANY_RELINKED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
+      try { installAudit.append({ action: 'COMPANY_RELINKED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
       await report('Đã tìm lại thư mục dữ liệu', 'Công ty "' + entry.name + '" dùng thư mục:\n' + entry.dataDir);
     } else if (kind === 'RENEW') {
       if (!item) throw new Error('Không thấy công ty này trong danh mục.');
@@ -1254,7 +1254,8 @@ async function runLauncherAction(action) {
         } catch (error) { try { workspaces.renewal.abort(op); } catch { /* journal giữ nguyên để khôi phục ở lần mở sau */ } throw error; }
         try { workspaces.renewal.finish(op); } catch { /* COMMITTED còn lại sẽ được dọn khi khởi động */ }
       } finally { try { await runLicense('discard-change', [session], entry); } catch { /* không che lỗi chính */ } }
-      try { audit.append({ action: 'LICENSE_RENEWED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
+      // Ghi vào nhật ký của ĐÚNG công ty được gia hạn (không phải của công ty đang mở/launcher).
+      try { createAudit({ dir: path.join(entry?.dataDir || item.dataDir, 'audit'), productId: 'com.hakgroup.baocaongay' }).append({ action: 'LICENSE_RENEWED', result: 'OK', companyId: id }); } catch { /* không đổi kết quả */ }
       await report('Đã gia hạn giấy phép', 'Giấy phép mới của "' + item.ten + '" đã được nạp.');
     }
   } catch (error) {
