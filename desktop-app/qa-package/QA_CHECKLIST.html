@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>HAK Báo cáo ngày 2.7.1 — Danh mục nghiệm thu Windows</title>
+<style>body{font:15px/1.5 Segoe UI,Arial,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#1b2430}h1{font-size:22px}h2{font-size:17px;margin-top:26px;border-bottom:1px solid #cfd6df;padding-bottom:4px}
+.step{display:flex;gap:10px;margin:8px 0;align-items:flex-start}select{padding:3px}.hint{color:#55606e;font-size:13px}.warn{background:#fff6e0;border:1px solid #e8c36a;padding:8px 12px;border-radius:6px}
+button{padding:8px 14px;font-size:15px;cursor:pointer}textarea,input[type=text]{width:100%;box-sizing:border-box;padding:6px}</style></head><body>
+<h1>HAK Báo cáo ngày 2.7.1 — Danh mục nghiệm thu Windows</h1>
+<p class="warn">Không ghi mã HAK4/HAKA4, nội dung giấy phép, khóa hoặc token vào trang này. Trang chạy hoàn toàn trên máy bạn, không gửi gì đi.</p>
+<p><b>Người thực hiện</b> <input type="text" id="who"> <b>Windows</b> <input type="text" id="win" placeholder="ví dụ Windows 10 22H2"> <b>SHA-256 bộ cài</b> <input type="text" id="sha" placeholder="dán từ VERIFY_INSTALLER"></p>
+<div id="steps"></div>
+<h2>Ghi chú</h2><textarea id="note" rows="4"></textarea>
+<p><button id="gen">Tạo QA_RESULT.json</button> <span class="hint">Lưu tệp tải về cạnh thư mục bằng chứng rồi gửi cùng gói bằng chứng qua kênh riêng.</span></p>
+<script>
+var STEPS=[
+["A. Trước khi cài",null],
+["kiemTraBoCai_SHA256","Chạy RUN_QA (mục 2): SHA-256 bộ cài KHỚP manifest. Nếu không khớp: dừng, tải lại từ nguồn chính thức."],
+["smartScreen_cuaSoCanhBao","Mở bộ cài; ghi nhận SmartScreen (mục 3 của RUN_QA): có/không cảnh báo, chụp ảnh. Đây là cảnh báo uy tín/chưa ký số, KHÔNG phải kết luận có mã độc."],
+["B. Cài 2.7.0 production chính thức và kích hoạt giấy phép THẬT",null],
+["caiMoi_2_7_0_production","Cài bộ 2.7.0 chính thức (installer-v2.7.0-44.1, SHA-256 3f37a64a…298c) trên máy/VM sạch có snapshot."],
+["kichHoat_giayPhepThat","Trong cửa sổ kích hoạt của ứng dụng: chép mã HAK4 của MÁY NÀY (chỉ bạn và công cụ cấp phép chính thức HAK-CapPhep.html biết), cấp HAKA4/.haksetup, nhập vào cửa sổ. KHÔNG đăng mã lên GitHub/Issue/chat công khai."],
+["taoDuLieu_vaSaoLuu","Tạo dữ liệu thử cố định (khoản vay, số dư đầu kỳ…), lập báo cáo, SAO LƯU. Lưu bảng xuất để đối chiếu."],
+["chupDuLieu_truoc","RUN_QA mục 5, tên ảnh chụp: truoc."],
+["C. Nâng cấp lên 2.7.1 (bộ cài ứng viên)",null],
+["nangCap_tuongTac_2_7_1","Chạy bộ cài ứng viên (đè lên 2.7.0). RUN_QA mục 4: tệp đã cài KHỚP ứng viên."],
+["giayPhepConNguyen","Mở ứng dụng: KHÔNG bị hỏi kích hoạt lại; giấy phép còn hiệu lực."],
+["taiKhoanVaVaiTro","Đăng nhập từng vai trò (Admin, Entry, View): quyền đúng như trước."],
+["duLieuKhopTruocSau","RUN_QA mục 5 tên: sau, rồi mục 6: không mất tệp dữ liệu/giấy phép; lập lại báo cáo cùng kỳ: số liệu bằng nhau."],
+["baoCaoVaXuat","Xuất Excel/Word/PDF và in thử: đúng như trước nâng cấp."],
+["sapLuuVaKhoiPhuc","Sao lưu mới; khôi phục thử trên BẢN SAO dữ liệu (không dùng dữ liệu thật đang sử dụng)."],
+["nangCap_silent_2_7_1","(Từ snapshot 2.7.0) chạy bộ cài với tham số /S: kết quả đúng như tương tác."],
+["D. Rollback và sự cố",null],
+["rollback_caiLai_2_7_0","Từ trạng thái sau nâng cấp: cài lại 2.7.0 chính thức; ghi nhận trung thực kể cả khi bị đòi kích hoạt lại; RUN_QA mục 5 tên: rollback rồi mục 6."],
+["khoiDongLaiSauSuCo","Đóng ứng dụng bằng Task Manager giữa lúc đang ghi/sao lưu (trên dữ liệu thử), mở lại: dữ liệu và giấy phép còn nguyên, không có tệp dở."]
+];
+var box=document.getElementById('steps'),i,s,d;
+for(i=0;i<STEPS.length;i++){s=STEPS[i];
+ if(s[1]===null){var h=document.createElement('h2');h.textContent=s[0];box.appendChild(h);continue}
+ d=document.createElement('div');d.className='step';
+ d.innerHTML='<select data-k="'+s[0]+'"><option value="CHUA_CHAY">Chưa chạy</option><option value="DAT">Đạt</option><option value="KHONG_DAT">Không đạt</option><option value="KHONG_AP_DUNG">Không áp dụng</option></select><div><b></b><div class="hint"></div></div>';
+ d.querySelector('b').textContent=s[0];d.querySelector('.hint').textContent=s[1];box.appendChild(d)}
+document.getElementById('gen').onclick=function(){
+ var r={_ghiChu:'Kết quả nghiệm thu Windows. Không chứa giấy phép/khóa/token.',phienBan:'2.7.1',commitNguon:'',sha256BoCai:document.getElementById('sha').value,nguoiThucHien:document.getElementById('who').value,
+  ngay:new Date().toISOString(),windows:document.getElementById('win').value,cacBuoc:{},ghiChu:document.getElementById('note').value};
+ var sel=document.querySelectorAll('select[data-k]'),k;for(k=0;k<sel.length;k++)r.cacBuoc[sel[k].getAttribute('data-k')]=sel[k].value;
+ var all=JSON.stringify(r);if(/HAK4\.|HAKA4\.|PRIVATE KEY|ghp_/.test(all)){alert('Phát hiện mã cấp phép/khóa trong nội dung. Hãy xóa trước khi tạo tệp.');return}
+ var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}));a.download='QA_RESULT.json';a.click()};
+</script></body></html>

@@ -1,0 +1,105 @@
+name: Windows QA package
+
+# Dựng gói HAK_BAOCAONGAY_WINDOWS_QA.zip cho chủ sở hữu tự nghiệm thu trên Windows Desktop (không cần runner/token). Không phát hành, không ký, không chứa giấy phép.
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Mã lượt dựng bộ cài ứng viên (artifact BaoCaoNgay-installer)
+        type: string
+        required: true
+      candidate_sha256:
+        description: SHA-256 đầy đủ của EXE ứng viên
+        type: string
+        required: true
+      candidate_source_sha:
+        description: SHA nguồn đầy đủ của ứng viên
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build-qa-package:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the candidate, verify SHA-256, BUILD_INFO and attestation
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'hak-candidate'
+          gh run download '${{ inputs.candidate_run }}' -n BaoCaoNgay-installer -D $dir
+          if ($LASTEXITCODE) { throw 'Không tải được artifact ứng viên.' }
+          $exe = @(Get-ChildItem $dir -Filter '*Setup*.exe')
+          if ($exe.Count -ne 1) { throw "Cần đúng một bộ cài ứng viên, thấy $($exe.Count)." }
+          $hash = (Get-FileHash -Algorithm SHA256 $exe[0].FullName).Hash.ToLowerInvariant()
+          if ($hash -ne '${{ inputs.candidate_sha256 }}'.ToLowerInvariant()) { throw "SHA-256 ứng viên $hash khác giá trị mong đợi." }
+          $info = Get-Content (Join-Path $dir 'BUILD_INFO.json') -Raw | ConvertFrom-Json
+          if ($info.commit -ne '${{ inputs.candidate_source_sha }}' -or $info.installer.sha256 -ne $hash) { throw 'BUILD_INFO.json không khớp.' }
+          gh attestation verify $exe[0].FullName --repo $env:GITHUB_REPOSITORY --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release-installer.yml" --source-digest '${{ inputs.candidate_source_sha }}'
+          if ($LASTEXITCODE) { throw 'Chứng thực của ứng viên không đạt.' }
+          "HAK_CANDIDATE=$($exe[0].FullName)" >> $env:GITHUB_ENV
+      - name: Unpack the candidate payload (7-Zip) to compute the installed-file manifest
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'hak-payload'
+          $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
+          if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+          & $sevenZip x -y "-o$work\outer" $env:HAK_CANDIDATE | Out-Null
+          if ($LASTEXITCODE) { throw 'Không giải nén được bộ cài.' }
+          $payload = @(Get-ChildItem -LiteralPath "$work\outer" -Recurse -Filter 'app-64.7z')
+          if ($payload.Count -ne 1) { throw "Cần đúng một app-64.7z, thấy $($payload.Count)." }
+          & $sevenZip x -y "-o$work\app" $payload[0].FullName | Out-Null
+          if ($LASTEXITCODE) { throw 'Không giải nén được app-64.7z.' }
+          "HAK_PAYLOAD=$work\app" >> $env:GITHUB_ENV
+      - name: Assemble HAK_BAOCAONGAY_WINDOWS_QA.zip
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'qa-out'; $pkg = Join-Path $out 'HAK_BAOCAONGAY_WINDOWS_QA'
+          New-Item -ItemType Directory -Force $pkg | Out-Null
+          Copy-Item -Path 'desktop-app/qa-package/*' -Destination $pkg -Recurse
+          $payload = $env:HAK_PAYLOAD
+          $mainExe = Get-ChildItem -LiteralPath $payload -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(Uninstall|HAK-License)' } | Select-Object -First 1
+          if (-not $mainExe) { throw 'Không thấy tệp chạy chính trong gói.' }
+          $files = [ordered]@{}
+          foreach ($relative in @($mainExe.Name, 'HAK-License.exe', 'resources/app.asar', 'resources/HAK-License-runtime.exe', 'resources/BouncyCastle.Cryptography.dll')) {
+            $path = Join-Path $payload ($relative -replace '/', '\')
+            if (-not (Test-Path -LiteralPath $path)) { throw "Thiếu tệp trong gói: $relative" }
+            $files[$relative] = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()
+          }
+          $info = Get-Content (Join-Path (Split-Path -Parent $env:HAK_CANDIDATE) 'BUILD_INFO.json') -Raw | ConvertFrom-Json
+          $version = (Get-Content 'desktop-app/package.json' -Raw | ConvertFrom-Json).version
+          $manifest = [ordered]@{
+            product = 'Báo cáo ngày HAK'; productId = 'com.hakgroup.baocaongay'; version = $version; sourceCommit = '${{ inputs.candidate_source_sha }}'
+            buildRun = '${{ inputs.candidate_run }}'; qaPackageRun = $env:GITHUB_RUN_ID; generatedUtc = (Get-Date).ToUniversalTime().ToString('o')
+            installer = [ordered]@{ fileName = (Split-Path -Leaf $env:HAK_CANDIDATE); sha256 = '${{ inputs.candidate_sha256 }}'.ToLowerInvariant(); size = (Get-Item -LiteralPath $env:HAK_CANDIDATE).Length }
+            taiXuong = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/${{ inputs.candidate_run }} (artifact BaoCaoNgay-installer; cần đăng nhập GitHub)"
+            attestation = 'gh attestation verify "<EXE>" --repo saoluucvhak-pixel/HAK_BAOCAONGAY --signer-workflow saoluucvhak-pixel/HAK_BAOCAONGAY/.github/workflows/release-installer.yml --source-digest ${{ inputs.candidate_source_sha }}'
+            authenticode = 'NotSigned (chờ chứng chỉ ký số; SmartScreen có thể cảnh báo; xem README_QA_VI.md)'
+            payload = $files
+          }
+          [IO.File]::WriteAllText((Join-Path $pkg 'MANIFEST.sha256.json'), ($manifest | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
+          $sums = Get-ChildItem -LiteralPath $pkg -Recurse -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | ForEach-Object { '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant(), $_.FullName.Substring($pkg.Length + 1) }
+          Set-Content -LiteralPath (Join-Path $pkg 'SHA256SUMS.txt') -Value $sums -Encoding utf8
+          $zip = Join-Path $out 'HAK_BAOCAONGAY_WINDOWS_QA.zip'
+          Compress-Archive -Path "$pkg\*" -DestinationPath $zip -Force
+          "HAK_QA_PKG=$pkg" >> $env:GITHUB_ENV
+          "HAK_QA_ZIP=$zip" >> $env:GITHUB_ENV
+          Write-Host "ZIP SHA-256: $((Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant())"
+      - name: Self-test the QA package (positive and negative cases)
+        shell: pwsh
+        run: |
+          $test = Join-Path $env:RUNNER_TEMP 'qa-selftest-pkg'
+          Expand-Archive -LiteralPath $env:HAK_QA_ZIP -DestinationPath $test -Force
+          ./desktop-app/tests/test-qa-package.ps1 -PackageDir $test -Installer $env:HAK_CANDIDATE -PayloadDir $env:HAK_PAYLOAD
+          if ($LASTEXITCODE) { throw 'Tự kiểm gói QA thất bại.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HAK_BAOCAONGAY_WINDOWS_QA
+          path: ${{ env.HAK_QA_ZIP }}
+          if-no-files-found: error
