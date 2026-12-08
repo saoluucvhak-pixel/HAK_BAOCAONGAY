@@ -50,7 +50,9 @@ function Get-LocalApproval {
     [Parameter(Mandatory)][string]$Request, [Parameter(Mandatory)][ValidatePattern('^[a-z0-9-]{1,40}$')][string]$Label, [Parameter(Mandatory)][string]$Run,
     [Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string]$ExchangeDir, [Parameter(Mandatory)][string]$OwnerIdFile,
     [Parameter(Mandatory)][string]$ExpectOwnerFp, [double]$WaitMinutes = 14, [int]$PollSeconds = 5,
-    [string]$Product = 'com.hakgroup.baocaongay', [string]$Purpose = 'qa-upgrade-2.7.0-to-2.7.1'
+    [string]$Product = 'com.hakgroup.baocaongay', [string]$Purpose = 'qa-upgrade-2.7.0-to-2.7.1',
+    # Dir: gói chuyển ngoài GitHub qua thư mục cục bộ. IssueSealed: CHỈ gói đã mã hóa+ký (không bao giờ HAK4/HAKA4/.haksetup dạng rõ) được đăng/đọc dưới dạng bình luận Issue; cần chủ sở hữu cho phép riêng.
+    [ValidateSet('Dir', 'IssueSealed')][string]$Transport = 'Dir', [string]$Issue = ''
   )
   New-Item -ItemType Directory -Force $Dir, $ExchangeDir | Out-Null
   $requestText = Join-Path $Dir 'request.txt'; $meta = Join-Path $Dir 'req.meta.json'; $ledger = Join-Path $Dir 'runner.ledger'
@@ -66,11 +68,32 @@ function Get-LocalApproval {
     Remove-Item -LiteralPath $requestText -Force
     Set-Content -LiteralPath (Join-Path $ExchangeDir "request-$Label.fp") -Value $runnerFp -Encoding ascii
     Write-Host "[$Label] Đã tạo gói yêu cầu mã hóa: $requestPacket"
+    if ($Transport -eq 'IssueSealed') {
+      if (-not $Issue) { throw 'Transport IssueSealed cần -Issue.' }
+      $packetText = [IO.File]::ReadAllText($requestPacket).Trim()
+      if ($packetText -match 'HAK4\.|HAKA4\.') { throw 'Gói yêu cầu không được chứa mã dạng rõ.' }
+      $body = "HAK-SEALED-REQ|$Run|$Label|$runnerFp`n$packetText"
+      gh api -X POST "repos/$env:GITHUB_REPOSITORY/issues/$Issue/comments" -f body="$body" | Out-Null
+      if ($LASTEXITCODE) { throw "${Label}: không đăng được gói yêu cầu (đã mã hóa) lên Issue #$Issue." }
+      $sealedSince = (Get-Date).ToUniversalTime().AddMinutes(-1).ToString('yyyy-MM-ddTHH:mm:ssZ')
+      Write-Host "[$Label] Đã đăng GÓI MÃ HÓA lên Issue #$Issue (nội dung không đọc được nếu không có khóa của chủ sở hữu)."
+    }
     Write-Host "[$Label] Fingerprint khóa phiên của runner (công khai; đọc cho chủ sở hữu qua kênh KHÁC): $runnerFp"
     Write-Host "[$Label] Chờ gói phản hồi tại: $responsePacket (tối đa $WaitMinutes phút; gói yêu cầu hết hạn sau 15 phút)"
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
     $lastError = ''
+    $seenSealed = @{}
     while ((Get-Date) -lt $deadline) {
+      if ($Transport -eq 'IssueSealed' -and -not (Test-Path -LiteralPath $responsePacket)) {
+        $prefix = "HAK-SEALED-RESP|$Run|$Label"
+        $foundB64 = gh api "repos/$env:GITHUB_REPOSITORY/issues/$Issue/comments?per_page=100&since=$sealedSince" --jq ".[] | select(.body | startswith(`"$prefix`")) | .body | @base64" 2>$null | Select-Object -First 1
+        if ($foundB64 -and -not $seenSealed.ContainsKey($foundB64)) {
+          $seenSealed[$foundB64] = 1
+          $found = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($foundB64.Trim()))
+          $lines = @(($found -replace "`r", '') -split "`n" | Where-Object { $_.Trim().Length -gt 0 })
+          if ($lines.Count -ge 2) { [IO.File]::WriteAllText($responsePacket, ($lines[1..($lines.Count - 1)] -join '').Trim()) }
+        }
+      }
       if (Test-Path -LiteralPath $responsePacket) {
         try {
           Invoke-ExchangeCli @('open-response', '--key', (Join-Path $Dir 'runner.key'), '--expect-fp', $runnerFp, '--expect-sender-fp', $ExpectOwnerFp, '--meta', $meta,

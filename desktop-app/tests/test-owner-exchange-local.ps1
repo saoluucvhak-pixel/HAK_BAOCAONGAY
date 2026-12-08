@@ -107,6 +107,75 @@ try {
     Write-Host 'PASS: kênh riêng — ca âm: dùng lại phản hồi cũ cho yêu cầu mới bị từ chối.'
   } else { Write-Host 'Bỏ qua ca dùng lại: không còn gói phản hồi ca dương (đã được runner xóa) — ca được Node kiểm riêng (test-exchange.mjs).' }
 
+
+  # 4) Chế độ IssueSealed: chỉ GÓI MÃ HÓA đi qua "Issue" (giả lập bằng tệp, không gọi GitHub thật). Dương + âm; Issue/log không chứa mã dạng rõ.
+  $store = Join-Path $root 'issue-store.json'; Set-Content -LiteralPath $store -Value '[]'
+  $env:GITHUB_REPOSITORY = 'test/test'; $env:HAK_TEST_STORE = $store
+  function gh {
+    $a = @($args)
+    $store = $env:HAK_TEST_STORE
+    $items = @(Get-Content -LiteralPath $store -Raw | ConvertFrom-Json)
+    if ($a -contains 'POST') {
+      $body = $a[[array]::IndexOf($a, '-f') + 1] -replace '^body=', ''
+      $items += [pscustomobject]@{ body = $body }
+      ConvertTo-Json -InputObject @($items) -Depth 4 | Set-Content -LiteralPath $store
+      $global:LASTEXITCODE = 0; return
+    }
+    $jq = [string]($a | Where-Object { $_ -like '.[]*' } | Select-Object -First 1)
+    if ($jq -match 'startswith\("([^"]*)"\)') { $prefix = $Matches[1]; foreach ($item in $items) { if ($item.body.StartsWith($prefix)) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($item.body)) } } }
+    $global:LASTEXITCODE = 0
+  }
+  $sealedOwner = {
+    param($cli, $ownerDir, $store, $ownerFp, $label, $run, $mode)
+    $ErrorActionPreference = 'Stop'
+    $deadline = (Get-Date).AddSeconds(90); $req = $null
+    while (-not $req -and (Get-Date) -lt $deadline) {
+      $items = @(Get-Content -LiteralPath $store -Raw | ConvertFrom-Json)
+      $req = $items | Where-Object { $_.body.StartsWith("HAK-SEALED-REQ|$run|$label|") } | Select-Object -First 1
+      if (-not $req) { Start-Sleep -Milliseconds 400 }
+    }
+    if (-not $req) { throw 'chủ sở hữu mô phỏng: không thấy gói yêu cầu trên Issue giả lập' }
+    $head, $packet = ($req.body -split "`n", 2); $runnerFp = ($head -split '\|')[3].Trim()
+    $reqFile = Join-Path $ownerDir "sealed-req-$label.hakx"; [IO.File]::WriteAllText($reqFile, $packet.Trim())
+    $dec = Join-Path $ownerDir "sealed-req-$label.dec"; $meta = Join-Path $ownerDir "sealed-owner-$label.meta.json"
+    & node $cli open-request --key (Join-Path $ownerDir 'owner.key') --expect-fp $ownerFp --expect-sender-fp $runnerFp --ledger (Join-Path $ownerDir "sealed-$label.ledger") --in $reqFile --out $dec --meta-out $meta `
+      --product com.hakgroup.baocaongay --run $run --attempt 1 --session $label --purpose qa-upgrade-2.7.0-to-2.7.1 | Out-Null
+    if ($LASTEXITCODE) { throw 'chủ sở hữu mô phỏng: mở yêu cầu thất bại' }
+    $plain = Join-Path $ownerDir "sealed-resp-$label.txt"; [IO.File]::WriteAllText($plain, "HAKA4.QA-SYNTHETIC-NOT-A-LICENSE`n" + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('QA-SYNTHETIC-HAKSETUP-CONTENT')) + "`n")
+    $m = Get-Content $meta -Raw | ConvertFrom-Json
+    if ($mode -eq 'wrong-run') { $m.runId = 'run-khac' }
+    $m | ConvertTo-Json -Compress | Set-Content -LiteralPath $meta -Encoding utf8
+    $out = Join-Path $ownerDir "sealed-resp-$label.hakx"
+    & node $cli seal-response --key (Join-Path $ownerDir 'owner.key') --meta $meta --expect-fp $runnerFp --in $plain --out $out --ttl 300 | Out-Null
+    if ($LASTEXITCODE) { throw 'chủ sở hữu mô phỏng: seal-response thất bại' }
+    $items = @(Get-Content -LiteralPath $store -Raw | ConvertFrom-Json)
+    $items += [pscustomobject]@{ body = "HAK-SEALED-RESP|$run|$label`n" + [IO.File]::ReadAllText($out).Trim() }
+    ConvertTo-Json -InputObject @($items) -Depth 4 | Set-Content -LiteralPath $store
+  }
+  foreach ($case in @(@('ok', 'ca dương'), @('wrong-run', 'ca âm: phản hồi sai Run ID'))) {
+    $label = 'sealed-' + $case[0]
+    $job = Start-Job -ScriptBlock $sealedOwner -ArgumentList $cli, $ownerDir, $store, $ownerFp, $label, $run, $case[0]
+    $dir = Join-Path $root ("runner-$label"); $script:r = $null; $script:t = $null
+    $captured = & {
+      try { $script:r = Get-LocalApproval -Request $FAKE_REQUEST -Label $label -Run $run -Dir $dir -ExchangeDir $exchange -OwnerIdFile (Join-Path $ownerDir 'owner.id') -ExpectOwnerFp $ownerFp -WaitMinutes 0.4 -PollSeconds 1 -Transport IssueSealed -Issue '36' }
+      catch { $script:t = $_.Exception.Message }
+    } *>&1
+    Wait-Job $job -Timeout 120 | Out-Null; $jobOut = Receive-Job $job -ErrorAction SilentlyContinue 2>&1 | Out-String; Remove-Job $job -Force
+    $text = ($captured | ForEach-Object { "$_" }) -join "`n"
+    Assert-NoSecrets -Text $text -Where "Log IssueSealed ($label)"
+    if ($case[0] -eq 'ok') {
+      if ($script:t) { throw "IssueSealed ca dương thất bại: $($script:t)`n$text`n$jobOut" }
+      if ($script:r.Response -ne $FAKE_RESPONSE) { throw 'IssueSealed ca dương: HAKA4 sai.' }
+    } else {
+      if ($script:r) { throw 'IssueSealed ca âm (sai Run ID) bị chấp nhận (sai).' }
+      if (-not ($text -match 'Từ chối gói phản hồi')) { throw "IssueSealed ca âm: không thấy ghi nhận từ chối.`n$text" }
+    }
+    Write-Host "PASS: kênh IssueSealed — $($case[1])."
+  }
+  $storeText = Get-Content -LiteralPath $store -Raw
+  Assert-NoSecrets -Text $storeText -Where 'Issue giả lập (chỉ được chứa gói mã hóa)'
+  Write-Host 'PASS: nội dung đăng lên Issue (giả lập) không chứa HAK4/HAKA4/.haksetup dạng rõ.'
+
   # 3) Thư mục trao đổi không chứa khóa riêng/bản rõ
   foreach ($file in Get-ChildItem -LiteralPath $exchange -File) { if ($file.Extension -notin @('.hakx', '.fp')) { throw "Thư mục trao đổi có tệp lạ: $($file.Name)" } }
   Write-Host 'PASS: thư mục trao đổi chỉ chứa gói mã hóa và fingerprint công khai.'

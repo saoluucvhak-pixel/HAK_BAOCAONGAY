@@ -31,6 +31,14 @@ on:
         description: Với private_machine - tệp định danh CÔNG KHAI của chủ sở hữu (owner.id) trên máy QA
         type: string
         default: 'C:\HAK-QA\owner.id'
+      sealed_issue_exchange:
+        description: "CHỈ KHI chủ sở hữu cho phép riêng: trên runner GitHub-hosted, chỉ GÓI ĐÃ MÃ HÓA+KÝ (không bao giờ HAK4/HAKA4/.haksetup dạng rõ) được đăng/đọc làm bình luận Issue. Cần owner_id và owner_fp."
+        type: boolean
+        default: false
+      owner_id:
+        description: Với sealed_issue_exchange - định danh CÔNG KHAI của chủ sở hữu (chuỗi HAKID1.… từ hak-owner-exchange.html)
+        type: string
+        required: false
       owner_fp:
         description: Với private_machine - fingerprint của chủ sở hữu (công khai; do chủ sở hữu đọc ngoài kênh)
         type: string
@@ -168,11 +176,19 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Refuse the public exchange for a REAL production license (owner decision 08/12/2026)
-        if: ${{ !inputs.dry_run && !inputs.private_machine }}
+        if: ${{ !inputs.dry_run && !inputs.private_machine && !inputs.sealed_issue_exchange }}
         shell: pwsh
         run: |
-          Write-Host '::error::Giấy phép production THẬT không được trao đổi qua Issue/Actions log công khai (quyết định của chủ sở hữu). Chạy với private_machine=true trên máy Windows QA có kiểm soát (runner self-hosted nhãn hak-qa) và dùng kênh trao đổi mã hóa riêng. allow_public_exchange chỉ còn dành cho dry-run với dữ liệu giả.'
+          Write-Host '::error::Giấy phép production THẬT không được trao đổi qua Issue/Actions log công khai (quyết định của chủ sở hữu). Chạy với private_machine=true trên máy Windows QA có kiểm soát (runner self-hosted nhãn hak-qa) hoặc sealed_issue_exchange=true (chỉ gói mã hóa+ký, khi chủ sở hữu cho phép riêng). allow_public_exchange chỉ còn dành cho dry-run với dữ liệu giả.'
           exit 1
+      - name: Write the owner public identity (sealed Issue exchange)
+        if: ${{ !inputs.dry_run && !inputs.private_machine && inputs.sealed_issue_exchange }}
+        shell: pwsh
+        run: |
+          if ('${{ inputs.allow_public_exchange }}' -eq 'true') { throw 'allow_public_exchange không được dùng với sealed_issue_exchange.' }
+          if ('${{ inputs.owner_id }}' -notmatch '^HAKID1\.[A-Za-z0-9_\-\.]+$') { throw 'owner_id không đúng định dạng HAKID1.<enc>.<sig> (định danh CÔNG KHAI).' }
+          if (-not '${{ inputs.owner_fp }}'.Trim()) { throw 'Thiếu owner_fp.' }
+          Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'owner.id') -Value '${{ inputs.owner_id }}' -Encoding ascii
       - name: Check the private-channel inputs
         if: ${{ !inputs.dry_run && inputs.private_machine }}
         shell: pwsh
@@ -257,9 +273,13 @@ jobs:
         run: |
           $base = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'hak-prod-installer-v2.7.0-44.1') -Filter '*Setup*.exe')
           if ($base.Count -ne 1) { throw 'Không thấy bộ cài 2.7.0 production đã tải.' }
+          if ('${{ inputs.private_machine }}' -eq 'true') {
+            $exchangeArgs = @('-ExchangeMode', 'Local', '-ExchangeDir', '${{ inputs.exchange_dir }}', '-OwnerIdFile', '${{ inputs.owner_id_file }}', '-ExpectOwnerFp', '${{ inputs.owner_fp }}', '-ExchangeRun', $env:GITHUB_RUN_ID)
+          } else {
+            $exchangeArgs = @('-ExchangeMode', 'IssueSealed', '-ExchangeIssue', '${{ inputs.exchange_issue }}', '-OwnerIdFile', (Join-Path $env:RUNNER_TEMP 'owner.id'), '-ExpectOwnerFp', '${{ inputs.owner_fp }}', '-ExchangeRun', $env:GITHUB_RUN_ID)
+          }
           ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $base[0].FullName -Candidate $env:HAK_CANDIDATE `
-            -ExpectedCandidateSha256 '${{ inputs.candidate_sha256 }}' -ExpectedSourceSha '${{ inputs.candidate_source_sha }}' `
-            -ExchangeMode Local -ExchangeDir '${{ inputs.exchange_dir }}' -OwnerIdFile '${{ inputs.owner_id_file }}' -ExpectOwnerFp '${{ inputs.owner_fp }}' -ExchangeRun $env:GITHUB_RUN_ID `
+            -ExpectedCandidateSha256 '${{ inputs.candidate_sha256 }}' -ExpectedSourceSha '${{ inputs.candidate_source_sha }}' @exchangeArgs `
             -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion 2.7.1 -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
       - name: Remove raw business data from the evidence (keep hashes)
         if: always()

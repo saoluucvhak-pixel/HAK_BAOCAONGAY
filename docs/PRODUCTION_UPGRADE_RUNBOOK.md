@@ -59,3 +59,10 @@ Lý do: runner GitHub-hosted không nhận được bí mật động một các
 - Kênh đã được kiểm thử tự động (24 ca Node + `test-owner-exchange-local.ps1`: dương; âm: sai nhãn, sai Run ID, hết hạn, bị sửa, dùng lại phản hồi cũ; log/thư mục trao đổi không chứa dữ liệu nhạy cảm) — chỉ chứng minh kênh QA, **không** chứng minh kích hoạt production.
 - Gói chỉ có hiệu lực ≤ 15 phút, dùng một lần (sổ nonce), gắn Run ID/nhãn/mục đích/sản phẩm; chỉ runner giữ khóa riêng phiên (xóa sau phiên).
 - Không dùng máy GitHub-hosted cho giấy phép thật; không bỏ qua cơ chế từ chối cài im lặng khi chưa có giấy phép (mã 31).
+
+### Phương án tự động hoàn toàn trên runner GitHub-hosted: gói MÃ HÓA qua Issue (chỉ khi chủ sở hữu cho phép riêng — `sealed_issue_exchange=true`)
+Mục đích: Agent tự chạy toàn bộ cài 2.7.0 → hoạt động dữ liệu → nâng cấp tương tác/silent → so sánh → rollback; chủ sở hữu chỉ **cấp giấy phép một lần**.
+- Mã yêu cầu HAK4, HAKA4 và `.haksetup` **không bao giờ** xuất hiện dạng rõ trên GitHub: runner chỉ đăng **gói đã mã hóa (X25519 + AES-256-GCM) và ký (Ed25519)** làm bình luận `HAK-SEALED-REQ|<Run>|<nhãn>|<fingerprint runner>`; chỉ chủ sở hữu (khóa riêng `owner.key` offline) mở được; phản hồi là gói mã hóa gắn Run ID/nhãn/mục đích/sản phẩm, hết hạn ≤15 phút, dùng một lần; chỉ khóa phiên của runner (trong bộ nhớ job, xóa cuối phiên) giải mã được. Máy runner là máy tạm: giấy phép gắn thiết bị nên vô dụng sau khi runner bị hủy.
+- Chủ sở hữu mỗi lần: mở `hak-owner-exchange.html` offline → dán gói (dòng thứ hai của bình luận `HAK-SEALED-REQ`) → nhập Run ID/nhãn/fingerprint runner → **Xác thực và mở** → cấp HAKA4 bằng `HAK-CapPhep.html` → dán hai dòng (HAKA4…, base64 .haksetup) → **Mã hóa + ký** → đăng bình luận `HAK-SEALED-RESP|<Run>|<nhãn>` xuống dòng rồi gói.
+- Rủi ro tồn dư cần chủ sở hữu chấp nhận bằng văn bản trước khi bật: gói mã hóa tồn tại công khai trên Issue; fingerprint runner đọc từ log công khai (xác thực yếu hơn đọc qua điện thoại); khóa phiên runner nằm trong bộ nhớ job chạy mã của nhánh PR.
+- Mặc định TẮT. Không dùng cùng `allow_public_exchange`.
