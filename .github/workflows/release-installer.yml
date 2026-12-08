@@ -97,6 +97,29 @@ jobs:
           if ($LASTEXITCODE) { throw 'Chứng thực GitHub của ứng viên không đạt.' }
           "HAK_CANDIDATE=$($exe[0].FullName)" >> $env:GITHUB_ENV
           Write-Host "Ứng viên: $($exe[0].Name) sha256=$hash commit=$($info.commit)"
+      - name: Install the exact candidate silently and verify the INSTALLED code (TC-41, TC-63, TC-65 code identity)
+        if: ${{ inputs.dry_run }}
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'hak-candidate-installed'
+          git fetch --depth=1 origin '${{ inputs.candidate_source_sha }}'
+          if ($LASTEXITCODE) { throw 'Không lấy được SHA nguồn của ứng viên để đối chiếu.' }
+          $setup = Start-Process -FilePath $env:HAK_CANDIDATE -ArgumentList @('/S', "/D=$dest") -Wait -PassThru
+          if ($setup.ExitCode) { throw "Cài ứng viên thất bại (mã $($setup.ExitCode))." }
+          $tool = Join-Path $env:RUNNER_TEMP 'asar-tool'
+          New-Item -ItemType Directory -Force $tool | Out-Null
+          npm install --prefix $tool --no-save --ignore-scripts @electron/asar@3.4.1
+          if ($LASTEXITCODE) { throw 'Không cài được @electron/asar để đọc app.asar.' }
+          node desktop-app/tests/verify-candidate-installed.mjs $dest '${{ inputs.candidate_source_sha }}' $tool $PWD.Path
+          if ($LASTEXITCODE) { throw 'Kiểm tra mã của ứng viên ĐÃ CÀI thất bại.' }
+      - name: Remove the installed candidate
+        if: ${{ always() && inputs.dry_run }}
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'hak-candidate-installed'
+          $uninstaller = Get-ChildItem -LiteralPath $dest -Filter 'Uninstall*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($uninstaller) { Start-Process -FilePath $uninstaller.FullName -ArgumentList @('/S', "_?=$dest") -Wait | Out-Null }
+          Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue
       - name: Dry run - public Issue loopback (ONLY when the owner allowed the public exchange for this run)
         if: ${{ inputs.dry_run && inputs.allow_public_exchange }}
         shell: pwsh
