@@ -25,6 +25,7 @@ internal static class CrashReplayTests
             int stillV1 = 0, migrated = 0;
             MigrationCrashes(Path.Combine(root, "m", "account.hakaccount"), out stillV1, out migrated);
             LockoutCrashes(Path.Combine(root, "l", "account.hakaccount"));
+            AtomicReplace(Path.Combine(root, "a"));
             Console.WriteLine("PASS: account store crash replay — kill giữa migration v1->v2 (" + stillV1 + " lần còn v1, " + migrated + " lần đã v2) và giữa ghi bộ đếm khóa tạm: không hỏng tệp, không nhân đôi tài khoản, không tự reset khóa, replay an toàn.");
         }
         finally { try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch (IOException) { } }
@@ -122,6 +123,23 @@ internal static class CrashReplayTests
         Ensure(new AccountStore(path).ListUsers()[0].Locked, "sau replay tài khoản bị khóa tạm");
         Reject<UnauthorizedAccessException>(() => new AccountStore(path).Authenticate("lock", Pw));
         Ensure(new AccountStore(path).ListUsers().Length == 1, "sau replay vẫn một tài khoản");
+    }
+
+    // Thay thế tệp bằng một lệnh hệ thống: có/không có tệp đích; không để lại tệp phụ (không có "~RF*.TMP") và không bao giờ mất tệp đích.
+    private static void AtomicReplace(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        string target = Path.Combine(dir, "state.bin");
+        string first = Path.Combine(dir, "first.tmp"), second = Path.Combine(dir, "second.tmp");
+        File.WriteAllBytes(first, new byte[] { 1 });
+        AtomicFile.ReplaceOrMove(first, target);   // chưa có đích: chuyển
+        Ensure(File.ReadAllBytes(target).SequenceEqual(new byte[] { 1 }) && !File.Exists(first), "AtomicFile: chưa có đích thì chuyển đúng nội dung");
+        File.WriteAllBytes(second, new byte[] { 2, 2 });
+        AtomicFile.ReplaceOrMove(second, target);  // đã có đích: thay thế
+        Ensure(File.ReadAllBytes(target).SequenceEqual(new byte[] { 2, 2 }) && !File.Exists(second), "AtomicFile: đã có đích thì thay thế đúng nội dung");
+        Ensure(Directory.GetFiles(dir).Select(Path.GetFileName).SequenceEqual(new[] { "state.bin" }), "AtomicFile: không để lại tệp phụ (~RF*.TMP): " + string.Join(",", Directory.GetFiles(dir).Select(Path.GetFileName)));
+        Reject<IOException>(() => AtomicFile.ReplaceOrMove(Path.Combine(dir, "khong-ton-tai.tmp"), target));   // nguồn thiếu: lỗi rõ, đích còn nguyên
+        Ensure(File.ReadAllBytes(target).SequenceEqual(new byte[] { 2, 2 }), "AtomicFile: lỗi thì đích còn nguyên");
     }
 
     private static void Ensure(bool condition, string message)

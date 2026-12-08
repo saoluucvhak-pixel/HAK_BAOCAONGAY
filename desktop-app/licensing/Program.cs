@@ -927,8 +927,7 @@ internal static class Program
 
     private static void ReplaceFile(string source, string destination)
     {
-        if (File.Exists(destination)) File.Replace(source, destination, null);
-        else File.Move(source, destination);
+        AtomicFile.ReplaceOrMove(source, destination);
     }
 
     public sealed class InstalledAuthorization

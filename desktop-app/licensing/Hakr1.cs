@@ -430,8 +430,7 @@ internal sealed class RecoveryStore
             stream.Write(protectedBytes, 0, protectedBytes.Length);
             stream.Flush(true);
         }
-        if (File.Exists(path)) File.Replace(temp, path, null);
-        else File.Move(temp, path);
+        AtomicFile.ReplaceOrMove(temp, path);
     }
 
     private PendingFile LoadPending(long now)

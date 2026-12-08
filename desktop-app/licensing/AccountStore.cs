@@ -769,8 +769,7 @@ internal sealed class AccountStore
                 }
             }
             finally { Array.Clear(plain, 0, plain.Length); }
-            if (File.Exists(path)) File.Replace(temporary, path, null);
-            else File.Move(temporary, path);
+            AtomicFile.ReplaceOrMove(temporary, path);
         }
         finally { File.Delete(temporary); }
     }
