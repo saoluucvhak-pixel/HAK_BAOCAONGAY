@@ -21,6 +21,7 @@ fs.copyFileSync(path.join(__dirname, '..', 'forestry-export.js'), path.join(appD
 fs.copyFileSync(path.join(__dirname, '..', 'company-change.js'), path.join(appDir, 'company-change.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'backup-folder.js'), path.join(appDir, 'backup-folder.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'atomic-file.js'), path.join(appDir, 'atomic-file.js'));
+fs.copyFileSync(path.join(__dirname, '..', 'session-check.js'), path.join(appDir, 'session-check.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'workspaces.js'), path.join(appDir, 'workspaces.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'registry.js'), path.join(appDir, 'registry.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'journal.js'), path.join(appDir, 'journal.js'));

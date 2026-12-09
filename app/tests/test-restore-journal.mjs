@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { launchChromium } from './browser-launcher.mjs';
 
 const source = readFileSync(new URL('../src/services/restore-journal.js', import.meta.url), 'utf8')
-  .replace(/export class/g, 'class').replace(/export async function/g, 'async function').replace(/export const/g, 'const');
+  .replace(/^import \{ logger \} from '\.\/logger\.js';\r?\n/m, 'const logger = { warn() {} };\n').replace(/export class/g, 'class').replace(/export async function/g, 'async function').replace(/export const/g, 'const');
 const dir = mkdtempSync(path.join(tmpdir(), 'hak-rj-'));
 const file = path.join(dir, 'p.html');
 writeFileSync(file, '<!doctype html><meta charset="utf-8"><body>t</body>');

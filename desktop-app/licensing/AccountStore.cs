@@ -548,11 +548,11 @@ internal sealed class AccountStore
         return new Credential { Salt = scratch.Salt, Hash = scratch.Hash, Kdf = scratch.Kdf };
     }
 
-    /// <summary>16 ký tự hex đầu của SHA-256(salt|hash): đổi ngay khi mật khẩu bị đổi hoặc đặt lại; không để lộ hash.</summary>
+    /// <summary>16 ký tự hex đầu của SHA-256(vai trò|salt|hash): đổi ngay khi mật khẩu bị đổi/đặt lại HOẶC vai trò bị đổi (SetRole), nên phiên cũ mất hiệu lực ở lần session-check kế tiếp; không để lộ hash.</summary>
     private static string EpochOf(User user)
     {
         using (var sha = SHA256.Create())
-            return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes("session-epoch|" + (user.Salt ?? "") + "|" + (user.Hash ?? "")))).Replace("-", "").ToLowerInvariant().Substring(0, 16);
+            return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes("session-epoch|" + (user.Role ?? "") + "|" + (user.Salt ?? "") + "|" + (user.Hash ?? "")))).Replace("-", "").ToLowerInvariant().Substring(0, 16);
     }
 
     /// <summary>Phiên còn hiệu lực khi tài khoản còn hoạt động và thế hệ thông tin đăng nhập chưa đổi.</summary>

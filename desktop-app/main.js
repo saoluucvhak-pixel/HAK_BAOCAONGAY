@@ -7,6 +7,7 @@ app.commandLine.appendSwitch('lang', 'vi');
 const path = require('path');
 const fs = require('fs');
 const { validateUrl } = require('./app/source-validator.js');
+const { evaluateSessionCheck } = require('./session-check');
 const { assess, describe, splitOldData, assessLegacyBinding } = require('./company-change');
 
 let mainWindow = null;
@@ -287,6 +288,7 @@ const stepUpWithLogin = async () => {
 /** Thu hồi phiên (V3.3 Nhóm A): sau khi mật khẩu của tài khoản đổi/đặt lại (hoặc tài khoản bị xóa/vô hiệu), phiên cũ — kể cả ở tiến trình khác — bị đóng tại trusted Main
  *  trước MỌI thao tác có quyền. Kiểm tra qua helper (không mở giao diện), gộp lời gọi đồng thời, tái dùng kết quả "còn hiệu lực" tối đa 1 giây. */
 let sessionCheck = null;
+let lastSessionFailure = 'CREDENTIAL_CHANGED';
 async function sessionStillValid(sessionId) {
   if (!authIdentity || !authIdentity.epoch) return true;   // một người sử dụng / helper cũ không có dấu thế hệ
   if (sessionCheck?.sessionId === sessionId && Date.now() - sessionCheck.checkedAt < 1000) return true;
@@ -294,8 +296,9 @@ async function sessionStillValid(sessionId) {
     const identity = authIdentity;
     const check = { sessionId, checkedAt: 0, pending: null };
     sessionCheck = check;
-    check.pending = runLicense('session-check', [identity.userId, identity.epoch])
-      .then(() => { check.checkedAt = Date.now(); return true; }, (error) => (error && error.code === 1 ? false : true))
+    // FAIL-CLOSED: chỉ mã thoát 0 là hợp lệ; lỗi helper/hết thời gian không được coi là còn hiệu lực (xem session-check.js).
+    check.pending = evaluateSessionCheck(runLicense, identity.userId, identity.epoch)
+      .then((result) => { if (result.valid) check.checkedAt = Date.now(); else lastSessionFailure = result.reason; return result.valid; })
       .finally(() => { check.pending = null; });
   }
   return sessionCheck.pending;
@@ -303,9 +306,12 @@ async function sessionStillValid(sessionId) {
 
 async function checkSessionCredentials(sessionId, permission) {
   if (!sessionId || await sessionStillValid(sessionId) || authSessionId !== sessionId) return;
-  try { audit.append({ action: 'SESSION_REVOKED', result: 'DENIED', errorCode: 'CREDENTIAL_CHANGED', permission, actorId: authIdentity ? authIdentity.userId : undefined, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
-  closeAuthSession('CREDENTIAL_CHANGED');
-  await lockRendererWrites('Mật khẩu hoặc trạng thái tài khoản đã thay đổi. Hãy mở lại ứng dụng để đăng nhập.');
+  const reason = lastSessionFailure === 'SESSION_CHECK_FAILED' ? 'SESSION_CHECK_FAILED' : 'CREDENTIAL_CHANGED';
+  try { audit.append({ action: 'SESSION_REVOKED', result: 'DENIED', errorCode: reason, permission, actorId: authIdentity ? authIdentity.userId : undefined, companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ }
+  closeAuthSession(reason);
+  await lockRendererWrites(reason === 'SESSION_CHECK_FAILED'
+    ? 'Không kiểm tra được trạng thái phiên đăng nhập nên ứng dụng khóa ghi và thao tác nhạy cảm. Hãy mở lại ứng dụng để đăng nhập.'
+    : 'Mật khẩu, vai trò hoặc trạng thái tài khoản đã thay đổi. Hãy mở lại ứng dụng để đăng nhập.');
 }
 
 const authorizeNow = async (permission, continuation = false) => {
@@ -549,7 +555,7 @@ function validateCompanyConfig(data) {
   // Do not accept inherited values from untrusted renderer/IPC objects.
   const own = (key) => Object.prototype.hasOwnProperty.call(data, key) ? data[key] : undefined;
   // Sai kiểu (số, đối tượng, mảng, boolean) bị từ chối thay vì ép chuỗi ("[object Object]" không được thành tên công ty). null/undefined coi như để trống.
-  for (const key of ['TenCty', 'MaHS', 'NhaMay', 'PhieuCan', 'DNTT', 'HDNCC', 'Hosokeo', 'XuatHang', 'XUATHANG', 'MST', 'SDT', 'DiaChi', 'DiaChiThuMua']) {
+  for (const key of ['TenCty', 'MaHS', 'NhaMay', 'PhieuCan', 'DNTT', 'HDNCC', 'Hosokeo', 'XuatHang', 'XUATHANG', 'MST', 'SDT', 'DiaChi', 'DiaChiThuMua', 'NoiLap']) {
     const value = own(key);
     if (value !== undefined && value !== null && typeof value !== 'string') return { ok: false, error: 'Trường ' + key + ' phải là chuỗi.' };
   }
@@ -567,6 +573,9 @@ function validateCompanyConfig(data) {
     DiaChi: String(own('DiaChi') || '').trim(),
     DiaChiThuMua: String(own('DiaChiThuMua') || '').trim()
   };
+  // NoiLap (nơi lập chứng từ, mẫu 02/TNDN) là trường TÙY CHỌN, thêm sau: chỉ có mặt khi có giá trị — cấu hình/giấy phép cũ không đổi hình dạng.
+  const noiLap = String(own('NoiLap') || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (noiLap) cfg.NoiLap = noiLap;
   if (!cfg.TenCty) return { ok: false, error: 'Cần nhập Tên công ty.' };
   if (!cfg.PhieuCan) return { ok: false, error: 'Cần nhập link Google Sheet "Phiếu cân" (bắt buộc).' };
   if (!cfg.DNTT) return { ok: false, error: 'Cần nhập link Google Sheet "Đề nghị thanh toán" (bắt buộc).' };
@@ -631,7 +640,7 @@ function buildMenu() {
         { label: 'Tải lại', accelerator: 'CmdOrCtrl+R', click: () => mainWindow && mainWindow.reload() },
         { type: 'separator' },
         ...(!app.isPackaged ? [{ label: 'Công cụ hỗ trợ (DevTools)', accelerator: 'CmdOrCtrl+Shift+I', click: () => mainWindow && mainWindow.webContents.toggleDevTools() }] : []),
-        ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: async () => { const decision = await authorizeNow('license.update'); if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; } importCompanyFile(); } }] : []),
+        ...(app.isPackaged ? [{ label: 'Đổi cấu hình công ty…', click: () => { menuOpenConfig(); } }] : []),
         ...(app.isPackaged ? [{ label: 'Quản lý người dùng…', click: manageUsers }] : []),
         ...(app.isPackaged ? [{ label: 'Chọn công ty khác…', click: () => { requestCompanySwitch().catch((error) => dialog.showErrorBox('Không đổi được công ty', error.message)); } }] : []),
         { role: 'quit', label: 'Thoát' }
@@ -982,6 +991,22 @@ function runPendingSplit() {
       : '\nDữ liệu cũ vẫn còn nguyên và đang được dùng.'));
   } catch (error) {
     try { dialog.showErrorBox('Không tách được dữ liệu cũ', error.message); } catch { /* không để lỗi này chặn mở app */ }
+  }
+}
+
+// Menu "Đổi cấu hình công ty…": cùng cổng quyền và cùng đăng ký tác vụ như IPC 'open-config' — đổi công ty/đóng app phải chờ bước này xong,
+// và lỗi không còn bị nuốt (trước đây importCompanyFile() chạy ngoài tasks.begin, rejection không ai bắt).
+async function menuOpenConfig() {
+  let end = () => {};
+  try {
+    const decision = await authorizeNow('license.update');
+    if (!decision.ok) { dialog.showErrorBox('Không được phép', decision.safeMessage); return; }
+    end = tasks.begin('open-config');
+    await importCompanyFile();
+  } catch (error) {
+    try { dialog.showErrorBox('Không đổi được cấu hình công ty', String(error?.message || 'Lỗi không xác định.').slice(0, 300)); } catch { /* không để lỗi hộp thoại che lỗi gốc */ }
+  } finally {
+    end();
   }
 }
 

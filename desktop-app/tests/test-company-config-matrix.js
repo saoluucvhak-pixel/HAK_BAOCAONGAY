@@ -104,4 +104,12 @@ assert.equal(sanitized.config.XuatHang, '', 'không lấy bí danh từ prototyp
 const extra = validate({ ...base, Admin: true, __proto__: { x: 1 }, isAdmin: 'yes', _hakCompanyProfile: false });
 assert.equal(extra.ok, true);
 assert.deepEqual(Object.keys(extra.config).sort(), ['DNTT', 'DiaChi', 'DiaChiThuMua', 'HDNCC', 'Hosokeo', 'MST', 'MaHS', 'NhaMay', 'PhieuCan', 'SDT', 'TenCty', 'XuatHang'], 'chỉ 12 trường đã biết');
+// ---- NoiLap: tùy chọn, tương thích ngược (vắng → không xuất hiện; có → chuẩn hóa; sai kiểu → từ chối) ----
+assert.equal('NoiLap' in validate(base).config, false, 'không có NoiLap thì cấu hình giữ nguyên hình dạng cũ');
+assert.equal(validate({ ...base, NoiLap: '  Quảng   Nam ' }).config.NoiLap, 'Quảng Nam');
+assert.equal('NoiLap' in validate({ ...base, NoiLap: '   ' }).config, false, 'rỗng/khoảng trắng → bỏ qua');
+assert.equal('NoiLap' in validate({ ...base, NoiLap: null }).config, false);
+assert.equal(validate({ ...base, NoiLap: 'x'.repeat(200) }).config.NoiLap.length, 60);
+for (const bad of [5, true, {}, ['a']]) assert.equal(validate({ ...base, NoiLap: bad }).ok, false, 'NoiLap sai kiểu bị từ chối');
+assert.equal('NoiLap' in validate(Object.assign(Object.create({ NoiLap: 'Kế thừa' }), base)).config, false, 'không lấy NoiLap từ prototype');
 console.log('PASS: ma trận cấu hình công ty (main) — 3 trường bắt buộc × {thiếu, rỗng, khoảng trắng, null}, 9 trường tùy chọn × cùng bộ, URL sai bị từ chối, bí danh XUATHANG, trường lạ bị loại.');

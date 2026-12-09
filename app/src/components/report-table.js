@@ -17,6 +17,7 @@ import { openBankInfoModal } from '../services/export/bank-forms.js';
 import { runExport } from '../services/export-runner.js';
 import { alignOf } from '../utils/hak-format.js';
 import { alignClass, fmtCell, cellDisplay } from '../utils/cell-format.js';
+import { clampPage, pageCount, splitOpening } from '../utils/table-view.js';
 
 // Giữ đường import cũ (loan-editor.js…) hoạt động.
 export { alignClass, fmtCell, cellDisplay };
@@ -30,6 +31,7 @@ export function renderReportTable(key, rows, cols, totals) {
 }
 
 export function ensureToolbar(key) {
+  bindPager();
   var bar = $('[data-toolbar="' + key + '"]');
   if (bar.dataset.ready) return;
   bar.dataset.ready = '1';
@@ -69,8 +71,7 @@ export function ensureToolbar(key) {
 
   var pager = $('[data-pager="' + key + '"]');
   pager.innerHTML = '<span data-pageinfo="' + key + '"></span><span><button class="btn small" data-prev="' + key + '">‹ Trước</button> <span data-pageno="' + key + '"></span> <button class="btn small" data-next="' + key + '">Sau ›</button></span>';
-  pager.querySelector('[data-prev]').addEventListener('click', function () { TABLES[key].page--; renderTableRows(key); });
-  pager.querySelector('[data-next]').addEventListener('click', function () { TABLES[key].page++; renderTableRows(key); });
+  // Chuyển trang CHỈ đi qua bindPager() → changePage() (một listener ủy quyền ở document); gắn thêm listener trực tiếp sẽ làm một lần bấm nhảy 2 trang.
 }
 
 /**
@@ -89,7 +90,8 @@ export function applySortSearch(key) {
   var q = normalizeSearch((st.search || '').trim());
   // Sắp xếp TOÀN BỘ dòng trước, lọc sau (sort ổn định nên thứ tự giống lọc rồi sắp xếp). `st.sorted` là toàn bộ dòng
   // theo thứ tự đang xem, KHÔNG bị ô tìm kiếm lọc: Excel/In dùng nó để dòng Tổng cộng (tính trên toàn kỳ) luôn khớp.
-  var sorted = rows.slice();
+  // Dòng "Số dư đầu kỳ" (_opening) luôn ghim ở đầu bảng, KHÔNG tham gia sắp xếp: chỉ các dòng dữ liệu phía dưới được sắp.
+  var split = splitOpening(rows), sorted = split.data.slice();
   if (st.sortCol >= 0) {
     var col = st.cols[st.sortCol], dir = st.sortDir;
     sorted.sort(function (a, b) {
@@ -99,9 +101,10 @@ export function applySortSearch(key) {
       return VI_COLLATOR.compare(String(va || ''), String(vb || '')) * dir;
     });
   }
+  sorted = split.pinned.concat(sorted);
   var view = q ? sorted.filter(function (r) { return st.cols.some(function (c) { return normalizeSearch(r[c[0]] == null ? '' : r[c[0]]).indexOf(q) >= 0; }); }) : sorted;
   st.sorted = sorted;
-  st.view = view; st.page = Math.min(st.page, Math.max(0, Math.ceil(view.length / st.pageSize) - 1));
+  st.view = view; st.page = clampPage(st.page, view.length, st.pageSize);
   var countEl = $('[data-count="' + key + '"]'); if (countEl) countEl.textContent = displayDecimal(view.length, 3) + ' dòng';
   renderTableRows(key);
 }
@@ -150,17 +153,38 @@ export function renderTableRows(key) {
   var st = TABLES[key], view = st.view || [];
   if (view.length > VIRTUAL_SCROLL_THRESHOLD) { renderTableRowsVirtual(key, st, view); return; }
 
+  st.page = clampPage(st.page, view.length, st.pageSize);   // luôn trong [0, trang cuối], kể cả khi dữ liệu/bộ lọc đổi giữa hai lần vẽ
   var start = st.page * st.pageSize, slice = view.slice(start, start + st.pageSize);
   var table = $('#tbl-' + key);
   var tbody = '<tbody>' + (slice.length ? slice.map(function (r) { return rowHTML(st, r); }).join('') : '<tr><td colspan="' + st.cols.length + '" class="empty">Không có dữ liệu phù hợp bộ lọc</td></tr>') + '</tbody>';
   table.innerHTML = theadHTML(st) + tbody + tfootHTML(st);
   bindSortHeaders(table, st, key);
-  var n = view.length, pages = Math.max(1, Math.ceil(n / st.pageSize));
+  var n = view.length, pages = pageCount(n, st.pageSize);
   var info = $('[data-pageinfo="' + key + '"]');
   if (info) info.textContent = n ? ('Hiển thị ' + (start + 1) + '–' + (start + slice.length) + ' / ' + displayDecimal(n, 3) + ' dòng') : '';
   var pn = $('[data-pageno="' + key + '"]'); if (pn) pn.textContent = 'Trang ' + (st.page + 1) + '/' + pages;
-  var prevBtn = $('[data-prev="' + key + '"]'); if (prevBtn) prevBtn.disabled = false;
-  var nextBtn = $('[data-next="' + key + '"]'); if (nextBtn) nextBtn.disabled = false;
+  var prevBtn = $('[data-prev="' + key + '"]'); if (prevBtn) prevBtn.disabled = (st.page <= 0);
+  var nextBtn = $('[data-next="' + key + '"]'); if (nextBtn) nextBtn.disabled = (st.page >= pages - 1);
+}
+
+/** Chuyển trang theo `delta` (±1) có chặn biên; trả về trang mới. Dùng cho nút Trước/Sau. */
+export function changePage(key, delta) {
+  var st = TABLES[key]; if (!st) return 0;
+  st.page = clampPage((st.page || 0) + delta, (st.view || []).length, st.pageSize);
+  renderTableRows(key);
+  return st.page;
+}
+
+var _pagerBound = false;
+function bindPager() {
+  if (_pagerBound || typeof document === 'undefined') return;
+  _pagerBound = true;
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-prev],[data-next]') : null;
+    if (!t || t.disabled) return;
+    var isPrev = t.hasAttribute('data-prev');
+    changePage(t.getAttribute(isPrev ? 'data-prev' : 'data-next'), isPrev ? -1 : 1);
+  });
 }
 
 /**

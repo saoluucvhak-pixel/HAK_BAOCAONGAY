@@ -90,5 +90,14 @@
     "sha256": "3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c",
     "tag": "installer-v2.7.0-44.1",
     "runId": 46821031127
+  },
+  "nextCandidate": {
+    "branch": "claude/focused-ptolemy-99vh6c (PR #45)",
+    "sourceCommit": "496b628333a287018892d1691fedd0bb4386de5d",
+    "ciRun": 48209757213,
+    "ciResult": "9/9 job success",
+    "installerBuilt": false,
+    "version": "2.7.1 (chưa quyết định giữ hay tăng 2.7.2)",
+    "note": "Ứng viên chứa đợt vá P0–P2 + sửa hồi quy. Chưa dựng bộ cài, chưa merge/tag/publish; không ghi đè currentProductionInstaller (vẫn 2.7.1 installer-v2.7.1-81.1)."
   }
 }

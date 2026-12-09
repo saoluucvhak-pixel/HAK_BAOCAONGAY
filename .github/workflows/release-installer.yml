@@ -68,12 +68,7 @@ on:
         type: string
         default: "d6f912ad39937c5547d20c4fd93aed5a4878608a"
 
-permissions:
-  actions: read
-  checks: read
-  contents: write
-  id-token: write
-  attestations: write
+permissions: {}
 
 jobs:
   windows-qa-package:
@@ -85,6 +80,9 @@ jobs:
       actions: read
       contents: read
     env:
+      HAK_IN_CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      HAK_IN_CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+      HAK_IN_CANDIDATE_SOURCE_SHA: ${{ inputs.candidate_source_sha }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -92,15 +90,15 @@ jobs:
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'hak-candidate'
-          gh run download '${{ inputs.candidate_run }}' -n BaoCaoNgay-installer -D $dir
+          gh run download $env:HAK_IN_CANDIDATE_RUN -n BaoCaoNgay-installer -D $dir
           if ($LASTEXITCODE) { throw 'Không tải được artifact ứng viên.' }
           $exe = @(Get-ChildItem $dir -Filter '*Setup*.exe')
           if ($exe.Count -ne 1) { throw "Cần đúng một bộ cài ứng viên, thấy $($exe.Count)." }
           $hash = (Get-FileHash -Algorithm SHA256 $exe[0].FullName).Hash.ToLowerInvariant()
-          if ($hash -ne '${{ inputs.candidate_sha256 }}'.ToLowerInvariant()) { throw "SHA-256 ứng viên $hash khác giá trị mong đợi." }
+          if ($hash -ne $env:HAK_IN_CANDIDATE_SHA256.ToLowerInvariant()) { throw "SHA-256 ứng viên $hash khác giá trị mong đợi." }
           $info = Get-Content (Join-Path $dir 'BUILD_INFO.json') -Raw | ConvertFrom-Json
-          if ($info.commit -ne '${{ inputs.candidate_source_sha }}' -or $info.installer.sha256 -ne $hash) { throw 'BUILD_INFO.json không khớp.' }
-          gh attestation verify $exe[0].FullName --repo $env:GITHUB_REPOSITORY --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release-installer.yml" --source-digest '${{ inputs.candidate_source_sha }}'
+          if ($info.commit -ne $env:HAK_IN_CANDIDATE_SOURCE_SHA -or $info.installer.sha256 -ne $hash) { throw 'BUILD_INFO.json không khớp.' }
+          gh attestation verify $exe[0].FullName --repo $env:GITHUB_REPOSITORY --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release-installer.yml" --source-digest $env:HAK_IN_CANDIDATE_SOURCE_SHA
           if ($LASTEXITCODE) { throw 'Chứng thực của ứng viên không đạt.' }
           "HAK_CANDIDATE=$($exe[0].FullName)" >> $env:GITHUB_ENV
       - name: Unpack the candidate payload (7-Zip) to compute the installed-file manifest
@@ -134,11 +132,11 @@ jobs:
           $info = Get-Content (Join-Path (Split-Path -Parent $env:HAK_CANDIDATE) 'BUILD_INFO.json') -Raw | ConvertFrom-Json
           $version = (Get-Content 'desktop-app/package.json' -Raw | ConvertFrom-Json).version
           $manifest = [ordered]@{
-            product = 'Báo cáo ngày HAK'; productId = 'com.hakgroup.baocaongay'; version = $version; sourceCommit = '${{ inputs.candidate_source_sha }}'
-            buildRun = '${{ inputs.candidate_run }}'; qaPackageRun = $env:GITHUB_RUN_ID; generatedUtc = (Get-Date).ToUniversalTime().ToString('o')
-            installer = [ordered]@{ fileName = (Split-Path -Leaf $env:HAK_CANDIDATE); sha256 = '${{ inputs.candidate_sha256 }}'.ToLowerInvariant(); size = (Get-Item -LiteralPath $env:HAK_CANDIDATE).Length }
-            taiXuong = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/${{ inputs.candidate_run }} (artifact BaoCaoNgay-installer; cần đăng nhập GitHub)"
-            attestation = 'gh attestation verify "<EXE>" --repo saoluucvhak-pixel/HAK_BAOCAONGAY --signer-workflow saoluucvhak-pixel/HAK_BAOCAONGAY/.github/workflows/release-installer.yml --source-digest ${{ inputs.candidate_source_sha }}'
+            product = 'Báo cáo ngày HAK'; productId = 'com.hakgroup.baocaongay'; version = $version; sourceCommit = $env:HAK_IN_CANDIDATE_SOURCE_SHA
+            buildRun = $env:HAK_IN_CANDIDATE_RUN; qaPackageRun = $env:GITHUB_RUN_ID; generatedUtc = (Get-Date).ToUniversalTime().ToString('o')
+            installer = [ordered]@{ fileName = (Split-Path -Leaf $env:HAK_CANDIDATE); sha256 = $env:HAK_IN_CANDIDATE_SHA256.ToLowerInvariant(); size = (Get-Item -LiteralPath $env:HAK_CANDIDATE).Length }
+            taiXuong = "https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:HAK_IN_CANDIDATE_RUN (artifact BaoCaoNgay-installer; cần đăng nhập GitHub)"
+            attestation = 'gh attestation verify "<EXE>" --repo saoluucvhak-pixel/HAK_BAOCAONGAY --signer-workflow saoluucvhak-pixel/HAK_BAOCAONGAY/.github/workflows/release-installer.yml --source-digest ' + $env:HAK_IN_CANDIDATE_SOURCE_SHA
             authenticode = 'NotSigned (chờ chứng chỉ ký số; SmartScreen có thể cảnh báo; xem README_QA_VI.md)'
             payload = $files
           }
@@ -173,6 +171,16 @@ jobs:
       contents: read
       issues: write
     env:
+      HAK_IN_CANDIDATE_RUN: ${{ inputs.candidate_run }}
+      HAK_IN_CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+      HAK_IN_CANDIDATE_SOURCE_SHA: ${{ inputs.candidate_source_sha }}
+      HAK_IN_ALLOW_PUBLIC_EXCHANGE: ${{ inputs.allow_public_exchange }}
+      HAK_IN_PRIVATE_MACHINE: ${{ inputs.private_machine }}
+      HAK_IN_OWNER_ID: ${{ inputs.owner_id }}
+      HAK_IN_OWNER_FP: ${{ inputs.owner_fp }}
+      HAK_IN_OWNER_ID_FILE: ${{ inputs.owner_id_file }}
+      HAK_IN_EXCHANGE_DIR: ${{ inputs.exchange_dir }}
+      HAK_IN_EXCHANGE_ISSUE: ${{ inputs.exchange_issue }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Refuse the public exchange for a REAL production license (owner decision 08/12/2026)
@@ -185,17 +193,17 @@ jobs:
         if: ${{ !inputs.dry_run && !inputs.private_machine && inputs.sealed_issue_exchange }}
         shell: pwsh
         run: |
-          if ('${{ inputs.allow_public_exchange }}' -eq 'true') { throw 'allow_public_exchange không được dùng với sealed_issue_exchange.' }
-          if ('${{ inputs.owner_id }}' -notmatch '^HAKID1\.[A-Za-z0-9_\-\.]+$') { throw 'owner_id không đúng định dạng HAKID1.<enc>.<sig> (định danh CÔNG KHAI).' }
-          if (-not '${{ inputs.owner_fp }}'.Trim()) { throw 'Thiếu owner_fp.' }
-          Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'owner.id') -Value '${{ inputs.owner_id }}' -Encoding ascii
+          if ($env:HAK_IN_ALLOW_PUBLIC_EXCHANGE -eq 'true') { throw 'allow_public_exchange không được dùng với sealed_issue_exchange.' }
+          if ($env:HAK_IN_OWNER_ID -notmatch '^HAKID1\.[A-Za-z0-9_\-\.]+$') { throw 'owner_id không đúng định dạng HAKID1.<enc>.<sig> (định danh CÔNG KHAI).' }
+          if (-not $env:HAK_IN_OWNER_FP.Trim()) { throw 'Thiếu owner_fp.' }
+          Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'owner.id') -Value $env:HAK_IN_OWNER_ID -Encoding ascii
       - name: Check the private-channel inputs
         if: ${{ !inputs.dry_run && inputs.private_machine }}
         shell: pwsh
         run: |
-          if ('${{ inputs.allow_public_exchange }}' -eq 'true') { throw 'allow_public_exchange không được dùng cùng private_machine.' }
-          if (-not '${{ inputs.owner_fp }}'.Trim()) { throw 'Thiếu owner_fp (fingerprint của chủ sở hữu, đọc ngoài kênh).' }
-          if (-not (Test-Path -LiteralPath '${{ inputs.owner_id_file }}')) { throw 'Không thấy owner_id_file trên máy QA.' }
+          if ($env:HAK_IN_ALLOW_PUBLIC_EXCHANGE -eq 'true') { throw 'allow_public_exchange không được dùng cùng private_machine.' }
+          if (-not $env:HAK_IN_OWNER_FP.Trim()) { throw 'Thiếu owner_fp (fingerprint của chủ sở hữu, đọc ngoài kênh).' }
+          if (-not (Test-Path -LiteralPath $env:HAK_IN_OWNER_ID_FILE)) { throw 'Không thấy owner_id_file trên máy QA.' }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -215,15 +223,15 @@ jobs:
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'hak-candidate'
-          gh run download '${{ inputs.candidate_run }}' -n BaoCaoNgay-installer -D $dir
+          gh run download $env:HAK_IN_CANDIDATE_RUN -n BaoCaoNgay-installer -D $dir
           if ($LASTEXITCODE) { throw 'Không tải được artifact ứng viên.' }
           $exe = @(Get-ChildItem $dir -Filter '*Setup*.exe')
           if ($exe.Count -ne 1) { throw "Cần đúng một bộ cài ứng viên, thấy $($exe.Count)." }
           $hash = (Get-FileHash -Algorithm SHA256 $exe[0].FullName).Hash.ToLowerInvariant()
-          if ($hash -ne '${{ inputs.candidate_sha256 }}'.ToLowerInvariant()) { throw "SHA-256 ứng viên $hash khác giá trị mong đợi." }
+          if ($hash -ne $env:HAK_IN_CANDIDATE_SHA256.ToLowerInvariant()) { throw "SHA-256 ứng viên $hash khác giá trị mong đợi." }
           $info = Get-Content (Join-Path $dir 'BUILD_INFO.json') -Raw | ConvertFrom-Json
-          if ($info.commit -ne '${{ inputs.candidate_source_sha }}' -or $info.installer.sha256 -ne $hash) { throw 'BUILD_INFO.json không khớp SHA nguồn/EXE mong đợi.' }
-          gh attestation verify $exe[0].FullName --repo $env:GITHUB_REPOSITORY --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release-installer.yml" --source-digest '${{ inputs.candidate_source_sha }}'
+          if ($info.commit -ne $env:HAK_IN_CANDIDATE_SOURCE_SHA -or $info.installer.sha256 -ne $hash) { throw 'BUILD_INFO.json không khớp SHA nguồn/EXE mong đợi.' }
+          gh attestation verify $exe[0].FullName --repo $env:GITHUB_REPOSITORY --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release-installer.yml" --source-digest $env:HAK_IN_CANDIDATE_SOURCE_SHA
           if ($LASTEXITCODE) { throw 'Chứng thực GitHub của ứng viên không đạt.' }
           "HAK_CANDIDATE=$($exe[0].FullName)" >> $env:GITHUB_ENV
           Write-Host "Ứng viên: $($exe[0].Name) sha256=$hash commit=$($info.commit)"
@@ -236,7 +244,7 @@ jobs:
           $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
           if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
           if (-not (Test-Path -LiteralPath $sevenZip)) { throw 'Không thấy 7-Zip trên runner.' }
-          git fetch --depth=1 origin '${{ inputs.candidate_source_sha }}'
+          git fetch --depth=1 origin $env:HAK_IN_CANDIDATE_SOURCE_SHA
           if ($LASTEXITCODE) { throw 'Không lấy được SHA nguồn của ứng viên để đối chiếu.' }
           & $sevenZip x -y "-o$work\outer" $env:HAK_CANDIDATE | Out-Null
           if ($LASTEXITCODE) { throw 'Không giải nén được bộ cài ứng viên.' }
@@ -248,7 +256,7 @@ jobs:
           New-Item -ItemType Directory -Force $tool | Out-Null
           npm install --prefix $tool --no-save --ignore-scripts @electron/asar@3.4.1
           if ($LASTEXITCODE) { throw 'Không cài được @electron/asar để đọc app.asar.' }
-          node desktop-app/tests/verify-candidate-installed.mjs "$work\app" '${{ inputs.candidate_source_sha }}' $tool $PWD.Path
+          node desktop-app/tests/verify-candidate-installed.mjs "$work\app" $env:HAK_IN_CANDIDATE_SOURCE_SHA $tool $PWD.Path
           if ($LASTEXITCODE) { throw 'Kiểm tra mã của ứng viên thất bại.' }
       - name: Remove the unpacked candidate
         if: ${{ always() && inputs.dry_run }}
@@ -257,7 +265,7 @@ jobs:
       - name: Dry run - public Issue loopback (ONLY when the owner allowed the public exchange for this run)
         if: ${{ inputs.dry_run && inputs.allow_public_exchange }}
         shell: pwsh
-        run: ./desktop-app/tests/test-owner-exchange.ps1 -Run $env:GITHUB_RUN_ID -Issue '${{ inputs.exchange_issue }}' -Expect 'THU-PHAN-HOI-GIA' -WaitMinutes 20
+        run: ./desktop-app/tests/test-owner-exchange.ps1 -Run $env:GITHUB_RUN_ID -Issue $env:HAK_IN_EXCHANGE_ISSUE -Expect 'THU-PHAN-HOI-GIA' -WaitMinutes 20
       - name: Install poppler (pdftotext) for the Excel/Word/PDF export comparison
         shell: pwsh
         run: |
@@ -273,13 +281,13 @@ jobs:
         run: |
           $base = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'hak-prod-installer-v2.7.0-44.1') -Filter '*Setup*.exe')
           if ($base.Count -ne 1) { throw 'Không thấy bộ cài 2.7.0 production đã tải.' }
-          if ('${{ inputs.private_machine }}' -eq 'true') {
-            $exchangeArgs = @{ ExchangeMode = 'Local'; ExchangeDir = '${{ inputs.exchange_dir }}'; OwnerIdFile = '${{ inputs.owner_id_file }}'; ExpectOwnerFp = '${{ inputs.owner_fp }}'; ExchangeRun = $env:GITHUB_RUN_ID }
+          if ($env:HAK_IN_PRIVATE_MACHINE -eq 'true') {
+            $exchangeArgs = @{ ExchangeMode = 'Local'; ExchangeDir = $env:HAK_IN_EXCHANGE_DIR; OwnerIdFile = $env:HAK_IN_OWNER_ID_FILE; ExpectOwnerFp = $env:HAK_IN_OWNER_FP; ExchangeRun = $env:GITHUB_RUN_ID }
           } else {
-            $exchangeArgs = @{ ExchangeMode = 'IssueSealed'; ExchangeIssue = '${{ inputs.exchange_issue }}'; OwnerIdFile = (Join-Path $env:RUNNER_TEMP 'owner.id'); ExpectOwnerFp = '${{ inputs.owner_fp }}'; ExchangeRun = $env:GITHUB_RUN_ID }
+            $exchangeArgs = @{ ExchangeMode = 'IssueSealed'; ExchangeIssue = $env:HAK_IN_EXCHANGE_ISSUE; OwnerIdFile = (Join-Path $env:RUNNER_TEMP 'owner.id'); ExpectOwnerFp = $env:HAK_IN_OWNER_FP; ExchangeRun = $env:GITHUB_RUN_ID }
           }
           ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $base[0].FullName -Candidate $env:HAK_CANDIDATE `
-            -ExpectedCandidateSha256 '${{ inputs.candidate_sha256 }}' -ExpectedSourceSha '${{ inputs.candidate_source_sha }}' @exchangeArgs `
+            -ExpectedCandidateSha256 $env:HAK_IN_CANDIDATE_SHA256 -ExpectedSourceSha $env:HAK_IN_CANDIDATE_SOURCE_SHA @exchangeArgs `
             -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion 2.7.1 -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
       - name: Remove raw business data from the evidence (keep hashes)
         if: always()
@@ -304,6 +312,12 @@ jobs:
   installer:
     if: ${{ !inputs.production_upgrade && !inputs.qa_package }}
     runs-on: windows-latest
+    permissions:
+      actions: read
+      checks: read
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
 

@@ -62,3 +62,21 @@ hakLicenseOkay:
   Pop $0
   Pop $1
 !macroend
+
+; Người dùng bấm Hủy/đóng cửa sổ giữa wizard, hoặc cài đặt thất bại: nhả hàng rào Setup↔APP đã giữ ở customInit
+; để không để lại system\setup.lock mồ côi. Gọi nhả khi chưa giữ khóa là vô hại (chỉ nhả khóa đúng pid này).
+; MUI2 (do pipeline electron-builder bật MUI_ABORTWARNING, SAU include này) tự sinh Function .onUserAbort và gọi MUI_CUSTOMFUNCTION_ABORT.
+; Vì vậy KHÔNG tự định nghĩa .onUserAbort (sẽ trùng tên → lỗi NSIS, warningsAsErrors giữ nguyên) mà chỉ gắn hook chuẩn của MUI2.
+!ifndef BUILD_UNINSTALLER
+Function hakReleaseFenceOnAbort
+  System::Call 'kernel32::GetCurrentProcessId() i .r2'
+  nsExec::ExecToStack /TIMEOUT=30000 '"$PLUGINSDIR\HAK-License.exe" setup-fence release $2'
+  Pop $0
+  Pop $1
+FunctionEnd
+
+!define MUI_CUSTOMFUNCTION_ABORT hakReleaseFenceOnAbort
+Function .onInstFailed
+  Call hakReleaseFenceOnAbort
+FunctionEnd
+!endif

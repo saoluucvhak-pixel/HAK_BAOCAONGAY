@@ -47,3 +47,39 @@ Thực hiện bởi một agent riêng (ngữ cảnh mới, chỉ đọc), khôn
 | Ký số | Chưa ký Authenticode (V4.0 không bắt buộc); xác minh bằng SHA-256 theo `docs/PHAN_PHOI_BO_CAI_CHUA_KY_VA_SMARTSCREEN.md` |
 | Kiểm tra bản phát hành | Chưa chạy lại bộ test trên chính tệp phát hành vì bản phát hành được dựng từ `main` mới (khác EXE ứng viên `df7af46a…`); mã trong bản phát hành là mã đã qua CI 9/9 trên đúng commit `d6f912a` |
 
+## 5. Đợt vá P0–P2 + sửa hồi quy sau 2.7.1 (PR #45, nhánh `claude/focused-ptolemy-99vh6c`)
+Không đổi công thức kế toán, phiên bản (`2.7.1`), Product ID/App ID, giao thức/khóa giấy phép, chính sách HAKR1; chưa merge, chưa tag, chưa phát hành.
+
+### 5.1 CI đã kiểm chứng
+- **9/9 job xanh trên commit mã `496b628333a287018892d1691fedd0bb4386de5d`** — [CI run 48209757213](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48209757213) (Windows + Linux). Các commit sau chỉ đổi tài liệu (HEAD tài liệu khác `496b628` ở `CHANGELOG.md`, `HAK_ACCEPTANCE.md`, `BUILD_INFO.json`).
+- Vòng CI trước (run 48205714822) đỏ do 2 lỗi thật, đã sửa: cảnh báo lint (biến không dùng) và `Function named ".onUserAbort" already exists` (trùng MUI2).
+
+### 5.2 Đối chiếu TC01–TC30 (Master V4.0)
+| Tiêu chí | Nội dung | Bằng chứng |
+|---|---|---|
+| TC01 | Đầy đủ chức năng | `npm test` 77+ test `app/`, E2E đóng gói |
+| TC02 | Công thức chính xác | `test-accounting-invariants`, `test-export-golden`, `test-perf-equivalence` (14/15 báo cáo giữ nguyên mã băm; chỉ Phiếu nhập kho đổi do B6) |
+| TC03 | Nhập/sửa/xóa | `test-report-*`, `test-khoanvay*`, `test-tienvay-*` |
+| TC04 | Kiểm soát sai/trùng | `test-phieu-nhap-kho-date-group` (hết trùng Số CT), `test-forestry-csv-parse`, `test-forestry-report` |
+| TC05 | Tổng hợp, đối chiếu | `test-report-service`, `test-report-tonghop-bank` |
+| TC06 | Nhập/xuất định dạng | `test-forestry-format`, `test-export-libs`, `test-forestry-csv-parse` (số/ngày Việt Nam) |
+| TC07–TC08 | In, bố cục, phân trang, chữ ký | `test-print-*`, `test-pdf-*`, `test-forestry-pdf*`, `test-table-view` (phân trang chặn biên, một click = một trang), `test-noi-lap` |
+| TC09 | Lưu trữ ổn định | `test-restore-journal`, `test-restore-journal-fallback` (timeout/onblocked/SecurityError), `test-date-cache-bound` |
+| TC10 | Cách ly công ty | `test-isolation-abca`, `test-multi-company`, E2E 3 công ty |
+| TC11 | Phân quyền, tài khoản | Test C# `RoleChangeEndsSession` (đổi vai trò mất hiệu lực phiên), `test-session-check` (fail-closed), `test-menu-open-config`, `test-authz` |
+| TC12–TC13 | Sao lưu, khôi phục | `test-yearly-backup`, `test-backup-*`, `test-restore-*`, job `desktop-backup-key-*` |
+| TC14–TC15,TC25 | Nâng cấp, phục hồi | `desktop-upgrade-tests`, `desktop-production-equivalent-upgrade`, `test-installer-fence-release` (nhả `setup.lock` khi hủy/cài lỗi) |
+| TC16 | Rủi ro bảo mật | `test-static-server` (127.0.0.1, 400/403, path traversal), `test-workflow-hardening` (không nội suy `inputs` trong `run:`, `permissions: {}`), `npm audit` = 0 |
+| TC17–TC20 | Giấy phép offline | Không đổi giao thức HAK4–HAKA4; `test-v4-golden`, `test-license-*`, `test-company-config-matrix` (+ `NoiLap` tùy chọn, tương thích ngược) |
+| TC21–TC22 | Khóa ký production, QA cách ly | Không đổi khóa công khai; HAKR1 production tắt; QA chỉ trong CI (`qa=false` ở bản phát hành) |
+| TC23–TC24 | Bộ cài, cài/khởi động/gỡ | `desktop-production-mode-install` (NSIS thật, `warningsAsErrors`, `test-nsis-wx`) xanh trên SHA cuối |
+| TC26–TC28 | Không lỗi nghiêm trọng, UI, test bắt buộc | CI 9/9 xanh; test cục bộ chạy được đều đạt |
+| TC29 | Phiên bản, SHA-256, commit | Bản mới CHƯA dựng; `BUILD_INFO.json` ghi `candidate` (commit nguồn) — SHA-256 bộ cài sẽ ghi khi dựng thật |
+| TC30 | Kiểm tra độc lập | Mục 5.3 |
+
+### 5.3 Kiểm tra độc lập (TC30, 09/12/2026)
+Agent riêng, chỉ đọc, ngữ cảnh mới, đối chiếu từng điểm với `git diff a636681..496b628` và API CI: 9/9 job xanh trên đúng SHA; không có khóa/token/mã kích hoạt trong diff; không đổi phiên bản/Product ID/khóa công khai/HAKR1; hai bundle HTML cùng SHA-256 `13a14564…2513`, `rebuild-bundles.yml` đã xóa; mọi dòng test bị sửa đã được đánh giá (ca `31/01/2026`→`31/02/2026` kèm ca mới; mốc `perf-equivalence` đổi kèm ghim 14 mã băm báo cáo khác) — không yếu đi; workflow không nội suy `inputs` trong `run:`, có `permissions: {}` và `concurrency`; chỉ `computePhieuNhapKho` đổi logic nghiệp vụ. **Kết luận: không có phát hiện chặn.** Hạn chế: kiểm tra chéo bằng agent, không phải chữ ký KCS của người.
+
+### 5.4 Giới hạn
+- Máy phát triển không có `npm ci` đầy đủ nên lint/golden/test Playwright/C#/NSIS chỉ được xác nhận bằng CI.
+- Bộ cài chưa ký Authenticode; bản 2.7.1 hiện hành (`installer-v2.7.1-81.1`) chưa chứa đợt vá này.

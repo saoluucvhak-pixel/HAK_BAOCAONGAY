@@ -34,7 +34,8 @@ export function parseDateParts(str) {
   if (str == null) return null;
   // [PERF-04] 1 lần tra Map thay vì 2 (has + get) — hàm này bị gọi hàng trăm nghìn lần mỗi lần
   // LẬP BÁO CÁO. Kết quả null cũng được cache (null !== undefined) nên ngữ nghĩa không đổi.
-  const cached = _dateCache.get(str);
+  const cacheable = typeof str === 'string';   // chỉ cache khóa chuỗi: Date/số/đối tượng làm khóa Map giữ tham chiếu và phình bộ nhớ
+  const cached = cacheable ? _dateCache.get(str) : undefined;
   if (cached !== undefined) return cached;
   let result = null;
   const s = String(str).trim();
@@ -61,7 +62,10 @@ export function parseDateParts(str) {
     const monthDays = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     if (y < 1 || mo < 1 || mo > 12 || d < 1 || d > monthDays[mo - 1]) result = null;
   }
-  _dateCache.set(str, result);
+  if (cacheable) {
+    if (_dateCache.size > 50000) _dateCache.clear(); // chặn phình bộ nhớ bất thường (giống _timeCache)
+    _dateCache.set(str, result);
+  }
   return result;
 }
 
@@ -164,3 +168,6 @@ export function dateKeyToday() {
   const d = new Date();
   return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 }
+
+/** Chỉ để kiểm thử: số mục đang cache ngày (phải bị chặn trên). */
+export function dateCacheSize() { return _dateCache.size; }

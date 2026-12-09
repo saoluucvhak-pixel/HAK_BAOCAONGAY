@@ -27,6 +27,7 @@ internal static class Version2Tests
             Concurrency(Path.Combine(root, "g", "account.hakaccount"));
             Tampered(Path.Combine(root, "h", "account.hakaccount"));
             AuditRequired(Path.Combine(root, "i", "account.hakaccount"));
+            RoleChangeEndsSession(Path.Combine(root, "j", "account.hakaccount"));
             Console.WriteLine("PASS: account store v2 — v1 migration, roles, last admin, persistent lockout, recovery target, mode round trip, concurrency, tampered files, mandatory audit.");
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
@@ -89,6 +90,24 @@ internal static class Version2Tests
         Reject<UnauthorizedAccessException>(() => store.ChangeOwnPassword("xem", "wrong password", "Another-QA-password-5"));
         store.DeleteUser("Xem");
         Ensure(store.ListUsers().Length == 2, "User deleted");
+    }
+
+    // P0-A1: đổi vai trò phải làm mất hiệu lực phiên cũ (trước đây epoch chỉ gồm salt|hash nên phiên admin cũ vẫn "hợp lệ" sau khi bị hạ quyền).
+    private static void RoleChangeEndsSession(string path)
+    {
+        var store = new AccountStore(path);
+        store.Enable("A", Pw);
+        store.AddUser("B", Pw2, "admin");
+        var a = store.Authenticate("A", Pw);
+        var b = store.Authenticate("B", Pw2);
+        Ensure(store.SessionValid(a.UserId, a.Epoch) && store.SessionValid(b.UserId, b.Epoch), "Phiên hợp lệ ngay sau đăng nhập");
+        store.SetRole("A", "view");
+        Ensure(!store.SessionValid(a.UserId, a.Epoch), "Đổi vai trò admin→view làm phiên cũ của A mất hiệu lực");
+        Ensure(store.SessionValid(b.UserId, b.Epoch), "Phiên của người dùng khác không bị ảnh hưởng");
+        var a2 = store.Authenticate("A", Pw);
+        Ensure(a2.Role == "view" && store.SessionValid(a2.UserId, a2.Epoch) && a2.Epoch != a.Epoch, "Đăng nhập lại có vai trò mới và epoch mới");
+        store.SetRole("A", "entry");
+        Ensure(!store.SessionValid(a2.UserId, a2.Epoch), "Mỗi lần đổi vai trò đều đổi epoch");
     }
 
     private static void LastAdmin(string path)

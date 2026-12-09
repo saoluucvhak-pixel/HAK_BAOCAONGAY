@@ -7,6 +7,7 @@
  * trong hàm xử lý sự kiện, không dùng lúc nạp module (xem ARCHITECTURE.md).
  * @module services/export/wo-form
  */
+import { ngayLapLabel, normalizeNoiLap } from '../../utils/noi-lap.js';
 import { excelDateFormat } from '../../utils/display-format.js';
 import { getPendingReport } from '../../store/report-runtime.js';
 import { savePdf, updateExportProgress, writeWorkbook } from '../export-runner.js';
@@ -29,10 +30,7 @@ import { ensurePdfFont, forcePdfMoneyColumnWidths } from './pdf-export.js';
    ============================================================ */
 var WO_CAM_KET = 'Công ty cam kết số liệu, thông tin khai báo trên là đúng và chịu trách nhiệm trước pháp luật về thông tin, số liệu đã khai.';
 var WO_CHUKY = 'Người đại diện theo pháp luật của thương nhân\n(Ký, đóng dấu, ghi rõ họ, tên)';
-function woTodayLabel(noiLap){
-  var d = new Date();
-  return (noiLap||'Đà Nẵng') + ', ngày ' + pad2(d.getDate()) + ' tháng ' + pad2(d.getMonth()+1) + ' năm ' + d.getFullYear();
-}
+function woTodayLabel(noiLap){ return ngayLapLabel(noiLap); }
 function loadWOInfo(){
   // Cùng cơ chế với loadBankInfo() ở trên — xem ghi chú tại đó.
   var saved = storageService.get(CONFIG.STORAGE_KEYS.WO_INFO, null);
@@ -49,7 +47,7 @@ function fillWOForm(info){
   $('#woTenHangHoa').value = info.tenHangHoa || 'Dăm gỗ keo';
   $('#woSoLuongKho').value = info.soLuongKho || '';
   $('#woTriGiaFOB').value = info.triGiaFOB || '';
-  $('#woNoiLap').value = info.noiLap || 'Đà Nẵng';
+  $('#woNoiLap').value = normalizeNoiLap(info.noiLap);
 }
 function readWOForm(){
   return {
@@ -62,7 +60,7 @@ function readWOForm(){
     tenHangHoa: $('#woTenHangHoa').value.trim() || 'Dăm gỗ keo',
     soLuongKho: $('#woSoLuongKho').value.trim(),
     triGiaFOB: $('#woTriGiaFOB').value.trim(),
-    noiLap: $('#woNoiLap').value.trim() || 'Đà Nẵng'
+    noiLap: normalizeNoiLap($('#woNoiLap').value)
   };
 }
 export function openWOModal(){
