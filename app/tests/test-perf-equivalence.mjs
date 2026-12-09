@@ -22,7 +22,12 @@ import { parseNum, fmtMoney, fmtKL } from '../src/utils/number-utils.js';
 import { normalizeSearch } from '../src/utils/fuzzy-search.js';
 
 // Mã băm kết quả của code TRƯỚC tối ưu (đo ngày 23/09/2026 trên bản Phase 3.11).
-const GOLDEN = { 10000: '740f57c4cc39', 30000: '7bd5b7126bc8' };
+// Tái lập mốc tổng hợp ngày 09/12/2026 DUY NHẤT vì mục B6 (Phiếu nhập kho nhóm theo ngày chuẩn hóa, hết trùng "Số CT" khi cùng ngày khác định dạng):
+// mốc cũ là { 10000: '740f57c4cc39', 30000: '7bd5b7126bc8' }. Bằng chứng phạm vi: 14/15 báo cáo còn lại GIỮ NGUYÊN mã băm từng báo cáo (ghim bên dưới), chỉ `pnk` đổi.
+const GOLDEN = { 10000: 'b971ae1dcc9d', 30000: '0d4a11fee098' };
+const GOLDEN_UNCHANGED = {"10000": {"nhap": "50e3b54209", "xecho": "64d0e1088a", "tt": "e9e665751e", "congno": "47caedc725", "hotro": "f561af52e9", "trogia": "25ee1934f8", "tonghoptro": "e66b201af5", "hoahong": "7e7bf4e4c1", "tonghop": "9a49150eb9", "bklsct": "dfbf10f7a2", "bklsth": "214a2795b0", "bklsAll": "dfbf10f7a2", "tautonghop": "99bd14f57c", "tndn": "49b7840d57"}, "30000": {"nhap": "6b548adc46", "xecho": "b5a51ef3f6", "tt": "2a0fdfb382", "congno": "690b6585f8", "hotro": "3bd710f78e", "trogia": "4cebfd8530", "tonghoptro": "6fb3392a53", "hoahong": "3e2fc22301", "tonghop": "e34549dae8", "bklsct": "47e46197f9", "bklsth": "0553d2792a", "bklsAll": "47e46197f9", "tautonghop": "b45b61352b", "tndn": "e4f997087a"}};
+const GOLDEN_PNK_BEFORE = { 10000: 'd5c3104ef3', 30000: '2d47c4085f' };
+let lastHashes = null;
 
 let pass = 0, fail = 0;
 const check = (name, ok, extra) => { if (ok) pass++; else fail++; console.log((ok ? 'OK   ' : 'FAIL ') + name + (extra ? ' — ' + extra : '')); };
@@ -68,6 +73,7 @@ function computeHash(N) {
   r.pnk = RS.computePhieuNhapKho(phieucan, fromKey, toKey);
   const rep = (k, v) => (typeof v === 'number' && !isFinite(v) ? 'NUM:' + String(v) : v === undefined ? '__undef__' : v);
   const hashes = {}; Object.keys(r).forEach((n) => { hashes[n] = crypto.createHash('sha1').update(JSON.stringify(r[n], rep)).digest('hex').slice(0, 10); });
+  lastHashes = hashes;
   return crypto.createHash('sha1').update(JSON.stringify(hashes)).digest('hex').slice(0, 12);
 }
 
@@ -75,6 +81,9 @@ const realRandom = Math.random;
 for (const N of [10000, 30000]) {
   const h = computeHash(N);
   check('15 báo cáo khớp tuyệt đối với code trước tối ưu (N=' + N + ')', h === GOLDEN[N], 'hash ' + h + (h === GOLDEN[N] ? '' : ' ≠ ' + GOLDEN[N]));
+  const unchanged = Object.keys(GOLDEN_UNCHANGED[N]).every((k) => lastHashes[k] === GOLDEN_UNCHANGED[N][k]);
+  check('14 báo cáo ngoài Phiếu nhập kho giữ NGUYÊN mã băm trước thay đổi B6 (N=' + N + ')', unchanged && Object.keys(GOLDEN_UNCHANGED[N]).length === 14, unchanged ? '' : 'có báo cáo khác pnk bị đổi');
+  check('Phiếu nhập kho đổi (B6 đã có hiệu lực: gộp cùng ngày khác định dạng) (N=' + N + ')', lastHashes.pnk !== GOLDEN_PNK_BEFORE[N]);
 }
 Math.random = realRandom;
 
