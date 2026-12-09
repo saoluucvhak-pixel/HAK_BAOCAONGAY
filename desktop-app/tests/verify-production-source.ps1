@@ -1,7 +1,7 @@
 # Xác minh bộ cài ỨNG DỤNG production liền trước (HAK_PRODUCTION_UPGRADE_PROTOCOL §1, §6): tải từ release ứng dụng (không dùng tag issuer quan-tri-*),
 # đối chiếu SHA-256 với SHA256SUMS.txt của chính release, kiểm trạng thái chữ ký, giải nén và chứng minh bản production KHÔNG có lệnh QA.
 # Chạy trên runner Windows của CI: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.6.1-27.1
-param([Parameter(Mandatory = $true)][string]$Tag, [string]$ExpectedSha256 = '', [switch]$NoExport)
+param([Parameter(Mandatory = $true)][ValidatePattern('^installer-v\d+\.\d+\.\d+-\d+(\.\d+)?$')][string]$Tag, [string]$ExpectedSha256 = '', [switch]$NoExport)
 $ErrorActionPreference = 'Stop'
 if ($Tag -like 'quan-tri-*') { throw 'Không dùng release của issuer (quan-tri-*) làm bộ cài ứng dụng.' }
 $dir = Join-Path $env:RUNNER_TEMP ('hak-prod-' + $Tag)

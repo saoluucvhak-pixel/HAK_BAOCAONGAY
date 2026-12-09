@@ -12,8 +12,8 @@ param(
   [switch]$Rehearsal,
   # Đường dẫn thư viện UI Automation (uia-lib.ps1): nếu có và không -Silent, script tự bấm các trang của trình cài tương tác.
   [string]$WizardDriver = '',
-  [string]$ExpectedProductionVersion = '2.7.0',
-  [string]$ExpectedCandidateVersion = '2.7.1',
+  [string]$ExpectedProductionVersion = '2.7.1',
+  [string]$ExpectedCandidateVersion = '2.7.2',
   [string]$OutDir = (Join-Path $env:TEMP ('hak-upgrade-report-' + (Get-Date -Format 'yyyyMMdd-HHmmss')))
 )
 $ErrorActionPreference = 'Stop'
