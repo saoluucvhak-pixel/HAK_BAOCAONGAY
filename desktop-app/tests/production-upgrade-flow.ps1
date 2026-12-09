@@ -19,8 +19,8 @@ param(
   [string]$ExchangeDir = '',
   [string]$OwnerIdFile = '',
   [string]$ExpectOwnerFp = '',
-  [string]$ExpectedProductionVersion = '2.7.0',
-  [string]$ExpectedCandidateVersion = '2.7.1',
+  [string]$ExpectedProductionVersion = '2.7.1',
+  [string]$ExpectedCandidateVersion = '2.7.2',
   [switch]$Rehearsal,
   [switch]$Fixtures,
   [string]$OutDir = ''
@@ -346,27 +346,27 @@ try {
   Run-Case 'ca2-im-lang' $true
   # 5) Phục hồi: cài LẠI bản nền 2.7.0 (im lặng) đè lên bản 2.7.1 đã chạy trên dữ liệu đã nâng cấp. Kết quả ghi trung thực vào `phucHoi`
   #    (PASS / FAIL / bộ cài từ chối hạ cấp); không che lỗi và không dùng làm bằng chứng nâng cấp. Đây chỉ là bằng chứng tương thích ngược của dữ liệu.
-  $results.phucHoi = [ordered]@{ kieu = 'cai-lai-ban-nen-2.7.0'; ketQua = 'chua-chay' }
-  # Đã xác định trên CI (đối chứng 2.7.0 đè lên 2.7.0 im lặng cũng thoát mã 31): bộ cài 2.7.0 không có keep-license nên cài lại PHẢI kích hoạt lại (giao diện).
-  $results.phucHoi.ghiChu = 'Bộ cài 2.7.0 đòi kích hoạt lại khi cài lại (cài im lặng thoát mã 31 kể cả đè lên 2.7.0); phục hồi dùng cài tương tác kèm giấy phép mới'
+  $results.phucHoi = [ordered]@{ kieu = "cai-lai-ban-nen-$ExpectedProductionVersion"; ketQua = 'chua-chay' }
+  # Đo trên bản nền 2.7.0 (đối chứng 2.7.0 đè lên 2.7.0 im lặng cũng thoát mã 31; bản nền 2.7.1 trở đi CÓ keep-license nên kết quả có thể khác — ghi trung thực, không suy diễn): bộ cài 2.7.0 không có keep-license nên cài lại PHẢI kích hoạt lại (giao diện).
+  $results.phucHoi.ghiChu = '(Đo trên bản nền 2.7.0) Bộ cài 2.7.0 đòi kích hoạt lại khi cài lại (cài im lặng thoát mã 31 kể cả đè lên 2.7.0); phục hồi dùng cài tương tác kèm giấy phép mới'
   try {
     Stop-App
     Install-Base   # tương tác: kích hoạt lại bằng phản hồi khóa thử, như người dùng thật phải làm với bộ cài 2.7.0
     Stop-App
-    Check-License 'sau khi cài lại 2.7.0 đè lên 2.7.1'
+    Check-License "sau khi cài lại $ExpectedProductionVersion đè lên $ExpectedCandidateVersion"
     Start-App
-    $rbDir = Join-Path $OutDir 'ca3-cai-lai-2.7.0'; New-Item -ItemType Directory -Force $rbDir | Out-Null
+    $rbDir = Join-Path $OutDir "ca3-cai-lai-$ExpectedProductionVersion"; New-Item -ItemType Directory -Force $rbDir | Out-Null
     Node-Data @('snapshot', "$port", (Join-Path $rbDir 'sau.json'))
     Stop-App
     node $data compare (Join-Path $OutDir 'truoc.json') (Join-Path $rbDir 'sau.json') | Tee-Object -FilePath (Join-Path $rbDir 'so-sanh.txt')
-    if ($LASTEXITCODE -ne 0) { throw "Sau khi cài lại 2.7.0, dữ liệu/báo cáo khác trước nâng cấp (mã $LASTEXITCODE)." }
+    if ($LASTEXITCODE -ne 0) { throw "Sau khi cài lại bản nền, dữ liệu/báo cáo khác trước nâng cấp (mã $LASTEXITCODE)." }
     $results.phucHoi.ketQua = 'PASS'
   } catch {
     $results.phucHoi.ketQua = 'FAIL'; $results.phucHoi.loi = $_.Exception.Message
     Write-Host "[phục hồi] CHƯA ĐẠT: $($_.Exception.Message)"
   }
   Save-Results
-  Write-Host "[phục hồi] cài lại 2.7.0 đè lên 2.7.1: $($results.phucHoi.ketQua)"
+  Write-Host "[phục hồi] cài lại $ExpectedProductionVersion đè lên $ExpectedCandidateVersion: $($results.phucHoi.ketQua)"
   # Cổng xuất báo cáo (BC-30): mọi ca xuất bắt buộc phải PASS; FAIL/NOT_RUN làm cả lượt chưa đạt (không chỉ ghi vào JSON).
   $exportFailures = @(Get-ExportGateFailures $results)
   if ($exportFailures.Count -gt 0) { $results.xuatCong = 'FAIL'; throw ('Cổng xuất báo cáo chưa đạt: ' + ($exportFailures -join '; ')) }

@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
       production_upgrade:
-        description: Nghiệm thu nâng cấp từ bản 2.7.0 production (chủ sở hữu cấp giấy phép qua Issue). Không dựng và không phát hành bộ cài.
+        description: Nghiệm thu nâng cấp từ bản production nền (base_tag) (chủ sở hữu cấp giấy phép qua Issue). Không dựng và không phát hành bộ cài.
         type: boolean
         default: false
       dry_run:
@@ -67,6 +67,22 @@ on:
         description: SHA nguồn đầy đủ của ứng viên
         type: string
         default: "d6f912ad39937c5547d20c4fd93aed5a4878608a"
+      base_tag:
+        description: Với production_upgrade - tag release của bộ cài production làm BẢN NỀN (bản đang chạy thật, phải còn trong release)
+        type: string
+        default: "installer-v2.7.1-83.1"
+      base_sha256:
+        description: Với production_upgrade - SHA-256 đầy đủ của bộ cài bản nền
+        type: string
+        default: "f52612b021f65ef9798d739d06f93a66a844438cb7278cbbda7f060c2257e21c"
+      base_version:
+        description: Với production_upgrade - phiên bản của bản nền (DisplayVersion sau khi cài)
+        type: string
+        default: "2.7.1"
+      candidate_version:
+        description: Với production_upgrade - phiên bản của ứng viên; PHẢI khác bản nền (nâng cấp thật cần số phiên bản mới)
+        type: string
+        default: "2.7.2"
 
 permissions: {}
 
@@ -181,6 +197,10 @@ jobs:
       HAK_IN_OWNER_ID_FILE: ${{ inputs.owner_id_file }}
       HAK_IN_EXCHANGE_DIR: ${{ inputs.exchange_dir }}
       HAK_IN_EXCHANGE_ISSUE: ${{ inputs.exchange_issue }}
+      HAK_IN_BASE_TAG: ${{ inputs.base_tag }}
+      HAK_IN_BASE_SHA256: ${{ inputs.base_sha256 }}
+      HAK_IN_BASE_VERSION: ${{ inputs.base_version }}
+      HAK_IN_CANDIDATE_VERSION: ${{ inputs.candidate_version }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Refuse the public exchange for a REAL production license (owner decision 08/12/2026)
@@ -216,11 +236,12 @@ jobs:
         env:
           HAK_LICENSE_PUBLIC_KEY: ${{ inputs.issuer_public_key || vars.HAK_LICENSE_PUBLIC_KEY }}
         run: node scripts/build-license.mjs
-      # LƯU Ý: release installer-v2.7.0-44.1 đã bị gỡ khỏi GitHub và không khôi phục được → luồng nghiệm thu nâng cấp production này
-      # KHÔNG chạy được cho đến khi chọn bản nền mới (dự kiến installer-v2.7.1-83.1, cần đổi ExpectedProductionVersion và các tệp kiểm thử tương ứng).
-      - name: Download and verify the production 2.7.0 installer (SHA-256 published in the release)
+      # Bản nền mặc định: installer-v2.7.1-83.1 (production hiện hành). Release 2.7.0-44.1 đã bị gỡ khỏi GitHub; ứng viên PHẢI có phiên bản khác bản nền.
+      - name: Download and verify the production base installer (SHA-256 published in the release)
         shell: pwsh
-        run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.7.0-44.1 -ExpectedSha256 3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c -NoExport
+        run: |
+          if ($env:HAK_IN_BASE_VERSION -eq $env:HAK_IN_CANDIDATE_VERSION) { throw 'base_version và candidate_version trùng nhau: không phải nâng cấp.' }
+          ./desktop-app/tests/verify-production-source.ps1 -Tag $env:HAK_IN_BASE_TAG -ExpectedSha256 $env:HAK_IN_BASE_SHA256 -NoExport
       - name: Download the candidate artifact, verify SHA-256 and the GitHub attestation
         shell: pwsh
         run: |
@@ -281,8 +302,8 @@ jobs:
         if: ${{ !inputs.dry_run }}
         shell: pwsh
         run: |
-          $base = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'hak-prod-installer-v2.7.0-44.1') -Filter '*Setup*.exe')
-          if ($base.Count -ne 1) { throw 'Không thấy bộ cài 2.7.0 production đã tải.' }
+          $base = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP ('hak-prod-' + $env:HAK_IN_BASE_TAG)) -Filter '*Setup*.exe')
+          if ($base.Count -ne 1) { throw 'Không thấy bộ cài production bản nền đã tải.' }
           if ($env:HAK_IN_PRIVATE_MACHINE -eq 'true') {
             $exchangeArgs = @{ ExchangeMode = 'Local'; ExchangeDir = $env:HAK_IN_EXCHANGE_DIR; OwnerIdFile = $env:HAK_IN_OWNER_ID_FILE; ExpectOwnerFp = $env:HAK_IN_OWNER_FP; ExchangeRun = $env:GITHUB_RUN_ID }
           } else {
@@ -290,7 +311,7 @@ jobs:
           }
           ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $base[0].FullName -Candidate $env:HAK_CANDIDATE `
             -ExpectedCandidateSha256 $env:HAK_IN_CANDIDATE_SHA256 -ExpectedSourceSha $env:HAK_IN_CANDIDATE_SOURCE_SHA @exchangeArgs `
-            -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion 2.7.1 -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
+            -ExpectedProductionVersion $env:HAK_IN_BASE_VERSION -ExpectedCandidateVersion $env:HAK_IN_CANDIDATE_VERSION -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
       - name: Remove raw business data from the evidence (keep hashes)
         if: always()
         shell: pwsh
