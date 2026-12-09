@@ -6,11 +6,13 @@ import { createCipheriv, generateKeyPairSync, pbkdf2Sync, randomBytes, verify } 
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launchChromium } from './browser-launcher.mjs';
 import { newRequest, openCompany } from '../../desktop-app/tests/ed25519-fixtures.mjs';
 
 const source = new URL('../../desktop-app/licensing/HAK-CapPhep-MoiApp.html', import.meta.url);
+const sourceHref = pathToFileURL(fileURLToPath(source)).href;
+assert.doesNotMatch(sourceHref, /^file:\/\/\/[A-Za-z]:\/[A-Za-z]:\//, 'Windows source URL must not duplicate the drive prefix');
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const jwk = publicKey.export({ format: 'jwk' });
 const password = randomBytes(16).toString('hex');
@@ -71,12 +73,12 @@ const temp = await mkdtemp(path.join(tmpdir(), 'hak-moiapp-'));
 try {
   const context = await browser.newContext({ offline: true, acceptDownloads: true });
   const page = await context.newPage();
-  await page.goto(pathToFileURL(path.resolve(new URL(source).pathname)).href + '?recoveryDraft=test');
+  await page.goto(sourceHref + '?recoveryDraft=test');
 
   // Issuer mặc định (không cờ kiểm thử): Recovery chưa được phê duyệt nên mọi yêu cầu khôi phục bị từ chối, không ký.
   {
     const plain = await context.newPage();
-    await plain.goto(pathToFileURL(path.resolve(new URL(source).pathname)).href);
+    await plain.goto(sourceHref);
     await plain.locator('#recoveryRequest').fill('HAKR1.' + 'A'.repeat(40));
     await plain.locator('#recoveryChannel').selectOption('phone');
     await plain.locator('#recoveryReason').fill('x');
