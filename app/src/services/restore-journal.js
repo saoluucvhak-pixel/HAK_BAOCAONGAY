@@ -4,6 +4,8 @@
 // Mở lại sau khi bị ngắt: nhật ký ở pha SNAPSHOT/COMMITTING → hoàn nguyên đúng trạng thái cũ; COMMITTED → dọn. Không hoàn nguyên được hoặc nhật ký hỏng → RECOVERY_REQUIRED (giữ
 // nguyên nhật ký, KHÔNG tạo kho trắng). Điểm commit: ghi dấu COMMITTED sau POSTCHECK; gián đoạn trước dấu này thì trạng thái cũ được phục hồi trọn vẹn.
 // Ảnh chụp lấy bằng API của app (không sao chép nóng hồ sơ Chromium đang ghi). Không đụng giấy phép/tài khoản/khóa (nằm ngoài trình duyệt).
+import { logger } from './logger.js';
+
 const DB_NAME = 'baocaongay-restore-journal';
 const STORE = 'journal';
 const KEY = 'current';
@@ -107,21 +109,41 @@ export async function runRestore(steps, at = () => {}) {
     // Web Locks không có (vd. bản web đơn mở bằng file://, một số trình duyệt/ngữ cảnh không an toàn): KHÔNG chặn khôi phục.
     // Vẫn an toàn nhờ nhật ký bền: runRestoreUnlocked từ chối khi còn giao dịch dở (RECOVERY_REQUIRED) và hoàn nguyên khi lỗi.
     // Cảnh báo rõ để người dùng không mở khôi phục song song ở nhiều tab.
-    try { console.warn('[HAK] Trình duyệt không hỗ trợ Web Locks: khôi phục chạy không có khóa liên cửa sổ — chỉ mở MỘT cửa sổ app khi khôi phục.'); } catch { /* không có console */ }
-    at('NO_WEB_LOCKS');
-    return runRestoreUnlocked(steps, at);
+    return runWithoutLocks(steps, at);
   }
-  return navigator.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
-    if (!lock) throw new RestoreError('RESTORE_BUSY', 'Đang có một khôi phục khác chạy trên kho dữ liệu này. Hãy chờ khôi phục đó xong rồi thử lại.');
-    return runRestoreUnlocked(steps, at);
-  });
+  let entered = false;
+  try {
+    return await navigator.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
+      entered = true;
+      if (!lock) throw new RestoreError('RESTORE_BUSY', 'Đang có một khôi phục khác chạy trên kho dữ liệu này. Hãy chờ khôi phục đó xong rồi thử lại.');
+      return runRestoreUnlocked(steps, at);
+    });
+  } catch (error) {
+    // Mở trực tiếp file:// (Chromium) ném SecurityError NGAY khi xin khóa, trước khi callback chạy: coi như không có Web Locks.
+    // Lỗi phát sinh TRONG callback (đã entered) luôn được ném lại nguyên vẹn.
+    if (!entered && isLockUnavailableError(error)) return runWithoutLocks(steps, at);
+    throw error;
+  }
+}
+function isLockUnavailableError(error) { return !!error && (error.name === 'SecurityError' || error.name === 'NotSupportedError'); }
+function runWithoutLocks(steps, at) {
+  // Vẫn an toàn nhờ nhật ký bền: runRestoreUnlocked từ chối khi còn giao dịch dở (RECOVERY_REQUIRED) và hoàn nguyên khi lỗi.
+  logger.warn('Trình duyệt không cấp Web Locks: khôi phục chạy không có khóa liên cửa sổ — chỉ mở MỘT cửa sổ app khi khôi phục.');
+  at('NO_WEB_LOCKS');
+  return runRestoreUnlocked(steps, at);
 }
 
 /** Gọi khi khởi động, TRƯỚC khi app đọc dữ liệu. Trả { state: 'none' | 'rolled_back' | 'cleaned' | 'recovery_required' }. */
 export async function recoverRestore(steps) {
   if (typeof navigator === 'undefined' || !navigator.locks) return recoverRestoreUnlocked(steps);
   // Một khôi phục khác đang chạy (cửa sổ/tab khác): KHÔNG hoàn nguyên nhật ký đang được dùng.
-  return navigator.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => (lock ? recoverRestoreUnlocked(steps) : { state: 'recovery_required', reason: 'restore-in-progress' }));
+  let entered = false;
+  try {
+    return await navigator.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => { entered = true; return lock ? recoverRestoreUnlocked(steps) : { state: 'recovery_required', reason: 'restore-in-progress' }; });
+  } catch (error) {
+    if (!entered && isLockUnavailableError(error)) return recoverRestoreUnlocked(steps);   // file:// → SecurityError: không phải RECOVERY_REQUIRED sai khi khởi động
+    throw error;
+  }
 }
 async function recoverRestoreUnlocked(steps) {
   if (typeof indexedDB === 'undefined' || !indexedDB) return { state: 'journal-unavailable' };

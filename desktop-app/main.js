@@ -555,7 +555,7 @@ function validateCompanyConfig(data) {
   // Do not accept inherited values from untrusted renderer/IPC objects.
   const own = (key) => Object.prototype.hasOwnProperty.call(data, key) ? data[key] : undefined;
   // Sai kiểu (số, đối tượng, mảng, boolean) bị từ chối thay vì ép chuỗi ("[object Object]" không được thành tên công ty). null/undefined coi như để trống.
-  for (const key of ['TenCty', 'MaHS', 'NhaMay', 'PhieuCan', 'DNTT', 'HDNCC', 'Hosokeo', 'XuatHang', 'XUATHANG', 'MST', 'SDT', 'DiaChi', 'DiaChiThuMua']) {
+  for (const key of ['TenCty', 'MaHS', 'NhaMay', 'PhieuCan', 'DNTT', 'HDNCC', 'Hosokeo', 'XuatHang', 'XUATHANG', 'MST', 'SDT', 'DiaChi', 'DiaChiThuMua', 'NoiLap']) {
     const value = own(key);
     if (value !== undefined && value !== null && typeof value !== 'string') return { ok: false, error: 'Trường ' + key + ' phải là chuỗi.' };
   }
@@ -573,6 +573,9 @@ function validateCompanyConfig(data) {
     DiaChi: String(own('DiaChi') || '').trim(),
     DiaChiThuMua: String(own('DiaChiThuMua') || '').trim()
   };
+  // NoiLap (nơi lập chứng từ, mẫu 02/TNDN) là trường TÙY CHỌN, thêm sau: chỉ có mặt khi có giá trị — cấu hình/giấy phép cũ không đổi hình dạng.
+  const noiLap = String(own('NoiLap') || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (noiLap) cfg.NoiLap = noiLap;
   if (!cfg.TenCty) return { ok: false, error: 'Cần nhập Tên công ty.' };
   if (!cfg.PhieuCan) return { ok: false, error: 'Cần nhập link Google Sheet "Phiếu cân" (bắt buộc).' };
   if (!cfg.DNTT) return { ok: false, error: 'Cần nhập link Google Sheet "Đề nghị thanh toán" (bắt buộc).' };

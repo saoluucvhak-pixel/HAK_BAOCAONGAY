@@ -49,7 +49,7 @@ function fillBankInfoForm(info){
   $('#bankDiaChi').value = info.diaChi || '';
   $('#bankSDT').value = info.soDienThoai || '';
   $('#bankDiaChiThuMua').value = info.diaChiThuMua || '';
-  $('#bankNoiLap').value = normalizeNoiLap(info.noiLap);
+  var noiLapInput = $('#bankNoiLap'); if (noiLapInput) noiLapInput.value = normalizeNoiLap(info.noiLap);
   $('#bankNhapTaiKho').value = info.nhapTaiKho || '';
   $('#bankDiaDiemPNK').value = info.diaDiemPNK || '';
   $('#bankNo').value = info.noPNK || '';
@@ -62,7 +62,7 @@ function fillBankInfoForm(info){
 function readBankInfoForm(){
   return {
     maSoThue: $('#bankMST').value.trim(), diaChi: $('#bankDiaChi').value.trim(), soDienThoai: $('#bankSDT').value.trim(),
-    diaChiThuMua: $('#bankDiaChiThuMua').value.trim(), noiLap: normalizeNoiLap($('#bankNoiLap').value), nhapTaiKho: $('#bankNhapTaiKho').value.trim(),
+    diaChiThuMua: $('#bankDiaChiThuMua').value.trim(), noiLap: normalizeNoiLap(($('#bankNoiLap') || {}).value), nhapTaiKho: $('#bankNhapTaiKho').value.trim(),
     diaDiemPNK: $('#bankDiaDiemPNK').value.trim(), noPNK: $('#bankNo').value.trim(), coPNK: $('#bankCo').value.trim(),
     nguoiGiao: $('#bankNguoiGiao').value.trim(), nguoiLap: $('#bankNguoiLap').value.trim(),
     thuKho: $('#bankThuKho').value.trim(), giamDoc: $('#bankGiamDoc').value.trim()

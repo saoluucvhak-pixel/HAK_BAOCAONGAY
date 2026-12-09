@@ -71,8 +71,7 @@ export function ensureToolbar(key) {
 
   var pager = $('[data-pager="' + key + '"]');
   pager.innerHTML = '<span data-pageinfo="' + key + '"></span><span><button class="btn small" data-prev="' + key + '">‹ Trước</button> <span data-pageno="' + key + '"></span> <button class="btn small" data-next="' + key + '">Sau ›</button></span>';
-  pager.querySelector('[data-prev]').addEventListener('click', function () { TABLES[key].page--; renderTableRows(key); });
-  pager.querySelector('[data-next]').addEventListener('click', function () { TABLES[key].page++; renderTableRows(key); });
+  // Chuyển trang CHỈ đi qua bindPager() → changePage() (một listener ủy quyền ở document); gắn thêm listener trực tiếp sẽ làm một lần bấm nhảy 2 trang.
 }
 
 /**

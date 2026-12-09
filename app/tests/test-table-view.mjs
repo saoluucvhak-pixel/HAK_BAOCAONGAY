@@ -35,4 +35,12 @@ const table = readFileSync(new URL('../src/components/report-table.js', import.m
 for (const needle of ["from '../utils/table-view.js'", 'splitOpening(rows)', 'split.pinned.concat(sorted)', 'clampPage(st.page, view.length, st.pageSize)',
   'prevBtn.disabled = (st.page <= 0)', 'nextBtn.disabled = (st.page >= pages - 1)', 'export function changePage(key, delta)']) assert(table.includes(needle), 'report-table.js thiếu: ' + needle);
 assert(!/prevBtn\.disabled = false/.test(table) && !/nextBtn\.disabled = false/.test(table), 'không còn đặt disabled=false cứng');
+// Hồi quy: một lần bấm chỉ tăng đúng 1 trang — không còn listener trực tiếp trên nút Trước/Sau (chỉ bindPager ủy quyền qua changePage).
+assert(!/querySelector\('\[data-(prev|next)\]'\)\.addEventListener/.test(table), 'không gắn listener trực tiếp lên nút phân trang');
+assert.equal((table.match(/changePage\(t\.getAttribute/g) || []).length, 1, 'đúng một đường chuyển trang');
+assert.equal((table.match(/addEventListener\('click'/g) || []).length >= 1, true);
+{ // mô phỏng 1 click qua đường duy nhất trên bảng 3 trang: 0 → 1 → 2 → (chặn) 2
+  let pg = 0; const step = (d) => { pg = clampPage(pg + d, 120, 50); return pg; };
+  assert.deepEqual([step(1), step(1), step(1)], [1, 2, 2]); assert.deepEqual([step(-1), step(-1), step(-1)], [1, 0, 0]);
+}
 console.log('PASS: bảng báo cáo — trang bị chặn trong [0, cuối], nút Trước/Sau disabled đúng biên, dòng "Số dư đầu kỳ" luôn ghim đầu bảng khi sắp xếp.');

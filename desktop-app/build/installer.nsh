@@ -64,19 +64,26 @@ hakLicenseOkay:
 !macroend
 
 ; Người dùng bấm Hủy/đóng cửa sổ giữa wizard, hoặc cài đặt thất bại: nhả hàng rào Setup↔APP đã giữ ở customInit
-; để không để lại system\setup.lock mồ côi (APP không mở được cho đến khi khóa tự hết hạn theo tiến trình).
-; Gọi nhả khi chưa giữ khóa là vô hại (chỉ nhả khóa đúng pid này).
-!macro hakReleaseFenceOnAbort
+; để không để lại system\setup.lock mồ côi. Gọi nhả khi chưa giữ khóa là vô hại (chỉ nhả khóa đúng pid này).
+; Template electron-builder (app-builder-lib/templates/nsis) KHÔNG định nghĩa .onUserAbort/MUI_ABORTWARNING. Để không đụng tên với MUI2
+; nếu sau này bật MUI_ABORTWARNING (MUI2 tự sinh .onUserAbort và gọi MUI_CUSTOMFUNCTION_ABORT), ta dùng đúng cơ chế hook của MUI2
+; và chỉ tự định nghĩa .onUserAbort khi MUI_ABORTWARNING chưa bật. warningsAsErrors giữ nguyên.
+!ifndef BUILD_UNINSTALLER
+Function hakReleaseFenceOnAbort
   System::Call 'kernel32::GetCurrentProcessId() i .r2'
   nsExec::ExecToStack /TIMEOUT=30000 '"$PLUGINSDIR\HAK-License.exe" setup-fence release $2'
   Pop $0
   Pop $1
-!macroend
-
-Function .onUserAbort
-  !insertmacro hakReleaseFenceOnAbort
 FunctionEnd
+
+!define MUI_CUSTOMFUNCTION_ABORT hakReleaseFenceOnAbort
+!ifndef MUI_ABORTWARNING
+Function .onUserAbort
+  Call hakReleaseFenceOnAbort
+FunctionEnd
+!endif
 
 Function .onInstFailed
-  !insertmacro hakReleaseFenceOnAbort
+  Call hakReleaseFenceOnAbort
 FunctionEnd
+!endif
