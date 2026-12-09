@@ -26,11 +26,15 @@ $AE = [System.Windows.Automation.AutomationElement]; $TS = [System.Windows.Autom
 $helper = Join-Path $PWD 'desktop-app/build/license-bin/HAK-License.exe'
 if (!(Test-Path $helper)) { throw "Không thấy $helper." }
 $work = Join-Path $env:RUNNER_TEMP ('hak-launcher-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $work | Out-Null
-$soon = (Get-Date).ToUniversalTime().AddDays(10).ToString('o'); $far = (Get-Date).ToUniversalTime().AddDays(200).ToString('o')
+$soon = (Get-Date).ToUniversalTime().AddDays(10).ToString('o'); $far = (Get-Date).ToUniversalTime().AddDays(200).ToString('o'); $expired = (Get-Date).ToUniversalTime().AddDays(-2).ToString('o')
+$longName = 'Công ty cổ phần dịch vụ và thương mại An Bình Phát triển bền vững'
+$longPath = 'D:\Du-lieu-doanh-nghiep\BaoCaoNgay\HoSoCongTy\AnBinhPhatTrienBenVung\DuLieuNamTaiChinh'
 $input = @{ lastId = 'b'; items = @(
   @{ id = 'a'; name = 'Công ty An Phát'; mst = '0100000001'; dataDir = 'C:\Du-lieu\A'; lastOpened = ''; missing = $false; licenseExpires = $far; mode = 'single' },
   @{ id = 'b'; name = 'Công ty Bình Minh'; mst = '0100000002'; dataDir = 'C:\Du-lieu\B'; lastOpened = ''; missing = $false; licenseExpires = $soon; mode = 'account' },
-  @{ id = 'c'; name = 'Công ty Cẩm Tú'; mst = '0100000003'; dataDir = 'D:\Khong-co'; lastOpened = ''; missing = $true; licenseExpires = ''; mode = '' }
+  @{ id = 'c'; name = 'Công ty Cẩm Tú'; mst = '0100000003'; dataDir = 'D:\Khong-co'; lastOpened = ''; missing = $true; licenseExpires = ''; mode = '' },
+  @{ id = 'd'; name = 'Công ty đã hết hạn'; mst = '0100000004'; dataDir = 'C:\Du-lieu\D'; lastOpened = ''; missing = $false; licenseExpires = $expired; mode = 'single' },
+  @{ id = 'e'; name = $longName; mst = '0100000005'; dataDir = $longPath; lastOpened = ''; missing = $false; licenseExpires = $far; mode = 'single' }
 ) } | ConvertTo-Json -Depth 4
 $file = Join-Path $work 'choose.json'; [IO.File]::WriteAllText($file, $input, (New-Object Text.UTF8Encoding $false))
 # Khởi chạy helper (ứng dụng console) KHÔNG tạo cửa sổ console/Terminal: nếu có, cửa sổ đó giành tiêu điểm và phủ lên hộp thoại (nguyên nhân gốc lỗi chập chờn đã ghi trong log chẩn đoán).
@@ -43,6 +47,36 @@ function Start-Helper([string[]]$Arguments) {
   [pscustomobject]@{ Process = $p; OutTask = $p.StandardOutput.ReadToEndAsync() }
 }
 function Get-Out($started) { if (-not $started.OutTask.Wait(10000)) { throw 'Không đọc được đầu ra của helper sau khi đã thoát.' }; [string]$started.OutTask.Result }
+function Wait-Chooser($process) {
+  for ($n = 0; $n -lt 100; $n++) {
+    foreach ($top in $AE::RootElement.FindAll($TS::Children, (New-Object $PC($AE::ProcessIdProperty, $process.Id)))) {
+      if ($top.Current.Name -like 'Chọn công ty*') { return $top }
+    }
+    if ($process.HasExited) { throw "Helper thoát ($($process.ExitCode)) trước khi hiện cửa sổ chọn công ty." }
+    Start-Sleep -Milliseconds 300
+  }
+  throw 'Không thấy cửa sổ chọn công ty.'
+}
+function Find-ProcessControl($process, [string]$name) {
+  $condition = New-Object $PC ($AE::ProcessIdProperty, $process.Id)
+  foreach ($element in $AE::RootElement.FindAll($TS::Descendants, $condition)) {
+    if ($element.Current.Name -ceq $name) { return $element }
+  }
+  $null
+}
+function Wait-ProcessControl($process, [string]$name) {
+  for ($n = 0; $n -lt 50; $n++) {
+    $element = Find-ProcessControl $process $name
+    if ($element) { return $element }
+    Start-Sleep -Milliseconds 100
+  }
+  throw "Không thấy điều khiển '$name' trong cây UI Automation của helper."
+}
+function Mouse-ClickElement($element) {
+  $rect = $element.Current.BoundingRectangle
+  if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0) { throw "Điều khiển '$($element.Current.Name)' không có kích thước." }
+  [LauncherMouse]::Click([int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2))
+}
 $started = Start-Helper @('choose-workspace', $file)
 $process = $started.Process
 function Dump-Tree($element, $depth = 0) {
@@ -50,19 +84,21 @@ function Dump-Tree($element, $depth = 0) {
   if ($depth -lt 8) { foreach ($c in $element.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) { Dump-Tree $c ($depth + 1) } }
 }
 try {
-  $window = $null
-  for ($n = 0; $n -lt 100 -and -not $window; $n++) {
-    foreach ($top in $AE::RootElement.FindAll($TS::Children, (New-Object $PC($AE::ProcessIdProperty, $process.Id)))) { if ($top.Current.Name -like 'Chọn công ty*') { $window = $top } }
-    if (-not $window) { Start-Sleep -Milliseconds 300 }
-  }
-  if (-not $window) { throw 'Không thấy cửa sổ chọn công ty.' }
+  $window = Wait-Chooser $process
   $texts = { @($window.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | ForEach-Object { $_.Current.Name }) }
   $all = (& $texts) -join ' | '
-  foreach ($expected in @('Công ty An Phát', 'MST 0100000002', 'Giấy phép đến', 'còn 10 ngày', 'một người sử dụng', 'đăng nhập tài khoản', 'Không tìm thấy thư mục này')) {
+  foreach ($expected in @('Công ty An Phát', 'MST 0100000002', 'Giấy phép đến', 'còn 10 ngày', 'một người sử dụng', 'đăng nhập tài khoản', 'Không tìm thấy thư mục này', 'Giấy phép đã hết hạn', $longName, $longPath)) {
     if ($all -notlike "*$expected*") { throw "Thiếu chữ '$expected'. Có: $all" }
   }
-  foreach ($name in @('Mở dữ liệu', 'Thêm công ty…', 'Gia hạn', 'Gỡ', 'Đã gỡ…', 'Tìm lại…', 'Thoát')) {
+  foreach ($name in @('Mở công ty', 'Thêm công ty', 'Quản lý', 'Thoát')) {
     if (-not $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name)))) { throw "Thiếu nút '$name'." }
+  }
+  foreach ($value in @($longName, $longPath)) {
+    $element = $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $value)))
+    if (-not $element) { throw "Không thấy giá trị dài '$value' trong UI Automation." }
+    $rect = $element.Current.BoundingRectangle
+    $bounds = $window.Current.BoundingRectangle
+    if ($rect.Left -lt $bounds.Left -or $rect.Right -gt $bounds.Right) { throw "Giá trị '$value' tràn ngang khỏi cửa sổ: $rect so với $bounds." }
   }
   # Tìm kiếm: gõ MST của công ty C → các công ty khác biến mất khỏi danh sách.
   $search = @($window.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' }) | Select-Object -First 1
@@ -75,20 +111,56 @@ try {
   if ($filtered -notlike '*Công ty Cẩm Tú*' -or $filtered -like '*Công ty An Phát*' -or $filtered -like '*Công ty Bình Minh*') { throw "Tìm kiếm không lọc đúng. Có: $filtered" }
   [System.Windows.Forms.SendKeys]::SendWait('^a{BACKSPACE}'); Start-Sleep -Milliseconds 900
   if (((& $texts) -join ' | ') -notlike '*Công ty An Phát*') { throw 'Xóa từ khóa phải hiện lại đủ danh sách.' }
+  $manage = $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Quản lý')))
+  Mouse-ClickElement $manage
+  $renew = Wait-ProcessControl $process 'Gia hạn'
+  $relink = Wait-ProcessControl $process 'Tìm lại…'
+  foreach ($name in @('Gỡ', 'Đã gỡ…')) { if (-not (Wait-ProcessControl $process $name)) { throw "Thiếu thao tác quản lý '$name'." } }
+  if (-not $renew.Current.IsEnabled -or $relink.Current.IsEnabled) { throw 'Với công ty đang dùng được, Gia hạn phải bật và Tìm lại phải tắt.' }
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 250
+  if ($process.HasExited) { throw 'Đóng menu Quản lý bằng Escape không được thoát khỏi cửa sổ chọn công ty.' }
+  Mouse-ClickElement ($window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Công ty Cẩm Tú'))))
+  Mouse-ClickElement $manage
+  $renew = Wait-ProcessControl $process 'Gia hạn'
+  $relink = Wait-ProcessControl $process 'Tìm lại…'
+  if ($renew.Current.IsEnabled -or -not $relink.Current.IsEnabled) { throw 'Với thư mục bị mất, Gia hạn phải tắt và Tìm lại phải bật.' }
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 250
+  Mouse-ClickElement ($window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Công ty Bình Minh'))))
+  Mouse-ClickElement $manage
   # "Gỡ" áp dụng cho công ty đang chọn (chọn sẵn công ty gần nhất 'b', chưa tự mở): trả REMOVE:b rồi thoát mã 0.
-  $remove = $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Gỡ')))
-  $r = $remove.Current.BoundingRectangle   # nút vẽ tay không có InvokePattern: bấm chuột thật
-  [LauncherMouse]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+  $remove = Wait-ProcessControl $process 'Gỡ'
+  Mouse-ClickElement $remove
   if (-not $process.WaitForExit(15000)) { throw 'Cửa sổ không đóng sau khi bấm Gỡ.' }
   $answer = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Out $started).Trim()))
   if ($answer -ne 'REMOVE:b') { throw "Kết quả phải là REMOVE:b, nhận '$answer'." }
-  Write-Host 'PASS: màn chọn công ty — chữ hiển thị, hạn giấy phép, chế độ, tìm kiếm, nút hành động, trả đúng công ty đang chọn.'
+  # Enter mở hồ sơ gần nhất đã chọn; cửa sổ phải chờ thao tác thay vì tự mở ngay khi khởi tạo.
+  $enterStarted = Start-Helper @('choose-workspace', $file)
+  $enterProcess = $enterStarted.Process
+  $enterWindow = Wait-Chooser $enterProcess
+  Mouse-ClickElement ($enterWindow.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Công ty Bình Minh'))))
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  if (-not $enterProcess.WaitForExit(15000)) { throw 'Enter không mở công ty đang được chọn.' }
+  if ($enterProcess.ExitCode -ne 0) { throw "Enter phải mở công ty với mã thoát 0, nhận $($enterProcess.ExitCode)." }
+  $enterAnswer = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Out $enterStarted).Trim()))
+  if ($enterAnswer -ne 'b') { throw "Enter phải trả mã công ty b, nhận '$enterAnswer'." }
+  # Escape hủy bộ chọn mà không trả kết quả.
+  $escapeStarted = Start-Helper @('choose-workspace', $file)
+  $escapeProcess = $escapeStarted.Process
+  $escapeWindow = Wait-Chooser $escapeProcess
+  Mouse-ClickElement ($escapeWindow.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, 'Công ty Bình Minh'))))
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+  if (-not $escapeProcess.WaitForExit(15000)) { throw 'Escape không đóng cửa sổ chọn công ty.' }
+  if ($escapeProcess.ExitCode -ne 1) { throw "Escape phải hủy với mã thoát 1, nhận $($escapeProcess.ExitCode)." }
+  if ((Get-Out $escapeStarted) -match '\S') { throw 'Escape không được trả mã công ty.' }
+  Write-Host 'PASS: màn chọn công ty — trạng thái, tìm kiếm, menu, thư mục bị mất, giá trị dài, phím Enter/Escape và mã kết quả.'
 } catch {
   Write-Host "LỖI: $($_.Exception.Message)"
   try { foreach ($top in $AE::RootElement.FindAll($TS::Children, (New-Object $PC($AE::ProcessIdProperty, $process.Id)))) { Write-Host (Dump-Tree $top | Out-String) } } catch { }
   throw
 } finally {
   if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+  if ($enterStarted -and -not $enterStarted.Process.HasExited) { Stop-Process -Id $enterStarted.Process.Id -Force }
+  if ($escapeStarted -and -not $escapeStarted.Process.HasExited) { Stop-Process -Id $escapeStarted.Process.Id -Force }
   Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 }
 
