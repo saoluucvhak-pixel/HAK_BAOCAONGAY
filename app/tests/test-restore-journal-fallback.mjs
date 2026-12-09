@@ -8,7 +8,6 @@ const fakeDb = () => ({ close() {}, transaction() {
   const tx = { objectStore: () => ({ put: (v, k) => { mem.set(k, v); return req(); }, get: (k) => req(mem.get(k)), delete: (k) => { mem.delete(k); return req(); } }) };
   realSetTimeout(() => tx.oncomplete && tx.oncomplete(), 5); return tx; } });
 function req(result) { const r = { result }; realSetTimeout(() => r.onsuccess && r.onsuccess(), 0); return r; }
-const modes = ['hang', 'blocked', 'ok'];
 let mode = 'ok';
 globalThis.indexedDB = { open() {
   const r = {};
@@ -17,7 +16,7 @@ globalThis.indexedDB = { open() {
     else if (mode === 'ok') { r.result = fakeDb(); r.onsuccess && r.onsuccess(); }
   }, 0);
   return r; } };
-const { runRestore, recoverRestore, RestoreError } = await import('../src/services/restore-journal.js');
+const { runRestore, recoverRestore } = await import('../src/services/restore-journal.js');
 const steps = (log) => ({ stage: async () => 'new', snapshot: async () => ({ v: 'old' }), commit: async () => { log.push('commit'); return 'ok'; }, verify: async () => true, postcheck: async () => true, rollback: async () => { log.push('rollback'); } });
 // 1) Treo (không bao giờ trả lời) → lỗi có hạn chờ, không treo vô hạn.
 mode = 'hang';
