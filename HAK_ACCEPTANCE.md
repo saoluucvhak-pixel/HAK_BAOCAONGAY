@@ -84,3 +84,6 @@ Agent riêng, chỉ đọc, ngữ cảnh mới, đối chiếu từng điểm v�
 - Máy phát triển không có `npm ci` đầy đủ nên lint/golden/test Playwright/C#/NSIS chỉ được xác nhận bằng CI.
 - Bộ cài chưa ký Authenticode.
 - Đã phát hành: [installer-v2.7.1-83.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.1-83.1) (commit `46f5e42`, SHA-256 `f52612b0…e21c`, run 48218695653) chứa đợt vá này; thay `installer-v2.7.1-81.1`. Chưa chạy nghiệm thu nâng cấp thật trên bản 83.1 (V4.0 không bắt buộc; CI đã chạy nâng cấp bằng giấy phép thử).
+
+### 5.5 Sau khi gỡ release cũ (09/12/2026)
+Release `installer-v1.0.0-2`, `2.6.1-27.1`, `2.7.0-44.1`, `2.7.1-81.1` không còn file và không khôi phục được. CI đã bỏ phụ thuộc vào chúng (xem `CHANGELOG.md`): **phạm vi kiểm thử giảm** ở hai điểm — nâng cấp từ bộ cài legacy 1.0.0 đã công bố, và xác minh SHA-256/không-lệnh-QA của hai bộ cài 2.6.1/2.7.0 đã công bố (thay bằng xác minh `installer-v2.7.1-83.1`). Nâng cấp từ 2.6.1 và 2.7.0 vẫn được kiểm bằng bản dựng từ mã nguồn (khóa thử). Nghiệm thu nâng cấp production thật từ 2.7.0 không còn khả thi.

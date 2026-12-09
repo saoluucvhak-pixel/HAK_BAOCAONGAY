@@ -216,6 +216,8 @@ jobs:
         env:
           HAK_LICENSE_PUBLIC_KEY: ${{ inputs.issuer_public_key || vars.HAK_LICENSE_PUBLIC_KEY }}
         run: node scripts/build-license.mjs
+      # LƯU Ý: release installer-v2.7.0-44.1 đã bị gỡ khỏi GitHub và không khôi phục được → luồng nghiệm thu nâng cấp production này
+      # KHÔNG chạy được cho đến khi chọn bản nền mới (dự kiến installer-v2.7.1-83.1, cần đổi ExpectedProductionVersion và các tệp kiểm thử tương ứng).
       - name: Download and verify the production 2.7.0 installer (SHA-256 published in the release)
         shell: pwsh
         run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.7.0-44.1 -ExpectedSha256 3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c -NoExport

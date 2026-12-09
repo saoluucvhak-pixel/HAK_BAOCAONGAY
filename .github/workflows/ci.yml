@@ -114,6 +114,7 @@ jobs:
       - run: node desktop-app/tests/test-menu-open-config.js
       - run: node desktop-app/tests/test-installer-fence-release.js
       - run: node desktop-app/tests/test-workflow-hardening.mjs
+      - run: node desktop-app/tests/test-release-dependencies.mjs
       - run: node desktop-app/tests/test-readonly-config.js
       - run: node desktop-app/tests/test-preload-guard.js
       - run: node desktop-app/tests/test-task-registry.js
@@ -295,18 +296,13 @@ jobs:
       - name: Verify the NSIS build ran with -WX and printed no warnings (TC-27)
         timeout-minutes: 2
         run: node desktop-app/tests/test-nsis-wx.mjs (Join-Path $env:RUNNER_TEMP 'electron-builder-nsis.log')
-      - name: Fetch the published legacy installer
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # Bộ cài legacy 1.0.0 (installer-v1.0.0-2) đã bị gỡ khỏi release và không còn bản sao nào: bước nâng cấp từ legacy (windows-installer-upgrade.mjs) không chạy nữa.
+      # Nâng cấp từ bản production cũ vẫn được kiểm bằng hai job dựng từ mã nguồn: desktop-production-equivalent-upgrade (2.6.1 và 2.7.0 → ứng viên) và desktop-production-mode-install.
+      - name: Locate the QA installer
         timeout-minutes: 2
         run: |
-          $oldDir = Join-Path $env:RUNNER_TEMP 'hak-original'
-          gh release download installer-v1.0.0-2 --pattern '*.exe' --dir $oldDir
-          if ($LASTEXITCODE) { throw 'Legacy installer download failed.' }
-          $old = @(Get-ChildItem $oldDir -Filter '*.exe')
           $new = @(Get-ChildItem desktop-app/release -Filter '*.exe')
-          if ($old.Count -ne 1 -or $new.Count -ne 1) { throw 'Expected exactly one old and one new installer.' }
-          "HAK_QA_OLD=$($old[0].FullName)" >> $env:GITHUB_ENV
+          if ($new.Count -ne 1) { throw 'Expected exactly one new installer.' }
           "HAK_QA_NEW=$($new[0].FullName)" >> $env:GITHUB_ENV
       - name: Sign and verify the QA installer
         timeout-minutes: 2
@@ -317,24 +313,14 @@ jobs:
       - name: Verify the silent installer refuses to install without a valid license (exit code 31, nothing installed)
         timeout-minutes: 3
         run: ./desktop-app/tests/test-installer-silent-unlicensed.ps1 -Installer $env:HAK_QA_NEW
-      - name: Verify the production 2.6.1 installer source (hash, no QA commands)
+      # Chỉ xác minh bộ cài production HIỆN HÀNH còn trong release (hash khớp SHA256SUMS và giá trị công bố, không có lệnh QA).
+      # Các release cũ (2.6.1-27.1, 2.7.0-44.1, 1.0.0-2) đã bị gỡ; KHÔNG xóa installer-v2.7.1-83.1 (xem desktop-app/tests/test-release-dependencies.mjs).
+      - name: Verify the current production 2.7.1 installer (hash, no QA commands)
         timeout-minutes: 8
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.6.1-27.1
-      - name: Verify the production 2.7.0 installer source (hash, no QA commands)
-        timeout-minutes: 8
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.7.0-44.1 -ExpectedSha256 3f37a64acf3abe185bf26868c0841c8c51ed97c696aec212ca3f182ea5bd298c -NoExport
-      - name: Install both versions and verify upgrade and restore
-        timeout-minutes: 8
-        run: |
-          Write-Host "Published installer signature: $((Get-AuthenticodeSignature $env:HAK_QA_OLD).Status)"
-          if ((Get-AuthenticodeSignature $env:HAK_QA_NEW).Status -ne 'Valid') { throw 'QA installer signature invalid.' }
-          node app/tests/windows-installer-upgrade.mjs $env:HAK_QA_OLD $env:HAK_QA_NEW
+        run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.7.1-83.1 -ExpectedSha256 f52612b021f65ef9798d739d06f93a66a844438cb7278cbbda7f060c2257e21c -NoExport
       - name: E2E three companies on the real Electron app (A to B to C to A)
         timeout-minutes: 8
         run: node app/tests/e2e-three-companies.mjs
