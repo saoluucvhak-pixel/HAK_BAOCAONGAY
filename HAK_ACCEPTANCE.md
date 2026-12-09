@@ -82,4 +82,5 @@ Agent riêng, chỉ đọc, ngữ cảnh mới, đối chiếu từng điểm v�
 
 ### 5.4 Giới hạn
 - Máy phát triển không có `npm ci` đầy đủ nên lint/golden/test Playwright/C#/NSIS chỉ được xác nhận bằng CI.
-- Bộ cài chưa ký Authenticode; bản 2.7.1 hiện hành (`installer-v2.7.1-81.1`) chưa chứa đợt vá này.
+- Bộ cài chưa ký Authenticode.
+- Đã phát hành: [installer-v2.7.1-83.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.1-83.1) (commit `46f5e42`, SHA-256 `f52612b0…e21c`, run 48218695653) chứa đợt vá này; thay `installer-v2.7.1-81.1`. Chưa chạy nghiệm thu nâng cấp thật trên bản 83.1 (V4.0 không bắt buộc; CI đã chạy nâng cấp bằng giấy phép thử).

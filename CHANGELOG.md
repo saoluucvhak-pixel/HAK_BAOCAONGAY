@@ -15,6 +15,9 @@ Không đổi công thức kế toán, phiên bản, Product ID/App ID, chính s
 - Mốc `test-perf-equivalence`: mã băm tổng hợp 15 báo cáo đổi do Phiếu nhập kho (B6); 14 báo cáo còn lại ghim nguyên mã băm cũ và test khẳng định riêng.
 - Lưu ý test: ca cũ trong `test-forestry-report.mjs` dùng `31/01/2026` làm ví dụ bị từ chối; theo yêu cầu mục 7 ngày này nay hợp lệ nên ca đó đổi sang `31/02/2026` (vẫn bị từ chối) và thêm ca khẳng định `31/01/2026` → `2026-01-31`.
 
+## [2.7.1] — bản phát hành 83.1, 09/12/2026
+- [installer-v2.7.1-83.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.1-83.1): commit `46f5e4280cc1095918f79b65fbd954f5dff46bac` (CI 9/9, run 48216020165), SHA-256 `f52612b021f65ef9798d739d06f93a66a844438cb7278cbbda7f060c2257e21c`, chưa ký Authenticode. Gồm đợt vá P0–P2 + sửa hồi quy (PR #45). Phiên bản giữ nguyên 2.7.1 theo quyết định của chủ sở hữu.
+
 ## [2.7.1] — Stable nội bộ, 08/12/2026
 - Bản phát hành [installer-v2.7.1-81.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.1-81.1), commit `d6f912ad39937c5547d20c4fd93aed5a4878608a`, SHA-256 `d39b5049fa9cae9afe271ed8e62c3cfe2439b483c4eca5025cd15660b0a8d7ab`, CI 9/9 run 48079616167, run phát hành 48084013885. Chưa ký Authenticode.
 
