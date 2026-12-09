@@ -308,7 +308,7 @@ jobs:
           name: production-upgrade-acceptance
           path: ${{ runner.temp }}/hak-upgrade-flow
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 7
   installer:
     if: ${{ !inputs.production_upgrade && !inputs.qa_package }}
     runs-on: windows-latest
@@ -387,7 +387,7 @@ jobs:
             desktop-app/release/INSTALLER_SECURITY.json
             desktop-app/release/BUILD_INFO.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
       - name: Publish Setup and save admin HTML as a draft
         if: inputs.publish && github.ref == 'refs/heads/main'

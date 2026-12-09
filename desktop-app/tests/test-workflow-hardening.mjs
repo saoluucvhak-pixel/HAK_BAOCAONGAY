@@ -31,4 +31,9 @@ for (const [index, name] of jobNames.entries()) {
 // 3) CI: concurrency hủy lượt cũ trên nhánh/PR, không hủy trên main.
 assert(/^concurrency:\s*\n\s+group:.*\$\{\{ github\.ref \}\}/m.test(ci), 'ci.yml phải có concurrency theo github.ref');
 assert(/cancel-in-progress:\s*\$\{\{ github\.ref != 'refs\/heads\/main' \}\}/.test(ci), 'cancel-in-progress chỉ cho nhánh/PR, không cho main');
+// 4) Artifact chỉ giữ tối đa 7 ngày (tiết kiệm dung lượng; bản phát hành nằm trong release, không phụ thuộc artifact).
+for (const [name, text] of [['ci.yml', ci], ['release-installer.yml', release]]) {
+  const days = [...text.matchAll(/retention-days:\s*(\d+)/g)].map((m) => Number(m[1]));
+  assert(days.length > 0 && days.every((d) => d >= 1 && d <= 7), name + ': retention-days phải trong 1..7, thấy ' + days.join(','));
+}
 console.log('PASS: workflow tăng cứng — không nội suy inputs trong run:, permissions top-level rỗng + quyền riêng từng job (' + jobNames.join(', ') + '), CI concurrency.');

@@ -676,7 +676,7 @@ jobs:
           name: production-upgrade-rehearsal
           path: ${{ runner.temp }}/hak-upgrade-flow
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 7
       - name: Silent install leaks no credential canary and bypasses no mandatory auth (TC-28)
         timeout-minutes: 8
         shell: pwsh
@@ -756,7 +756,7 @@ jobs:
           name: backup-key-export-evidence
           path: ${{ runner.temp }}/hak-bkx-out
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 7
 
   desktop-backup-key-roles:
     # Ca BKX-Q: xuất khóa sao lưu theo VAI TRÒ (admin step-up thật, entry/view bị từ chối) và A→B trên bản đóng gói QA (policy.qa=true) + hộp thoại native thật qua UI Automation.
@@ -822,4 +822,4 @@ jobs:
           name: backup-key-roles-evidence
           path: ${{ runner.temp }}/hak-bkxq-out
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 7
