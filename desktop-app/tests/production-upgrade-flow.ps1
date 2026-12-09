@@ -366,7 +366,7 @@ try {
     Write-Host "[phục hồi] CHƯA ĐẠT: $($_.Exception.Message)"
   }
   Save-Results
-  Write-Host "[phục hồi] cài lại $ExpectedProductionVersion đè lên $ExpectedCandidateVersion: $($results.phucHoi.ketQua)"
+  Write-Host "[phục hồi] cài lại $ExpectedProductionVersion đè lên ${ExpectedCandidateVersion}: $($results.phucHoi.ketQua)"
   # Cổng xuất báo cáo (BC-30): mọi ca xuất bắt buộc phải PASS; FAIL/NOT_RUN làm cả lượt chưa đạt (không chỉ ghi vào JSON).
   $exportFailures = @(Get-ExportGateFailures $results)
   if ($exportFailures.Count -gt 0) { $results.xuatCong = 'FAIL'; throw ('Cổng xuất báo cáo chưa đạt: ' + ($exportFailures -join '; ')) }
