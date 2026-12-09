@@ -91,16 +91,13 @@ internal static class WorkspaceDialogs
     internal static string Choose(ChooseInput input)
     {
         Application.EnableVisualStyles();
-        var open = UiKit.MakeButton("Mở dữ liệu", true, 112);
-        var add = UiKit.MakeButton("Thêm công ty…", false, 130);
-        var renew = UiKit.MakeButton("Gia hạn", false, 78);
-        var remove = UiKit.MakeButton("Gỡ", false, 56);
-        var removed = UiKit.MakeButton("Đã gỡ…", false, 82);
-        var relink = UiKit.MakeButton("Tìm lại…", false, 92);
+        var open = UiKit.MakeButton("Mở công ty", true, 132);
+        var add = UiKit.MakeButton("Thêm công ty", false, 132);
+        var manage = UiKit.MakeButton("Quản lý", false, 104);
         var exit = UiKit.MakeButton("Thoát", false, 76);
         exit.DialogResult = DialogResult.Cancel;
         var shell = UiKit.Shell.Create("Chọn công ty - Báo cáo ngày HAK", "Chọn công ty",
-            "Mỗi công ty có dữ liệu và giấy phép riêng, lưu ở thư mục riêng. Chọn công ty cần mở.", 700, open, add, renew, remove, removed, relink, exit);
+            "Mỗi công ty có dữ liệu và giấy phép riêng, lưu ở thư mục riêng. Chọn công ty cần mở.", 700, open, add, manage, exit);
         string selected = null;
         string result = null;
         var rows = new List<UiKit.RoundedCard>();
@@ -108,7 +105,15 @@ internal static class WorkspaceDialogs
         var missingFlags = new List<bool>();
         var haystacks = new List<string>();
         using (shell.Form)
+        using (var management = new ContextMenuStrip { ShowImageMargin = false })
         {
+            var renew = new ToolStripMenuItem("Gia hạn") { AccessibleName = "Gia hạn" };
+            var relink = new ToolStripMenuItem("Tìm lại…") { AccessibleName = "Tìm lại…" };
+            var remove = new ToolStripMenuItem("Gỡ") { AccessibleName = "Gỡ" };
+            var removed = new ToolStripMenuItem("Đã gỡ…") { AccessibleName = "Đã gỡ…" };
+            management.Items.AddRange(new ToolStripItem[] { renew, relink, remove, new ToolStripSeparator(), removed });
+            manage.Click += (sender, args) => management.Show(manage, 0, manage.Height);
+
             var search = new TextBox { AccessibleName = "Tìm công ty" };
             shell.Stack.Controls.Add(UiKit.Field(search));
             Action<int> pick = index =>
@@ -121,7 +126,7 @@ internal static class WorkspaceDialogs
                 }
                 open.Enabled = !missingFlags[index];
                 renew.Enabled = !missingFlags[index];
-                relink.Enabled = missingFlags[index];   // chỉ công ty bị mất thư mục dữ liệu mới cần tìm lại
+                relink.Enabled = missingFlags[index];
                 remove.Enabled = true;
             };
             Action<int> openNow = index => { pick(index); if (open.Enabled) open.PerformClick(); };
