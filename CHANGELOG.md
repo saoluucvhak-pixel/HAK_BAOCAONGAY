@@ -6,6 +6,13 @@
 
 Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
 
+## [Chưa phát hành] — đợt sửa lỗi P0–P2 sau 2.7.1 (nhánh claude/focused-ptolemy-99vh6c)
+Không đổi công thức kế toán, phiên bản, Product ID/App ID, chính sách giấy phép/recovery.
+- **Bảo mật/quyền:** đổi vai trò (`Role`) làm mất hiệu lực phiên (EpochOf gồm Role); kiểm tra phiên fail-closed (`CREDENTIAL_CHANGED` ≠ `SESSION_CHECK_FAILED`); workflow không nội suy `inputs` trong `run:`, `permissions: {}` + quyền tối thiểu từng job, `concurrency` cho CI; `app/server.mjs` bind 127.0.0.1, chặn path traversal, `decodeURIComponent` lỗi → 400.
+- **Chức năng/dữ liệu:** phân trang bảng báo cáo bị chặn trong biên + ghim dòng "Số dư đầu kỳ"; Phiếu nhập kho nhóm theo ngày chuẩn hóa (hết trùng Số CT); CSV kiểm lâm đọc số/ngày kiểu Việt Nam và ngày có giờ; menu "Đổi cấu hình công ty…" đi qua `tasks.begin` + hộp thoại lỗi; Setup nhả `setup.lock` khi người dùng hủy/cài lỗi; nhật ký khôi phục có timeout/onblocked và không chặn cứng khi thiếu Web Locks; `_dateCache` bị chặn và chỉ cache chuỗi.
+- **Cấu hình:** "Nơi lập" mẫu 02/TNDN cấu hình được (mặc định Đà Nẵng).
+- Lưu ý test: ca cũ trong `test-forestry-report.mjs` dùng `31/01/2026` làm ví dụ bị từ chối; theo yêu cầu mục 7 ngày này nay hợp lệ nên ca đó đổi sang `31/02/2026` (vẫn bị từ chối) và thêm ca khẳng định `31/01/2026` → `2026-01-31`.
+
 ## [2.7.1] — Stable nội bộ, 08/12/2026
 - Bản phát hành [installer-v2.7.1-81.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.1-81.1), commit `d6f912ad39937c5547d20c4fd93aed5a4878608a`, SHA-256 `d39b5049fa9cae9afe271ed8e62c3cfe2439b483c4eca5025cd15660b0a8d7ab`, CI 9/9 run 48079616167, run phát hành 48084013885. Chưa ký Authenticode.
 
