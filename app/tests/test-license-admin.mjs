@@ -90,7 +90,8 @@ try {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: 'Sao chép prompt', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('#agentPromptStatus').textContent === 'Đã sao chép prompt.');
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), agentPrompt);
+  const copiedPrompt = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copiedPrompt.replace(/\r\n/g, '\n'), agentPrompt.replace(/\r\n/g, '\n'));
   await page.locator('#issuerDetails > summary').click();
   await selectBackup(page, password);
   await page.waitForFunction(() => document.querySelector('#issuerStatus').textContent.includes('đã mở'));

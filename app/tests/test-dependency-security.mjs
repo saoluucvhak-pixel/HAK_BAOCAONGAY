@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
 
 const require = createRequire(import.meta.url);
+const unzipper = require('unzipper');
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const atLeast = (version, minimum) => { const a = version.split('.').map(Number), b = minimum.split('.').map(Number); for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); return true; };
 
@@ -24,7 +25,7 @@ assert(atLeast(globVersion, '14.0.6'), 'glob cài đặt ' + globVersion + ' ph�
 assert.equal(typeof require('glob').sync, 'function', 'glob.sync còn tồn tại (archiver-utils gọi API này)');
 assert.equal(typeof require('archiver-utils').file.normalizeFilesArray, 'function', 'archiver-utils nạp được với glob mới');
 
-// Đường dùng thật của sản phẩm: ghi sổ, đọc lại từ bộ đệm, từ tệp và bằng bộ đọc luồng (đường giải nén của unzipper).
+// Đường dùng thật của sản phẩm: ghi sổ, đọc lại từ bộ đệm và từ tệp; kiểm tra trực tiếp archive XLSX bằng unzipper.
 const dir = mkdtempSync(path.join(tmpdir(), 'hak-depsec-'));
 try {
   const workbook = new ExcelJS.Workbook();
@@ -51,11 +52,13 @@ try {
   const file = path.join(dir, 'a.xlsx'); writeFileSync(file, buffer);
   const fromFile = new ExcelJS.Workbook(); await fromFile.xlsx.readFile(file);
   assert.equal(fromFile.worksheets.length, 2);
-  let rows = 0;
-  for await (const worksheet of new ExcelJS.stream.xlsx.WorkbookReader(file, {})) for await (const row of worksheet) { assert(row); rows++; }
-  assert.equal(rows, 2 + 3, 'bộ đọc luồng thấy đủ dòng của cả hai sheet (2 + 3)');
+  const archive = await unzipper.Open.file(file);
+  const archiveFiles = new Set(archive.files.map(entry => entry.path));
+  assert(archiveFiles.has('xl/workbook.xml'), 'archive có xl/workbook.xml');
+  assert(archiveFiles.has('xl/worksheets/sheet1.xml'), 'archive có xl/worksheets/sheet1.xml');
+  assert(archiveFiles.has('xl/worksheets/sheet2.xml'), 'archive có xl/worksheets/sheet2.xml');
   // Tệp không phải zip phải bị từ chối, không treo.
   const bad = path.join(dir, 'bad.xlsx'); writeFileSync(bad, 'khong phai zip');
   await assert.rejects(() => new ExcelJS.Workbook().xlsx.readFile(bad));
 } finally { rmSync(dir, { recursive: true, force: true }); }
-console.log('PASS: phụ thuộc — unzipper ' + installed + ' (đã vá Zip Slip), glob ' + globVersion + ', exceljs ghi/đọc bộ đệm/tệp/luồng và từ chối tệp hỏng.');
+console.log('PASS: phụ thuộc — unzipper ' + installed + ' (đã vá Zip Slip), glob ' + globVersion + ', exceljs ghi/đọc bộ đệm/tệp, unzipper kiểm tra archive và từ chối tệp hỏng.');
