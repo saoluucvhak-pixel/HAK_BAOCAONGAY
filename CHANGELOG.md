@@ -15,6 +15,9 @@ Không đổi công thức kế toán, phiên bản, Product ID/App ID, chính s
 - Mốc `test-perf-equivalence`: mã băm tổng hợp 15 báo cáo đổi do Phiếu nhập kho (B6); 14 báo cáo còn lại ghim nguyên mã băm cũ và test khẳng định riêng.
 - Lưu ý test: ca cũ trong `test-forestry-report.mjs` dùng `31/01/2026` làm ví dụ bị từ chối; theo yêu cầu mục 7 ngày này nay hợp lệ nên ca đó đổi sang `31/02/2026` (vẫn bị từ chối) và thêm ca khẳng định `31/01/2026` → `2026-01-31`.
 
+## [2.7.2] — số phiên bản chốt 10/12/2026 (chủ sở hữu)
+- Tăng số phiên bản từ 2.7.1 lên 2.7.2 (`desktop-app/package.json`, `package-lock.json`, `-ExpectedCandidateVersion` của CI rehearsal). Bản 2.7.2 gồm giao diện hộp thoại mới (mục bên dưới); ngoài giao diện và số phiên bản không có thay đổi chức năng so với `installer-v2.7.1-83.1`.
+
 ## [Chưa phát hành] — làm mới giao diện hộp thoại WinForms (10/12/2026)
 - **Sửa đồ họa:** `RoundButton`/`RoundedCard`/ô nhập/badge/banner tô kín nền thật của vùng chứa trước khi vẽ hình bo góc (hết 4 góc đen), `PixelOffsetMode.HighQuality`, chữ vẽ bằng `TextRenderer`; khai báo nhận biết DPI (`app.manifest`) để chữ sắc nét ở 100–150%.
 - **`UiKit`:** 4 kiểu nút (Primary/Secondary/Ghost/Danger) và trạng thái khóa rõ ràng; placeholder chuẩn Win32 (`EM_SETCUEBANNER`); `Badge` trạng thái; dải tiêu đề thương hiệu "HAK GROUP · BÁO CÁO NGÀY"; icon ứng dụng nhúng vào `HAK-License.exe` và gán cho mọi cửa sổ; chân trang hai cụm (`CreateSplit`).
