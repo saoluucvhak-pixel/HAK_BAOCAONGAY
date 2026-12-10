@@ -4,7 +4,19 @@ try {
   Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase, System.Windows.Forms, System.Drawing
   Add-Type @'
 using System; using System.Runtime.InteropServices;
-public static class ShotDpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }
+public static class ShotDpi {
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int n);
+  [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
+  public static string Children(IntPtr top) {
+    var sb = new System.Text.StringBuilder();
+    EnumChildWindows(top, (h, l) => { var c = new System.Text.StringBuilder(128); GetClassName(h, c, 128); sb.AppendLine("hwnd=" + h + " parent=" + GetParent(h) + " visible=" + IsWindowVisible(h) + " class=" + c); return true; }, IntPtr.Zero);
+    return sb.ToString();
+  }
+}
 '@
   [ShotDpi]::SetProcessDPIAware() | Out-Null
   $AE = [System.Windows.Automation.AutomationElement]; $TS = [System.Windows.Automation.TreeScope]; $PC = [System.Windows.Automation.PropertyCondition]
@@ -34,6 +46,7 @@ public static class ShotDpi { [DllImport("user32.dll")] public static extern boo
       # Cây UIA kèm tọa độ để chẩn đoán bố cục (chỉ in ra log).
       function Dump($e, $d) { $i = $e.Current; Write-Host ('{0}{1} [{2}] "{3}" {4} offscreen={5}' -f ('  ' * $d), $i.ControlType.ProgrammaticName, $i.ClassName, $i.Name, $i.BoundingRectangle, $i.IsOffscreen); if ($d -lt 9) { foreach ($c in $e.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) { Dump $c ($d + 1) } } }
       Write-Host "--- cây UIA của $File ---"; Dump $w 0
+      Write-Host "--- cửa sổ con Win32 của $File ---"; Write-Host ([ShotDpi]::Children([IntPtr]$w.Current.NativeWindowHandle))
     } finally { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
   }
   $soon = (Get-Date).ToUniversalTime().AddDays(10).ToString('o'); $far = (Get-Date).ToUniversalTime().AddDays(388).ToString('o'); $now = (Get-Date).ToUniversalTime().ToString('o')

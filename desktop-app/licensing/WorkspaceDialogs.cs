@@ -349,7 +349,7 @@ internal static class WorkspaceDialogs
             ok.Click += (sender, args) => { result = box.Text; shell.Form.DialogResult = DialogResult.OK; };
             shell.Form.AcceptButton = ok;
             shell.Form.CancelButton = cancel;
-            shell.Form.Shown += (sender, args) => box.Focus();
+            shell.Form.ActiveControl = box;
             return shell.Form.ShowDialog() == DialogResult.OK ? result : null;
         }
     }
