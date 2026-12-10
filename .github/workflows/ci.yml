@@ -111,6 +111,7 @@ jobs:
       - run: node desktop-app/tests/test-security-config.js
       - run: node desktop-app/tests/test-authz.js
       - run: node desktop-app/tests/test-session-check.js
+      - run: node desktop-app/tests/test-renderer-task-ledger.js
       - run: node desktop-app/tests/test-menu-open-config.js
       - run: node desktop-app/tests/test-installer-fence-release.js
       - run: node desktop-app/tests/test-workflow-hardening.mjs
@@ -188,6 +189,7 @@ jobs:
       - run: node desktop-app/tests/test-security-config.js
       - run: node desktop-app/tests/test-authz.js
       - run: node desktop-app/tests/test-session-check.js
+      - run: node desktop-app/tests/test-renderer-task-ledger.js
       - run: node desktop-app/tests/test-menu-open-config.js
       - run: node desktop-app/tests/test-installer-fence-release.js
       - run: node desktop-app/tests/test-readonly-config.js
