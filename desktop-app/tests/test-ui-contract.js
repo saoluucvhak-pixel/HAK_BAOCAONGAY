@@ -50,6 +50,15 @@ assert(/passwordRow\.Controls\.Add\(show, 1, 0\)/.test(acc), 'Hiện mật khẩ
 assert(acc.includes('"Quên mật khẩu quản trị?", "Quên mật khẩu quản trị"'), 'giữ nguyên chữ và tên truy cập của liên kết quên mật khẩu');
 assert(/new Button\[\] \{ cancel, confirm \}/.test(acc), 'chân trang: Hủy rồi hành động chính, căn phải');
 assert(/UseSystemPasswordChar = !show\.Checked/.test(acc), 'bật/tắt hiện mật khẩu');
+// 8) DPI 125–150%: kích thước lấy từ kết quả đo chữ phải quy về đơn vị thiết kế 96 DPI (Dip) trước khi gán, vì WinForms nhân thêm theo DPI (AutoScaleMode.Dpi);
+//    nếu không, nhãn trạng thái/đường dẫn/nhãn thương hiệu/cột "Hiện mật khẩu" bị phóng đại gấp đôi. Nút tự nới đủ chữ ở mọi DPI.
+assert(/internal static int Dip\(int pixels\)/.test(ui) && /Math\.Max\(1F, g\.DpiX \/ 96F\)/.test(ui), 'Scale/Dip theo DPI hệ thống');
+assert(/Size = new Size\(Dip\(measured\.Width\) \+ 22, Dip\(measured\.Height\) \+ 8\)/.test(ui), 'Badge đo theo đơn vị thiết kế');
+assert(/Size = new Size\(Dip\(width\) \+ 2, Dip\(height\) \+ 2\)/.test(ui), 'BrandLabel đo theo đơn vị thiết kế');
+assert(/Dip\(TextRenderer\.MeasureText\("Ag", Small/.test(ui), 'PathLabel đo theo đơn vị thiết kế');
+assert(/UiKit\.Dip\(TextRenderer\.MeasureText\(show\.Text, show\.Font\)\.Width\) \+ 30/.test(acc), 'cột Hiện mật khẩu đo theo đơn vị thiết kế');
+assert(/if \(width < need\) width = need;/.test(ui), 'nút tự nới đủ chữ');
+assert(/AutoScaleMode = AutoScaleMode\.Dpi/.test(ui), 'form co giãn theo DPI');
 // 7) Không đổi logic: giao thức trả về của Choose.
 for (const token of ['"NEW"', '"RENEW:"', '"REMOVE:"', '"RELINK:"', '"REMOVED"']) assert(ws.includes(token), 'giá trị trả về ' + token);
 console.log('PASS: hợp đồng giao diện hộp thoại — chữ/tên truy cập UIA giữ nguyên, 4 kiểu nút, tô kín nền bo góc, placeholder, badge, icon + DPI, đăng nhập có Hiện mật khẩu.');

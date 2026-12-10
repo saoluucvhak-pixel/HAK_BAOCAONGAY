@@ -82,7 +82,7 @@ internal static class AccountDialog
                 AccessibleName = "Hiện mật khẩu", Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
                 Anchor = AnchorStyles.Left, Margin = new Padding(10, 0, 0, 10)
             };
-            int showWidth = TextRenderer.MeasureText(show.Text, show.Font).Width + 30;
+            int showWidth = UiKit.Dip(TextRenderer.MeasureText(show.Text, show.Font).Width) + 30;   // đơn vị thiết kế 96 DPI (WinForms tự nhân theo DPI)
             var passwordRow = new TableLayoutPanel
             {
                 ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0),

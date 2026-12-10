@@ -53,6 +53,28 @@ internal static class UiKit
     private const TextFormatFlags CenterFlags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
         TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
+    private static float scale;
+
+    /// <summary>Hệ số DPI của phiên (1,0 ở 96 DPI = 100%; 1,25; 1,5…). Kích thước điều khiển được khai theo đơn vị thiết kế 96 DPI và WinForms nhân lên khi hiện cửa sổ.</summary>
+    internal static float Scale
+    {
+        get
+        {
+            if (scale <= 0F)
+            {
+                try { using (var g = Graphics.FromHwnd(IntPtr.Zero)) scale = Math.Max(1F, g.DpiX / 96F); }
+                catch (Exception) { scale = 1F; }
+            }
+            return scale;
+        }
+    }
+
+    /// <summary>Đổi số pixel THẬT (kết quả đo chữ ở DPI hiện tại) về đơn vị thiết kế 96 DPI, để không bị nhân hai lần khi WinForms tự co giãn theo DPI.</summary>
+    internal static int Dip(int pixels)
+    {
+        return (int)Math.Ceiling(pixels / Scale);
+    }
+
     internal static GraphicsPath RoundPath(Rectangle r, int radius)
     {
         int d = radius * 2;
@@ -189,6 +211,10 @@ internal static class UiKit
 
     internal static Button MakeButton(string text, ButtonVariant variant, int width)
     {
+        // Nút luôn đủ rộng cho chữ ở mọi DPI/cỡ chữ (không bao giờ cắt chữ): rộng tối thiểu = chữ đậm đo được (quy về đơn vị thiết kế) + 28.
+        int need = Dip(TextRenderer.MeasureText(text ?? "", Bold, new Size(int.MaxValue, int.MaxValue),
+            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width) + 28;
+        if (width < need) width = need;
         return new RoundButton(variant)
         {
             Text = text, Size = new Size(width, 38), MinimumSize = new Size(width, 38), Font = Bold, Margin = new Padding(0, 0, 10, 0)
@@ -367,7 +393,7 @@ internal static class UiKit
             Text = text;
             var measured = TextRenderer.MeasureText(text, BadgeFont, new Size(int.MaxValue, int.MaxValue),
                 TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-            Size = new Size(measured.Width + 22, measured.Height + 8);
+            Size = new Size(Dip(measured.Width) + 22, Dip(measured.Height) + 8);
             Margin = new Padding(8, 0, 0, 0);
         }
 
@@ -409,7 +435,7 @@ internal static class UiKit
             Font = Small;
             ForeColor = Subtle;
             Text = text;
-            Size = new Size(width, TextRenderer.MeasureText("Ag", Small, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Height + 4);
+            Size = new Size(width, Dip(TextRenderer.MeasureText("Ag", Small, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Height) + 4);
             Margin = new Padding(0, 0, 0, 6);
         }
 
@@ -443,7 +469,7 @@ internal static class UiKit
                 width += size.Width + Spacing;
                 height = Math.Max(height, size.Height);
             }
-            Size = new Size(width + 2, height + 2);
+            Size = new Size(Dip(width) + 2, Dip(height) + 2);
             Margin = new Padding(0, 0, 0, 2);
         }
 
