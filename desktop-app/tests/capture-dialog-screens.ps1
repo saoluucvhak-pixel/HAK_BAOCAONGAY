@@ -31,6 +31,9 @@ public static class ShotDpi { [DllImport("user32.dll")] public static extern boo
       $bmp.Save((Join-Path $out $File), [System.Drawing.Imaging.ImageFormat]::Png)
       $g.Dispose(); $bmp.Dispose()
       Write-Host "Đã chụp $File ($([int]$r.Width)x$([int]$r.Height))."
+      # Cây UIA kèm tọa độ để chẩn đoán bố cục (chỉ in ra log).
+      function Dump($e, $d) { $i = $e.Current; Write-Host ('{0}{1} [{2}] "{3}" {4} offscreen={5}' -f ('  ' * $d), $i.ControlType.ProgrammaticName, $i.ClassName, $i.Name, $i.BoundingRectangle, $i.IsOffscreen); if ($d -lt 9) { foreach ($c in $e.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) { Dump $c ($d + 1) } } }
+      Write-Host "--- cây UIA của $File ---"; Dump $w 0
     } finally { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
   }
   $soon = (Get-Date).ToUniversalTime().AddDays(10).ToString('o'); $far = (Get-Date).ToUniversalTime().AddDays(388).ToString('o'); $now = (Get-Date).ToUniversalTime().ToString('o')
@@ -41,6 +44,9 @@ public static class ShotDpi { [DllImport("user32.dll")] public static extern boo
   ) } | ConvertTo-Json -Depth 4
   $file = Join-Path $work 'choose.json'; [IO.File]::WriteAllText($file, $input, (New-Object Text.UTF8Encoding $false))
   Shoot @('choose-workspace', $file) 'Chọn công ty*' 'chon-cong-ty.png'
+  $ask = @{ title = 'Gỡ công ty'; message = 'Dữ liệu, giấy phép và sao lưu được giữ nguyên; chỉ gỡ khỏi danh sách. Gõ lại đúng mã số thuế "0100000012" của "Công ty Kim Ngân" để xác nhận.' } | ConvertTo-Json
+  $askFile = Join-Path $work 'ask.json'; [IO.File]::WriteAllText($askFile, $ask, (New-Object Text.UTF8Encoding $false))
+  Shoot @('prompt-text', $askFile) 'Gỡ công ty*' 'xac-nhan-go.png'
   & $helper enable-account-qa HAK 'Old-password-1' 2>$null | Out-Null
   Shoot @('login') 'Đăng nhập Báo cáo ngày*' 'dang-nhap.png'
 } catch { Write-Host "Không chụp được ảnh (không ảnh hưởng kết quả kiểm thử): $($_.Exception.Message)" }
