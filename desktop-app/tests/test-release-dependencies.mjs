@@ -6,7 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const KEEP = new Set(['installer-v2.7.1-83.1']);          // release mà CI đang tải: KHÔNG xóa
+const KEEP = new Set(['installer-v2.7.3-90.1']);          // production hiện hành mà CI xác minh: KHÔNG xóa
+const PRODUCTION_SHA256 = '574561ae61b2d36146c6ec5b1c466791b9eedb3d93976b19fae8138c5a28938e';
 const REMOVED = ['installer-v1.0.0-2', 'installer-v2.6.1-27.1', 'installer-v2.7.0-44.1', 'installer-v2.7.1-81.1'];
 
 const ci = readFileSync(path.join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
@@ -17,6 +18,8 @@ for (const line of code) {
   for (const m of line.matchAll(/installer-v\d+\.\d+\.\d+-\d+(?:\.\d+)?/g)) referenced.add(m[0]);
 }
 assert(referenced.size > 0, 'ci.yml còn bước xác minh bộ cài production hiện hành');
+assert(referenced.has('installer-v2.7.3-90.1'), 'ci.yml xác minh production hiện hành installer-v2.7.3-90.1');
+assert(code.some((line) => line.includes('-Tag installer-v2.7.3-90.1') && line.includes('-ExpectedSha256 ' + PRODUCTION_SHA256)), 'ci.yml xác minh SHA-256 production hiện hành');
 for (const tag of referenced) {
   assert(KEEP.has(tag), 'ci.yml tải release không còn tồn tại hoặc không được bảo vệ: ' + tag);
   assert(!REMOVED.includes(tag), 'release đã bị gỡ: ' + tag);
@@ -30,8 +33,10 @@ assert(readFileSync(path.join(root, 'app', 'tests', 'windows-installer-upgrade.m
 const rel = readFileSync(path.join(root, '.github', 'workflows', 'release-installer.yml'), 'utf8');
 const relCode = rel.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
 assert(!/installer-v2\.7\.0-44\.1|3f37a64a/.test(relCode), 'release-installer.yml không còn gõ cứng release 2.7.0 đã gỡ');
-assert(/base_tag:[\s\S]*?default: "installer-v2\.7\.1-83\.1"/.test(rel) && KEEP.has('installer-v2.7.1-83.1'), 'base_tag mặc định là bản production hiện hành');
-assert(/base_sha256:[\s\S]*?default: "f52612b021f65ef9798d739d06f93a66a844438cb7278cbbda7f060c2257e21c"/.test(rel), 'base_sha256 mặc định khớp bộ cài 83.1');
+assert(/base_tag:[\s\S]*?default: "installer-v2\.7\.3-90\.1"/.test(rel) && KEEP.has('installer-v2.7.3-90.1'), 'base_tag mặc định là bản production hiện hành');
+assert(/base_sha256:[\s\S]*?default: "574561ae61b2d36146c6ec5b1c466791b9eedb3d93976b19fae8138c5a28938e"/.test(rel), 'base_sha256 mặc định khớp bộ cài production 2.7.3');
+assert(/base_version:[\s\S]*?default: "2\.7\.3"/.test(rel), 'base_version mặc định là 2.7.3');
+assert(/candidate_version:[\s\S]*?default: "2\.7\.4"/.test(rel), 'candidate_version mặc định là phiên bản kế tiếp 2.7.4');
 assert(/-ExpectedProductionVersion \$env:HAK_IN_BASE_VERSION -ExpectedCandidateVersion \$env:HAK_IN_CANDIDATE_VERSION/.test(rel), 'phiên bản nền/ứng viên lấy từ input');
 assert(/HAK_IN_BASE_VERSION -eq \$env:HAK_IN_CANDIDATE_VERSION/.test(rel), 'chặn base_version trùng candidate_version');
 console.log('PASS: CI chỉ phụ thuộc release còn tồn tại (' + [...referenced].join(', ') + '); không còn phụ thuộc 1.0.0-2 / 2.6.1-27.1 / 2.7.0-44.1.');

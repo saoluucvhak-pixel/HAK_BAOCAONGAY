@@ -317,13 +317,13 @@ jobs:
         timeout-minutes: 3
         run: ./desktop-app/tests/test-installer-silent-unlicensed.ps1 -Installer $env:HAK_QA_NEW
       # Chỉ xác minh bộ cài production HIỆN HÀNH còn trong release (hash khớp SHA256SUMS và giá trị công bố, không có lệnh QA).
-      # Các release cũ (2.6.1-27.1, 2.7.0-44.1, 1.0.0-2) đã bị gỡ; KHÔNG xóa installer-v2.7.1-83.1 (xem desktop-app/tests/test-release-dependencies.mjs).
-      - name: Verify the current production 2.7.1 installer (hash, no QA commands)
+      # Các release cũ (2.6.1-27.1, 2.7.0-44.1, 1.0.0-2) đã bị gỡ; KHÔNG xóa installer-v2.7.3-90.1 (xem desktop-app/tests/test-release-dependencies.mjs).
+      - name: Verify the current production 2.7.3 installer (hash, no QA commands)
         timeout-minutes: 8
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.7.1-83.1 -ExpectedSha256 f52612b021f65ef9798d739d06f93a66a844438cb7278cbbda7f060c2257e21c -NoExport
+        run: ./desktop-app/tests/verify-production-source.ps1 -Tag installer-v2.7.3-90.1 -ExpectedSha256 574561ae61b2d36146c6ec5b1c466791b9eedb3d93976b19fae8138c5a28938e -NoExport
       - name: E2E three companies on the real Electron app (A to B to C to A)
         timeout-minutes: 8
         run: node app/tests/e2e-three-companies.mjs

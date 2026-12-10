@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       dry_run:
-        description: Với production_upgrade - chỉ tải và xác minh bản 2.7.0, ứng viên, chứng thực, dựng công cụ xác thực và thử cơ chế trao đổi Issue bằng yêu cầu giả; không cài gì
+        description: Với production_upgrade - chỉ tải và xác minh bản production nền 2.7.3, ứng viên, chứng thực, dựng công cụ xác thực và thử cơ chế trao đổi Issue bằng yêu cầu giả; không cài gì
         type: boolean
         default: false
       private_machine:
@@ -68,21 +68,21 @@ on:
         type: string
         default: "d6f912ad39937c5547d20c4fd93aed5a4878608a"
       base_tag:
-        description: Với production_upgrade - tag release của bộ cài production làm BẢN NỀN (bản đang chạy thật, phải còn trong release)
+        description: Với production_upgrade - tag release của bộ cài production làm BẢN NỀN (production hiện hành 2.7.3, phải còn trong release)
         type: string
-        default: "installer-v2.7.1-83.1"
+        default: "installer-v2.7.3-90.1"
       base_sha256:
-        description: Với production_upgrade - SHA-256 đầy đủ của bộ cài bản nền
+        description: Với production_upgrade - SHA-256 đầy đủ của bộ cài production 2.7.3 làm bản nền
         type: string
-        default: "f52612b021f65ef9798d739d06f93a66a844438cb7278cbbda7f060c2257e21c"
+        default: "574561ae61b2d36146c6ec5b1c466791b9eedb3d93976b19fae8138c5a28938e"
       base_version:
-        description: Với production_upgrade - phiên bản của bản nền (DisplayVersion sau khi cài)
+        description: Với production_upgrade - phiên bản production nền hiện hành (DisplayVersion sau khi cài)
         type: string
-        default: "2.7.1"
+        default: "2.7.3"
       candidate_version:
-        description: Với production_upgrade - phiên bản của ứng viên; PHẢI khác bản nền (nâng cấp thật cần số phiên bản mới)
+        description: Với production_upgrade - phiên bản ứng viên tiếp theo; PHẢI khác bản nền (nâng cấp thật cần số phiên bản mới)
         type: string
-        default: "2.7.2"
+        default: "2.7.4"
 
 permissions: {}
 
@@ -178,7 +178,7 @@ jobs:
           if-no-files-found: error
 
   production-upgrade-acceptance:
-    # TC-66 / RC-59 / BC-30 trên runner Windows: bản 2.7.0 production chính thức (khóa HAK thật) do CHỦ SỞ HỮU kích hoạt qua Issue, rồi hai ca nâng cấp lên ứng viên 2.7.1.
+    # TC-66 / RC-59 / BC-30 trên runner Windows: production nền 2.7.3 hiện hành do CHỦ SỞ HỮU kích hoạt, rồi hai ca nâng cấp lên ứng viên 2.7.4 (giá trị mặc định).
     if: ${{ inputs.production_upgrade }}
     runs-on: ${{ inputs.private_machine && fromJSON('["self-hosted","windows","hak-qa"]') || 'windows-latest' }}
     timeout-minutes: 150
@@ -236,7 +236,7 @@ jobs:
         env:
           HAK_LICENSE_PUBLIC_KEY: ${{ inputs.issuer_public_key || vars.HAK_LICENSE_PUBLIC_KEY }}
         run: node scripts/build-license.mjs
-      # Bản nền mặc định: installer-v2.7.1-83.1 (production hiện hành). Release 2.7.0-44.1 đã bị gỡ khỏi GitHub; ứng viên PHẢI có phiên bản khác bản nền.
+      # Bản nền mặc định: installer-v2.7.3-90.1 (production hiện hành, SHA-256 574561ae61b2d36146c6ec5b1c466791b9eedb3d93976b19fae8138c5a28938e); ứng viên mặc định 2.7.4 PHẢI khác bản nền.
       - name: Download and verify the production base installer (SHA-256 published in the release)
         shell: pwsh
         run: |
