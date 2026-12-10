@@ -327,6 +327,7 @@ try {
     if ($edits.Count -ne 2) { Fail "Hộp thoại đăng nhập cần đúng 2 ô nhập, thấy $($edits.Count)." $login }
     $loginButton = Need-Control $window 'Đăng nhập' '*.BUTTON.*' $login
     $named = @{ 'Tên tài khoản' = $edits[0]; 'Mật khẩu' = $edits[1]; 'Đăng nhập' = $loginButton
+                'Hiện mật khẩu' = (Need-Control $window 'Hiện mật khẩu' '*.BUTTON.*' $login)
                 $forgot = (Need-Control $window $forgot $null $login) }
     Assert-Layout $window $named $login
     if ($named[$forgot].Current.BoundingRectangle.Top -lt $edits[1].Current.BoundingRectangle.Bottom) { Fail 'Liên kết khôi phục nằm trên ô mật khẩu.' $login }

@@ -1,0 +1,48 @@
+﻿# Chụp ảnh màn hình thật của hai hộp thoại WinForms (Chọn công ty, Đăng nhập) để đối chiếu giao diện bằng mắt. KHÔNG phải bài kiểm tra: lỗi ở đây không được làm hỏng CI.
+$ErrorActionPreference = 'Continue'
+try {
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase, System.Windows.Forms, System.Drawing
+  Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class ShotDpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }
+'@
+  [ShotDpi]::SetProcessDPIAware() | Out-Null
+  $AE = [System.Windows.Automation.AutomationElement]; $TS = [System.Windows.Automation.TreeScope]; $PC = [System.Windows.Automation.PropertyCondition]
+  $helper = Join-Path $PWD 'desktop-app/build/license-bin/HAK-License.exe'
+  $out = Join-Path $PWD 'dialog-screenshots'; New-Item -ItemType Directory -Force $out | Out-Null
+  $work = Join-Path $env:RUNNER_TEMP ('hak-shot-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $work | Out-Null
+  function Shoot([string[]]$Arguments, [string]$TitlePattern, [string]$File) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $helper; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true
+    foreach ($a in $Arguments) { $psi.ArgumentList.Add($a) }
+    $p = [System.Diagnostics.Process]::Start($psi)
+    try {
+      $w = $null
+      for ($n = 0; $n -lt 60 -and -not $w; $n++) {
+        foreach ($top in $AE::RootElement.FindAll($TS::Children, (New-Object $PC($AE::ProcessIdProperty, $p.Id)))) { if ($top.Current.Name -like $TitlePattern) { $w = $top } }
+        if (-not $w) { Start-Sleep -Milliseconds 300 }
+      }
+      if (-not $w) { Write-Host "Không thấy cửa sổ '$TitlePattern' để chụp."; return }
+      Start-Sleep -Milliseconds 1200
+      $r = $w.Current.BoundingRectangle
+      $bmp = New-Object System.Drawing.Bitmap([int]$r.Width, [int]$r.Height)
+      $g = [System.Drawing.Graphics]::FromImage($bmp)
+      $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bmp.Size)
+      $bmp.Save((Join-Path $out $File), [System.Drawing.Imaging.ImageFormat]::Png)
+      $g.Dispose(); $bmp.Dispose()
+      Write-Host "Đã chụp $File ($([int]$r.Width)x$([int]$r.Height))."
+    } finally { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
+  }
+  $soon = (Get-Date).ToUniversalTime().AddDays(10).ToString('o'); $far = (Get-Date).ToUniversalTime().AddDays(388).ToString('o'); $now = (Get-Date).ToUniversalTime().ToString('o')
+  $input = @{ lastId = 'b'; items = @(
+    @{ id = 'a'; name = 'Công ty An Phát'; mst = '0401447476-001'; dataDir = 'C:\Users\Public\Documents\HAK-Du-lieu\An-Phat\Bao-cao-ngay\2026'; lastOpened = $now; missing = $false; licenseExpires = $far; mode = 'single' },
+    @{ id = 'b'; name = 'Công ty Bình Minh'; mst = '0100000002'; dataDir = 'C:\Du-lieu\B'; lastOpened = $now; missing = $false; licenseExpires = $soon; mode = 'account' },
+    @{ id = 'c'; name = 'Công ty Cẩm Tú'; mst = '0100000003'; dataDir = 'D:\Khong-co'; lastOpened = ''; missing = $true; licenseExpires = ''; mode = '' }
+  ) } | ConvertTo-Json -Depth 4
+  $file = Join-Path $work 'choose.json'; [IO.File]::WriteAllText($file, $input, (New-Object Text.UTF8Encoding $false))
+  Shoot @('choose-workspace', $file) 'Chọn công ty*' 'chon-cong-ty.png'
+  & $helper enable-account-qa HAK 'Old-password-1' 2>$null | Out-Null
+  Shoot @('login') 'Đăng nhập Báo cáo ngày*' 'dang-nhap.png'
+} catch { Write-Host "Không chụp được ảnh (không ảnh hưởng kết quả kiểm thử): $($_.Exception.Message)" }
+$global:LASTEXITCODE = 0
+exit 0

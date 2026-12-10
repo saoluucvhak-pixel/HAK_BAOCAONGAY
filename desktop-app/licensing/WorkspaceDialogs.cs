@@ -87,20 +87,55 @@ internal static class WorkspaceDialogs
         return q.Length == 0 || (haystack ?? "").IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0;
     }
 
+    /// <summary>Nhãn trạng thái giấy phép trên thẻ công ty: còn hạn, sắp hết hạn (≤ 30 ngày), đã hết hạn hoặc chưa có giấy phép hợp lệ.</summary>
+    internal static void LicenseBadge(string iso, DateTime now, out string text, out UiKit.BadgeKind kind)
+    {
+        DateTime expires;
+        if (string.IsNullOrEmpty(iso) || !DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out expires))
+        {
+            text = "Chưa có giấy phép";
+            kind = UiKit.BadgeKind.Err;
+            return;
+        }
+        var days = (int)Math.Ceiling((expires.ToUniversalTime() - now.ToUniversalTime()).TotalDays);
+        if (days <= 0) { text = "Đã hết hạn"; kind = UiKit.BadgeKind.Err; return; }
+        if (days <= 30) { text = "Sắp hết hạn · còn " + days + " ngày"; kind = UiKit.BadgeKind.Warn; return; }
+        text = "Còn " + days + " ngày";
+        kind = UiKit.BadgeKind.Ok;
+    }
+
+    /// <summary>Đoạn giấy phép ở hàng 2 của thẻ: "Giấy phép đến dd/MM/yyyy" khi còn hạn; còn lại dùng đúng câu của LicenseText (đã hết hạn / chưa có).</summary>
+    internal static string LicenseLine(string iso, DateTime now)
+    {
+        DateTime expires;
+        bool warn;
+        if (!string.IsNullOrEmpty(iso) && DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out expires) &&
+            (int)Math.Ceiling((expires.ToUniversalTime() - now.ToUniversalTime()).TotalDays) > 0)
+            return "Giấy phép đến " + expires.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        return LicenseText(iso, now, out warn);
+    }
+
+    private static string Capitalize(string text)
+    {
+        return string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0], CultureInfo.CurrentCulture) + text.Substring(1);
+    }
+
     /// <summary>Trả về: mã công ty để mở; "NEW" (thêm công ty); "RENEW:id" (gia hạn); "REMOVE:id" (gỡ); "RELINK:id" (tìm lại thư mục); "REMOVED" (xem công ty đã gỡ); null = thoát.</summary>
     internal static string Choose(ChooseInput input)
     {
         Application.EnableVisualStyles();
-        var open = UiKit.MakeButton("Mở dữ liệu", true, 112);
-        var add = UiKit.MakeButton("Thêm công ty…", false, 130);
-        var renew = UiKit.MakeButton("Gia hạn", false, 78);
-        var remove = UiKit.MakeButton("Gỡ", false, 56);
-        var removed = UiKit.MakeButton("Đã gỡ…", false, 82);
-        var relink = UiKit.MakeButton("Tìm lại…", false, 92);
-        var exit = UiKit.MakeButton("Thoát", false, 76);
+        // Cụm thao tác phụ (trái): Secondary / Ghost / Danger; cụm hành động chính (phải): Thoát + Mở dữ liệu.
+        var open = UiKit.MakeButton("Mở dữ liệu", UiKit.ButtonVariant.Primary, 132);
+        var add = UiKit.MakeButton("Thêm công ty…", UiKit.ButtonVariant.Secondary, 130);
+        var renew = UiKit.MakeButton("Gia hạn", UiKit.ButtonVariant.Secondary, 80);
+        var relink = UiKit.MakeButton("Tìm lại…", UiKit.ButtonVariant.Ghost, 92);
+        var removed = UiKit.MakeButton("Đã gỡ…", UiKit.ButtonVariant.Ghost, 84);
+        var remove = UiKit.MakeButton("Gỡ", UiKit.ButtonVariant.Danger, 60);
+        var exit = UiKit.MakeButton("Thoát", UiKit.ButtonVariant.Secondary, 84);
         exit.DialogResult = DialogResult.Cancel;
-        var shell = UiKit.Shell.Create("Chọn công ty - Báo cáo ngày HAK", "Chọn công ty",
-            "Mỗi công ty có dữ liệu và giấy phép riêng, lưu ở thư mục riêng. Chọn công ty cần mở.", 700, open, add, renew, remove, removed, relink, exit);
+        var shell = UiKit.Shell.CreateSplit("Chọn công ty - Báo cáo ngày HAK", "Chọn công ty",
+            "Mỗi công ty có dữ liệu và giấy phép riêng, lưu ở thư mục riêng. Chọn công ty cần mở.", 740,
+            new Button[] { add, renew, relink, removed, remove }, new Button[] { exit, open });
         string selected = null;
         string result = null;
         var rows = new List<UiKit.RoundedCard>();
@@ -108,20 +143,24 @@ internal static class WorkspaceDialogs
         var missingFlags = new List<bool>();
         var haystacks = new List<string>();
         using (shell.Form)
+        using (var tip = new ToolTip())
         {
             var search = new TextBox { AccessibleName = "Tìm công ty" };
-            shell.Stack.Controls.Add(UiKit.Field(search));
+            shell.Stack.Controls.Add(UiKit.Field(search, input.items.Count <= 2 ? 34 : 38, "Tìm theo tên công ty, mã số thuế hoặc thư mục...", UiKit.ContentWidth));
+            int selectedIndex = -1;
             Action<int> pick = index =>
             {
                 selected = ids[index];
+                selectedIndex = index;
                 for (int i = 0; i < rows.Count; i++)
                 {
-                    if (i == index) rows[i].Mark(UiKit.PrimarySoft, UiKit.Primary);
-                    else rows[i].Mark(Color.White, UiKit.Line);
+                    if (i == index) rows[i].Mark(UiKit.PrimarySoft, UiKit.Primary, true);
+                    else rows[i].Mark(Color.White, UiKit.Line, false);
                 }
                 open.Enabled = !missingFlags[index];
                 renew.Enabled = !missingFlags[index];
                 relink.Enabled = missingFlags[index];   // chỉ công ty bị mất thư mục dữ liệu mới cần tìm lại
+                UiKit.SetVariant(relink, missingFlags[index] ? UiKit.ButtonVariant.Secondary : UiKit.ButtonVariant.Ghost);
                 remove.Enabled = true;
             };
             Action<int> openNow = index => { pick(index); if (open.Enabled) open.PerformClick(); };
@@ -131,23 +170,45 @@ internal static class WorkspaceDialogs
                 var index = rows.Count;
                 var card = UiKit.Card();
                 card.Margin = new Padding(0, 0, 0, 10);
-                card.Padding = new Padding(UiKit.Pad, 12, UiKit.Pad, 6);
+                card.Padding = new Padding(UiKit.Pad + 4, 14, UiKit.Pad, 8);
                 card.Cursor = Cursors.Hand;
-                card.Controls.Add(UiKit.Wrap(Title(item), UiKit.Heading, item.missing ? UiKit.Muted : UiKit.Ink, 4));
+                int inner = UiKit.ContentWidth - card.Padding.Horizontal;
+
+                // Hàng 1: tên công ty (đậm 11pt) bên trái, nhãn trạng thái giấy phép bên phải.
+                string badgeText;
+                UiKit.BadgeKind badgeKind;
+                if (item.missing) { badgeText = "Thiếu thư mục"; badgeKind = UiKit.BadgeKind.Err; }
+                else LicenseBadge(item.licenseExpires, DateTime.UtcNow, out badgeText, out badgeKind);
+                var badge = UiKit.MakeBadge(badgeText, badgeKind);
+                var head = new TableLayoutPanel
+                {
+                    ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0, 0, 0, 4),
+                    BackColor = Color.Transparent, MinimumSize = new Size(inner, 0), MaximumSize = new Size(inner, 0)
+                };
+                head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                head.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                var name = UiKit.Wrap(Title(item), UiKit.CardName, item.missing ? UiKit.Muted : UiKit.Ink, 0, inner - badge.Width - 16);
+                name.Anchor = AnchorStyles.Left;
+                badge.Anchor = AnchorStyles.Right;
+                head.Controls.Add(name, 0, 0);
+                head.Controls.Add(badge, 1, 0);
+                card.Controls.Add(head);
+
+                // Hàng 2: MST · giấy phép · lần mở gần nhất · chế độ sử dụng.
                 var detail = new List<string>();
                 if (!string.IsNullOrWhiteSpace(item.mst)) detail.Add("MST " + item.mst);
+                if (!item.missing) detail.Add(LicenseLine(item.licenseExpires, DateTime.UtcNow));
                 var opened = Opened(item.lastOpened);
                 if (opened.Length > 0) detail.Add(opened);
-                if (detail.Count > 0) card.Controls.Add(UiKit.Wrap(string.Join("  ·  ", detail.ToArray()), UiKit.Body, UiKit.Muted, 4));
-                if (!item.missing)
-                {
-                    bool warn;
-                    var text = LicenseText(item.licenseExpires, DateTime.UtcNow, out warn);
-                    card.Controls.Add(UiKit.Wrap(text + "  ·  " + ModeText(item.mode), UiKit.Body, warn ? UiKit.Err : UiKit.Muted, 4));
-                }
-                card.Controls.Add(UiKit.Wrap(item.dataDir, UiKit.Body, UiKit.Muted, 6));
+                if (!item.missing) detail.Add(Capitalize(ModeText(item.mode)));
+                if (detail.Count > 0) card.Controls.Add(UiKit.Wrap(string.Join("  ·  ", detail.ToArray()), UiKit.Body, UiKit.Muted, 4, inner));
+
+                // Hàng 3: đường dẫn thư mục dữ liệu, chữ nhỏ, rút gọn giữa; rê chuột hiện đường dẫn đầy đủ.
+                var path = new UiKit.PathLabel(item.dataDir ?? "", inner);
+                tip.SetToolTip(path, item.dataDir ?? "");
+                card.Controls.Add(path);
                 if (item.missing)
-                    card.Controls.Add(UiKit.Wrap("Không tìm thấy thư mục này (ổ đĩa hoặc USB chưa cắm?). Cắm lại rồi mở lại ứng dụng.", UiKit.Body, UiKit.Err, 6));
+                    card.Controls.Add(UiKit.Wrap("Không tìm thấy thư mục này (ổ đĩa hoặc USB chưa cắm?). Cắm lại rồi mở lại ứng dụng.", UiKit.Body, UiKit.Err, 6, inner));
                 shell.Stack.Controls.Add(card);
                 rows.Add(card);
                 ids.Add(item.id);
@@ -186,6 +247,26 @@ internal static class WorkspaceDialogs
             remove.Click += (sender, args) => { if (selected == null) return; result = "REMOVE:" + selected; shell.Form.DialogResult = DialogResult.OK; };
             relink.Click += (sender, args) => { if (selected == null) return; result = "RELINK:" + selected; shell.Form.DialogResult = DialogResult.OK; };
             removed.Click += (sender, args) => { result = "REMOVED"; shell.Form.DialogResult = DialogResult.OK; };
+            // Phím mũi tên Lên/Xuống đổi công ty đang chọn (trong các thẻ đang hiện) khi tiêu điểm ở ô tìm kiếm; Enter mở (AcceptButton).
+            shell.Form.KeyPreview = true;
+            shell.Form.KeyDown += (sender, args) =>
+            {
+                if (args.KeyCode != Keys.Up && args.KeyCode != Keys.Down) return;
+                if (shell.Form.ActiveControl != null && !object.ReferenceEquals(shell.Form.ActiveControl, search)) return;
+                int step = args.KeyCode == Keys.Down ? 1 : -1;
+                int target = selectedIndex;
+                for (int i = selectedIndex + step; i >= 0 && i < rows.Count; i += step)
+                {
+                    if (rows[i].Visible) { target = i; break; }
+                }
+                if (target >= 0 && target != selectedIndex)
+                {
+                    pick(target);
+                    shell.Scroll.ScrollControlIntoView(rows[target]);
+                }
+                args.Handled = true;
+                args.SuppressKeyPress = true;
+            };
             shell.Form.AcceptButton = open;
             shell.Form.CancelButton = exit;
             return shell.Form.ShowDialog() == DialogResult.OK ? result : null;

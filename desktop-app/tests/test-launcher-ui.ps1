@@ -58,12 +58,25 @@ try {
   if (-not $window) { throw 'Không thấy cửa sổ chọn công ty.' }
   $texts = { @($window.FindAll($TS::Descendants, (New-Object $PC($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | ForEach-Object { $_.Current.Name }) }
   $all = (& $texts) -join ' | '
-  foreach ($expected in @('Công ty An Phát', 'MST 0100000002', 'Giấy phép đến', 'còn 10 ngày', 'một người sử dụng', 'đăng nhập tài khoản', 'Không tìm thấy thư mục này')) {
+  foreach ($expected in @('Công ty An Phát', 'MST 0100000002', 'Giấy phép đến', 'còn 10 ngày', 'một người sử dụng', 'đăng nhập tài khoản', 'Không tìm thấy thư mục này', 'Sắp hết hạn', 'Thiếu thư mục')) {
     if ($all -notlike "*$expected*") { throw "Thiếu chữ '$expected'. Có: $all" }
   }
   foreach ($name in @('Mở dữ liệu', 'Thêm công ty…', 'Gia hạn', 'Gỡ', 'Đã gỡ…', 'Tìm lại…', 'Thoát')) {
     if (-not $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name)))) { throw "Thiếu nút '$name'." }
   }
+  # Hàng nút chân trang: mọi nút nằm trong cửa sổ, dư ít nhất 24 px hai bên, không đè nhau (không bị cắt chữ/tràn hàng).
+  $win = $window.Current.BoundingRectangle; $btn = @{}
+  foreach ($name in @('Mở dữ liệu', 'Thêm công ty…', 'Gia hạn', 'Gỡ', 'Đã gỡ…', 'Tìm lại…', 'Thoát')) {
+    $r = $window.FindFirst($TS::Descendants, (New-Object $PC($AE::NameProperty, $name))).Current.BoundingRectangle
+    if ($r.IsEmpty -or $r.Width -lt 40 -or $r.Height -lt 20) { throw "Nút '$name' có kích thước bất thường: $r" }
+    if ($r.Left -lt $win.Left + 24 -or $r.Right -gt $win.Right - 24) { throw "Nút '$name' sát mép cửa sổ (cần dư >= 24 px): $r so với $win" }
+    $btn[$name] = $r
+  }
+  $keys = @($btn.Keys)
+  for ($i = 0; $i -lt $keys.Count; $i++) { for ($j = $i + 1; $j -lt $keys.Count; $j++) {
+    $a = $btn[$keys[$i]]; $b = $btn[$keys[$j]]
+    if (($a.Left -lt $b.Right) -and ($b.Left -lt $a.Right) -and ($a.Top -lt $b.Bottom) -and ($b.Top -lt $a.Bottom)) { throw "Nút '$($keys[$i])' đè lên '$($keys[$j])'." }
+  } }
   # Tìm kiếm: gõ MST của công ty C → các công ty khác biến mất khỏi danh sách.
   $search = @($window.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -like '*.EDIT.*' }) | Select-Object -First 1
   if (-not $search) { throw 'Không thấy ô tìm kiếm.' }

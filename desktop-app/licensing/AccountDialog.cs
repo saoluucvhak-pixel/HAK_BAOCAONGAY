@@ -62,7 +62,8 @@ internal static class AccountDialog
         string subtitle = create
             ? (lockedUser != null ? "Đặt mật khẩu mới cho tài khoản này. Mật khẩu ít nhất 8 ký tự." : "Tạo tài khoản đăng nhập. Mật khẩu ít nhất 8 ký tự.")
             : "Nhập tên tài khoản và mật khẩu để tiếp tục.";
-        var shell = UiKit.Shell.Create(title, title, subtitle, 420, confirm, cancel);
+        // Chân trang gọn: Hủy (phụ) và hành động chính (xanh) căn phải.
+        var shell = UiKit.Shell.CreateSplit(title, title, subtitle, 420, new Button[0], new Button[] { cancel, confirm });
         using (var dialog = shell.Form)
         {
             var user = new TextBox { MaxLength = 80, AccessibleName = "Tên tài khoản", Text = lockedUser ?? "", ReadOnly = lockedUser != null };
@@ -72,20 +73,43 @@ internal static class AccountDialog
 
             var card = UiKit.Card();
             card.Controls.Add(UiKit.Wrap("Tên tài khoản", UiKit.Bold, UiKit.Ink, 4));
-            card.Controls.Add(UiKit.Field(user));
+            card.Controls.Add(UiKit.Field(user, 38, "Nhập tên tài khoản"));
             card.Controls.Add(UiKit.Wrap(create ? "Mật khẩu (ít nhất 8 ký tự)" : "Mật khẩu", UiKit.Bold, UiKit.Ink, 4));
-            card.Controls.Add(UiKit.Field(password));
+            // Hàng mật khẩu: ô nhập + "Hiện mật khẩu" nằm bên phải (cột riêng nên không đè lên ô nhập).
+            var show = new CheckBox
+            {
+                Text = "Hiện mật khẩu", AutoSize = true, Font = UiKit.Body, ForeColor = UiKit.Muted, BackColor = Color.Transparent,
+                AccessibleName = "Hiện mật khẩu", Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
+                Anchor = AnchorStyles.Left, Margin = new Padding(10, 0, 0, 10)
+            };
+            int showWidth = TextRenderer.MeasureText(show.Text, show.Font).Width + 30;
+            var passwordRow = new TableLayoutPanel
+            {
+                ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0),
+                BackColor = Color.Transparent
+            };
+            passwordRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UiKit.Inner - showWidth - 10));
+            passwordRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            passwordRow.Controls.Add(UiKit.Field(password, 38, "Nhập mật khẩu", UiKit.Inner - showWidth - 10), 0, 0);
+            passwordRow.Controls.Add(show, 1, 0);
+            card.Controls.Add(passwordRow);
             if (create)
             {
                 card.Controls.Add(UiKit.Wrap("Nhập lại mật khẩu", UiKit.Bold, UiKit.Ink, 4));
-                card.Controls.Add(UiKit.Field(repeat));
+                card.Controls.Add(UiKit.Field(repeat, 38, "Nhập lại mật khẩu"));
             }
+            show.CheckedChanged += (sender, args) =>
+            {
+                password.UseSystemPasswordChar = !show.Checked;
+                if (create) repeat.UseSystemPasswordChar = !show.Checked;
+            };
             Action<string, string, Func<string, bool>> addRecoveryLink = (text, accessibleName, handler) =>
             {
                 var link = new LinkLabel
                 {
-                    Text = text, AutoSize = true, Margin = new Padding(0, 0, 0, 0),
+                    Text = text, AutoSize = true, Margin = new Padding(0, 2, 0, 0),
                     AccessibleName = accessibleName, LinkColor = UiKit.Primary, ActiveLinkColor = UiKit.PrimaryDark,
+                    VisitedLinkColor = UiKit.Primary, LinkBehavior = LinkBehavior.HoverUnderline, Cursor = Cursors.Hand,
                     BackColor = Color.Transparent
                 };
                 link.LinkClicked += (sender, args) =>

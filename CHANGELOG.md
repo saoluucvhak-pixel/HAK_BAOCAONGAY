@@ -15,6 +15,14 @@ Không đổi công thức kế toán, phiên bản, Product ID/App ID, chính s
 - Mốc `test-perf-equivalence`: mã băm tổng hợp 15 báo cáo đổi do Phiếu nhập kho (B6); 14 báo cáo còn lại ghim nguyên mã băm cũ và test khẳng định riêng.
 - Lưu ý test: ca cũ trong `test-forestry-report.mjs` dùng `31/01/2026` làm ví dụ bị từ chối; theo yêu cầu mục 7 ngày này nay hợp lệ nên ca đó đổi sang `31/02/2026` (vẫn bị từ chối) và thêm ca khẳng định `31/01/2026` → `2026-01-31`.
 
+## [Chưa phát hành] — làm mới giao diện hộp thoại WinForms (10/12/2026)
+- **Sửa đồ họa:** `RoundButton`/`RoundedCard`/ô nhập/badge/banner tô kín nền thật của vùng chứa trước khi vẽ hình bo góc (hết 4 góc đen), `PixelOffsetMode.HighQuality`, chữ vẽ bằng `TextRenderer`; khai báo nhận biết DPI (`app.manifest`) để chữ sắc nét ở 100–150%.
+- **`UiKit`:** 4 kiểu nút (Primary/Secondary/Ghost/Danger) và trạng thái khóa rõ ràng; placeholder chuẩn Win32 (`EM_SETCUEBANNER`); `Badge` trạng thái; dải tiêu đề thương hiệu "HAK GROUP · BÁO CÁO NGÀY"; icon ứng dụng nhúng vào `HAK-License.exe` và gán cho mọi cửa sổ; chân trang hai cụm (`CreateSplit`).
+- **Chọn công ty:** thẻ có thanh nhấn xanh khi chọn, badge giấy phép (còn hạn / sắp hết hạn ≤ 30 ngày / hết hạn / thiếu thư mục), đường dẫn rút gọn kèm tooltip đầy đủ, phím Lên/Xuống + Enter, chân trang hai cụm (thao tác phụ bên trái, `Thoát` + `Mở dữ liệu` bên phải), rộng 740.
+- **Đăng nhập:** placeholder, "Hiện mật khẩu" ở cột riêng bên phải ô mật khẩu, chân trang `Hủy` + hành động chính căn phải.
+- **Không đổi:** chữ/tên truy cập của mọi nút và ô nhập mà test UI Automation tìm, giao thức CLI/mã thoát của `HAK-License.exe`, logic bảo mật. Test mới `test-ui-contract.js`; test UIA được **bổ sung** (hàng nút dư ≥ 24 px và không đè nhau, "Hiện mật khẩu" không đè ô nhập, chữ badge); CI chụp ảnh hai hộp thoại (artifact `dialog-screenshots`, 7 ngày).
+- Lưu ý: PR nháp #48 (`feature/company-picker-redesign`) đi hướng khác (đổi tên nút, gom vào menu "Quản lý") và xung đột với yêu cầu giữ nguyên tên nút; chưa đụng đến.
+
 ## [Chưa phát hành] — CI sau khi gỡ release cũ (09/12/2026)
 - Các release `installer-v1.0.0-2`, `installer-v2.6.1-27.1`, `installer-v2.7.0-44.1` (và `-2.7.1-81.1`) đã bị gỡ khỏi GitHub, không còn bản sao. `ci.yml` không còn tải chúng: bỏ bước nâng cấp từ legacy 1.0.0 (`windows-installer-upgrade.mjs`, mã vẫn giữ trong repo) và hai bước xác minh nguồn 2.6.1/2.7.0; thay bằng xác minh bộ cài production hiện hành `installer-v2.7.1-83.1` (SHA-256 `f52612b0…e21c`, không có lệnh QA). Nâng cấp từ bản cũ vẫn được kiểm bằng `desktop-production-equivalent-upgrade` (dựng 2.6.1/2.7.0 từ mã nguồn bằng khóa thử) và `desktop-production-mode-install`.
 - Mới: `test-release-dependencies.mjs` bảo vệ — CI chỉ được phụ thuộc release còn tồn tại; `installer-v2.7.1-83.1` KHÔNG được xóa.
