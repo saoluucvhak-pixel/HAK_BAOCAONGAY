@@ -671,7 +671,7 @@ jobs:
           $sourceSha = (git rev-parse HEAD).Trim()
           ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $env:HAK_PRODMODE_BASE270 -Candidate $env:HAK_PRODMODE_INSTALLER `
             -ExpectedCandidateSha256 $candidateSha -ExpectedSourceSha $sourceSha -IssuerPem $env:HAK_PRODMODE_PEM `
-            -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion 2.7.2 -Rehearsal -Fixtures `
+            -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion 2.7.3 -Rehearsal -Fixtures `
             -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
       - name: Keep the rehearsal evidence
         if: always()
