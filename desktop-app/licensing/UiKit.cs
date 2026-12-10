@@ -599,7 +599,9 @@ internal static class UiKit
             {
                 FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(30, 20, 0, 0), Location = new Point(0, 0),
-                BackColor = Page
+                BackColor = Page,
+                // Bề rộng tối thiểu = lề trái + vùng nội dung: ô nhập neo hai bên không tự góp bề rộng nên nếu thiếu dòng này, hộp chỉ có một ô nhập sẽ co về 30 px.
+                MinimumSize = new Size(contentWidth + 30, 0)
             };
             scroll.Controls.Add(stack);
 

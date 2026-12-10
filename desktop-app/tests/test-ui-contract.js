@@ -35,6 +35,7 @@ assert(/HandleCreated \+= apply/.test(ui), 'gắn lại placeholder khi tạo l�
 assert(/enum BadgeKind \{ Ok, Warn, Err, Info \}/.test(ui) && /class Badge : Label/.test(ui), 'Badge kế thừa Label (UIA đọc được chữ)');
 for (const badge of ['Còn "', 'Sắp hết hạn · còn "', 'Đã hết hạn', 'Thiếu thư mục', 'Chưa có giấy phép']) assert(ws.includes(badge), 'badge: ' + badge);
 assert(/RoundButton : Button/.test(ui), 'RoundButton vẫn là Button (UIA thấy là nút)');
+assert(/MinimumSize = new Size\(contentWidth \+ 30, 0\)/.test(ui), 'stack có bề rộng tối thiểu (hộp chỉ có ô nhập không được co về lề trái)');
 // 5) Thương hiệu: icon ứng dụng, dải tiêu đề, nhãn thương hiệu.
 assert(/<ApplicationIcon>\.\.\\build\\icon\.ico<\/ApplicationIcon>/.test(proj), 'csproj nhúng icon');
 assert(fs.existsSync(path.join(dir, '..', 'build', 'icon.ico')), 'có build/icon.ico');
