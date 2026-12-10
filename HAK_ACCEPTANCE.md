@@ -113,3 +113,16 @@ Nội dung: 2.7.1 (đợt vá P0–P2) + giao diện hộp thoại mới (PR #53
 | TC26–TC28 | Lỗi nghiêm trọng, giao diện, test bắt buộc | CI 9/9 xanh; biên dịch C# 0 cảnh báo 0 lỗi; ảnh chụp `dialog-screenshots` do CI sinh |
 | TC29 | Phiên bản, SHA-256, commit | 2.7.2; SHA-256 `c648665f…41de`; commit `77a9e652…`; attestation 79030819; đối chiếu SHA-256 của file ghép từ 5 phần release = `SHA256SUMS.txt` |
 | TC30 | Kiểm tra độc lập | Chưa thực hiện riêng cho 2.7.2 (xem 6.3) |
+
+## 7. Bản 2.7.3 (installer-v2.7.3-90.1, 10/12/2026)
+Nội dung: 2.7.2 + sửa cổng thoát treo vì tác vụ trang mồ côi (PR #55) + sửa kích thước giao diện ở DPI cao (PR #56) + số phiên bản (PR #57). Không đổi công thức, giấy phép, Product ID/App ID.
+
+### 7.1 Bằng chứng
+- Commit mã/phát hành: `002bf8112539ad16232d5f3972c523139bfa51b1` (merge PR #57). [Release](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.3-90.1), [run phát hành 48485784760](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48485784760), [attestation](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/79080493).
+- SHA-256 bộ cài: `574561ae61b2d36146c6ec5b1c466791b9eedb3d93976b19fae8138c5a28938e` (khớp `SHA256SUMS.txt` và `BUILD_INFO.json`; ghép 5 phần `.part` cho cùng giá trị). `qa=false`. Chưa ký Authenticode.
+- CI 9/9 ngay lượt đầu (attempt 1): [`main` run 48474071188](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48474071188); các PR: #55 [48467818404](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48467818404), #56 [48467929113](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48467929113), #57 [48471661247](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48471661247).
+
+### 7.2 Điều cần nêu rõ
+- **Sửa cổng thoát:** nguyên nhân rút ra từ mã và log của lần treo `trang:indexeddb` ở 2.7.2 (xem 6.2), **chưa tái hiện trực tiếp**; test hồi quy `test-renderer-task-ledger.js` mô phỏng đúng trình tự. CI `main` xanh ngay lượt đầu nhưng một lượt xanh không chứng minh lỗi chập chờn đã hết; cần theo dõi các lượt E2E "ba công ty" sau này.
+- **DPI:** sửa lỗi nhân kích thước hai lần (đo chữ theo đơn vị thiết kế, nút tự nới đủ chữ). **Chưa chạy thật ở 125–150%**: runner chỉ có 96 DPI; chỉ có kiểm tra tĩnh (`test-ui-contract.js`) và ảnh chụp ở 100%.
+- Nghiệm thu nâng cấp bằng giấy phép production thật vẫn chưa chạy (xem 5.5). TC01–TC30: các tiêu chí không bị ảnh hưởng giữ nguyên bằng chứng ở 6.3; TC25 (nâng cấp), TC26–TC28 (giao diện/test bắt buộc) có CI 9/9 trên `002bf81`.

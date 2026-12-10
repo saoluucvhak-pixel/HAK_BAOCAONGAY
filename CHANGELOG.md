@@ -2,7 +2,8 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
-## [2.7.3] — số phiên bản chốt 10/12/2026 (chủ sở hữu), chưa phát hành
+## [2.7.3] — bản phát hành installer-v2.7.3-90.1, 10/12/2026
+- [installer-v2.7.3-90.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.3-90.1): commit `002bf8112539ad16232d5f3972c523139bfa51b1` (CI 9/9, run 48474071188), SHA-256 `574561ae61b2d36146c6ec5b1c466791b9eedb3d93976b19fae8138c5a28938e`, chưa ký Authenticode. Số phiên bản do chủ sở hữu chốt.
 - **Cổng thoát không còn treo vì tác vụ trang mồ côi** (PR #55): sổ tác vụ trang tách thành `renderer-task-ledger.js`, dọn thêm khi điều hướng được xác nhận (`did-navigate`). Nguyên nhân rút ra từ mã và log của lần treo `trang:indexeddb`, **chưa tái hiện trực tiếp**; test hồi quy mô phỏng đúng trình tự.
 - **Giao diện đúng ở DPI 125–150%** (PR #56): kích thước lấy từ đo chữ quy về đơn vị thiết kế 96 DPI (`UiKit.Dip`), nút tự nới đủ chữ. **Chưa chạy thật ở 125–150%** (runner chỉ có 96 DPI).
 - Số phiên bản tăng 2.7.2 lên 2.7.3 (`desktop-app/package.json`, `package-lock.json`, `-ExpectedCandidateVersion` của CI rehearsal). Không đổi công thức, giấy phép, Product ID/App ID.
