@@ -345,7 +345,10 @@ internal static class WorkspaceDialogs
         using (shell.Form)
         {
             var box = new TextBox { AccessibleName = "Nội dung xác nhận", UseSystemPasswordChar = input.secret };
-            shell.Stack.Controls.Add(UiKit.Field(box));
+            // Ô nhập nằm trong thẻ (như màn Đăng nhập): Windows UI Automation chỉ liệt kê đúng con của vùng chứa khi nó là thẻ, không phải một khung đơn lẻ.
+            var card = UiKit.Card();
+            card.Controls.Add(UiKit.Field(box));
+            shell.Stack.Controls.Add(card);
             ok.Click += (sender, args) => { result = box.Text; shell.Form.DialogResult = DialogResult.OK; };
             shell.Form.AcceptButton = ok;
             shell.Form.CancelButton = cancel;
