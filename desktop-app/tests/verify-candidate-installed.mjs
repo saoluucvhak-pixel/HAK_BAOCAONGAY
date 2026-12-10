@@ -75,7 +75,7 @@ try {
   // 3) Đồng nhất mã với nguồn đã chạy CI (so từng tệp, bỏ khác biệt kết thúc dòng).
   const norm = (buffer) => createHash('sha256').update(buffer.toString('utf8').replace(/\r\n/g, '\n')).digest('hex');
   const files = ['main.js', 'preload.js', 'forestry-export.js', 'company-change.js', 'backup-folder.js', 'atomic-file.js', 'workspaces.js', 'registry.js', 'setup-fence.js', 'journal.js', 'task-registry.js',
-    'renewal.js', 'expiry-warning.js', 'authz.js', 'readonly-guard.js', 'renderer-task-guard.js', 'audit.js', 'session-check.js', 'app/source-validator.js'];
+    'renewal.js', 'expiry-warning.js', 'authz.js', 'readonly-guard.js', 'renderer-task-guard.js', 'audit.js', 'session-check.js', 'renderer-task-ledger.js', 'app/source-validator.js'];
   const mismatched = [];
   for (const name of files) {
     const git = spawnSync('git', ['-C', repo, 'show', sourceSha + ':desktop-app/' + name], { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 });
