@@ -115,6 +115,7 @@ jobs:
       - run: node desktop-app/tests/test-installer-fence-release.js
       - run: node desktop-app/tests/test-workflow-hardening.mjs
       - run: node desktop-app/tests/test-release-dependencies.mjs
+      - run: node desktop-app/tests/test-ui-contract.js
       - run: node desktop-app/tests/test-readonly-config.js
       - run: node desktop-app/tests/test-preload-guard.js
       - run: node desktop-app/tests/test-task-registry.js
@@ -391,6 +392,21 @@ jobs:
       - name: Drive the real company chooser (Launcher) with UI Automation
         shell: pwsh
         run: ./desktop-app/tests/test-launcher-ui.ps1
+      - name: Capture screenshots of the chooser and login dialogs (for visual review; never fails the build)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        shell: pwsh
+        run: ./desktop-app/tests/capture-dialog-screens.ps1
+      - name: Keep the dialog screenshots
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: dialog-screenshots
+          path: dialog-screenshots/*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Helper opens no console window over its dialogs (GUI parent, piped stdio)
         shell: pwsh
         run: ./desktop-app/tests/test-helper-no-console-window.ps1
