@@ -87,3 +87,29 @@ Agent riêng, chỉ đọc, ngữ cảnh mới, đối chiếu từng điểm v�
 
 ### 5.5 Sau khi gỡ release cũ (09/12/2026)
 Release `installer-v1.0.0-2`, `2.6.1-27.1`, `2.7.0-44.1`, `2.7.1-81.1` không còn file và không khôi phục được. CI đã bỏ phụ thuộc vào chúng (xem `CHANGELOG.md`): **phạm vi kiểm thử giảm** ở hai điểm — nâng cấp từ bộ cài legacy 1.0.0 đã công bố, và xác minh SHA-256/không-lệnh-QA của hai bộ cài 2.6.1/2.7.0 đã công bố (thay bằng xác minh `installer-v2.7.1-83.1`). Nâng cấp từ 2.6.1 và 2.7.0 vẫn được kiểm bằng bản dựng từ mã nguồn (khóa thử). Nghiệm thu nâng cấp production thật từ 2.7.0 không còn khả thi; bản nền mới là `installer-v2.7.1-83.1` (xem `CHANGELOG.md`), cần một ứng viên mang phiên bản mới (ví dụ 2.7.2) và giấy phép production do chủ sở hữu cấp — **chưa chạy**.
+
+## 6. Bản 2.7.2 (installer-v2.7.2-88.1, 10/12/2026)
+Nội dung: 2.7.1 (đợt vá P0–P2) + giao diện hộp thoại mới (PR #53) + bỏ phụ thuộc release cũ (PR #50, #51) + số phiên bản 2.7.2 (PR #52). Không đổi công thức, giấy phép, Product ID/App ID.
+
+### 6.1 Bằng chứng
+- Commit mã/phát hành: `77a9e652a025861c649b5d9a31f1e6cfad9990ac` (merge PR #52). [Release](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.2-88.1), [run phát hành 48463984890](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48463984890), [attestation](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/79030819).
+- SHA-256 bộ cài: `c648665f739e3d6da48fe220a5f403c7164dd3947bcc4e8b5ff69db2653241de` (khớp `SHA256SUMS.txt` và `BUILD_INFO.json`; ghép 5 phần `.part` cho cùng giá trị). Chưa ký Authenticode.
+- CI 9/9: [PR #52 run 48457192847](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48457192847) (head `f5e85f1`, cùng nội dung cây mã với `77a9e65`) và [`main` run 48459625111](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/48459625111) (attempt 2).
+
+### 6.2 Điều cần nêu rõ
+- **Lượt chạy lại:** run `main` 48459625111 attempt 1 đỏ ở `desktop-upgrade-tests`, bước E2E ba công ty: ứng dụng không đóng được trong 60 giây vì cổng thoát chờ tác vụ `trang:indexeddb`. Cùng mã nguồn đã xanh 9/9 ở PR #52 và attempt 2 xanh sau một lần chạy lại. **Chưa tìm được nguyên nhân gốc**; đây là dấu hiệu chập chờn có thể là điều kiện chạy đua khi đóng ứng dụng, cần theo dõi nếu lặp lại.
+- Giao diện mới chỉ được kiểm bằng UI Automation và ảnh chụp ở DPI 100% trên runner; 125–150% chưa chạy thật. DPI nhận biết theo hệ thống (chưa theo từng màn hình).
+- Nghiệm thu nâng cấp bằng giấy phép production thật từ bản nền 2.7.1 vẫn chưa chạy (xem 5.5).
+
+### 6.3 Đối chiếu TC01–TC30 (Master V4.0)
+| Tiêu chí | Nội dung | Bằng chứng |
+|---|---|---|
+| TC01–TC03 | Chức năng, công thức, nhập/sửa/xóa | `npm test` (`app/`): 84/84 test đạt trên CI; công thức không đổi so với 2.7.1 (`test-perf-equivalence` 14/15 báo cáo giữ nguyên mã băm) |
+| TC04–TC08 | Kiểm soát dữ liệu, báo cáo, nhập xuất, in, bố cục | `test-report-*`, `test-export-golden`, `test-forestry-*`, `test-print-*`, `test-pdf-*` đạt; không thay đổi ở 2.7.2 |
+| TC09–TC15 | Lưu trữ, cách ly, phân quyền, sao lưu, khôi phục, nâng cấp | `desktop-storage-windows`, `desktop-backup-key-export/roles`, `desktop-production-equivalent-upgrade` (2.6.1 và 2.7.0 → 2.7.2 dựng từ mã nguồn), `desktop-production-mode-install`: xanh |
+| TC16 | Bảo mật | `desktop-security-tests` xanh; `npm audit` 0 (CI); không đổi giao thức/khóa; ảnh hưởng 2.7.2 chỉ là giao diện |
+| TC17–TC22 | Giấy phép offline, khóa production, QA cách ly | Không đổi HAK4–HAKA4, khóa công khai hay chính sách HAKR1 (tắt); `qa=false` trong `BUILD_INFO.json` của bản phát hành |
+| TC23–TC25 | Bộ cài, cài/gỡ/khởi động, nâng cấp | `desktop-upgrade-tests` (UIA hộp thoại Chọn công ty/Đăng nhập/Prompt, activation window, cài im lặng mã 31), `desktop-production-mode-install`, NSIS `warningsAsErrors`: xanh trên `77a9e65` (lượt chạy lại 1 lần, xem 6.2) |
+| TC26–TC28 | Lỗi nghiêm trọng, giao diện, test bắt buộc | CI 9/9 xanh; biên dịch C# 0 cảnh báo 0 lỗi; ảnh chụp `dialog-screenshots` do CI sinh |
+| TC29 | Phiên bản, SHA-256, commit | 2.7.2; SHA-256 `c648665f…41de`; commit `77a9e652…`; attestation 79030819; đối chiếu SHA-256 của file ghép từ 5 phần release = `SHA256SUMS.txt` |
+| TC30 | Kiểm tra độc lập | Chưa thực hiện riêng cho 2.7.2 (xem 6.3) |

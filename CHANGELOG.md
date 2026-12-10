@@ -2,11 +2,24 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
-## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3 (đích: 2.7.1)
+## [2.7.2] — bản phát hành installer-v2.7.2-88.1, 10/12/2026
+- [installer-v2.7.2-88.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.2-88.1): commit `77a9e652a025861c649b5d9a31f1e6cfad9990ac`, SHA-256 `c648665f739e3d6da48fe220a5f403c7164dd3947bcc4e8b5ff69db2653241de`, chưa ký Authenticode. Số phiên bản 2.7.2 do chủ sở hữu chốt (tăng từ 2.7.1: `desktop-app/package.json`, `package-lock.json`, `-ExpectedCandidateVersion` của CI rehearsal).
+- Ngoài giao diện hộp thoại mới và số phiên bản, không có thay đổi chức năng so với `installer-v2.7.1-83.1`.
 
-Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
+### Giao diện hộp thoại WinForms (PR #53)
+- **Sửa đồ họa:** `RoundButton`/`RoundedCard`/ô nhập/badge/banner tô kín nền thật của vùng chứa trước khi vẽ hình bo góc (hết 4 góc đen), `PixelOffsetMode.HighQuality`, chữ vẽ bằng `TextRenderer`; khai báo nhận biết DPI (`app.manifest`) để chữ sắc nét ở 100–150%.
+- **`UiKit`:** 4 kiểu nút (Primary/Secondary/Ghost/Danger) và trạng thái khóa rõ ràng; placeholder chuẩn Win32 (`EM_SETCUEBANNER`); `Badge` trạng thái; dải tiêu đề thương hiệu "HAK GROUP · BÁO CÁO NGÀY"; icon ứng dụng nhúng vào `HAK-License.exe` và gán cho mọi cửa sổ; chân trang hai cụm (`CreateSplit`).
+- **Chọn công ty:** thẻ có thanh nhấn xanh khi chọn, badge giấy phép (còn hạn / sắp hết hạn ≤ 30 ngày / hết hạn / thiếu thư mục), đường dẫn rút gọn kèm tooltip đầy đủ, phím Lên/Xuống + Enter, chân trang hai cụm (thao tác phụ bên trái, `Thoát` + `Mở dữ liệu` bên phải), rộng 740.
+- **Đăng nhập:** placeholder, "Hiện mật khẩu" ở cột riêng bên phải ô mật khẩu, chân trang `Hủy` + hành động chính căn phải.
+- **Không đổi:** chữ/tên truy cập của mọi nút và ô nhập mà test UI Automation tìm, giao thức CLI/mã thoát của `HAK-License.exe`, logic bảo mật. Test mới `test-ui-contract.js`; test UIA được **bổ sung** (hàng nút dư ≥ 24 px và không đè nhau, "Hiện mật khẩu" không đè ô nhập, chữ badge); CI chụp ảnh hai hộp thoại (artifact `dialog-screenshots`, 7 ngày).
+- Lưu ý: PR nháp #48 (`feature/company-picker-redesign`) đi hướng khác (đổi tên nút, gom vào menu "Quản lý") và xung đột với yêu cầu giữ nguyên tên nút; chưa đụng đến.
 
-## [Chưa phát hành] — đợt sửa lỗi P0–P2 sau 2.7.1 (nhánh claude/focused-ptolemy-99vh6c)
+### CI sau khi gỡ release cũ (PR #50, #51)
+- Các release `installer-v1.0.0-2`, `installer-v2.6.1-27.1`, `installer-v2.7.0-44.1` (và `-2.7.1-81.1`) đã bị gỡ khỏi GitHub, không còn bản sao. `ci.yml` không còn tải chúng: bỏ bước nâng cấp từ legacy 1.0.0 (`windows-installer-upgrade.mjs`, mã vẫn giữ trong repo) và hai bước xác minh nguồn 2.6.1/2.7.0; thay bằng xác minh bộ cài production hiện hành `installer-v2.7.1-83.1` (SHA-256 `f52612b0…e21c`, không có lệnh QA). Nâng cấp từ bản cũ vẫn được kiểm bằng `desktop-production-equivalent-upgrade` (dựng 2.6.1/2.7.0 từ mã nguồn bằng khóa thử) và `desktop-production-mode-install`.
+- Mới: `test-release-dependencies.mjs` bảo vệ — CI chỉ được phụ thuộc release còn tồn tại; `installer-v2.7.1-83.1` KHÔNG được xóa.
+- Bản nền mới cho nghiệm thu nâng cấp production thủ công (`production_upgrade`): `installer-v2.7.1-83.1` (SHA-256 `f52612b0…e21c`). Workflow nhận thêm input `base_tag`, `base_sha256`, `base_version`, `candidate_version` (mặc định 83.1 / 2.7.1 / 2.7.2); ứng viên PHẢI có phiên bản khác bản nền. Chưa chạy luồng này (cần giấy phép production và một ứng viên có phiên bản mới); CI rehearsal vẫn dùng bản nền 2.7.0 dựng từ mã nguồn.
+
+## [2.7.1] — đợt vá P0–P2 và sửa hồi quy (PR #45, phát hành trong installer-v2.7.1-83.1)
 Không đổi công thức kế toán, phiên bản, Product ID/App ID, chính sách giấy phép/recovery.
 - **Bảo mật/quyền:** đổi vai trò (`Role`) làm mất hiệu lực phiên (EpochOf gồm Role); kiểm tra phiên fail-closed (`CREDENTIAL_CHANGED` ≠ `SESSION_CHECK_FAILED`); workflow không nội suy `inputs` trong `run:`, `permissions: {}` + quyền tối thiểu từng job, `concurrency` cho CI; `app/server.mjs` bind 127.0.0.1, chặn path traversal, `decodeURIComponent` lỗi → 400.
 - **Chức năng/dữ liệu:** phân trang bảng báo cáo bị chặn trong biên + ghim dòng "Số dư đầu kỳ"; Phiếu nhập kho nhóm theo ngày chuẩn hóa (hết trùng Số CT); CSV kiểm lâm đọc số/ngày kiểu Việt Nam và ngày có giờ; menu "Đổi cấu hình công ty…" đi qua `tasks.begin` + hộp thoại lỗi; Setup nhả `setup.lock` khi người dùng hủy/cài lỗi; nhật ký khôi phục có timeout/onblocked và không chặn cứng khi thiếu Web Locks; `_dateCache` bị chặn và chỉ cache chuỗi.
@@ -15,21 +28,9 @@ Không đổi công thức kế toán, phiên bản, Product ID/App ID, chính s
 - Mốc `test-perf-equivalence`: mã băm tổng hợp 15 báo cáo đổi do Phiếu nhập kho (B6); 14 báo cáo còn lại ghim nguyên mã băm cũ và test khẳng định riêng.
 - Lưu ý test: ca cũ trong `test-forestry-report.mjs` dùng `31/01/2026` làm ví dụ bị từ chối; theo yêu cầu mục 7 ngày này nay hợp lệ nên ca đó đổi sang `31/02/2026` (vẫn bị từ chối) và thêm ca khẳng định `31/01/2026` → `2026-01-31`.
 
-## [2.7.2] — số phiên bản chốt 10/12/2026 (chủ sở hữu)
-- Tăng số phiên bản từ 2.7.1 lên 2.7.2 (`desktop-app/package.json`, `package-lock.json`, `-ExpectedCandidateVersion` của CI rehearsal). Bản 2.7.2 gồm giao diện hộp thoại mới (mục bên dưới); ngoài giao diện và số phiên bản không có thay đổi chức năng so với `installer-v2.7.1-83.1`.
+## [Chưa phát hành] — nâng cấp theo Chuẩn Group V3.3 (đích: 2.7.1)
 
-## [Chưa phát hành] — làm mới giao diện hộp thoại WinForms (10/12/2026)
-- **Sửa đồ họa:** `RoundButton`/`RoundedCard`/ô nhập/badge/banner tô kín nền thật của vùng chứa trước khi vẽ hình bo góc (hết 4 góc đen), `PixelOffsetMode.HighQuality`, chữ vẽ bằng `TextRenderer`; khai báo nhận biết DPI (`app.manifest`) để chữ sắc nét ở 100–150%.
-- **`UiKit`:** 4 kiểu nút (Primary/Secondary/Ghost/Danger) và trạng thái khóa rõ ràng; placeholder chuẩn Win32 (`EM_SETCUEBANNER`); `Badge` trạng thái; dải tiêu đề thương hiệu "HAK GROUP · BÁO CÁO NGÀY"; icon ứng dụng nhúng vào `HAK-License.exe` và gán cho mọi cửa sổ; chân trang hai cụm (`CreateSplit`).
-- **Chọn công ty:** thẻ có thanh nhấn xanh khi chọn, badge giấy phép (còn hạn / sắp hết hạn ≤ 30 ngày / hết hạn / thiếu thư mục), đường dẫn rút gọn kèm tooltip đầy đủ, phím Lên/Xuống + Enter, chân trang hai cụm (thao tác phụ bên trái, `Thoát` + `Mở dữ liệu` bên phải), rộng 740.
-- **Đăng nhập:** placeholder, "Hiện mật khẩu" ở cột riêng bên phải ô mật khẩu, chân trang `Hủy` + hành động chính căn phải.
-- **Không đổi:** chữ/tên truy cập của mọi nút và ô nhập mà test UI Automation tìm, giao thức CLI/mã thoát của `HAK-License.exe`, logic bảo mật. Test mới `test-ui-contract.js`; test UIA được **bổ sung** (hàng nút dư ≥ 24 px và không đè nhau, "Hiện mật khẩu" không đè ô nhập, chữ badge); CI chụp ảnh hai hộp thoại (artifact `dialog-screenshots`, 7 ngày).
-- Lưu ý: PR nháp #48 (`feature/company-picker-redesign`) đi hướng khác (đổi tên nút, gom vào menu "Quản lý") và xung đột với yêu cầu giữ nguyên tên nút; chưa đụng đến.
-
-## [Chưa phát hành] — CI sau khi gỡ release cũ (09/12/2026)
-- Các release `installer-v1.0.0-2`, `installer-v2.6.1-27.1`, `installer-v2.7.0-44.1` (và `-2.7.1-81.1`) đã bị gỡ khỏi GitHub, không còn bản sao. `ci.yml` không còn tải chúng: bỏ bước nâng cấp từ legacy 1.0.0 (`windows-installer-upgrade.mjs`, mã vẫn giữ trong repo) và hai bước xác minh nguồn 2.6.1/2.7.0; thay bằng xác minh bộ cài production hiện hành `installer-v2.7.1-83.1` (SHA-256 `f52612b0…e21c`, không có lệnh QA). Nâng cấp từ bản cũ vẫn được kiểm bằng `desktop-production-equivalent-upgrade` (dựng 2.6.1/2.7.0 từ mã nguồn bằng khóa thử) và `desktop-production-mode-install`.
-- Mới: `test-release-dependencies.mjs` bảo vệ — CI chỉ được phụ thuộc release còn tồn tại; `installer-v2.7.1-83.1` KHÔNG được xóa.
-- Bản nền mới cho nghiệm thu nâng cấp production thủ công (`production_upgrade`): `installer-v2.7.1-83.1` (SHA-256 `f52612b0…e21c`). Workflow nhận thêm input `base_tag`, `base_sha256`, `base_version`, `candidate_version` (mặc định 83.1 / 2.7.1 / 2.7.2); ứng viên PHẢI có phiên bản khác bản nền. Chưa chạy luồng này (cần giấy phép production và một ứng viên có phiên bản mới); CI rehearsal vẫn dùng bản nền 2.7.0 dựng từ mã nguồn.
+Version package đã nâng lên 2.7.1 theo chỉ đạo của chủ sở hữu (chưa tag, chưa phát hành). Production hiện hành: 2.7.0 (`installer-v2.7.0-44.1`).
 
 ## [2.7.1] — bản phát hành 83.1, 09/12/2026
 - [installer-v2.7.1-83.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.1-83.1): commit `46f5e4280cc1095918f79b65fbd954f5dff46bac` (CI 9/9, run 48216020165), SHA-256 `f52612b021f65ef9798d739d06f93a66a844438cb7278cbbda7f060c2257e21c`, chưa ký Authenticode. Gồm đợt vá P0–P2 + sửa hồi quy (PR #45). Phiên bản giữ nguyên 2.7.1 theo quyết định của chủ sở hữu.
