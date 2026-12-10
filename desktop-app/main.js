@@ -357,31 +357,24 @@ ipcMain.on('hak-session-role', (event) => {
 // Tác vụ bất đồng bộ của trang (fetch, ghi IndexedDB, Web Worker, tác vụ nghiệp vụ) đăng ký vào cùng sổ tác vụ để đổi công ty chờ chúng xong.
 // KHÔNG tự hết hạn: quá hạn chỉ đánh dấu QUÁ HẠN (vẫn chặn đổi công ty, người dùng chọn đợi tiếp hoặc hủy đổi). Chỉ kết thúc khi trang báo xong,
 // hoặc trang đã đóng/tải lại (tác vụ không còn tồn tại) — không ép dừng tác vụ đang ghi.
-const rendererTasks = new Map(); // `${webContentsId}:${id}` -> { end, overdue }
-function dropRendererTasks(contentsId) {
-  for (const [key, task] of [...rendererTasks]) if (key.startsWith(contentsId + ':')) { rendererTasks.delete(key); task.end(); }
-}
+const { createRendererTaskLedger } = require('./renderer-task-ledger');
+const rendererTasks = createRendererTaskLedger({
+  tasks,
+  onOverdue: () => { try { audit.append({ action: 'TASK_OVERDUE', result: 'OK', companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ } },
+});
+const dropRendererTasks = (contentsId) => rendererTasks.drop(contentsId);
 const trustedTaskSender = (event) => app.isPackaged && !!event?.senderFrame && isTrustedAppUrl(event.senderFrame.url);
 ipcMain.on('hak-task-begin', (event, id, name) => {
-  if (!trustedTaskSender(event) || !Number.isInteger(id) || rendererTasks.size > 500) return;
-  const key = event.sender.id + ':' + id;
-  if (rendererTasks.has(key)) return;
-  const task = { overdue: false, end: () => {} };
-  task.end = tasks.begin('trang:' + String(name).slice(0, 30));
-  rendererTasks.set(key, task);
+  if (!trustedTaskSender(event)) return;
+  rendererTasks.begin(event.sender.id, id, name);
 });
-ipcMain.on('hak-task-overdue', (event, id) => {
-  const task = rendererTasks.get(event.sender.id + ':' + id);
-  if (task && !task.overdue) { task.overdue = true; try { audit.append({ action: 'TASK_OVERDUE', result: 'OK', companyId: activeWorkspace.id }); } catch { /* không đổi kết quả */ } }
-});
-ipcMain.on('hak-task-end', (event, id) => {
-  const key = event.sender.id + ':' + id;
-  const task = rendererTasks.get(key);
-  if (task) { rendererTasks.delete(key); task.end(); }
-});
+ipcMain.on('hak-task-overdue', (event, id) => { rendererTasks.overdue(event.sender.id, id); });
+ipcMain.on('hak-task-end', (event, id) => { rendererTasks.end(event.sender.id, id); });
 app.on('will-quit', () => setBusyMarker(false));
 app.on('web-contents-created', (_event, contents) => {
   contents.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => { if (isMainFrame) dropRendererTasks(contents.id); });
+  // Điều hướng được XÁC NHẬN: tác vụ của tài liệu cũ đăng ký sau lần dọn đầu (trang cũ còn chạy tới lúc này) không bao giờ kết thúc → dọn lần nữa (xem renderer-task-ledger.js).
+  contents.on('did-navigate', () => rendererTasks.navigationCommitted(contents.id));
   contents.on('destroyed', () => dropRendererTasks(contents.id));
 });
 

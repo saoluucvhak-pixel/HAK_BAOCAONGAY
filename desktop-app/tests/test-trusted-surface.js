@@ -27,7 +27,7 @@ const sends = new Set([...preload.matchAll(/ipcRenderer\.send\('([a-z-]+)'/g)].m
 assert.deepEqual([...sends].sort(), ['hak-form-dirty', 'hak-task-begin', 'hak-task-end', 'hak-task-overdue']);
 for (const channel of sends) {
   const handler = main.slice(main.indexOf("ipcMain.on('" + channel + "'"));
-  assert(/trustedTaskSender\(event\)|isTrustedAppUrl\(event\.senderFrame\.url\)|const finish|rendererTasks\.get/.test(handler.slice(0, 500)), 'kênh send ' + channel + ' phải kiểm tra nguồn/chỉ thao tác trên dữ liệu của chính nó');
+  assert(/trustedTaskSender\(event\)|isTrustedAppUrl\(event\.senderFrame\.url\)|const finish|rendererTasks\.get|rendererTasks\.(?:begin|end|overdue)\(event\.sender\.id/.test(handler.slice(0, 500)), 'kênh send ' + channel + ' phải kiểm tra nguồn/chỉ thao tác trên dữ liệu của chính nó');
 }
 // Renderer không được gọi đường lưu license/tài khoản trực tiếp: preload không mở kênh nào ngoài danh sách trên.
 assert(!/exposeInMainWorld\('(?!api|hakTask)/.test(preload), 'preload chỉ mở api và hakTask');

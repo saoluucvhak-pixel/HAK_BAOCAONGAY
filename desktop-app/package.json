@@ -29,6 +29,7 @@
       "backup-folder.js",
       "atomic-file.js",
       "session-check.js",
+      "renderer-task-ledger.js",
       "workspaces.js",
       "registry.js",
       "setup-fence.js",
