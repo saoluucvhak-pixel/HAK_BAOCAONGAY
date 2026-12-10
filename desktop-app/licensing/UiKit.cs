@@ -627,11 +627,12 @@ internal static class UiKit
 
             // Cao vừa nội dung nhưng không vượt vùng làm việc của màn hình; thấp hơn thì thanh cuộn xuất hiện, dải tiêu đề và hàng nút vẫn hiện.
             bool shown = false;
+            // Tính theo độ dư THỰC TẾ của vùng cuộn (không ước lượng chiều cao dải tiêu đề/chân trang): dư > 0 thì thu thấp cửa sổ, thiếu thì nới (tối đa bằng vùng làm việc).
             Action fit = () =>
             {
                 var area = Screen.FromControl(form).WorkingArea;
-                int chrome = form.Height - form.ClientSize.Height;
-                int wanted = Math.Min(header.PreferredSize.Height + stack.PreferredSize.Height + bar.PreferredSize.Height + chrome + 4, area.Height - 16);
+                int slack = scroll.ClientSize.Height - (stack.PreferredSize.Height + 4);
+                int wanted = Math.Min(form.Height - slack, area.Height - 16);
                 if (Math.Abs(wanted - form.Height) <= 1) return;
                 form.Height = wanted;
                 form.Top = area.Top + Math.Max(0, (area.Height - form.Height) / 2);
