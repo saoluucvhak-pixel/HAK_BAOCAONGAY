@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -30,8 +31,8 @@ internal static class UserDialog
         Application.EnableVisualStyles();
         var close = UiKit.MakeButton("Đóng", false, 110);
         close.DialogResult = DialogResult.Cancel;
-        var shell = UiKit.Shell.Create("Quản lý người dùng - Báo cáo ngày HAK", "Quản lý người dùng",
-            "Thêm người dùng, đổi vai trò, vô hiệu hóa hoặc xóa. Luôn còn ít nhất một quản trị viên đang hoạt động.", 560, close);
+        var shell = UiKit.Shell.CreateSplit("Quản lý người dùng - Báo cáo ngày HAK", "Quản lý người dùng",
+            "Thêm người dùng, đổi vai trò, vô hiệu hóa hoặc xóa. Luôn còn ít nhất một quản trị viên đang hoạt động.", 560, new Button[0], new Button[] { close });
         using (var dialog = shell.Form)
         {
             var banner = new UiKit.Banner();
@@ -74,7 +75,7 @@ internal static class UserDialog
             var add = UiKit.MakeButton("Thêm người dùng", true, 150);
             var setRole = UiKit.MakeButton("Đặt vai trò", false, 110);
             var toggle = UiKit.MakeButton("Vô hiệu / kích hoạt", false, 160);
-            var remove = UiKit.MakeButton("Xóa", false, 80);
+            var remove = UiKit.MakeButton("Xóa", UiKit.ButtonVariant.Danger, 80);
             var password = UiKit.MakeButton("Đổi mật khẩu của tôi", false, 190);
 
             add.Click += (sender, args) =>
@@ -133,18 +134,18 @@ internal static class UserDialog
             card.Controls.Add(UiKit.Wrap("Vai trò áp dụng cho người dùng mới hoặc người được chọn", UiKit.Bold, UiKit.Ink, 4));
             role.Margin = new Padding(0, 0, 0, 10);
             card.Controls.Add(role);
-            var row1 = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Width = UiKit.Inner, Margin = new Padding(0, 0, 0, 4) };
+            var row1 = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Width = UiKit.Inner, Margin = new Padding(0, 0, 0, 4), BackColor = Color.Transparent };
             row1.Controls.AddRange(new Control[] { add, setRole });
-            var row2 = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Width = UiKit.Inner, Margin = new Padding(0, 0, 0, 4) };
+            var row2 = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Width = UiKit.Inner, Margin = new Padding(0, 0, 0, 4), BackColor = Color.Transparent };
             row2.Controls.AddRange(new Control[] { toggle, remove });
-            var row3 = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Width = UiKit.Inner, Margin = new Padding(0) };
+            var row3 = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Width = UiKit.Inner, Margin = new Padding(0), BackColor = Color.Transparent };
             row3.Controls.Add(password);
             card.Controls.Add(row1);
             card.Controls.Add(row2);
             card.Controls.Add(row3);
             card.Controls.Add(UiKit.Wrap(
-                "Lưu ý: vai trò Nhập liệu và Chỉ xem hiện giới hạn các chức năng cấu hình, sao lưu, khôi phục, giấy phép và tài khoản. " +
-                "Việc khóa sửa dữ liệu ngay trên màn hình báo cáo cần bản cập nhật giao diện.", UiKit.Body, UiKit.Muted, 0));
+                "Lưu ý: vai trò Nhập liệu và Chỉ xem giới hạn các chức năng cấu hình, sao lưu, khôi phục, giấy phép và tài khoản. " +
+                "Vai trò Chỉ xem còn bị khóa sửa dữ liệu ngay trên màn hình báo cáo.", UiKit.Body, UiKit.Muted, 0));
             card.Controls.Add(banner);
             shell.Stack.Controls.Add(card);
 

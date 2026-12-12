@@ -136,7 +136,7 @@ function oldFmtKL(n) { if (n == null || isNaN(n)) return ''; return n.toLocaleSt
 // (dữ liệu hỏng) hiện ô trống thay vì "∞". Mọi khác
 // biệt ngoài 2 điểm này (vd lệch làm tròn 1 đồng) vẫn bị phát hiện.
 function expectMoney(n) { if (typeof n === 'number' && !isFinite(n)) return ''; const s = oldFmtMoney(n).replace(/ đ$/, ''); return s === '-0' ? '0' : s; }
-function expectKL(n) { if (n == null || isNaN(n) || (typeof n === 'number' && !isFinite(n))) return ''; return typeof n === 'number' ? n.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : oldFmtKL(n); }
+function expectKL(n) { if (n == null || isNaN(n) || (typeof n === 'number' && !isFinite(n))) return ''; if (typeof n !== 'number') return oldFmtKL(n); const t = n.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return /^-0,0+$/.test(t) ? t.slice(1) : t; } // số âm tròn về 0 không còn "-0,00" (chuẩn mới); mọi giá trị khác giữ y như code cũ
 
 let seed = 7; const R = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 const nums = [0, -0, 1, -1, 0.5, -0.5, 1.005, 2.675, 1e15, -1e15, 123456789.987, NaN, Infinity, -Infinity, null, undefined, '12', '1234.5', 'abc', '', 0.004999, 0.995, 99.995];

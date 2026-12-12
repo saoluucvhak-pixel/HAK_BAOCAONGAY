@@ -84,13 +84,14 @@
     & .side :is(.foot, .brand small, .themeBox label) { opacity: 1; }
     & .side .item.active { background: var(--accent-soft); }
 
-    & :is(.themeBox select, .themeBox option, .modalGrid select, #forestryRegulation) {
+    & :is(.themeBox select, .themeBox option, .modalGrid select, .precisionDialog select, #forestryRegulation) {
       background: var(--panel);
       color: var(--ink);
       border-color: var(--line);
     }
 
-    & :is(.panel, .dmCard, .modalBox, .dataTbl, .scrollWrap) { background-color: var(--panel); }
+    & :is(.panel, .dmCard, .modalBox, .precisionDialog, .dataTbl, .scrollWrap) { background-color: var(--panel); }
+    & .precisionDialog::backdrop { backdrop-filter: none; }
     & .dataTbl tbody tr:hover { background-color: var(--hover); }
     & .dataTbl th { background-color: var(--head); }
     & .modalOverlay { backdrop-filter: none; }

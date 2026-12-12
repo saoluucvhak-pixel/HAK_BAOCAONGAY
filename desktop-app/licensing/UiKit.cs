@@ -16,11 +16,12 @@ internal static class UiKit
     internal static int Inner { get { return ContentWidth - 2 * Pad; } }
 
     // Màu thương hiệu HAK và bảng màu trung tính.
-    internal static readonly Color Primary = Color.FromArgb(0x0B, 0x5A, 0x8E);
-    internal static readonly Color PrimaryHover = Color.FromArgb(0x09, 0x4A, 0x75);
-    internal static readonly Color PrimaryDark = Color.FromArgb(0x07, 0x3B, 0x5E);
-    internal static readonly Color PrimaryDisabled = Color.FromArgb(0xA9, 0xC3, 0xD6);
-    internal static readonly Color PrimarySoft = Color.FromArgb(0xF0, 0xF7, 0xFF);
+    // Tông HAK Luxe (khớp ứng dụng chính và bản xuất Excel/PDF): #1D3A63, hover #162E50, nhấn #10233E. Chữ trắng trên nền này đạt tương phản AA (khoảng 11:1).
+    internal static readonly Color Primary = Color.FromArgb(0x1D, 0x3A, 0x63);
+    internal static readonly Color PrimaryHover = Color.FromArgb(0x16, 0x2E, 0x50);
+    internal static readonly Color PrimaryDark = Color.FromArgb(0x10, 0x23, 0x3E);
+    internal static readonly Color PrimaryDisabled = Color.FromArgb(0xA6, 0xB3, 0xC7);
+    internal static readonly Color PrimarySoft = Color.FromArgb(0xEE, 0xF2, 0xF8);
     internal static readonly Color Ink = Color.FromArgb(0x1E, 0x29, 0x3B);
     internal static readonly Color Muted = Color.FromArgb(0x47, 0x55, 0x69);
     internal static readonly Color Subtle = Color.FromArgb(0x64, 0x74, 0x8B);
@@ -452,6 +453,9 @@ internal static class UiKit
     {
         private const int Spacing = 2;
 
+        /// <summary>Khoảng giãn chữ theo pixel THẬT: nhân theo hệ số DPI để giãn chữ không bị hẹp lại ở 125–150%.</summary>
+        private static int SpacingPx { get { return Math.Max(1, (int)Math.Round(Spacing * UiKit.Scale)); } }
+
         internal BrandLabel(string text)
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -466,7 +470,7 @@ internal static class UiKit
             foreach (var ch in text)
             {
                 var size = Measure(ch);
-                width += size.Width + Spacing;
+                width += size.Width + SpacingPx;
                 height = Math.Max(height, size.Height);
             }
             Size = new Size(Dip(width) + 2, Dip(height) + 2);
@@ -490,7 +494,7 @@ internal static class UiKit
                 var size = Measure(ch);
                 TextRenderer.DrawText(g, ch.ToString(), Font, new Rectangle(x, 0, size.Width + 2, Height), ForeColor,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                x += size.Width + Spacing;
+                x += size.Width + SpacingPx;
             }
         }
     }
