@@ -353,6 +353,7 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
         </div>
         <div class="dmCard" style="margin-bottom:16px">
           <h3>Định dạng số trên báo cáo</h3>
+          <p class="loanSourceNote">Chọn số chữ số thập phân của tiền, khối lượng và cách hiển thị số âm. Dòng “Xem trước” ở thẻ trên cập nhật ngay theo cài đặt này.</p>
           <button class="btn small" id="btnPrecisionSettings" type="button">Cài đặt định dạng số</button>
         </div>
         <div class="dmCard" id="desktopAccountSettings" style="margin-bottom:16px" hidden>
@@ -467,17 +468,20 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
 
 <dialog class="precisionDialog" id="precisionSettings" aria-labelledby="precisionTitle">
   <form id="precisionForm">
-    <h2 id="precisionTitle">Cài đặt định dạng số</h2>
-    <label>Chữ số thập phân của tiền tệ
-      <select name="moneyDigits"><option>0</option><option>1</option><option>2</option></select>
-    </label>
-    <label>Chữ số thập phân của khối lượng
-      <select name="quantityDigits"><option>1</option><option>2</option><option>3</option></select>
-    </label>
-    <label>Cách hiển thị số âm
-      <select name="negative"><option value="minus">-1.234</option><option value="parentheses">(1.234)</option></select>
-    </label>
-    <p id="precisionError" role="alert" hidden></p>
+    <h3 id="precisionTitle">Cài đặt định dạng số</h3>
+    <p class="modalNote">Áp dụng cho màn hình, bản in và file xuất của mọi báo cáo. Giá trị gốc dùng để tính toán không bị làm tròn.</p>
+    <div class="modalGrid">
+      <label class="f">Chữ số thập phân của tiền tệ
+        <select name="moneyDigits"><option>0</option><option>1</option><option>2</option></select>
+      </label>
+      <label class="f">Chữ số thập phân của khối lượng
+        <select name="quantityDigits"><option>1</option><option>2</option><option>3</option></select>
+      </label>
+      <label class="f wide">Cách hiển thị số âm
+        <select name="negative"><option value="minus">-1.234</option><option value="parentheses">(1.234)</option></select>
+      </label>
+    </div>
+    <p class="precisionError" id="precisionError" role="alert" hidden></p>
     <div class="modalActions">
       <button class="btn" id="btnPrecisionCancel" type="button">Hủy</button>
       <button class="btn primary" id="btnPrecisionSave" type="submit">Lưu</button>
@@ -494,9 +498,9 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
 <div class="printSheet" id="printSheet"></div>
 
 <!-- Modal nhập thông tin khai báo cho mẫu "Bảng kê khai hàng hóa xuất khẩu đạt tiêu chí WO" (TT 05/2018/TT-BCT) -->
-<div class="modalOverlay" id="woModalOverlay">
+<div class="modalOverlay" id="woModalOverlay" role="dialog" aria-modal="true" aria-labelledby="woModalTitle">
   <div class="modalBox">
-    <h3>Thông tin khai báo — Mẫu Bảng kê khai hàng hóa xuất khẩu tiêu chí "WO"</h3>
+    <h3 id="woModalTitle">Thông tin khai báo — Mẫu Bảng kê khai hàng hóa xuất khẩu tiêu chí "WO"</h3>
     <p class="modalNote">Các thông tin này không có trong Google Sheet, nhập/kiểm tra lại mỗi lần xuất (hệ thống tự nhớ lần nhập gần nhất để bạn khỏi gõ lại).</p>
     <div class="modalGrid">
       <div class="f"><label>Mã số thuế</label><input type="text" id="woMaSoThue"></div>
@@ -521,9 +525,9 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
 <!-- Modal chọn BKLS để gán/xuất theo Tàu — tính năng mới (Tàu/Khách hàng không có trong Google
      Sheet, gán tay ở đây; xem services/tau-assignment.js). 1 lô đã gán Tàu bị khoá vĩnh viễn
      với tàu đó (không gán sang tàu khác được), vẫn xuất lại được cho đúng tàu đó nhiều lần. -->
-<div class="modalOverlay" id="tauModalOverlay">
+<div class="modalOverlay" id="tauModalOverlay" role="dialog" aria-modal="true" aria-labelledby="tauModalTitle">
   <div class="modalBox" style="max-width:820px">
-    <h3>Chọn BKLS để xuất/gán theo Tàu</h3>
+    <h3 id="tauModalTitle">Chọn BKLS để xuất/gán theo Tàu</h3>
     <p class="modalNote">Danh sách dưới đây lấy đúng các dòng đang hiển thị ở bảng "BKLS xuất khẩu - Chi tiết" (theo khoảng ngày/bộ lọc/tìm kiếm hiện tại). Dòng đã gán cho 1 Tàu khác sẽ bị khoá (không chọn được nữa) — nhưng vẫn chọn lại được nếu bạn gõ ĐÚNG tên tàu đã gán cho nó.</p>
     <div class="modalGrid">
       <div class="f"><label>Tên tàu / chuyến</label><input type="text" id="tauTenTau" placeholder="VD: Tàu Bình Minh 68 - chuyến 09/2026"></div>
@@ -544,7 +548,7 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
 </div>
 
 <!-- Modal nhập thông tin cho báo cáo ngân hàng (mẫu 02/TNDN chính thức & phiếu nhập kho hàng loạt) -->
-<div class="modalOverlay" id="bankModalOverlay">
+<div class="modalOverlay" id="bankModalOverlay" role="dialog" aria-modal="true" aria-labelledby="bankModalTitle">
   <div class="modalBox">
     <h3 id="bankModalTitle">Thông tin xuất báo cáo ngân hàng</h3>
     <p class="modalNote">Các thông tin này không có trong Google Sheet, nhập/kiểm tra lại mỗi lần xuất (hệ thống tự nhớ lần nhập gần nhất để bạn khỏi gõ lại).</p>

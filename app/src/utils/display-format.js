@@ -68,11 +68,10 @@ export function excelDateFormat() { return preferences.date; }
 export function initDisplayFormat(onChange) {
   const number = document.getElementById('settingsNumberFormat');
   const date = document.getElementById('settingsDateFormat');
-  const preview = document.getElementById('settingsFormatPreview');
   function render() {
     number.value = preferences.number;
     date.value = preferences.date;
-    preview.textContent = displayDecimal(1234.56, 2, 2) + ' · ' + displayDateParts(2026, 11, 27);
+    // Dòng xem trước (#settingsFormatPreview) do components/precision-settings.js vẽ: cần cả cài đặt chữ số lẻ/số âm.
   }
   function update() {
     setDisplayFormat({ number: number.value, date: date.value });

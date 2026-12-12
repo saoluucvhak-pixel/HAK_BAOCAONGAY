@@ -12,13 +12,23 @@ await page.route('https://docs.google.com/**', (r) => r.fulfill({ status: 200, c
 const url = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url));
 await page.goto(url); await page.waitForTimeout(1000);
 await page.click('.item[data-target="cauhinh"]');
-check('Mặc định: ngày dd/mm/yyyy, số vi-VN, xem trước 1.234,56 · 27/11/2026',
+const preview = async () => page.textContent('#settingsFormatPreview');
+const negativeLabels = async () => page.$$eval('#precisionForm select[name="negative"] option', (o) => o.map((x) => x.textContent));
+check('Mặc định: ngày dd/mm/yyyy, số vi-VN, xem trước đủ tiền · khối lượng · số âm · ngày',
   (await page.inputValue('#settingsDateFormat')) === 'dd/mm/yyyy' && (await page.inputValue('#settingsNumberFormat')) === 'vi-VN' &&
-  (await page.textContent('#settingsFormatPreview')) === '1.234,56 · 27/11/2026', await page.textContent('#settingsFormatPreview'));
+  (await preview()) === 'Tiền 1.234.568 · Khối lượng 1.234,57 · Số âm -1.234 · Ngày 27/11/2026', await preview());
+check('Nhãn số âm theo vi-VN: -1.234 / (1.234)', JSON.stringify(await negativeLabels()) === JSON.stringify(['-1.234', '(1.234)']), JSON.stringify(await negativeLabels()));
 await page.selectOption('#settingsDateFormat', 'yyyy-mm-dd');
-check('Đổi ngày độc lập với số: xem trước 1.234,56 · 2026-11-27', (await page.textContent('#settingsFormatPreview')) === '1.234,56 · 2026-11-27', await page.textContent('#settingsFormatPreview'));
+check('Đổi ngày độc lập với số: chỉ phần Ngày đổi', (await preview()) === 'Tiền 1.234.568 · Khối lượng 1.234,57 · Số âm -1.234 · Ngày 2026-11-27', await preview());
 await page.selectOption('#settingsNumberFormat', 'en-US');
-check('Đổi số độc lập với ngày: xem trước 1,234.56 · 2026-11-27', (await page.textContent('#settingsFormatPreview')) === '1,234.56 · 2026-11-27', await page.textContent('#settingsFormatPreview'));
+check('Đổi số độc lập với ngày: phần số đổi sang kiểu Mỹ', (await preview()) === 'Tiền 1,234,568 · Khối lượng 1,234.57 · Số âm -1,234 · Ngày 2026-11-27', await preview());
+check('Nhãn số âm theo en-US: -1,234 / (1,234)', JSON.stringify(await negativeLabels()) === JSON.stringify(['-1,234', '(1,234)']), JSON.stringify(await negativeLabels()));
+await page.click('#btnPrecisionSettings');
+await page.selectOption('#precisionForm select[name="moneyDigits"]', '2');
+await page.selectOption('#precisionForm select[name="quantityDigits"]', '3');
+await page.selectOption('#precisionForm select[name="negative"]', 'parentheses');
+await page.click('#btnPrecisionSave');
+check('Đổi chữ số lẻ/số âm: xem trước cập nhật theo precisionSettings', (await preview()) === 'Tiền 1,234,567.89 · Khối lượng 1,234.567 · Số âm (1,234.00) · Ngày 2026-11-27', await preview());
 await page.reload(); await page.waitForTimeout(1000);
 await page.click('.item[data-target="cauhinh"]');
 check('Mở lại vẫn giữ yyyy-mm-dd và en-US', (await page.inputValue('#settingsDateFormat')) === 'yyyy-mm-dd' && (await page.inputValue('#settingsNumberFormat')) === 'en-US');

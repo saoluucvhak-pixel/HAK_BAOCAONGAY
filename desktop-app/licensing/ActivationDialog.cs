@@ -21,10 +21,6 @@ internal static class ActivationDialog
         public string Subtitle = "Chưa có giấy phép cho lần cài này. Làm theo 3 bước dưới đây để kích hoạt.";
     }
 
-    private const int EM_SETCUEBANNER = 0x1501;
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, string lParam);
-
     internal static bool Run(Info info, string requestCode, Func<string> newRequest, Action<string> verifyResponse, Action<string> import,
         Options options = null)
     {
@@ -38,7 +34,7 @@ internal static class ActivationDialog
         var cancel = UiKit.MakeButton("Thoát", false, 110);
         cancel.DialogResult = DialogResult.Cancel;
 
-        var shell = UiKit.Shell.Create(options.WindowTitle, options.Heading, options.Subtitle, 632, cancel);
+        var shell = UiKit.Shell.CreateSplit(options.WindowTitle, options.Heading, options.Subtitle, 632, new Button[0], new Button[] { cancel });
         var dialog = shell.Form;
         var stack = shell.Stack;
         using (dialog)
@@ -73,7 +69,7 @@ internal static class ActivationDialog
             var stepTwo = UiKit.Card();
             stepTwo.Controls.Add(UiKit.CardTitle("Bước 2 · Nhập mã phản hồi HAKA4"));
             var response = new TextBox { MaxLength = 256, AccessibleName = "Mã trả lời" };
-            stepTwo.Controls.Add(UiKit.Field(response));
+            stepTwo.Controls.Add(UiKit.Field(response, 38, "HAKA4.…"));
             stepTwo.Controls.Add(Row(confirm));
             stepTwo.Controls.Add(bannerTwo);
             stack.Controls.Add(stepTwo);
@@ -149,11 +145,6 @@ internal static class ActivationDialog
                     }
                     catch (Exception error) { bannerThree.Say(error.Message, false); }
                 }
-            };
-            dialog.Shown += (sender, args) =>
-            {
-                try { SendMessage(response.Handle, EM_SETCUEBANNER, (IntPtr)1, "HAKA4.…"); }
-                catch (Exception error) when (error is DllNotFoundException || error is EntryPointNotFoundException) { /* chữ gợi ý chỉ là phần trang trí */ }
             };
             dialog.AcceptButton = confirm;
             dialog.CancelButton = cancel;
