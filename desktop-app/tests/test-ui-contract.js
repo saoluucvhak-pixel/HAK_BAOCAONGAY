@@ -61,4 +61,40 @@ assert(/if \(width < need\) width = need;/.test(ui), 'nút tự nới đủ ch�
 assert(/AutoScaleMode = AutoScaleMode\.Dpi/.test(ui), 'form co giãn theo DPI');
 // 7) Không đổi logic: giao thức trả về của Choose.
 for (const token of ['"NEW"', '"RENEW:"', '"REMOVE:"', '"RELINK:"', '"REMOVED"']) assert(ws.includes(token), 'giá trị trả về ' + token);
+// 9) Đồng bộ giao diện (Master V4.0): bảng màu HAK Luxe, giãn chữ BrandLabel theo DPI, và hợp đồng của các hộp thoại phụ.
+assert(/Primary = Color\.FromArgb\(0x1D, 0x3A, 0x63\)/.test(ui) && /PrimaryHover = Color\.FromArgb\(0x16, 0x2E, 0x50\)/.test(ui) && /PrimaryDark = Color\.FromArgb\(0x10, 0x23, 0x3E\)/.test(ui), 'Primary theo tông HAK Luxe #1D3A63/#162E50/#10233E');
+assert(/SpacingPx[\s\S]*Spacing \* UiKit\.Scale/.test(ui) && /width \+= size\.Width \+ SpacingPx/.test(ui) && /x \+= size\.Width \+ SpacingPx/.test(ui), 'BrandLabel nhân khoảng giãn chữ theo hệ số DPI ở cả đo và vẽ');
+const user = read('UserDialog.cs'), rec = read('RecoveryDialog.cs'), act = read('ActivationDialog.cs');
+const btn = (src, text) => (src.match(new RegExp('MakeButton\\("' + text + '", ([^,)]+)')) || [])[1];
+const footer = (src, left, right) => assert(src.includes('CreateSplit(') && src.includes(left + ', new Button[] { ' + right + ' }'), 'chân trang căn phải: ' + right);
+// 9a) UserDialog: giữ chữ nút; "Xóa" là Danger; hàng nút nền trong suốt; "Đóng" ở cụm phải; chú thích không còn nói thiếu bản cập nhật.
+for (const text of ['Thêm người dùng', 'Đặt vai trò', 'Vô hiệu / kích hoạt', 'Xóa', 'Đổi mật khẩu của tôi', 'Đóng']) assert(user.includes('MakeButton("' + text + '"'), 'UserDialog thiếu nút "' + text + '"');
+assert(btn(user, 'Xóa') === 'UiKit.ButtonVariant.Danger', 'UserDialog: nút Xóa là Danger');
+assert(btn(user, 'Thêm người dùng') === 'true', 'UserDialog: Thêm người dùng giữ vai trò hành động chính');
+assert((user.match(/BackColor = Color\.Transparent/g) || []).length >= 3, 'UserDialog: ba FlowLayoutPanel hàng nút nền trong suốt');
+footer(user, 'new Button[0]', 'close');
+assert(/AccessibleName = "Danh sách người dùng"/.test(user) && /AccessibleName = "Vai trò"/.test(user), 'UserDialog: giữ tên truy cập');
+assert(!/cần bản cập nhật giao diện/.test(user) && /Chỉ xem còn bị khóa sửa dữ liệu ngay trên màn hình báo cáo/.test(user), 'UserDialog: chú thích không còn lỗi thời');
+// 9b) RecoveryDialog: bỏ EM_SETCUEBANNER vô tác dụng trên ô nhiều dòng, có hướng dẫn HAKRA1 ở bước 2, tiêu đề chuẩn, nút Thoát ở cụm phải.
+assert(!/EM_SETCUEBANNER|DllImport/.test(rec), 'RecoveryDialog: không còn EM_SETCUEBANNER/DllImport');
+assert(rec.includes('Dán chuỗi bắt đầu bằng HAKRA1.…'), 'RecoveryDialog: hướng dẫn HAKRA1 trong bước 2');
+assert(rec.includes('"Khôi phục mật khẩu quản trị - Báo cáo ngày HAK"'), 'RecoveryDialog: tiêu đề chuẩn');
+for (const text of ['Sao chép mã yêu cầu', 'Tạo mã yêu cầu mới', 'Xác minh phản hồi', 'Chọn tệp .hakra1…', 'Thoát']) assert(rec.includes('MakeButton("' + text + '"'), 'RecoveryDialog thiếu nút "' + text + '"');
+for (const name of ['Mã yêu cầu', 'Mã phản hồi']) assert(rec.includes('AccessibleName = "' + name + '"'), 'RecoveryDialog: tên truy cập ' + name);
+footer(rec, 'new Button[0]', 'cancel');
+// 9c) ActivationDialog: placeholder HAKA4.… bằng UiKit.Field cho ô 1 dòng, nút chân trang căn phải, tên truy cập giữ nguyên.
+assert(/UiKit\.Field\(response, 38, "HAKA4\.…"\)/.test(act) && !/EM_SETCUEBANNER|DllImport/.test(act), 'ActivationDialog: placeholder HAKA4.… qua UiKit.Field');
+assert(/Field\(TextBox box, int height = 38, string placeholder = null/.test(ui), 'UiKit.Field nhận placeholder');
+for (const text of ['Sao chép mã yêu cầu', 'Tạo mã yêu cầu mới', 'Kiểm tra mã phản hồi', 'Chọn file .haksetup…', 'Thoát']) assert(act.includes('MakeButton("' + text + '"'), 'ActivationDialog thiếu nút "' + text + '"');
+for (const name of ['Mã yêu cầu', 'Mã trả lời']) assert(act.includes('AccessibleName = "' + name + '"'), 'ActivationDialog: tên truy cập ' + name);
+footer(act, 'new Button[0]', 'cancel');
+assert(/WindowTitle = "Kích hoạt và cấu hình Báo cáo ngày HAK"/.test(act), 'ActivationDialog: tiêu đề mặc định kết thúc bằng "Báo cáo ngày HAK"');
+// 9d) ChooseRemoved, Prompt, ChooseMode: chân trang CreateSplit căn phải, thứ tự [phụ, chính]; chữ nút giữ nguyên.
+footer(ws, 'new Button[0]', 'back, again');
+footer(ws, 'new Button[0]', 'cancel, ok');
+footer(acc, 'new Button[0]', 'exit');
+assert(!/UiKit\.Shell\.Create\(/.test(ws + acc + user + rec + act), 'mọi hộp thoại phụ dùng CreateSplit (không còn chân trang một hàng căn trái)');
+for (const text of ['Quay lại', 'Đăng ký lại', 'Xác nhận', 'Hủy']) assert(ws.includes('MakeButton("' + text + '"'), 'giữ chữ nút "' + text + '"');
+assert(ws.includes('AccessibleName = "Nội dung xác nhận"'), 'Prompt giữ tên truy cập "Nội dung xác nhận"');
+assert(acc.includes('"Một người sử dụng · Bỏ qua"') && acc.includes('"Sử dụng tài khoản đăng nhập"'), 'ChooseMode giữ chữ nút');
 console.log('PASS: hợp đồng giao diện hộp thoại — chữ/tên truy cập UIA giữ nguyên, 4 kiểu nút, tô kín nền bo góc, placeholder, badge, icon + DPI, đăng nhập có Hiện mật khẩu.');

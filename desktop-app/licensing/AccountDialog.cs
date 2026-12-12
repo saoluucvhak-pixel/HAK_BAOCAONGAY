@@ -11,8 +11,8 @@ internal static class AccountDialog
         Application.EnableVisualStyles();
         var exit = UiKit.MakeButton("Thoát", false, 110);
         exit.DialogResult = DialogResult.Cancel;
-        var shell = UiKit.Shell.Create("Chọn cách sử dụng Báo cáo ngày", "Chọn cách sử dụng",
-            "Chọn cách mở ứng dụng trên máy này. Có thể đổi lại trong Cài đặt.", 420, exit);
+        var shell = UiKit.Shell.CreateSplit("Chọn cách sử dụng Báo cáo ngày", "Chọn cách sử dụng",
+            "Chọn cách mở ứng dụng trên máy này. Có thể đổi lại trong Cài đặt.", 420, new Button[0], new Button[] { exit });
         using (var dialog = shell.Form)
         {
             int width = UiKit.Inner;

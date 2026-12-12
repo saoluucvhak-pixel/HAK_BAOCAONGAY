@@ -53,6 +53,8 @@ export function forcePdfMoneyColumnWidths(doc, body, foot, moneyColIndexes, colu
     columnStyles[i].cellWidth = maxW + PDF_CELL_PAD_DEFAULT * 2 + 0.5;
   });
 }
+/* Kiểu cột số cần ép bề rộng chống gãy dòng: tiền, khối lượng (3 số lẻ), kg, số nguyên — kể cả số âm dạng ngoặc. */
+var PDF_NUMERIC_TYPES = ['money', 'kl', 'kg', 'int'];
 export async function exportPDF(key){
   var st = TABLES[key]; if (!st) return;
   var doc = new libs.jsPDF({ orientation: 'landscape', unit:'mm', format:'a4', compress:true });
@@ -91,7 +93,7 @@ export async function exportPDF(key){
   });
   var PDF_CELL_PAD = 1.6; // khớp đúng styles.cellPadding của autoTable() bên dưới
   st.cols.forEach(function(c, i){
-    if (c[2] !== 'money') return;
+    if (PDF_NUMERIC_TYPES.indexOf(c[2]) < 0) return;
     var maxW = 0;
     doc.setFont('Roboto','bold'); doc.setFontSize(8);
     maxW = Math.max(maxW, doc.getTextWidth(head[0][i] || ''));

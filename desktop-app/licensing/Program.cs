@@ -506,7 +506,7 @@ internal static class Program
         };
         var options = new ActivationDialog.Options
         {
-            WindowTitle = "Khôi phục mật khẩu quản trị Báo cáo ngày HAK", Heading = "Quên mật khẩu quản trị",
+            WindowTitle = "Khôi phục mật khẩu quản trị - Báo cáo ngày HAK", Heading = "Quên mật khẩu quản trị",
             Subtitle = "Gửi mã yêu cầu cho HAK. Có mã phản hồi và file thì làm tiếp để đặt mật khẩu mới."
         };
         bool approved = ActivationDialog.Run(info, session.wire,

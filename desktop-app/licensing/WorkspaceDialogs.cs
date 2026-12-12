@@ -280,8 +280,9 @@ internal static class WorkspaceDialogs
         var back = UiKit.MakeButton("Quay lại", false, 110);
         back.DialogResult = DialogResult.Cancel;
         var again = UiKit.MakeButton("Đăng ký lại", true, 130);
-        var shell = UiKit.Shell.Create("Công ty đã gỡ - Báo cáo ngày HAK", "Công ty đã gỡ",
-            "Công ty đã gỡ vẫn còn nguyên dữ liệu. Đăng ký lại sẽ kiểm tra đúng mã số thuế, mã dữ liệu và thư mục trước khi mở.", 632, again, back);
+        var shell = UiKit.Shell.CreateSplit("Công ty đã gỡ - Báo cáo ngày HAK", "Công ty đã gỡ",
+            "Công ty đã gỡ vẫn còn nguyên dữ liệu. Đăng ký lại sẽ kiểm tra đúng mã số thuế, mã dữ liệu và thư mục trước khi mở.", 632,
+            new Button[0], new Button[] { back, again });
         string selected = null, result = null;
         var rows = new List<UiKit.RoundedCard>();
         var ids = new List<string>();
@@ -340,7 +341,7 @@ internal static class WorkspaceDialogs
         var ok = UiKit.MakeButton("Xác nhận", true, 120);
         var cancel = UiKit.MakeButton("Hủy", false, 100);
         cancel.DialogResult = DialogResult.Cancel;
-        var shell = UiKit.Shell.Create(input.title ?? "Xác nhận", input.title ?? "Xác nhận", input.message ?? "", 560, ok, cancel);
+        var shell = UiKit.Shell.CreateSplit(input.title ?? "Xác nhận", input.title ?? "Xác nhận", input.message ?? "", 560, new Button[0], new Button[] { cancel, ok });
         string result = null;
         using (shell.Form)
         {
@@ -368,13 +369,12 @@ internal static class WorkspaceDialogs
         var create = UiKit.MakeButton("Tạo dữ liệu mới", true, 156);
         var cancel = UiKit.MakeButton("Hủy", false, 90);
         cancel.DialogResult = DialogResult.Cancel;
-        var buttons = new[] { create, cancel };
-        var shell = UiKit.Shell.Create("Dữ liệu công ty mới - Báo cáo ngày HAK",
+        var shell = UiKit.Shell.CreateSplit("Dữ liệu công ty mới - Báo cáo ngày HAK",
             input.otherCompany ? "Giấy phép này thuộc công ty khác" : "Tạo dữ liệu cho công ty mới",
             input.otherCompany
                 ? "Giấy phép vừa nhập khác công ty của dữ liệu đang dùng. Cần tạo dữ liệu riêng để hai công ty không lẫn vào nhau; dữ liệu công ty cũ không bị đổi hay xóa."
                 : "Chọn nơi lưu dữ liệu của công ty này. Dữ liệu các công ty khác không bị đổi hay xóa.",
-            632, buttons);
+            632, new Button[0], new Button[] { cancel, create });
         using (shell.Form)
         {
             var company = UiKit.Card();

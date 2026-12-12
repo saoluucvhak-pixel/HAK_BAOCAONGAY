@@ -347,6 +347,7 @@ table.dataTbl th.chk,table.dataTbl td.chk{width:34px;text-align:center}
 .printSheet table.psTable th{background:#eee;font-weight:700}
 .printSheet table.psTable td.num,.printSheet table.psTable th.num{text-align:right}
 .printSheet table.psTable td.ctr,.printSheet table.psTable th.ctr{text-align:center}
+.printSheet table.psTable td.num,.printSheet table.psTable th.num,.printSheet table.psTable td.ctr,.printSheet table.psTable th.ctr{font-variant-numeric:tabular-nums}
 .printSheet table.psTable tr.psTotalRow{font-weight:800}
 /* [BUGFIX 2026-09-23] Dòng Tổng cộng còn cần "page-break-inside:avoid" — nếu không, khi bảng bị
    ngắt trang đúng ngay tại dòng này, trình duyệt có thể cắt dòng làm 2 nửa, vẽ viền dở dang. */
@@ -403,12 +404,13 @@ table.dataTbl th.chk,table.dataTbl td.chk{width:34px;text-align:center}
 .exportProgress{position:fixed;z-index:900;inset:16px 16px auto auto;display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:min(360px,calc(100vw - 32px));box-shadow:0 4px 16px rgba(0,0,0,.18)}
 .exportProgress[hidden]{display:none}
 .exportProgress progress{width:100%;accent-color:var(--accent)}
-.precisionDialog{width:min(420px,calc(100vw - 32px));padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
-.precisionDialog::backdrop{background:rgba(0,0,0,.5)}
-.precisionDialog h2{margin:0 0 14px}
-.precisionDialog label{display:block;margin-top:10px}
-.precisionDialog select{display:block;width:100%;margin-top:4px}
-.precisionDialog p{color:var(--err)}
+/* Hộp thoại cài đặt định dạng số: cùng ngôn ngữ thiết kế với .modalBox (bo góc, đổ bóng, khoảng cách, nhãn/select như .modalGrid). */
+.precisionDialog{width:min(520px,calc(100vw - 32px));max-height:88vh;padding:24px 26px;border:0;border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:auto}
+.precisionDialog::backdrop{background:rgba(8,16,26,.55);backdrop-filter:blur(3px)}
+.precisionDialog h3{margin:0 0 6px;font-size:16px;font-weight:700}
+.precisionDialog select{width:100%;min-width:0}
+.precisionDialog .precisionError{margin:10px 0 0;color:var(--err);font-size:12.5px}
+.precisionDialog .precisionError[hidden]{display:none}
 @media print{.toastStack,.exportProgress,.precisionDialog{display:none!important}}
 
 /* Báo cáo kiểm lâm */

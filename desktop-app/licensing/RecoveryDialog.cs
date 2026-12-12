@@ -5,17 +5,13 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 // Cửa sổ khôi phục mật khẩu quản trị theo HAKR1: thẻ thông tin (mục đích, tài khoản đích, MST, mã máy), mã yêu cầu HAKR1 để gửi HAK,
-// ô dán mã phản hồi HAKRA1 (hoặc chọn tệp .hakra1). Tiêu đề kết thúc bằng "Báo cáo ngày HAK" như các cửa sổ khác của helper.
+// ô dán mã phản hồi HAKRA1 (hoặc chọn tệp .hakra1; ô nhiều dòng nên không dùng chữ gợi ý Win32, hướng dẫn nằm trong mô tả bước 2). Tiêu đề kết thúc bằng "Báo cáo ngày HAK" như các cửa sổ khác của helper.
 internal static class RecoveryDialog
 {
     internal sealed class Info
     {
         public string Application, Purpose, Account, Mst, Machine, Heading, Subtitle;
     }
-
-    private const int EM_SETCUEBANNER = 0x1501;
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, string lParam);
 
     internal static bool Run(Info info, string requestCode, Func<string> newRequest, Action<string> verify)
     {
@@ -27,7 +23,7 @@ internal static class RecoveryDialog
         var cancel = UiKit.MakeButton("Thoát", false, 110);
         cancel.DialogResult = DialogResult.Cancel;
 
-        var shell = UiKit.Shell.Create("Khôi phục mật khẩu quản trị Báo cáo ngày HAK", info.Heading, info.Subtitle, 632, cancel);
+        var shell = UiKit.Shell.CreateSplit("Khôi phục mật khẩu quản trị - Báo cáo ngày HAK", info.Heading, info.Subtitle, 632, new Button[0], new Button[] { cancel });
         var dialog = shell.Form;
         using (dialog)
         {
@@ -61,6 +57,7 @@ internal static class RecoveryDialog
 
             var stepTwo = UiKit.Card();
             stepTwo.Controls.Add(UiKit.CardTitle("Bước 2 · Nhập mã phản hồi HAKRA1"));
+            stepTwo.Controls.Add(UiKit.Wrap("Dán chuỗi bắt đầu bằng HAKRA1.… do HAK gửi, hoặc chọn tệp .hakra1.", UiKit.Body, UiKit.Muted, 10));
             var response = new TextBox
             {
                 MaxLength = 4096, Multiline = true, ScrollBars = ScrollBars.Vertical, Font = UiKit.Mono, AccessibleName = "Mã phản hồi"
@@ -121,11 +118,6 @@ internal static class RecoveryDialog
                     dialog.DialogResult = DialogResult.OK;
                 }
                 catch (Exception error) { bannerTwo.Say(error.Message, false); }
-            };
-            dialog.Shown += (sender, args) =>
-            {
-                try { SendMessage(response.Handle, EM_SETCUEBANNER, (IntPtr)1, "HAKRA1.…"); }
-                catch (Exception error) when (error is DllNotFoundException || error is EntryPointNotFoundException) { /* chữ gợi ý chỉ là phần trang trí */ }
             };
             dialog.CancelButton = cancel;
             dialog.ActiveControl = response;

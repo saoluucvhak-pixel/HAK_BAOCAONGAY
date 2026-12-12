@@ -51,8 +51,23 @@ export function excelNumberFormat(type, preferences = settings) {
   return preferences.negative === 'parentheses' ? pattern + ';(' + pattern + ')' : pattern;
 }
 
+/** Không phải số hữu hạn (null, chuỗi, NaN, ±Infinity) → không có gì để hiển thị. */
+function notFinite(n) {
+  return n == null || typeof n !== 'number' || !isFinite(n);
+}
+
+/**
+ * Số âm nhỏ đến mức làm tròn về 0 theo `digits` chữ số lẻ → đúng 0 dương, để không bao giờ ra "-0", "-0,00"
+ * hay "(0,00)". Chỉ đổi giá trị khi nó thật sự tròn về 0; mọi giá trị khác giữ nguyên cho thư viện chuẩn làm tròn.
+ */
+function zeroIfRoundsToZero(n, digits) {
+  return Math.abs(n) < 0.5 / 10 ** digits ? 0 : n;
+}
+
 export function formatInteger(n) {
-  return formatNegative(displayGroupedNumber(Math.round(n).toLocaleString('vi-VN')));
+  if (notFinite(n)) return '';
+  const rounded = Math.round(n);
+  return formatNegative(displayGroupedNumber((rounded === 0 ? 0 : rounded).toLocaleString('vi-VN')));
 }
 
 /** Kiểu cột của app → kiểu cột của chuẩn (để lấy căn lề). */
@@ -65,13 +80,13 @@ export function alignOf(appType) {
 
 /** Tiền: nhóm hàng nghìn bằng dấu chấm, KHÔNG kèm ký hiệu "đ" (đơn vị ghi ở tiêu đề). Vô cực/NaN → ''. */
 export function formatMoney(n) {
-  if (n == null || typeof n !== 'number' || !isFinite(n)) return '';
+  if (notFinite(n)) return '';
   // Giữ cách làm tròn tiền nguyên đồng của bản cũ, kể cả tại -0,5.
   if (settings.moneyDigits === 0) {
     const rounded = Math.round(n);
     return formatNegative(groupNumber(rounded === 0 ? 0 : rounded, 0));
   }
-  return formatNegative(groupNumber(n, settings.moneyDigits));
+  return formatNegative(groupNumber(zeroIfRoundsToZero(n, settings.moneyDigits), settings.moneyDigits));
 }
 
 /**
@@ -85,14 +100,15 @@ function groupNumber(v, digits) {
 
 /** Khối lượng dùng số chữ số lẻ đã chọn để cột thẳng hàng. */
 export function formatQuantity(n, digits = settings.quantityDigits) {
-  if (n == null || typeof n !== 'number' || !isFinite(n)) return '';
-  return formatNegative(groupNumber(n, digits));
+  if (notFinite(n)) return '';
+  return formatNegative(groupNumber(zeroIfRoundsToZero(n, digits), digits));
 }
 
 /** Các cột cân theo kg trước đây hiển thị số nguyên cho đến khi người dùng lưu cài đặt. */
 export function formatWeightKg(n) {
+  if (notFinite(n)) return '';
   if (!settings.kgDigits) return formatInteger(n);
-  return formatQuantity(Number(n), settings.kgDigits);
+  return formatQuantity(n, settings.kgDigits);
 }
 
 /** "YYYY-MM-DD" → ngày theo định dạng đã chọn trong Cài đặt (mặc định dd/MM/yyyy; kiểm tra ngày có thật). Sai → ''. */
