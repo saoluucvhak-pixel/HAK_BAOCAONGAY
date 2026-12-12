@@ -92,6 +92,8 @@ export async function exportPDF(key){
     columnStyles[i] = { halign: isNum ? 'right' : (isCenter ? 'center' : 'left') };
   });
   var PDF_CELL_PAD = 1.6; // khớp đúng styles.cellPadding của autoTable() bên dưới
+  // Đo bề rộng chuỗi dài nhất của từng cột số (tiêu đề đậm, thân thường, dòng tổng đậm) bằng đúng font/cỡ chữ của bảng.
+  var forced = [];
   st.cols.forEach(function(c, i){
     if (PDF_NUMERIC_TYPES.indexOf(c[2]) < 0) return;
     var maxW = 0;
@@ -100,8 +102,15 @@ export async function exportPDF(key){
     doc.setFont('Roboto','normal'); doc.setFontSize(8);
     body.forEach(function(r){ maxW = Math.max(maxW, doc.getTextWidth(r[i] || '')); });
     if (foot) { doc.setFont('Roboto','bold'); maxW = Math.max(maxW, doc.getTextWidth(foot[0][i] || '')); }
-    columnStyles[i].cellWidth = maxW + PDF_CELL_PAD * 2 + 0.5;
+    forced.push({ i: i, money: c[2] === 'money', width: maxW + PDF_CELL_PAD * 2 + 0.5 });
   });
+  // Cột tiền luôn được ép (hành vi cũ). Cột khối lượng/kg/số nguyên chỉ được ép khi tổng bề rộng các cột số còn để lại
+  // chỗ cho cột chữ: ép quá tay làm bảng tràn ngang và autoTable chia thêm trang (bảng nhiều cột số, vd Tổng hợp).
+  var availableW = pageW - 16;
+  var moneyW = 0, otherW = 0;
+  forced.forEach(function(f){ if (f.money) moneyW += f.width; else otherW += f.width; });
+  var forceOthers = (moneyW + otherW) <= availableW * 0.6;
+  forced.forEach(function(f){ if (f.money || forceOthers) columnStyles[f.i].cellWidth = f.width; });
   await updateExportProgress(45, 'Dàn trang bảng PDF');
   doc.autoTable({
     head: head, body: body, foot: foot, startY: 31,
