@@ -53,8 +53,6 @@ export function forcePdfMoneyColumnWidths(doc, body, foot, moneyColIndexes, colu
     columnStyles[i].cellWidth = maxW + PDF_CELL_PAD_DEFAULT * 2 + 0.5;
   });
 }
-/* Kiểu cột số cần ép bề rộng chống gãy dòng: tiền, khối lượng (3 số lẻ), kg, số nguyên — kể cả số âm dạng ngoặc. */
-var PDF_NUMERIC_TYPES = ['money', 'kl', 'kg', 'int'];
 export async function exportPDF(key){
   var st = TABLES[key]; if (!st) return;
   var doc = new libs.jsPDF({ orientation: 'landscape', unit:'mm', format:'a4', compress:true });
@@ -92,25 +90,16 @@ export async function exportPDF(key){
     columnStyles[i] = { halign: isNum ? 'right' : (isCenter ? 'center' : 'left') };
   });
   var PDF_CELL_PAD = 1.6; // khớp đúng styles.cellPadding của autoTable() bên dưới
-  // Đo bề rộng chuỗi dài nhất của từng cột số (tiêu đề đậm, thân thường, dòng tổng đậm) bằng đúng font/cỡ chữ của bảng.
-  var forced = [];
   st.cols.forEach(function(c, i){
-    if (PDF_NUMERIC_TYPES.indexOf(c[2]) < 0) return;
+    if (c[2] !== 'money') return;
     var maxW = 0;
     doc.setFont('Roboto','bold'); doc.setFontSize(8);
     maxW = Math.max(maxW, doc.getTextWidth(head[0][i] || ''));
     doc.setFont('Roboto','normal'); doc.setFontSize(8);
     body.forEach(function(r){ maxW = Math.max(maxW, doc.getTextWidth(r[i] || '')); });
     if (foot) { doc.setFont('Roboto','bold'); maxW = Math.max(maxW, doc.getTextWidth(foot[0][i] || '')); }
-    forced.push({ i: i, money: c[2] === 'money', width: maxW + PDF_CELL_PAD * 2 + 0.5 });
+    columnStyles[i].cellWidth = maxW + PDF_CELL_PAD * 2 + 0.5;
   });
-  // Cột tiền luôn được ép (hành vi cũ). Cột khối lượng/kg/số nguyên chỉ được ép khi tổng bề rộng các cột số còn để lại
-  // chỗ cho cột chữ: ép quá tay làm bảng tràn ngang và autoTable chia thêm trang (bảng nhiều cột số, vd Tổng hợp).
-  var availableW = pageW - 16;
-  var moneyW = 0, otherW = 0;
-  forced.forEach(function(f){ if (f.money) moneyW += f.width; else otherW += f.width; });
-  var forceOthers = (moneyW + otherW) <= availableW * 0.6;
-  forced.forEach(function(f){ if (f.money || forceOthers) columnStyles[f.i].cellWidth = f.width; });
   await updateExportProgress(45, 'Dàn trang bảng PDF');
   doc.autoTable({
     head: head, body: body, foot: foot, startY: 31,
