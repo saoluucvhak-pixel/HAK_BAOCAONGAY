@@ -15,6 +15,7 @@ import { createRequire } from 'node:module';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { expectedAfterUpgrade } from '../../app/tests/approved-report-changes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [command, ...rest] = process.argv.slice(2);
@@ -30,7 +31,10 @@ if (command === 'compare') {
   const problems = [];
   const keys = new Set([...Object.keys(before.tables), ...Object.keys(after.tables)]);
   for (const key of keys) {
-    const a = before.tables[key], b = after.tables[key];
+    // Bản trước được chuyển đổi đúng theo các sửa chủ repo đã duyệt 13/12/2026 (app/tests/approved-report-changes.mjs) rồi so nguyên vẹn.
+    let a = before.tables[key];
+    const b = after.tables[key];
+    try { a = expectedAfterUpgrade(key, a); } catch (error) { problems.push(`Bảng ${key}: ${error.message}`); }
     if (!a || !b) { problems.push(`Bảng ${key}: thiếu ở ${a ? 'sau' : 'trước'} nâng cấp.`); continue; }
     if (JSON.stringify(a.head) !== JSON.stringify(b.head)) problems.push(`Bảng ${key}: tiêu đề cột khác.`);
     if (a.rows.length !== b.rows.length) problems.push(`Bảng ${key}: số dòng ${a.rows.length} → ${b.rows.length}.`);

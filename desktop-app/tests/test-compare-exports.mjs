@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readSet, diffExports, summarize } from './compare-exports.mjs';
+import { approveExportBefore } from '../../app/tests/approved-report-changes.mjs';
 
 const requireApp = createRequire(path.resolve('app/package.json'));
 const ExcelJS = requireApp('exceljs');
@@ -41,5 +42,24 @@ try {
   assert(diffExports(a, await readSet(path.join(root, 'd'))).some((line) => /Word|PDF/.test(line)), 'đổi chữ khối chữ ký phải bị bắt');
   await make(path.join(root, 'e'), { extraPage: true });
   assert(diffExports(a, await readSet(path.join(root, 'e'))).some((line) => /số trang/.test(line)), 'thêm trang (phân trang) phải bị bắt');
+  // Thay đổi đã duyệt 13/12/2026 (PR #64): chỉ đúng tệp + đúng chữ được chuyển đổi; mọi khác biệt khác vẫn bị bắt.
+  const stub = { xlsx: { sheets: [] }, docx: { paragraphs: [], tables: 0, tableRows: 0, pageBreaks: 0, sections: [] }, pdf: { pages: [], extents: [] } };
+  const sheetOf = (texts) => ({ name: 'Hoa hồng', rows: 1, cols: texts.length, numericCells: 0, sum: 0, formulas: 0, merges: [], rowHeights: [], signatureCells: [], widths: [], cells: texts.map((t, i) => [1, i + 1, t, '', '{}']) });
+  const xBefore = { ...stub, xlsx: { sheets: [sheetOf(['STT', 'Khối lượng (KG)'])] } }, xAfter = { ...stub, xlsx: { sheets: [sheetOf(['STT', 'Khối lượng (tấn)'])] } };
+  const viaGate = (name, before, after) => { const ok = approveExportBefore(name, before); return diffExports(ok.fingerprint, after, { pdfXTol: ok.pdfXTol }); };
+  assert.deepEqual(viaGate('hoahong.xlsx', xBefore, xAfter), [], 'hoahong.xlsx: đổi tiêu đề đã duyệt phải qua');
+  assert.deepEqual(viaGate('tonghop-ngay.xlsx', xBefore, xAfter), [], 'tonghop-ngay.xlsx: sheet Hoa hồng đổi tiêu đề đã duyệt phải qua');
+  assert(viaGate('nhapkeo.xlsx', xBefore, xAfter).length, 'tệp khác đổi chữ vẫn phải bị bắt');
+  assert(viaGate('hoahong.xlsx', xBefore, { ...stub, xlsx: { sheets: [sheetOf(['STT', 'Khối lượng (tấn) '])] } }).length, 'chữ sau khác kỳ vọng phải bị bắt');
+  const wait = (t) => ({ ...stub, xlsx: { sheets: [sheetOf([t])] } });
+  assert.deepEqual(viaGate('xecho.xlsx', wait('10 giờ 24 phút 60 giây'), wait('10 giờ 25 phút 0 giây')), [], 'xecho.xlsx: 60 giây quy đổi đã duyệt phải qua');
+  assert(viaGate('xecho.xlsx', wait('10 giờ 24 phút 59 giây'), wait('10 giờ 25 phút 0 giây')).length, 'xecho.xlsx: đổi thời gian thật vẫn phải bị bắt');
+  const pdfOf = (words) => ({ ...stub, pdf: { pages: [{ size: [842, 595], words }], extents: [[10, 10]] } });
+  const pBefore = pdfOf([[10, 10, 'Bảng'], [79, 91.8, 'STT'], [300, 91.8, '(KG)'], [79, 110, '1']]);
+  assert.deepEqual(viaGate('hoahong.pdf', pBefore, pdfOf([[10, 10, 'Bảng'], [78.8, 91.8, 'STT'], [299, 91.8, '(tấn)'], [78.8, 110, '1']])), [], 'hoahong.pdf: đổi chữ + căn cột nhẹ đã duyệt phải qua');
+  assert(viaGate('hoahong.pdf', pBefore, pdfOf([[10, 10, 'Bảng'], [78.8, 91.8, 'STT'], [299, 91.8, '(tấn)'], [78.8, 110, '2']])).length, 'hoahong.pdf: đổi số liệu vẫn phải bị bắt');
+  assert(viaGate('hoahong.pdf', pBefore, pdfOf([[10, 10, 'Bảng'], [78.8, 92, 'STT'], [299, 91.8, '(tấn)'], [78.8, 110, '1']])).length, 'hoahong.pdf: lệch dọc vẫn phải bị bắt');
+  assert(viaGate('hoahong.pdf', pBefore, pdfOf([[10, 10, 'Bảng'], [60, 91.8, 'STT'], [299, 91.8, '(tấn)'], [78.8, 110, '1']])).length, 'hoahong.pdf: lệch ngang quá dung sai vẫn phải bị bắt');
+  assert(viaGate('thanhtoan.pdf', pdfOf([[79, 91.8, 'STT']]), pdfOf([[78.8, 91.8, 'STT']])).length, 'tệp PDF khác lệch ngang vẫn phải bị bắt');
   console.log('PASS: công cụ so xuất Excel/Word/PDF bắt đúng đổi số, đổi chữ, thêm trang và không báo oan.');
 } finally { rmSync(root, { recursive: true, force: true }); }
