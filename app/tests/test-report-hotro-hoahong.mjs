@@ -66,7 +66,7 @@ const r = (bs, ngay, kl, ht1, tien) => ({ 'Biển số 1': bs, 'Ngày cân 1': n
 const rowsTH = [
   r('X1', '2026-06-10', 50, 30000, 1500000),
   r('X1', '2026-06-02', 30, 20000, 600000),
-  r('X2', '2026-06-05', 100, 20000, 2000000),   // đúng 2.000.000 → không khấu trừ (điều kiện > 2tr)
+  r('X2', '2026-06-05', 100, 20000, 2000000),   // đúng 2.000.000 → khấu trừ 10% (TT 111/2013: từ 2tr trở lên; chủ repo duyệt 13/12/2026)
   r('X3', '2026-06-07', 10, 30000, 2000005),    // 10% = 200000,5 → làm tròn 200001
   { 'Biển số 1': '', 'Ngày cân 1': '', 'Khối lượng_Tấn': 1, 'Tiền hỗ trợ': 50000 }, // trống biển số, ngày rác, thiếu Hỗ trợ
 ];
@@ -79,7 +79,7 @@ check('TH: X1 số chuyến 2, KL 80, tiền 2.100.000', g('X1')['Số chuyến'
 check('TH: X1 đơn giá TB = (30000+20000)/2 = 25000', g('X1')['Đơn giá hỗ trợ'] === 25000, g('X1'));
 check('TH: X1 từ 02/06 đến 10/06 (key số)', g('X1')['Từ ngày'] === 20260602 && g('X1')['Đến ngày'] === 20260610, g('X1'));
 check('TH: X1 > 2tr → khấu trừ 10% = 210000, còn 1.890.000', g('X1')['Khấu trừ thuế TNCN'] === 210000 && g('X1')['Còn thanh toán'] === 1890000, g('X1'));
-check('TH: X2 đúng 2.000.000 → khấu trừ 0, còn 2.000.000', g('X2')['Khấu trừ thuế TNCN'] === 0 && g('X2')['Còn thanh toán'] === 2000000, g('X2'));
+check('TH: X2 đúng 2.000.000 → khấu trừ 10% = 200000, còn 1.800.000', g('X2')['Khấu trừ thuế TNCN'] === 200000 && g('X2')['Còn thanh toán'] === 1800000, g('X2'));
 check('TH: X3 khấu trừ làm tròn 200000,5 → 200001; còn 1.800.004', g('X3')['Khấu trừ thuế TNCN'] === 200001 && g('X3')['Còn thanh toán'] === 1800004, g('X3'));
 check('TH: biển số trống → "(trống)", ngày rác → Từ/Đến = null, thiếu Hỗ trợ → đơn giá 0, không khấu trừ', g('(trống)') && g('(trống)')['Từ ngày'] === null && g('(trống)')['Đến ngày'] === null && g('(trống)')['Đơn giá hỗ trợ'] === 0 && g('(trống)')['Còn thanh toán'] === 50000, g('(trống)'));
 check('TH: không sửa mảng đầu vào', JSON.stringify(rowsTH) === snapTH);
