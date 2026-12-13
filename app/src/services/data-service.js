@@ -162,9 +162,8 @@ async function loadAllDataImpl() {
     var results = await Promise.all([
       loadSheet('PHIEUCAN', CONFIG.PHIEUCAN, offlineUsed).catch(function (e) { throw new Error('PHIEUCAN: ' + e.message); }),
       loadSheet('DNTT_CT', CONFIG.DNTT_CT, offlineUsed).catch(function (e) { throw new Error('DNTT_CT: ' + e.message); }),
-      // Sheet tùy chọn chưa cấu hình link (hồ sơ công ty để trống) → bỏ qua, không báo vàng mãi.
-      !CONFIG.HD_NCC ? Promise.resolve([]) : loadSheet('HD_NCC', CONFIG.HD_NCC, offlineUsed).catch(function (e) { warnings.push('không tải được HD_NCC (địa chỉ/CCCD người bán sẽ trống): ' + e.message); return []; }),
-      !CONFIG.HOSOKEO ? Promise.resolve([]) : loadSheet('HOSOKEO', CONFIG.HOSOKEO, offlineUsed).catch(function (e) { warnings.push('không tải được HOSOKEO (Bảng kê lâm sản sẽ trống): ' + e.message); return []; })
+      loadSheet('HD_NCC', CONFIG.HD_NCC, offlineUsed).catch(function (e) { warnings.push('không tải được HD_NCC (địa chỉ/CCCD người bán sẽ trống): ' + e.message); return []; }),
+      loadSheet('HOSOKEO', CONFIG.HOSOKEO, offlineUsed).catch(function (e) { warnings.push('không tải được HOSOKEO (Bảng kê lâm sản sẽ trống): ' + e.message); return []; })
     ]);
     [['PHIEUCAN', results[0]], ['DNTT_CT', results[1]], ['HD_NCC', results[2]], ['HOSOKEO', results[3]]].forEach(function (p) {
       var miss = missingColumns(p[1], REQUIRED_COLUMNS[p[0]]);
