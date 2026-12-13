@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { approveExportBefore } from '../../app/tests/approved-report-changes.mjs';
 
 const requireApp = createRequire(path.resolve('app/package.json'));
 const ExcelJS = requireApp('exceljs');
@@ -86,7 +87,7 @@ export function readPdf(file) {
   return { pages, bytes: bytes.length, flate: bytes.includes('/FlateDecode'), pageSizeText: (/Page size:\s*(.+)/.exec(info) || [])[1] || '', extents };
 }
 
-export function diffExports(before, after) {
+export function diffExports(before, after, { pdfXTol = 0 } = {}) {
   const problems = [];
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // Excel
@@ -120,6 +121,8 @@ export function diffExports(before, after) {
     if (!same(page.size, other.size)) problems.push(`PDF trang ${i + 1}: khổ giấy khác`);
     if (page.words.length !== other.words.length) problems.push(`PDF trang ${i + 1}: số chữ ${page.words.length} → ${other.words.length}`);
     else if (!same(page.words, other.words)) {
+      // Dung sai ngang chỉ bật cho tệp có thay đổi chữ đã duyệt (xem approveExportBefore): chữ và toạ độ dọc vẫn phải khớp tuyệt đối.
+      if (pdfXTol > 0 && page.words.every((word, index) => word[1] === other.words[index][1] && word[2] === other.words[index][2] && Math.abs(word[0] - other.words[index][0]) <= pdfXTol)) return;
       const at = page.words.findIndex((word, index) => !same(word, other.words[index]));
       problems.push(`PDF trang ${i + 1}: chữ/vị trí khác (từ thứ ${at + 1}: trước=${JSON.stringify(page.words[at])} sau=${JSON.stringify(other.words[at])})`);
     }
@@ -180,7 +183,8 @@ export async function compareDirs(beforeDir, afterDir) {
     if (!existsSync(a) || !existsSync(b)) { problems.push(`${name}: chỉ có ở ${existsSync(a) ? 'trước' : 'sau'} nâng cấp`); continue; }
     const before = await readAny(a), after = await readAny(b);
     const stub = { xlsx: { sheets: [] }, docx: { paragraphs: [], tables: 0, tableRows: 0, pageBreaks: 0, sections: [] }, pdf: { pages: [], extents: [] } };
-    const issues = diffExports({ ...stub, ...before }, { ...stub, ...after }).map((item) => `${name}: ${item}`);
+    const approved = approveExportBefore(name, { ...stub, ...before });
+    const issues = diffExports(approved.fingerprint, { ...stub, ...after }, { pdfXTol: approved.pdfXTol }).map((item) => `${name}: ${item}`);
     problems.push(...issues);
     files[name] = { loai: before.kind, ...(before.kind === 'xlsx' ? { sheet: before.xlsx.sheets.length, congThuc: before.xlsx.sheets.reduce((n, sh) => n + sh.formulas, 0) } : {}), ...(before.kind === 'pdf' ? { trang: before.pdf.pages.length, byte: before.pdf.bytes, nen: before.pdf.flate } : {}) };
   }

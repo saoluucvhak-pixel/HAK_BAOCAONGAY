@@ -54,15 +54,29 @@ export const IMPORT_HEADER_SETS = Object.freeze([
 /** Sheet đọc trước (đúng tên trong file của người dùng), sau đó các sheet còn lại. */
 export const IMPORT_PREFER_SHEETS = Object.freeze(['TH_VAY', 'VAY']);
 
-/** Ngày bất kỳ của app/Excel ("YYYY-MM-DD", "M/D/YYYY", Date) → "YYYY-MM-DD" | '' (trống) | null (sai). */
-function toIsoDate(v) {
+/**
+ * Ngày bất kỳ của app/Excel ("YYYY-MM-DD", "M/D/YYYY", Date) → "YYYY-MM-DD" | '' (trống) | null (sai).
+ * vnText: ngày dạng chữ "d/m/yyyy" đọc theo chuẩn Việt Nam dd/MM/yyyy (dùng khi nhập file Excel khoản vay;
+ * ô ngày thật của Excel đã được worker đổi sẵn sang "YYYY-MM-DD" nên không qua nhánh này).
+ */
+function toIsoDate(v, vnText) {
   if (v == null || v === '') return '';
   if (v instanceof Date) return isNaN(v) ? null : v.getUTCFullYear() + '-' + pad2(v.getUTCMonth() + 1) + '-' + pad2(v.getUTCDate());
+  if (vnText) {
+    const m = String(v).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) return validIso(+m[3], +m[2], +m[1]);
+  }
   const p = parseDateParts(String(v));
   if (!p) return null;
   const d = new Date(Date.UTC(p.y, p.mo - 1, p.d));
   if (d.getUTCFullYear() !== p.y || d.getUTCMonth() !== p.mo - 1 || d.getUTCDate() !== p.d) return null;
   return p.y + '-' + pad2(p.mo) + '-' + pad2(p.d);
+}
+
+function validIso(y, mo, d) {
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (y < 1 || dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return y + '-' + pad2(mo) + '-' + pad2(d);
 }
 
 /** Số trong file/ô nhập → number | null (trống) | NaN (sai). */
@@ -77,16 +91,16 @@ function toNumber(v) {
  * Kiểm tra + chuẩn hoá 1 khoản vay (ô nhập tay: ngày gõ dd/MM/yyyy; file Excel: ngày đã đọc theo lịch).
  * Bắt buộc: Ngày hạch toán (Ngày chung của sổ) và Tổng tiền vay > 0. Ngày chứng từ được để trống.
  * @param {Object} input khoá theo LOAN_FIELDS[i][0]
- * @param {{userDates?: boolean}} [opt]
+ * @param {{userDates?: boolean, importDates?: boolean}} [opt]
  * @returns {{ok: boolean, errors: string[], warnings: string[], value: Object}}
  */
 export function validateLoan(input, opt) {
-  const userDates = !!(opt && opt.userDates);
+  const userDates = !!(opt && opt.userDates), importDates = !!(opt && opt.importDates);
   const errors = [], warnings = [], value = {};
   LOAN_FIELDS.forEach(([key, label, type]) => {
     const raw = input ? input[key] : undefined;
     if (type === 'date') {
-      const iso = userDates ? parseUserDate(raw == null ? '' : String(raw)) : toIsoDate(raw);
+      const iso = userDates ? parseUserDate(raw == null ? '' : String(raw)) : toIsoDate(raw, importDates);
       // Nhập FILE: Ngày chứng từ là chữ thì GIỮ NGUYÊN + cảnh báo (không bỏ bút toán của người dùng).
       if (iso === null && !userDates && key !== 'ngayHachToan') { warnings.push(label + ': "' + String(raw).trim() + '" không phải ngày — giữ nguyên'); value[key] = String(raw).trim(); return; }
       if (iso === null) errors.push(label + ': ngày không hợp lệ (cần dd/MM/yyyy)');
@@ -146,7 +160,8 @@ export function parseImportRows(rows, kind, phrases) {
       if (blank(input.tongTienVay) || n === 0) input = null;
     }
     if (!input) { skipped++; return; }
-    const res = validateLoan(input);
+    // [SỬA 2026-12-13, chủ repo duyệt] Ngày dạng chữ trong file đọc theo dd/MM/yyyy ("05/12/2026" = 5 tháng 12).
+    const res = validateLoan(input, { importDates: true });
     if (res.ok) values.push(res.value); else errors.push('Dòng dữ liệu ' + (i + 1) + ': ' + res.errors.join('; '));
     if (res.ok && res.warnings.length) warnings.push('Dòng dữ liệu ' + (i + 1) + ': ' + res.warnings.join('; '));
   });

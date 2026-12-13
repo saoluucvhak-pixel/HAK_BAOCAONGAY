@@ -358,7 +358,7 @@ try {
     $rbDir = Join-Path $OutDir "ca3-cai-lai-$ExpectedProductionVersion"; New-Item -ItemType Directory -Force $rbDir | Out-Null
     Node-Data @('snapshot', "$port", (Join-Path $rbDir 'sau.json'))
     Stop-App
-    node $data compare (Join-Path $OutDir 'truoc.json') (Join-Path $rbDir 'sau.json') | Tee-Object -FilePath (Join-Path $rbDir 'so-sanh.txt')
+    node $data compare (Join-Path $OutDir 'truoc.json') (Join-Path $rbDir 'sau.json') --exact | Tee-Object -FilePath (Join-Path $rbDir 'so-sanh.txt')
     if ($LASTEXITCODE -ne 0) { throw "Sau khi cài lại bản nền, dữ liệu/báo cáo khác trước nâng cấp (mã $LASTEXITCODE)." }
     $results.phucHoi.ketQua = 'PASS'
   } catch {

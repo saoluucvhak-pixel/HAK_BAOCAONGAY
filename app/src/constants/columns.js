@@ -38,7 +38,7 @@ export const TONGHOPTRO_COLS = [ ['STT','STT','int'], ['Biển số 1','Biển s
   ['Số chuyến','Số chuyến','int'], ['Khối lượng_Tấn','Khối lượng (tấn)','kl'], ['Đơn giá hỗ trợ','Đơn giá hỗ trợ','money'],
   ['Tiền hỗ trợ','Tiền hỗ trợ','money'], ['Khấu trừ thuế TNCN','Khấu trừ thuế TNCN','money'], ['Còn thanh toán','Còn thanh toán','money'] ];
 export const HOAHONG_COLS = [ ['STT','STT','int'], ['Tên Đại lý','Đại lý','text'], ['Từ ngày','Từ ngày','datekey'], ['Đến ngày','Đến ngày','datekey'],
-  ['Khối lượng thanh toán','Khối lượng (KG)','kl'], ['Hoa hồng','Đơn giá hoa hồng','money'], ['Tiền hoa hồng','Tiền hoa hồng','money'] ];
+  ['Khối lượng thanh toán','Khối lượng (tấn)','kl'], ['Hoa hồng','Đơn giá hoa hồng','money'], ['Tiền hoa hồng','Tiền hoa hồng','money'] ];
 export const TONGHOP_COLS = [ ['Ngày','Ngày','date'], ['Giá trị nhập','Giá trị nhập','money'], ['Khối lượng nhập','Khối lượng nhập (tấn)','kl'],
   ['Giá trị thanh toán','Giá trị thanh toán','money'], ['Khối lượng thanh toán','Khối lượng thanh toán (tấn)','kl'] ];
 // [BỔ SUNG 2026-09-22] Thêm "Tàu"/"Khách hàng xuất" (gán tay, xem services/tau-assignment.js) —

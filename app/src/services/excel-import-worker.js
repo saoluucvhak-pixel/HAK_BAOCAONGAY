@@ -150,6 +150,16 @@ export function parseExcelTableInWorker(arrayBuffer, spec) {
     };
     // Chuyển quyền sở hữu buffer sang Worker (transferable) — nhanh hơn copy, an toàn vì
     // luồng chính không cần dùng lại arrayBuffer gốc sau khi gửi đi.
-    worker.postMessage({ buf: arrayBuffer, headerSets: spec.headerSets, preferSheets: spec.preferSheets || [] }, [arrayBuffer]);
+    // Dữ liệu trả về không giải mã được: không để Promise treo mãi và Worker sống mãi.
+    worker.onmessageerror = () => {
+      worker.terminate();
+      reject(new Error('Lỗi Worker: không nhận được kết quả đọc file.'));
+    };
+    try {
+      worker.postMessage({ buf: arrayBuffer, headerSets: spec.headerSets, preferSheets: spec.preferSheets || [] }, [arrayBuffer]);
+    } catch (e) {
+      worker.terminate();
+      reject(new Error('Không gửi được file sang Web Worker: ' + (e && e.message ? e.message : e)));
+    }
   });
 }

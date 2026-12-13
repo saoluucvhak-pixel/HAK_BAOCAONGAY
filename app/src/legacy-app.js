@@ -54,6 +54,7 @@ import { showReportTab } from './services/export/print-sheet.js';
 import { setRenderedPeriod } from './services/export/report-meta.js';
 import { getPendingReport, refreshReport, registerRunReport, setPendingReport, setResults } from './store/report-runtime.js';
 import { closeWOModal, exportWOExcel, exportWOPDF, openWOModal } from './services/export/wo-form.js';
+import { installModalA11y } from './utils/modal-a11y.js';
 
 /* ============================================================
    [STATE] Kho dữ liệu trong bộ nhớ — nay nằm ở store/state.js (import ở trên).
@@ -397,14 +398,18 @@ function initEvents(){
   });
   // Phím tắt Ctrl+Z / Ctrl+Y (hoặc Ctrl+Shift+Z) — chỉ tác dụng khi KHÔNG đang gõ trong 1 ô
   // input/textarea/select khác (tránh chặn undo văn bản mặc định của trình duyệt trong ô nhập
-  // liệu), và chỉ khi đang ở tab "Cấu hình" (nơi danh mục Đại lý/Hỗ trợ hiển thị) để tránh
-  // gây bất ngờ khi người dùng đang thao tác ở tab báo cáo khác.
+  // liệu), và chỉ khi đang ở tab "Danh mục" (nơi bảng Đại lý/Hỗ trợ hiển thị) và không có hộp
+  // thoại nào đang mở, để tránh hoàn tác ngầm danh mục khi người dùng đang ở tab báo cáo khác.
   document.addEventListener('keydown', function(e){
     var tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     if (!(e.ctrlKey || e.metaKey)) return;
-    if (e.key === 'z' && !e.shiftKey) { if (undoDM()) e.preventDefault(); }
-    else if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { if (redoDM()) e.preventDefault(); }
+    var dm = document.getElementById('sec-danhmuc');
+    if (!dm || !dm.classList.contains('active')) return;
+    if (document.querySelector('.modalOverlay.active, dialog[open]')) return;
+    var k = String(e.key || '').toLowerCase();
+    if (k === 'z' && !e.shiftKey) { if (undoDM()) e.preventDefault(); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { if (redoDM()) e.preventDefault(); }
   });
   on('#btnWOModal', 'click', openWOModal);
   on('#btnWOCancel', 'click', closeWOModal);
@@ -442,6 +447,7 @@ function bootCore(){
   // sửa code (vd gõ: app.logger.setLevel('DEBUG')) — đúng như JSDoc của services/logger.js đã
   // mô tả từ đầu (trước đây "app" chưa thực sự được gán ra window, sửa nốt cho đúng lời hứa).
   if (typeof window !== 'undefined') window.app = { logger: logger, storageService: storageService };
+  if (typeof document !== 'undefined') installModalA11y(document);
   // [CONFIG] Gán tên công ty ra sidebar + tiêu đề trang từ CONFIG.TEN_CONG_TY thay vì để cứng
   // trong HTML — để công cụ tạo file cấu hình riêng (config.html) chỉ cần đổi CONFIG là mọi nơi
   // hiển thị tên công ty đều tự khớp theo (sidebar, tiêu đề trang, báo cáo Excel/PDF).

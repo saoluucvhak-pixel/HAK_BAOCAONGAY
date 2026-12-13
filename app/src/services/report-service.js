@@ -54,7 +54,10 @@ export function computeXeCho1h(nhapKeoRows) {
     if (m1 == null || m2 == null) return;
     const diffH = (m2 - m1) / 60;
     if (diffH > 1) {
-      const gio = Math.floor(diffH), phutF = (diffH - gio) * 60, phut = Math.floor(phutF), giay = Math.round((phutF - phut) * 60);
+      // [SỬA 2026-12-13, chủ repo duyệt] Quy về TỔNG SỐ GIÂY NGUYÊN rồi mới tách giờ/phút/giây. Cách cũ tách
+      // trên số giờ thực nên sai số dấu phẩy động có lúc ra "1 giờ 0 phút 60 giây" thay vì "1 giờ 1 phút 0 giây".
+      const tongGiay = Math.round((m2 - m1) * 60);
+      const gio = Math.floor(tongGiay / 3600), phut = Math.floor((tongGiay % 3600) / 60), giay = tongGiay % 60;
       out.push(Object.assign({}, r, { 'Số giờ chênh lệch': diffH, 'Thời gian chờ': gio + ' giờ ' + phut + ' phút ' + giay + ' giây' }));
     }
   });
@@ -159,6 +162,8 @@ export function computeHoTroOrTroGia(phieucan, dmht, fromKey, toKey, hinhThuc, t
 
 /** Bảng tổng hợp thanh toán tiền hỗ trợ tài xế (gộp theo Biển số). */
 export function computeTongHopHoTro(hoTroRows) {
+  // [SỬA 2026-12-13, chủ repo duyệt] Khấu trừ 10% TNCN khi tổng tiền TỪ 2.000.000 đồng trở lên (TT 111/2013/TT-BTC),
+  // trước đây dùng "lớn hơn 2.000.000" nên đúng 2.000.000 không bị khấu trừ.
   const map = {};
   hoTroRows.forEach((r) => {
     const k = r['Biển số 1'] || '(trống)';
@@ -168,7 +173,7 @@ export function computeTongHopHoTro(hoTroRows) {
     g.soChuyen++; g.kl += r['Khối lượng_Tấn'] || 0; g.sumHoTro += r['Hỗ trợ'] || 0; g.cntHoTro++; g.tien += r['Tiền hỗ trợ'] || 0;
   });
   const out = Object.keys(map).map((k) => {
-    const g = map[k], donGia = g.cntHoTro ? g.sumHoTro / g.cntHoTro : 0, khauTru = g.tien > 2000000 ? Math.round(g.tien * 0.1) : 0;
+    const g = map[k], donGia = g.cntHoTro ? g.sumHoTro / g.cntHoTro : 0, khauTru = g.tien >= 2000000 ? Math.round(g.tien * 0.1) : 0;
     return {
       'Biển số 1': g.bienso, 'Từ ngày': g.tuNgay, 'Đến ngày': g.denNgay, 'Số chuyến': g.soChuyen, 'Khối lượng_Tấn': g.kl,
       'Đơn giá hỗ trợ': donGia, 'Tiền hỗ trợ': g.tien, 'Khấu trừ thuế TNCN': khauTru, 'Còn thanh toán': g.tien - khauTru
@@ -338,9 +343,17 @@ export function computeTongHopNgay(phieucan, dntt, phieucanBySoCT, fromKey, toKe
   const dlCodes = Array.from(new Set(nhapRows.map((r) => r['ĐL']).concat(ttPcs.map((pc) => pc['ĐL'])).filter((v) => v))).sort();
   const ngCodes = Array.from(new Set(nhapRows.map((r) => r['NG']).concat(ttPcs.map((pc) => pc['NG'])).filter((v) => v))).sort();
 
-  const nhapByDay = {}, ttByDay = {};
+  // [SỬA 2026-12-13, chủ repo duyệt] Gộp theo NGÀY THẬT (dateKey) chứ không theo chuỗi gốc: cùng một ngày
+  // ghi "2026-06-15" và "6/15/2026" trước đây thành 2 dòng. Chuỗi không đọc được ngày vẫn gộp theo chuỗi gốc.
+  // Cột "Ngày" hiển thị chuỗi gốc gặp đầu tiên của ngày đó (bên nhập trước, rồi bên thanh toán).
+  const nhapByDay = {}, ttByDay = {}, dayLabel = {}, daySort = {};
+  const dayOf = (raw) => {
+    const k = dateKey(raw), key = k != null ? 'd' + k : 's' + String(raw);
+    if (!(key in dayLabel)) { dayLabel[key] = raw; daySort[key] = k || 0; }
+    return key;
+  };
   nhapRows.forEach((r) => {
-    const d = r['Ngày cân 1'];
+    const d = dayOf(r['Ngày cân 1']);
     if (!nhapByDay[d]) nhapByDay[d] = { tien: 0, kl: 0, dl: {}, ng: {} };
     const g = nhapByDay[d];
     const klTan = (parseNum(r['KL hàng (KG)']) || 0) / 1000;
@@ -349,7 +362,7 @@ export function computeTongHopNgay(phieucan, dntt, phieucanBySoCT, fromKey, toKe
     const ng = r['NG']; if (ng) g.ng[ng] = (g.ng[ng] || 0) + klTan;
   });
   ttRows.forEach((r) => {
-    const d = r['Ngày thanh toán'];
+    const d = dayOf(r['Ngày thanh toán']);
     if (!ttByDay[d]) ttByDay[d] = { tien: 0, kl: 0, dl: {}, ng: {} };
     const g = ttByDay[d];
     const kl = parseNum(r['Khối lượng']) || 0;
@@ -364,9 +377,9 @@ export function computeTongHopNgay(phieucan, dntt, phieucanBySoCT, fromKey, toKe
   Object.keys(nhapByDay).forEach((d) => { days[d] = true; });
   Object.keys(ttByDay).forEach((d) => { days[d] = true; });
 
-  const rows = Object.keys(days).sort((a, b) => (dateKey(a) || 0) - (dateKey(b) || 0)).map((d) => {
+  const rows = Object.keys(days).sort((a, b) => daySort[a] - daySort[b]).map((d) => {
     const n = nhapByDay[d] || { tien: 0, kl: 0, dl: {}, ng: {} }, t = ttByDay[d] || { tien: 0, kl: 0, dl: {}, ng: {} };
-    const o = { 'Ngày': d, 'Giá trị nhập': n.tien, 'Khối lượng nhập': n.kl };
+    const o = { 'Ngày': dayLabel[d], 'Giá trị nhập': n.tien, 'Khối lượng nhập': n.kl };
     dlCodes.forEach((c) => { o['NHAP_DL.' + c] = n.dl[c] || 0; });
     ngCodes.forEach((c) => { o['NHAP_NG.' + c] = n.ng[c] || 0; });
     o['Giá trị thanh toán'] = t.tien; o['Khối lượng thanh toán'] = t.kl;

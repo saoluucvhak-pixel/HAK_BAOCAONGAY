@@ -34,11 +34,13 @@ async function loadSource(source, value) {
   }
 }
 
-function appendRow(parent, values, tag) {
+/** classes[i] (tuỳ chọn): lớp canh lề của ô thứ i ('num' số canh phải, 'ctr' canh giữa) như các bảng dataTbl khác. */
+function appendRow(parent, values, tag, classes) {
   const row = parent.insertRow();
-  for (const value of values) {
+  for (const [index, value] of values.entries()) {
     const cell = document.createElement(tag);
     cell.textContent = value ?? '';
+    if (classes && classes[index]) cell.className = classes[index];
     if (tag === 'th') cell.scope = 'col';
     row.append(cell);
   }
@@ -57,7 +59,9 @@ function showResults(container, reports) {
     const table = document.createElement('table');
     table.className = 'dataTbl';
     table.setAttribute('aria-label', report.name);
-    appendRow(table.createTHead(), report.headers, 'th');
+    // Cột số (theo dòng dữ liệu đầu tiên) canh phải, chữ số đều nhau như mọi bảng báo cáo khác.
+    const numericClasses = report.headers.map((_, index) => report.rows.some((values) => typeof values[index] === 'number') ? 'num' : '');
+    appendRow(table.createTHead(), report.headers, 'th', numericClasses);
     const body = table.createTBody();
     const pageSize = 200;
     const pageCount = Math.max(1, Math.ceil(report.rows.length / pageSize));
@@ -82,7 +86,7 @@ function showResults(container, reports) {
           if (report.name === 'RP_MAU04') return dailyNumericColumns.has(index) ? displayDecimal(value, 3) : value;
           if (report.name === 'RP_MAU14') return [6, 7, 9, 10].includes(index) ? displayDecimal(value, 2) : value;
           return index >= 4 && index <= 8 ? displayDecimal(value, 3) : value;
-        }), 'td');
+        }), 'td', values.map((value) => typeof value === 'number' ? 'num' : ''));
       }
       pageLabel.textContent = (page + 1) + ' / ' + pageCount;
       previous.disabled = page === 0;
@@ -243,7 +247,7 @@ export function initForestryReports() {
     for (const entry of entries) {
       appendRow(historyTable, [displayVietnamDateTime(new Date(entry.createdAt)),
         dateLabel(entry.from) + ' – ' + dateLabel(entry.to), entry.selected.map(key => reportLabels[key]).join('; '),
-        entry.regulationCode ?? '—', displayStock(entry.opening), Number.isFinite(entry.closing) ? displayStock(entry.closing) : '—'], 'td');
+        entry.regulationCode ?? '—', displayStock(entry.opening), Number.isFinite(entry.closing) ? displayStock(entry.closing) : '—'], 'td', ['', '', '', '', 'num', 'num']);
       const again = document.createElement('button');
       again.type = 'button';
       again.className = 'btn small';

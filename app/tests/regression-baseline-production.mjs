@@ -90,7 +90,41 @@ const buildContext = (mod, vay) => {
 };
 const periods = [['2026-06-01', '2026-06-30'], ['2026-06-10', '2026-06-20'], ['2026-06-15', '2026-06-15'], ['2026-01-01', '2026-12-31'], [null, null]];
 const modes = [[null, null], [{ ngay: '2026-06-01', soTien: 1_000_000_000 }, 'dauSo'], [null, 'dauSo']];
-let compared = 0;
+// [13/12/2026] Sửa nghiệp vụ CHỦ REPO DUYỆT trong PR #64. Không nới so sánh: kết quả production được CHUYỂN ĐỔI TÍNH TAY theo đúng
+// quy tắc mới (độc lập với mã nguồn mới) rồi mới so sánh từng đối tượng; mọi trường khác vẫn phải giống hệt production.
+//   - xecho: "Thời gian chờ" tính lại từ tổng số giây nguyên của "Số giờ chênh lệch" (hết "x giờ y phút 60 giây").
+//   - tonghop: các dòng cùng NGÀY THẬT (dateKey) gộp làm một; nhãn "Ngày" = dòng đầu tiên của ngày đó; số cộng dồn (sai số cộng ≤ 1e-6).
+//   - tonghoptro: khấu trừ 10% TNCN khi tổng tiền TỪ 2.000.000 (trước là lớn hơn 2.000.000).
+// Nhập Excel khoản vay (ngày chữ dd/MM/yyyy) không ảnh hưởng bộ dữ liệu này: ngày hạch toán đều dạng ISO như ô ngày thật.
+const approvedXeCho = (rows) => rows.map((r) => {
+  const s = Math.round(r['Số giờ chênh lệch'] * 3600);
+  return { ...r, 'Thời gian chờ': Math.floor(s / 3600) + ' giờ ' + Math.floor((s % 3600) / 60) + ' phút ' + (s % 60) + ' giây' };
+});
+const approvedTongHopTro = (rows) => rows.map((r) => {
+  if (r['Tiền hỗ trợ'] !== 2000000) return r;
+  const khauTru = Math.round(r['Tiền hỗ trợ'] * 0.1);
+  return { ...r, 'Khấu trừ thuế TNCN': khauTru, 'Còn thanh toán': r['Tiền hỗ trợ'] - khauTru };
+});
+const approvedTongHop = (mod, result) => {
+  const groups = new Map();
+  result.rows.forEach((r) => {
+    const k = mod.dates.dateKey(r['Ngày']), key = k != null ? 'd' + k : 's' + r['Ngày'];
+    const g = groups.get(key);
+    if (!g) { groups.set(key, { ...r }); return; }
+    Object.keys(r).forEach((c) => { if (c !== 'Ngày') g[c] += r[c]; });
+  });
+  return { ...result, rows: [...groups.values()] };
+};
+const nearDeep = (a, b, where) => {
+  if (typeof a === 'number' && typeof b === 'number') { assert.ok(Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)), where + ': ' + a + ' ≠ ' + b); return; }
+  if (a && b && typeof a === 'object') {
+    assert.deepEqual(Object.keys(a), Object.keys(b), where + ': cùng tập trường');
+    Object.keys(a).forEach((k) => nearDeep(a[k], b[k], where + '.' + k));
+    return;
+  }
+  assert.deepEqual(a, b, where);
+};
+let compared = 0, approvedDiffs = 0;
 for (const [from, to] of periods) for (const [opening, mode] of modes) {
   const run = (mod, vay) => {
     const base = buildContext(mod, vay);
@@ -101,7 +135,17 @@ for (const [from, to] of periods) for (const [opening, mode] of modes) {
   const oldResult = run(before, loansOld), newResult = run(after, loansNew);
   if (from === '2026-01-01') for (const key of ['nhap', 'tt', 'tonghop', 'tienvay', 'bklsct', 'tndn', 'pnk']) assert.ok(JSON.stringify(oldResult[key]).length > 1000, `dữ liệu thử có nội dung thật ở báo cáo ${key} (không đối chiếu rỗng với rỗng)`);
   for (const key of Object.keys(oldResult)) {
-    assert.deepEqual(newResult[key], oldResult[key], `Báo cáo "${key}" lệch bản production (kỳ ${from}→${to}, số dư ${opening ? 'có' : 'không'}, chế độ ${mode})`);
+    const label = `Báo cáo "${key}" lệch bản production (kỳ ${from}→${to}, số dư ${opening ? 'có' : 'không'}, chế độ ${mode})`;
+    let expected = oldResult[key];
+    if (key === 'xecho') expected = approvedXeCho(expected);
+    if (key === 'tonghoptro') expected = approvedTongHopTro(expected);
+    if (key === 'tonghop') {
+      expected = approvedTongHop(before, expected);
+      nearDeep(newResult[key], expected, label);
+    } else {
+      assert.deepEqual(newResult[key], expected, label);
+    }
+    if (JSON.stringify(expected) !== JSON.stringify(oldResult[key])) approvedDiffs++;
     compared += JSON.stringify(oldResult[key]).length;
   }
   assert.deepEqual(Object.keys(newResult), Object.keys(oldResult), 'cùng tập báo cáo');
@@ -197,4 +241,5 @@ for (const expected of ['45,04', '1,75', 'HAK & KCS']) {
 console.log('PASS: 7 mẫu kiểm lâm, số tồn và tổng tính tay, lịch sử chuyển kỳ, từng ô Excel, DOCX XML và nội dung PDF so với production.');
 
 rmSync(cache, { recursive: true, force: true });
-console.log(`PASS: hồi quy trước–sau so với production ${TAG} (${BASE_SHA.slice(0, 7)}) — ${periods.length * modes.length} tổ hợp kỳ × số dư, mọi báo cáo giống từng đối tượng (${compared} ký tự JSON đối chiếu), mô hình khoản vay giống.`);
+assert.ok(approvedDiffs > 0, 'bộ dữ liệu thử phải chạm tới ít nhất một sửa đã duyệt (xe chờ / tổng hợp ngày), nếu không phép chuyển đổi không được kiểm');
+console.log(`PASS: hồi quy trước–sau so với production ${TAG} (${BASE_SHA.slice(0, 7)}) — ${periods.length * modes.length} tổ hợp kỳ × số dư, mọi báo cáo giống từng đối tượng (${compared} ký tự JSON đối chiếu; ${approvedDiffs} báo cáo khác production đúng theo sửa đã duyệt 13/12/2026), mô hình khoản vay giống.`);

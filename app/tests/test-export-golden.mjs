@@ -7,6 +7,10 @@
 // Chạy:   npm run test:export-golden            (so sánh)
 //         node tests/test-export-golden.mjs --update   (ghi lại mẫu chuẩn — CHỈ khi CHỦ ĐỘNG đổi file xuất)
 //         node tests/test-export-golden.mjs --dist <index.html> [--dump <thư mục>]
+// [2026-12-13] Cập nhật mốc 6 tệp theo sửa CHỦ REPO ĐÃ DUYỆT (PR #64), các tệp khác giữ nguyên mốc cũ:
+//   xecho.xlsx/.pdf: thời gian chờ quy đổi từ tổng số giây (hết "… 60 giây");
+//   hoahong.xlsx/.pdf: tiêu đề cột "Khối lượng (KG)" → "Khối lượng (tấn)";
+//   tonghop-thang.xlsx, tonghop-ngay.xlsx: chứa sheet Xe chờ và Hoa hồng nên đổi theo hai sửa trên.
 import { launchChromium } from './browser-launcher.mjs';
 import path from 'path';
 import fs from 'fs';

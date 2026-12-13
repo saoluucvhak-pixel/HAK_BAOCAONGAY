@@ -50,18 +50,34 @@ export function parseVNNumber(s) {
 /**
  * Định dạng lại chuỗi đang gõ + tính vị trí con trỏ mới (hàm thuần, để kiểm thử được).
  * @param {string} raw @param {number} caret @param {number} decimals
+ * @param {boolean} [pasted] chuỗi vừa được DÁN vào ô (không phải gõ từng phím)
  * @returns {{value: string, caret: number}}
  */
-export function reformatTyping(raw, caret, decimals) {
+export function reformatTyping(raw, caret, decimals, pasted = false) {
+  // Dán số kiểu en-US ("1,234,567" / "1,234.56"): đổi dấu sang kiểu VN trước, tránh đọc sai x100/x1000.
+  const t = String(raw).trim();
+  if (pasted && (/^-?\d{1,3}(,\d{3}){2,}(\.\d+)?$/.test(t) || /^-?\d{1,3}(,\d{3})+\.\d+$/.test(t))) {
+    raw = raw.replace(/[.,]/g, (c) => (c === ',' ? '.' : ','));
+  }
   const isSig = (ch) => (ch >= '0' && ch <= '9') || (decimals > 0 && ch === ',');
   let sigBefore = 0;
   for (let i = 0; i < Math.min(caret, raw.length); i++) if (isSig(raw[i])) sigBefore++;
 
   const neg = raw.trim().charAt(0) === '-';
   let intDigits = '', decDigits = '', seenComma = false;
+  // Khi DÁN vào ô tiền, "," ở đuôi số là dấu thập phân ("1.234,56") → bỏ phần lẻ. Khi gõ từng phím thì
+  // giữ hành vi cũ (bỏ qua dấu phẩy), để lỡ gõ "," giữa số không làm mất các chữ số phía sau.
+  const commaIsTailDecimal = pasted && decimals === 0 && /,\d*\s*$/.test(raw) && raw.indexOf(',') === raw.lastIndexOf(',');
+  let dropFraction = false;
   for (const ch of raw) {
-    if (ch >= '0' && ch <= '9') { if (seenComma) { if (decDigits.length < decimals) decDigits += ch; } else intDigits += ch; }
+    if (ch >= '0' && ch <= '9') {
+      if (dropFraction) continue;
+      if (seenComma) { if (decDigits.length < decimals) decDigits += ch; } else intDigits += ch;
+    }
     else if (ch === ',' && decimals > 0 && !seenComma) seenComma = true;
+    // Ô tiền (không có phần lẻ): phần sau dấu thập phân "," bị bỏ, không ghép vào phần nguyên
+    // ("1.234,56" dán vào → 1.234, không thành 123.456).
+    else if (ch === ',' && commaIsTailDecimal && intDigits) dropFraction = true;
   }
   const stripped = intDigits.replace(/^0+(?=\d)/, '');
   sigBefore = Math.max(0, sigBefore - (intDigits.length - stripped.length));
@@ -94,8 +110,9 @@ export function makeVNNumberInput(inp, initial, decimals) {
       }
     });
   }
-  inp.addEventListener('input', function () {
-    const r = reformatTyping(inp.value, inp.selectionStart == null ? inp.value.length : inp.selectionStart, decimals);
+  inp.addEventListener('input', function (e) {
+    const pasted = !!(e && (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop'));
+    const r = reformatTyping(inp.value, inp.selectionStart == null ? inp.value.length : inp.selectionStart, decimals, pasted);
     if (r.value !== inp.value) { inp.value = r.value; try { inp.setSelectionRange(r.caret, r.caret); } catch { /* ô không còn focus */ } }
   });
   // Rời ô: chuẩn hoá hiển thị (vd "1.234," → "1.234", "0,50" → "0,5").

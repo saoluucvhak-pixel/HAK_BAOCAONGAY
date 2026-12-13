@@ -9,12 +9,14 @@
 //        --source-fixtures: dùng khi chạy Electron từ mã nguồn (cấu hình công ty trong repo): chặn Sheet bằng CSV giả cố định
 //        bấm từng nút xuất ngoài kiểm lâm và BẮT tệp tải xuống bằng CDP Browser.setDownloadBehavior (Electron tải thẳng vào thư mục chỉ định, KHÔNG hiện hộp thoại Lưu native), rồi ghi <thư mục ra>/<tên>.<đuôi> và manifest.json (tên, byte, trạng thái)
 //        Chạy được trên Electron chạy từ mã nguồn (không đóng gói). Trên EXE đóng gói: cùng cơ chế CDP nhưng CHƯA kiểm chứng ở đây.
-//   node production-upgrade-data.mjs compare <truoc.json> <sau.json>      so từng dòng và từng tổng; thoát 1 nếu khác
+//   node production-upgrade-data.mjs compare <truoc.json> <sau.json> [--exact]   so từng dòng và từng tổng; thoát 1 nếu khác
+//        --exact: so nguyên vẹn, KHÔNG áp các sửa đã duyệt (dùng khi so với chính bản nền, ví dụ sau khi cài lại bản nền để phục hồi)
 // --fixtures: chặn các địa chỉ Google Sheet thử và trả CSV cố định (chỉ khi tập dượt bằng khóa thử). Không có cờ này thì app tải Sheet thật của công ty trong giấy phép.
 import { createRequire } from 'node:module';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { expectedAfterUpgrade } from '../../app/tests/approved-report-changes.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [command, ...rest] = process.argv.slice(2);
@@ -30,7 +32,11 @@ if (command === 'compare') {
   const problems = [];
   const keys = new Set([...Object.keys(before.tables), ...Object.keys(after.tables)]);
   for (const key of keys) {
-    const a = before.tables[key], b = after.tables[key];
+    // Bản trước được chuyển đổi đúng theo các sửa chủ repo đã duyệt 13/12/2026 (app/tests/approved-report-changes.mjs) rồi so nguyên vẹn.
+    let a = before.tables[key];
+    const b = after.tables[key];
+    // Riêng --exact (bản sau là chính bản nền cài lại) thì so nguyên vẹn, không chuyển đổi.
+    if (!flags.has('--exact')) try { a = expectedAfterUpgrade(key, a); } catch (error) { problems.push(`Bảng ${key}: ${error.message}`); }
     if (!a || !b) { problems.push(`Bảng ${key}: thiếu ở ${a ? 'sau' : 'trước'} nâng cấp.`); continue; }
     if (JSON.stringify(a.head) !== JSON.stringify(b.head)) problems.push(`Bảng ${key}: tiêu đề cột khác.`);
     if (a.rows.length !== b.rows.length) problems.push(`Bảng ${key}: số dòng ${a.rows.length} → ${b.rows.length}.`);

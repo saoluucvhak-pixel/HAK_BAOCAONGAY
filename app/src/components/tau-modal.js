@@ -54,13 +54,13 @@ export function renderTauRowList(){
     // thêm dòng cho ĐÚNG tàu đó), gõ tên tàu khác/mới thì dòng đã gán tàu khác vẫn khoá.
     var disabled = !!info && (curTau === '' || tauNorm(info.tau) !== curTau);
     var checked = !!info && curTau !== '' && tauNorm(info.tau) === curTau;
-    var tag = info ? (' <span style="color:#999;font-size:11.5px">— đã gán: ' + esc(info.tau) + (info.khachHang ? (' / ' + esc(info.khachHang)) : '') + '</span>') : '';
-    return '<label style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px dashed var(--line);' + (disabled ? 'opacity:.55' : '') + '">'
+    var tag = info ? (' <span class="tauTag">— đã gán: ' + esc(info.tau) + (info.khachHang ? (' / ' + esc(info.khachHang)) : '') + '</span>') : '';
+    return '<label class="tauRow' + (disabled ? ' locked' : '') + '">'
       + '<input type="checkbox" class="tauRowChk" data-sobkls="' + esc(soBKLS) + '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>'
-      + '<span style="flex:1">' + esc(soBKLS) + ' — ' + esc(r['Họ và tên người bán'] || '') + ' — ' + fmtDate(r['Ngày BKLS']) + ' — ' + fmtKL(r['Khối lượng (Tấn)']) + ' tấn' + tag + '</span>'
+      + '<span class="tauRowText">' + esc(soBKLS) + ' — ' + esc(r['Họ và tên người bán'] || '') + ' — ' + fmtDate(r['Ngày BKLS']) + ' — ' + fmtKL(r['Khối lượng (Tấn)']) + ' tấn' + tag + '</span>'
       + '</label>';
   }).join('');
-  $('#tauRowList').innerHTML = html || '<div style="padding:14px;color:var(--muted)">Không có dòng nào (kiểm tra lại khoảng ngày/bộ lọc/tìm kiếm ở bảng "BKLS xuất khẩu - Chi tiết").</div>';
+  $('#tauRowList').innerHTML = html || '<div class="emptyNote">Không có dòng nào (kiểm tra lại khoảng ngày/bộ lọc/tìm kiếm ở bảng "BKLS xuất khẩu - Chi tiết").</div>';
   bindTauRowCheckboxes();
   updateTauSelectedCount();
 }

@@ -109,8 +109,8 @@ function createForestryExport({ dialog, getWindow, userDataDir, validateFolder =
           return { ok: true, destination };
         } catch (error) {
           if (error.code === 'EEXIST') continue;
-          if (!['EPERM', 'ENOTSUP', 'EXDEV', 'EOPNOTSUPP', 'ENOSYS', 'EINVAL'].includes(error.code)) return { ok: false, error: 'Không ghi được file: ' + error.message };
-          // Ổ không hỗ trợ liên kết cứng (FAT/exFAT, chia sẻ mạng): đổi tên tệp tạm, sau khi kiểm tên đích chưa có.
+          if (!['EPERM', 'ENOTSUP', 'EXDEV', 'EOPNOTSUPP', 'ENOSYS', 'EINVAL', 'EISDIR'].includes(error.code)) return { ok: false, error: 'Không ghi được file: ' + error.message };
+          // Ổ không hỗ trợ liên kết cứng (FAT/exFAT báo EISDIR/EPERM, chia sẻ mạng): đổi tên tệp tạm, sau khi kiểm tên đích chưa có.
           if (fs.existsSync(destination)) continue;
           try { fs.renameSync(temporary, destination); return { ok: true, destination }; } catch (renameError) { return { ok: false, error: 'Không ghi được file: ' + renameError.message }; }
         }

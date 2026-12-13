@@ -14,7 +14,14 @@ for (const f of files) {
   const r = spawnSync(process.execPath, [path.join(dir, f)], { encoding: 'utf8', timeout: 300000, maxBuffer: 64 * 1024 * 1024 });
   const ok = r.status === 0;
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${f.padEnd(34)} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-  if (!ok) { failed.push(f); console.log((r.stdout || '').split('\n').slice(-12).join('\n') + (r.stderr || '').split('\n').slice(-30).join('\n')); }
+  if (!ok) {
+    failed.push(f);
+    const out = (r.stdout || '').split('\n');
+    // In đủ mọi dòng FAIL (không chỉ 12 dòng cuối) để biết chính xác ca nào hỏng ngay trong log CI.
+    const failLines = out.filter((line) => /^FAIL\b/.test(line));
+    if (failLines.length) console.log(failLines.join('\n'));
+    console.log(out.slice(-12).join('\n') + (r.stderr || '').split('\n').slice(-30).join('\n'));
+  }
 }
 console.log(`\n${files.length - failed.length}/${files.length} test đạt` + (failed.length ? `; hỏng: ${failed.join(', ')}` : ''));
 process.exit(failed.length ? 1 : 0);

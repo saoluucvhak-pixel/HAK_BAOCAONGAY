@@ -19,6 +19,9 @@ const unit = [
   [P('10.000'), 10000], [P('1.234,56'), 1234.56], [P('1.234,'), 1234], [P('-5.000'), -5000],
   [JSON.stringify(R('1234567', 7, 0)), '{"value":"1.234.567","caret":9}'], [JSON.stringify(R('1234,567', 8, 2)), '{"value":"1.234,56","caret":8}'],
   [JSON.stringify(R('1.2345', 3, 0)), '{"value":"12.345","caret":2}'], [JSON.stringify(R('12,5', 4, 0)), '{"value":"125","caret":3}'],
+  // DÁN vào ô: phần lẻ sau "," ở ô tiền bị bỏ (không nhân 100); số en-US được đổi dấu đúng.
+  [JSON.stringify(R('12,5', 4, 0, true)), '{"value":"12","caret":2}'], [R('1.234,56', 8, 0, true).value, '1.234'], [R('1.234.567,89', 12, 0, true).value, '1.234.567'],
+  [R('1,234.56', 8, 2, true).value, '1.234,56'], [R('1,234,567', 9, 0, true).value, '1.234.567'], [R('1,5', 3, 2, true).value, '1,5'], [R('1.2,34', 4, 0).value, '1.234'],
 ];
 check('Hàm định dạng/đọc số: ' + unit.length + ' ca', unit.every(([g, e]) => g === e), unit.filter(([g, e]) => g !== e).map(([g, e]) => g + '≠' + e).join(' ; ') || null);
 check('Rỗng → NaN (giống ô số cũ để trống, không đổi cách tính)', isNaN(P('')) && isNaN(P('  ')));
