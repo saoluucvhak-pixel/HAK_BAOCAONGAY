@@ -2,13 +2,15 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
-## [2.7.4] — ứng viên, chưa phát hành tại thời điểm ghi (PR #60)
-- **Định dạng số**: không còn hiển thị `-0`, `-0,00`, `(0,00)`; NaN/Infinity/null hiển thị rỗng thay vì chuỗi lỗi. Số âm nhỏ làm tròn về 0 hiển thị `0`.
-- **In ấn**: bảng in dùng `tabular-nums` để cột số thẳng hàng. Không đổi `pdf-export.js`, không nới cổng so sánh PDF.
-- **Xem trước định dạng + nhãn số âm** đồng bộ theo vi-VN/en-US ở mục "Định dạng số trên báo cáo".
-- **WinForms HAK Luxe**: đồng bộ màu, `BrandLabel` đúng ở DPI cao, các hộp thoại phụ (người dùng, khôi phục, kích hoạt, chọn công ty, nhập tên) đồng bộ bố cục nút. Không đổi chữ nút/AccessibleName.
-- **Ứng dụng web**: hộp thoại độ chính xác (`precisionDialog`) đồng bộ giao diện; thêm ARIA modal cho các hộp thoại.
-- Số phiên bản tăng 2.7.3 lên 2.7.4. Không đổi công thức kế toán, giấy phép, Product ID/App ID.
+## [2.7.4] — bản phát hành installer-v2.7.4-91.1, 13/12/2026
+- [installer-v2.7.4-91.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.4-91.1): commit `a7ded337e8dcba179032535c089d2da7aace0241` (CI 9/9, [run 49045853420](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/49045853420)), [run phát hành 49047461627](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/49047461627), SHA-256 `959a32302ff9afb1709cb069bfa43ebf1ebc2758be8ccc49c08f7c1485ebbfdd`, [attestation 80426154](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/80426154), chưa ký Authenticode. Chủ sở hữu cấp quyền gộp/gắn thẻ/phát hành riêng cho đợt 2.7.4.
+- Nội dung (PR #60, #61):
+  - **Định dạng số**: không còn hiển thị `-0`, `-0,00`, `(0,00)`; NaN/Infinity/null hiển thị rỗng thay vì chuỗi lỗi. Số âm nhỏ làm tròn về 0 hiển thị `0`.
+  - **In ấn**: bảng in dùng `tabular-nums` để cột số thẳng hàng. Không đổi `pdf-export.js`, không nới cổng so sánh PDF.
+  - **Xem trước định dạng + nhãn số âm** đồng bộ theo vi-VN/en-US ở mục "Định dạng số trên báo cáo".
+  - **WinForms HAK Luxe**: đồng bộ màu, `BrandLabel` đúng ở DPI cao, các hộp thoại phụ (người dùng, khôi phục, kích hoạt, chọn công ty, nhập tên) đồng bộ bố cục nút. Không đổi chữ nút/AccessibleName.
+  - **Ứng dụng web**: hộp thoại độ chính xác (`precisionDialog`) đồng bộ giao diện; thêm ARIA modal cho các hộp thoại.
+  - Số phiên bản tăng 2.7.3 lên 2.7.4. Không đổi công thức kế toán, giấy phép, Product ID/App ID.
 
 ## [2.7.3] — bản phát hành installer-v2.7.3-90.1, 10/12/2026
 - [installer-v2.7.3-90.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.3-90.1): commit `002bf8112539ad16232d5f3972c523139bfa51b1` (CI 9/9, run 48474071188), SHA-256 `574561ae61b2d36146c6ec5b1c466791b9eedb3d93976b19fae8138c5a28938e`, chưa ký Authenticode. Số phiên bản do chủ sở hữu chốt.
