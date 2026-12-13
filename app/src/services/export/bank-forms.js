@@ -96,7 +96,7 @@ export function openBankInfoModal(mode){
 function renderPnkPick(rows){
   var list = $('#pnkPickList'); if (!list) return;
   list.innerHTML = rows.map(function(r, i){
-    return '<label><input type="checkbox" class="pnkPickChk" data-idx="' + i + '" checked><span>' + esc(fmtDate(r['Ngày nhập kho'])) + '</span><span>' + esc(r['Số CT'] || '') +
+    return '<label><input type="checkbox" class="pnkPickChk" data-idx="' + i + '" data-key="' + esc(pnkKey(r)) + '" checked><span>' + esc(fmtDate(r['Ngày nhập kho'])) + '</span><span>' + esc(r['Số CT'] || '') +
       '</span><span class="n">' + fmtKL(r['Khối lượng']) + ' tấn</span><span class="n">' + fmtMoney(r['Thành tiền']) + '</span></label>';
   }).join('');
   $('#pnkPickAll').checked = true;
@@ -113,11 +113,15 @@ function updatePnkPickCount(){
   $('#pnkPickAll').checked = n === all.length && n > 0;
   $('#pnkPickAll').indeterminate = n > 0 && n < all.length;
 }
-/** Các phiếu đang được chọn trong modal (theo đúng thứ tự trong bảng). */
+/** Các phiếu đang được chọn trong modal (theo đúng thứ tự trong bảng); null nếu báo cáo đã đổi sau khi mở modal. */
+function pnkKey(r){ return String(r['Ngày nhập kho'] || '') + '|' + String(r['Số CT'] || ''); }
 export function selectedPnkRows(rows){
   var chks = $$('.pnkPickChk', $('#pnkPickList'));
   if (!chks.length) return rows; // chưa dựng danh sách (gọi trực tiếp) → giữ hành vi cũ: tất cả
-  return rows.filter(function(r, i){ var c = chks[i]; return c && c.checked; });
+  // Khớp theo ngày + Số CT, không theo vị trí: báo cáo lập lại khi hộp thoại đang mở thì vị trí đổi.
+  var same = chks.length === rows.length && rows.every(function(r, i){ return chks[i].dataset.key === pnkKey(r); });
+  if (!same) return null; // nơi gọi báo người dùng mở lại hộp thoại
+  return rows.filter(function(r, i){ return chks[i].checked; });
 }
 export function closeBankInfoModal(){ $('#bankModalOverlay').classList.remove('active'); }
 function bankModalNgayLabel(noiLap){ return ngayLapLabel(noiLap); }
@@ -411,6 +415,7 @@ export async function exportPNKPdf(){
   var res = RESULTS && RESULTS.pnk; var allRows = res ? res.rows : [];
   if (!allRows.length){ notify('warning', 'Không có dữ liệu để xuất (kiểm tra lại khoảng ngày / bấm LẬP BÁO CÁO).'); return; }
   var rows = selectedPnkRows(allRows);
+  if (!rows){ notify('warning', 'Danh sách phiếu nhập kho đã thay đổi sau khi mở hộp thoại. Hãy đóng hộp thoại rồi mở lại để chọn phiếu.'); return; }
   if (!rows.length){ notify('warning', 'Chưa chọn phiếu nhập kho nào để in.'); return; }
   if (rows.length > 400 && !confirm('Sẽ xuất ' + rows.length + ' trang phiếu trong 1 file PDF, có thể mất vài giây. Tiếp tục?')) return;
   var doc = await buildPNKPdf(rows, info);

@@ -36,8 +36,8 @@ export const DEFAULT_DM_HT = [
 ];
 
 export function loadDM() {
-  STATE.dmdl = storageService.get(CONFIG.STORAGE_KEYS.DM_DL, null) || DEFAULT_DM_DL.slice();
-  STATE.dmht = storageService.get(CONFIG.STORAGE_KEYS.DM_HT, null) || DEFAULT_DM_HT.slice();
+  STATE.dmdl = storageService.get(CONFIG.STORAGE_KEYS.DM_DL, null) || structuredClone(DEFAULT_DM_DL);
+  STATE.dmht = storageService.get(CONFIG.STORAGE_KEYS.DM_HT, null) || structuredClone(DEFAULT_DM_HT);
 }
 /** @returns {boolean} false nếu không ghi được (bộ nhớ trình duyệt đầy/bị chặn): danh mục sẽ mất khi mở lại. */
 export function saveDM() {

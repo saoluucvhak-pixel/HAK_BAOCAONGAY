@@ -29,8 +29,9 @@ function isTrustedAppUrl(value) {
   try {
     if (typeof value !== 'string' || !value.startsWith('file:')) return false;
     const { fileURLToPath } = require('url');
-    const p = path.normalize(fileURLToPath(value));
-    return p === path.normalize(REPORT_HTML);
+    const p = path.normalize(fileURLToPath(value)), expected = path.normalize(REPORT_HTML);
+    // Windows: đường dẫn không phân biệt hoa/thường (Chromium viết hoa ký tự ổ đĩa, người dùng có thể gõ "d:\...").
+    return process.platform === 'win32' ? p.toLowerCase() === expected.toLowerCase() : p === expected;
   } catch (e) { return false; }
 }
 
@@ -41,8 +42,19 @@ const { createTaskRegistry, decideSwitch } = require('./task-registry');
 function setBusyMarker(busy) {
   const file = path.join(workspaceRoot, 'system', 'app-busy.json');
   try {
-    if (busy) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ pid: process.pid, startMs: Math.round(Date.now() - process.uptime() * 1000), since: new Date().toISOString() })); }
-    else fs.rmSync(file, { force: true });
+    if (busy) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      // Ghi tệp tạm rồi đổi tên: bộ cài không bao giờ đọc phải nửa tệp.
+      const temp = file + '.' + process.pid + '.tmp';
+      fs.writeFileSync(temp, JSON.stringify({ pid: process.pid, startMs: Math.round(Date.now() - process.uptime() * 1000), since: new Date().toISOString() }));
+      fs.renameSync(temp, file);
+    } else {
+      // Chỉ xóa dấu của CHÍNH tiến trình này: phiên thứ hai mở trùng (thoát ngay) hay phiên công ty khác không được xóa dấu của phiên đang ghi.
+      let owner = null;
+      try { owner = JSON.parse(fs.readFileSync(file, 'utf8')).pid; } catch { return; }
+      if (owner !== process.pid) return;
+      fs.rmSync(file, { force: true });
+    }
   } catch { /* không ghi được dấu: không ảnh hưởng tác vụ (bộ cài vẫn kiểm journal và khóa) */ }
 }
 const tasks = createTaskRegistry({ onBusyChange: setBusyMarker });
@@ -191,6 +203,7 @@ function buildReportHtml(cfg, dest = REPORT_HTML) {
   fs.writeFileSync(dest, html.replace(COMPANY_TEMPLATE, () => COMPANY_TEMPLATE.replace('{}', () => json)), 'utf8');
 }
 
+const downloadSessions = new WeakSet();
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -220,9 +233,21 @@ function createWindow() {
   });
 
   // [Tinh chỉnh #1] Hộp thoại "Lưu file" khi xuất Excel/PDF/sao lưu JSON — thay vì âm thầm lưu
-  // vào Downloads.
-  mainWindow.webContents.session.on('will-download', (event, item) => {
-    item.setSaveDialogOptions({ defaultPath: item.getFilename(), title: 'Lưu file báo cáo' });
+  // vào Downloads. Gắn một lần cho mỗi phiên (createWindow có thể chạy lại sau "activate"/hủy thoát).
+  const windowSession = mainWindow.webContents.session;
+  if (!downloadSessions.has(windowSession)) {
+    downloadSessions.add(windowSession);
+    windowSession.on('will-download', (event, item) => {
+      item.setSaveDialogOptions({ defaultPath: item.getFilename(), title: 'Lưu file báo cáo' });
+    });
+  }
+
+  // Bấm nút X: đi qua cùng cổng thoát với menu Thoát (chờ tác vụ trang, hỏi form chưa lưu) KHI cửa sổ
+  // còn sống. Trước đây cửa sổ bị hủy trước, tác vụ trang bị bỏ và câu hỏi form chưa lưu không hiện.
+  mainWindow.on('close', (event) => {
+    if (allowQuit || !app.isPackaged || (!tasks.count() && !rendererFormDirty)) return;
+    event.preventDefault();
+    app.quit();
   });
 
   mainWindow.on('closed', () => { mainWindow = null; });
@@ -376,6 +401,11 @@ app.on('web-contents-created', (_event, contents) => {
   // Điều hướng được XÁC NHẬN: tác vụ của tài liệu cũ đăng ký sau lần dọn đầu (trang cũ còn chạy tới lúc này) không bao giờ kết thúc → dọn lần nữa (xem renderer-task-ledger.js).
   contents.on('did-navigate', () => rendererTasks.navigationCommitted(contents.id));
   contents.on('destroyed', () => dropRendererTasks(contents.id));
+  // Trang bị sập (hết bộ nhớ khi nhập file lớn…): tác vụ và dấu "form chưa lưu" của trang cũ không bao giờ kết thúc → dọn, kẻo cổng thoát/đổi công ty hỏi mãi.
+  contents.on('render-process-gone', () => {
+    dropRendererTasks(contents.id);
+    if (mainWindow && !mainWindow.isDestroyed() && contents === mainWindow.webContents) { rendererFormDirty = false; rendererDirtyBoxes = ''; }
+  });
 });
 
 guarded('open-config', 'license.update', () => importCompanyFile());
@@ -1310,7 +1340,12 @@ async function startApp() {
 if (app.isPackaged && !process.argv.includes('--hak-check-license') && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.whenReady().then(startApp);
+  const ready = app.whenReady().then(startApp);
+  // Lỗi khởi động không được để lại tiến trình chạy ngầm không cửa sổ mà vẫn giữ khóa một-phiên.
+  if (ready && typeof ready.catch === 'function') ready.catch((error) => {
+    try { dialog.showErrorBox('Báo cáo ngày', 'Không khởi động được ứng dụng: ' + (error && error.message ? error.message : error)); } catch { /* chưa có giao diện */ }
+    app.exit(1);
+  });
   app.on('second-instance', () => {
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();

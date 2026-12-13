@@ -222,7 +222,7 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
           <p class="loanSourceNote">Chỉ báo cáo đã bấm "Lưu báo cáo" mới có ở đây và mới được dùng để lấy tồn cuối kỳ trước. Bấm "Lập lại" để nạp kỳ, mẫu và tồn đầu của báo cáo đó vào biểu mẫu và lập lại với dữ liệu mới nhất.</p>
           <div class="scrollWrap">
             <table class="dataTbl" aria-label="Báo cáo kiểm lâm đã tạo">
-              <thead><tr><th scope="col">Ngày lập</th><th scope="col">Kỳ báo cáo</th><th scope="col">Mẫu</th><th scope="col">Quy định</th><th scope="col">Tồn đầu (tấn)</th><th scope="col">Tồn cuối (tấn)</th><th scope="col">Thao tác</th></tr></thead>
+              <thead><tr><th scope="col">Ngày lập</th><th scope="col">Kỳ báo cáo</th><th scope="col">Mẫu</th><th scope="col">Quy định</th><th scope="col" class="num">Tồn đầu (tấn)</th><th scope="col" class="num">Tồn cuối (tấn)</th><th scope="col">Thao tác</th></tr></thead>
               <tbody id="forestryHistory"></tbody>
             </table>
           </div>
@@ -248,7 +248,7 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
         <!-- [2026-10-29] Tab 1: nhập/sửa/xoá/lưu các bút toán vay — nguồn dữ liệu của Sổ chi tiết tiền vay. -->
         <div class="reportPanel active" data-rpanel="khoanvay"><div class="pageHead"><h2>Cập nhật khoản vay</h2><div class="tools">
           <button class="btn primary small" id="btnLoanAdd" type="button">&#10133; Thêm khoản vay</button>
-          <label class="btn small" for="tienVayFileInput" title="File 3 cột: Ngày hạch toán, Ngày chứng từ, Tổng tiền vay — hoặc nguyên sổ phụ ngân hàng (sheet VAY), app tự lấy các dòng tiền vay">&#128229; Nhập từ Excel</label><input type="file" id="tienVayFileInput" accept=".xlsx,.xls" class="hidden">
+          <input type="file" id="tienVayFileInput" accept=".xlsx,.xls" class="sr-only fileInput"><label class="btn small" for="tienVayFileInput" title="File 3 cột: Ngày hạch toán, Ngày chứng từ, Tổng tiền vay — hoặc nguyên sổ phụ ngân hàng (sheet VAY), app tự lấy các dòng tiền vay">&#128229; Nhập từ Excel</label>
           <button class="btn small" id="btnLoanExport" type="button" title="Lưu các khoản vay đang hiện ra file Excel 3 cột (nhập lại được)">&#128190; Lưu ra Excel</button>
           <button class="btn small" id="btnTienVayTemplate" type="button">&#128196; Tải file mẫu</button>
         </div></div>
@@ -368,8 +368,8 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
             <label for="backupYear">Năm sao lưu</label>
             <input id="backupYear" type="number" inputmode="numeric" min="1900" max="9999" step="1" placeholder="Toàn bộ dữ liệu">
             <button class="btn small" id="btnBackupData">💾 Sao lưu dữ liệu</button>
-            <label class="btn small" for="btnRestoreDataInput" style="display:inline-block;cursor:pointer">📂 Khôi phục dữ liệu</label>
-            <input type="file" id="btnRestoreDataInput" accept=".json" style="display:none">
+            <input type="file" id="btnRestoreDataInput" class="sr-only fileInput" accept=".json">
+            <label class="btn small" for="btnRestoreDataInput">📂 Khôi phục dữ liệu</label>
           </div>
           <p id="backupYearHelp" class="loanSourceNote">Sao lưu theo năm gồm khoản vay theo ngày hạch toán và lịch sử kiểm lâm theo ngày kết thúc kỳ. Để trống năm để kèm danh mục và cấu hình chung. Khôi phục file theo năm sẽ gộp vào dữ liệu hiện có, không xóa dữ liệu năm khác.</p>
           <div data-desktop-only="backup" hidden>
@@ -378,7 +378,7 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
             <button class="btn small" id="btnExportBackupKey" type="button" title="Dùng khi chuyển dữ liệu công ty sang máy khác">🔑 Xuất khóa sao lưu</button>
             <button class="btn small" id="btnImportBackupKey" type="button" title="Chỉ nhập được khi máy này chưa có khóa">🔑 Nhập khóa sao lưu</button>
           </div>
-          <p id="backupRestoreStatus" role="status" aria-live="polite" style="color:#666;font-size:13px"></p>
+          <p id="backupRestoreStatus" class="statusNote" role="status" aria-live="polite"></p>
         </div>
         <div class="dmCard" id="backupLogCard">
           <h3>Nhật ký sao lưu và khôi phục</h3>
@@ -388,14 +388,14 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
         </div>
         <div class="dmCard" style="margin-top:16px">
           <h3>Hướng dẫn sử dụng</h3>
-          <div style="font-size:13.5px;line-height:1.7;color:#333">
-            <p style="margin:0 0 8px"><b>1. Xem báo cáo:</b> vào tab "Báo cáo", chọn khoảng ngày (Từ ngày/Đến ngày) và các bộ lọc (Đại lý/Nguồn gốc/Khách hàng/Biển số) nếu cần, bấm <b>"LẬP BÁO CÁO"</b>. Bấm <b>"CẬP NHẬT DỮ LIỆU"</b> khi cần tải lại số liệu mới nhất từ Google Sheet.</p>
-            <p style="margin:0 0 8px"><b>2. Tìm kiếm trong bảng:</b> gõ vào ô tìm kiếm ở đầu mỗi bảng — gõ không dấu vẫn tìm ra tên có dấu (vd gõ "nguyen van a" ra "Nguyễn Văn A"). Bảng nhiều dòng tự chuyển sang cuộn mượt thay vì phân trang.</p>
-            <p style="margin:0 0 8px"><b>3. Xuất báo cáo:</b> mỗi bảng có nút xuất Excel/PDF/In riêng ở góc trên.</p>
-            <p style="margin:0 0 8px"><b>4. Danh mục Đại lý/Hỗ trợ:</b> sửa trực tiếp ở tab "Danh mục". Lỡ sửa nhầm thì bấm <b>"↩ Hoàn tác"</b> (hoặc Ctrl+Z), <b>"↪ Làm lại"</b> (Ctrl+Y) để quay lại.</p>
-            <p style="margin:0 0 8px"><b>5. Sao lưu/khôi phục dữ liệu:</b> dùng 2 nút ở thẻ phía trên — nên sao lưu định kỳ (vd cuối tháng) để phòng mất dữ liệu khi đổi máy hoặc xoá nhầm trình duyệt.</p>
-            <p id="webConfigInstructions" style="margin:0 0 8px"><b>6. Đổi tên công ty / link Google Sheet (cho đơn vị khác trong HAK Group):</b> dùng file <code>config.html</code> đi kèm — mở file đó, điền tên công ty và link Google Sheet riêng, bấm tạo là ra 1 file báo cáo mới đã cấu hình sẵn, không cần sửa mã nguồn.</p>
-            <p style="margin:0">Nếu mở file báo cáo bằng double-click mà báo "Lỗi tải dữ liệu... Failed to fetch": mở bằng <code>start.bat</code> (Windows) hoặc <code>start.sh</code> (Mac/Linux) đi kèm thay vì double-click thẳng vào file HTML — xem chi tiết trong <code>README.md</code>.</p>
+          <div class="helpText">
+            <p><b>1. Xem báo cáo:</b> vào tab "Báo cáo", chọn khoảng ngày (Từ ngày/Đến ngày) và các bộ lọc (Đại lý/Nguồn gốc/Khách hàng/Biển số) nếu cần, bấm <b>"LẬP BÁO CÁO"</b>. Bấm <b>"CẬP NHẬT DỮ LIỆU"</b> khi cần tải lại số liệu mới nhất từ Google Sheet.</p>
+            <p><b>2. Tìm kiếm trong bảng:</b> gõ vào ô tìm kiếm ở đầu mỗi bảng — gõ không dấu vẫn tìm ra tên có dấu (vd gõ "nguyen van a" ra "Nguyễn Văn A"). Bảng nhiều dòng tự chuyển sang cuộn mượt thay vì phân trang.</p>
+            <p><b>3. Xuất báo cáo:</b> mỗi bảng có nút xuất Excel/PDF/In riêng ở góc trên.</p>
+            <p><b>4. Danh mục Đại lý/Hỗ trợ:</b> sửa trực tiếp ở tab "Danh mục". Lỡ sửa nhầm thì bấm <b>"↩ Hoàn tác"</b> (hoặc Ctrl+Z), <b>"↪ Làm lại"</b> (Ctrl+Y) để quay lại.</p>
+            <p><b>5. Sao lưu/khôi phục dữ liệu:</b> dùng 2 nút ở thẻ phía trên — nên sao lưu định kỳ (vd cuối tháng) để phòng mất dữ liệu khi đổi máy hoặc xoá nhầm trình duyệt.</p>
+            <p id="webConfigInstructions"><b>6. Đổi tên công ty / link Google Sheet (cho đơn vị khác trong HAK Group):</b> dùng file <code>config.html</code> đi kèm — mở file đó, điền tên công ty và link Google Sheet riêng, bấm tạo là ra 1 file báo cáo mới đã cấu hình sẵn, không cần sửa mã nguồn.</p>
+            <p class="last">Nếu mở file báo cáo bằng double-click mà báo "Lỗi tải dữ liệu... Failed to fetch": mở bằng <code>start.bat</code> (Windows) hoặc <code>start.sh</code> (Mac/Linux) đi kèm thay vì double-click thẳng vào file HTML — xem chi tiết trong <code>README.md</code>.</p>
           </div>
         </div>
         </div>
@@ -526,7 +526,7 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
      Sheet, gán tay ở đây; xem services/tau-assignment.js). 1 lô đã gán Tàu bị khoá vĩnh viễn
      với tàu đó (không gán sang tàu khác được), vẫn xuất lại được cho đúng tàu đó nhiều lần. -->
 <div class="modalOverlay" id="tauModalOverlay" role="dialog" aria-modal="true" aria-labelledby="tauModalTitle">
-  <div class="modalBox" style="max-width:820px">
+  <div class="modalBox wide">
     <h3 id="tauModalTitle">Chọn BKLS để xuất/gán theo Tàu</h3>
     <p class="modalNote">Danh sách dưới đây lấy đúng các dòng đang hiển thị ở bảng "BKLS xuất khẩu - Chi tiết" (theo khoảng ngày/bộ lọc/tìm kiếm hiện tại). Dòng đã gán cho 1 Tàu khác sẽ bị khoá (không chọn được nữa) — nhưng vẫn chọn lại được nếu bạn gõ ĐÚNG tên tàu đã gán cho nó.</p>
     <div class="modalGrid">
@@ -534,11 +534,11 @@ if(t.mode==='light'||t.mode==='dark')h.setAttribute('data-theme',t.mode);}catch(
       <div class="f"><label>Hoặc chọn Tàu đã có</label><select id="tauSelectExisting"><option value="">— gõ tên tàu mới ở trên —</option></select></div>
       <div class="f wide"><label>Khách hàng</label><input type="text" id="tauKhachHang" placeholder="Tên khách hàng nhận lô hàng này"></div>
     </div>
-    <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
-      <label style="font-size:13px;display:flex;align-items:center;gap:6px"><input type="checkbox" id="tauCheckAll"> Chọn tất cả dòng còn chọn được</label>
-      <span id="tauSelectedCount" style="font-size:12.5px;color:var(--muted)"></span>
+    <div class="tauListHead">
+      <label class="checkLabel"><input type="checkbox" id="tauCheckAll"> Chọn tất cả dòng còn chọn được</label>
+      <span id="tauSelectedCount" class="countNote"></span>
     </div>
-    <div id="tauRowList" style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px;font-size:13px"></div>
+    <div id="tauRowList" class="tauRowList"></div>
     <div class="modalActions">
       <button class="btn" id="btnTauCancel">Đóng</button>
       <button class="btn" id="btnTauUnassign">Gỡ gán các dòng đã chọn</button>

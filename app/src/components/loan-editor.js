@@ -149,6 +149,8 @@ function renderTable() {
     '<span><button class="btn small" id="loanPrev" type="button"' + (ui.page <= 0 ? ' disabled' : '') + '>‹ Trước</button> Trang ' + (ui.page + 1) + '/' + pages +
     ' <button class="btn small" id="loanNext" type="button"' + (ui.page >= pages - 1 ? ' disabled' : '') + '>Sau ›</button></span>';
   const n = ui.selected.size, btn = $('#btnLoanDeleteSel');
+  // Huỷ hẹn giờ "bấm lần nữa để xoá" còn treo, kẻo sau đó trả lại chữ cũ (số dòng đã chọn sai).
+  clearTimeout(ui.confirmTimers.get(btn)); ui.confirmTimers.delete(btn);
   btn.disabled = n === 0; btn.classList.remove('confirm');
   btn.textContent = n ? '🗑 Xoá ' + displayDecimal(n, 3) + ' dòng đã chọn' : '🗑 Xoá dòng đã chọn';
 }
@@ -231,6 +233,8 @@ function readLoanForm() {
 }
 
 async function onSaveLoan() {
+  // Giữ/bấm Enter hai lần khi đang lưu: không tạo khoản vay trùng.
+  if ($('#btnLoanSave').disabled) return;
   const res = validateLoan(readLoanForm(), { userDates: true });
   LOAN_FIELDS.forEach(([key, label]) => { $('#' + inputId(key)).classList.toggle('invalid', res.errors.some((m) => m.indexOf(label + ':') === 0)); });
   if (!res.ok) {
@@ -317,7 +321,7 @@ export function initLoanEditor(changed) {
   $('#btnLoanCancel').addEventListener('click', closeLoanModal);
   $('#btnLoanSave').addEventListener('click', onSaveLoan);
   $('#loanModalOverlay').addEventListener('click', (e) => { if (e.target.id === 'loanModalOverlay') closeLoanModal(); });
-  $('#loanModalOverlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLoanModal(); if (e.key === 'Enter' && e.target.tagName === 'INPUT') onSaveLoan(); });
+  $('#loanModalOverlay').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLoanModal(); if (e.key === 'Enter' && !e.repeat && e.target.tagName === 'INPUT') onSaveLoan(); });
   $('#tienVayFileInput').addEventListener('change', (event) => {
     const file = event.target.files?.[0];
     if (file) trackTask('nhap-excel', () => onImportFile(file));

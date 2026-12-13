@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { createRegistry, RegistryError, normalizeMst, canonicalize, atomicWrite } = require('./registry');
+const { createRegistry, RegistryError, normalizeMst, canonicalize, atomicWrite, isInside } = require('./registry');
 const { createJournal } = require('./journal');
 const { createRenewal } = require('./renewal');
 
@@ -97,7 +97,7 @@ function createWorkspaces({ rootDir, defaultDataDir, documentsDir = '', onPhase 
       const real = canonicalize(dataDir);
       const others = registry.snapshot();
       for (const other of [...others.items, ...others.removed]) {
-        if (other.id !== companyId && (real === other.dataDir || real.startsWith(other.dataDir + path.sep) || other.dataDir.startsWith(real + path.sep))) {
+        if (other.id !== companyId && (isInside(real, other.dataDir) || isInside(other.dataDir, real))) { // so khớp không phân biệt hoa/thường trên Windows như registry
           throw new RegistryError('DATA_DIR_CONFLICT', 'Thư mục giao dịch trùng hồ sơ khác.');
         }
       }

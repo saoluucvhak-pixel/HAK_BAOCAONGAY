@@ -127,6 +127,19 @@ function canonicalize(input, { allowUnc = false } = {}) {
 
 function sleep(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
 
+/**
+ * Đổi tên thay thế, thử lại ngắn khi Windows báo tệp đích đang bị giữ tạm (EPERM/EBUSY: phần mềm diệt
+ * virus, bộ lập chỉ mục, OneDrive mở tệp vài chục ms). Lỗi khác ném ngay như trước.
+ */
+function renameRetry(from, to, attempts = 8) {
+  for (let i = 0; ; i++) {
+    try { fs.renameSync(from, to); return; } catch (error) {
+      if (!['EPERM', 'EBUSY'].includes(error && error.code) || i >= attempts - 1) throw error;
+      sleep(50 * (i + 1));
+    }
+  }
+}
+
 function atomicWrite(file, text) {
   const temp = file + '.tmp-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
   let created = false;
@@ -134,7 +147,7 @@ function atomicWrite(file, text) {
     const fd = fs.openSync(temp, 'wx');
     created = true;
     try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    fs.renameSync(temp, file);
+    renameRetry(temp, file);
   } catch (error) {
     if (created) {
       try { fs.rmSync(temp, { force: true }); } catch { /* giữ lỗi ghi gốc */ }
@@ -538,4 +551,4 @@ function createRegistry({ rootDir, productId, reserved = () => [], now = () => n
   return api;
 }
 
-module.exports = { processStartMs, isStaleLock, atomicWrite, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };
+module.exports = { processStartMs, isStaleLock, atomicWrite, renameRetry, isInside, createRegistry, RegistryError, normalizeMst, canonicalize, migrateV1, validateState, SCHEMA_VERSION, FILE, LKG_FILE, V1_FILE };
