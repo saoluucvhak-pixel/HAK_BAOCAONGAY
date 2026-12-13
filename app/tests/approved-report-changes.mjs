@@ -52,28 +52,71 @@ export function expectedAfterUpgrade(key, table) {
   return t;
 }
 
-// ---- Cổng so tệp xuất (Excel/PDF) trước/sau nâng cấp: chỉ đổi đúng các tệp và đúng chữ đã duyệt ----
-// Excel: ô chữ "Khối lượng (KG)" của bảng Hoa hồng (hoahong.xlsx, và sheet Hoa hồng trong tonghop-ngay/tonghop-thang.xlsx)
-//        đổi sang "Khối lượng (tấn)"; ô chữ thời gian chờ trong xecho.xlsx tách lại từ tổng số giây.
-// PDF hoahong.pdf: chữ "(KG)" → "(tấn)". Vì chữ mới rộng hơn, bảng PDF tự căn lại cột nên các chữ có thể dịch NGANG
-//        tối đa HOAHONG_PDF_X_TOL pt; số trang, số chữ, nội dung từng chữ và toạ độ dọc vẫn phải khớp tuyệt đối.
+// ---- Cổng so tệp xuất (Excel/PDF) trước/sau nâng cấp: chỉ đổi đúng các tệp, đúng sheet, đúng ô đã duyệt ----
+// Excel: sheet Hoa hồng (hoahong.xlsx, sheet TH_HHDL của tonghop-ngay/tonghop-thang.xlsx): ô "Khối lượng (KG)" → "Khối lượng (tấn)".
+//        Các sheet khác vẫn có cột "Khối lượng (KG)" thật (kg) nên KHÔNG đổi.
+//        Sheet Xe chờ (xecho.xlsx, sheet BK_NHAPKEO_1H của hai tệp tổng hợp): ô dưới tiêu đề "Thời gian chờ" tách lại từ tổng số giây;
+//        nếu chữ dài nhất của cột đổi thì độ rộng cột kỳ vọng tính lại theo đúng công thức xuất (max(12, min(32, dài nhất + 2))),
+//        và chỉ khi công thức đó tái tạo đúng độ rộng của bản TRƯỚC.
+// PDF hoahong.pdf ("(KG)" → "(tấn)") và xecho.pdf (cụm "h giờ m phút s giây" tách lại): bảng PDF tự căn lại cột nên chữ được dịch
+//        NGANG tối đa APPROVED_PDF_X_TOL pt; số trang, số chữ, nội dung từng chữ và toạ độ dọc vẫn phải khớp tuyệt đối.
 // Mọi tệp khác so nguyên vẹn như cũ.
-export const HOAHONG_PDF_X_TOL = 5;
-const HOAHONG_HEADER_FILES = new Set(['hoahong.xlsx', 'tonghop-ngay.xlsx', 'tonghop-thang.xlsx']);
+export const APPROVED_PDF_X_TOL = 5;
+const SUMMARY_FILES = new Set(['tonghop-ngay.xlsx', 'tonghop-thang.xlsx']);
+const WAIT_HEADER = 'Thời gian chờ';
+const textColWidth = (longest) => Math.max(12, Math.min(32, longest + 2));
+function approveWaitSheet(sheet) {
+  const head = (sheet.cells || []).find((cell) => cell[2] === WAIT_HEADER);
+  if (!head) return;
+  const [headRow, col] = head;
+  // Vùng dữ liệu: từ dòng tiêu đề tới dòng cuối có chữ thời gian chờ (bỏ khối chữ ký/ghi chú bên dưới nếu có).
+  const lastRow = Math.max(headRow, ...sheet.cells.filter((c) => c[1] === col && typeof c[2] === 'string' && WAIT_RE.test(c[2].trim())).map((c) => c[0]));
+  const colLongest = () => Math.max(...sheet.cells.filter((c) => c[1] === col && c[0] >= headRow && c[0] <= lastRow).map((c) => String(c[2] ?? '').length));
+  const before = colLongest();
+  let changed = false;
+  sheet.cells = sheet.cells.map((cell) => {
+    if (cell[1] !== col || cell[0] <= headRow || typeof cell[2] !== 'string') return cell;
+    const next = normalizeWaitText(cell[2]);
+    if (next !== cell[2]) changed = true;
+    return [cell[0], cell[1], next, ...cell.slice(3)];
+  });
+  const after = colLongest();
+  if (changed && after !== before && Array.isArray(sheet.widths) && sheet.widths[col - 1] === textColWidth(before)) sheet.widths[col - 1] = textColWidth(after);
+}
+function approveHoaHongSheet(sheet) {
+  sheet.cells = (sheet.cells || []).map((cell) => (cell[2] === HOAHONG_OLD_HEADER ? [cell[0], cell[1], HOAHONG_NEW_HEADER, ...cell.slice(3)] : cell));
+}
+function approvePdfWait(words) {
+  let changed = 0;
+  const out = words.map((w) => w.slice());
+  for (let i = 0; i + 5 < out.length; i++) {
+    const seq = out.slice(i, i + 6);
+    if (!seq.every((w) => w[1] === seq[0][1])) continue;
+    const text = seq.map((w) => w[2]).join(' ');
+    if (!WAIT_RE.test(text)) continue;
+    const next = normalizeWaitText(text).split(' ');
+    if (next.join(' ') !== text) { changed++; next.forEach((t, k) => { out[i + k][2] = t; }); }
+    i += 5;
+  }
+  return { words: out, changed };
+}
 /** Dấu vân tay tệp xuất TRƯỚC nâng cấp → dấu vân tay kỳ vọng SAU nâng cấp, kèm dung sai PDF (nếu có) cho riêng tệp đó. */
 export function approveExportBefore(name, fingerprint) {
   const f = JSON.parse(JSON.stringify(fingerprint));
   let pdfXTol = 0;
-  const mapCells = (fn) => (f.xlsx?.sheets || []).forEach((sheet) => {
-    sheet.cells = (sheet.cells || []).map((cell) => (typeof cell[2] === 'string' ? [cell[0], cell[1], fn(cell[2]), ...cell.slice(3)] : cell));
-    if (sheet.signatureCells) sheet.signatureCells = sheet.signatureCells.map((cell) => (typeof cell[2] === 'string' ? [cell[0], cell[1], fn(cell[2])] : cell));
+  (f.xlsx?.sheets || []).forEach((sheet) => {
+    if (name === 'hoahong.xlsx' || (SUMMARY_FILES.has(name) && sheet.name === 'TH_HHDL')) approveHoaHongSheet(sheet);
+    if (name === 'xecho.xlsx' || (SUMMARY_FILES.has(name) && sheet.name === 'BK_NHAPKEO_1H')) approveWaitSheet(sheet);
   });
-  if (HOAHONG_HEADER_FILES.has(name)) mapCells((text) => (text === HOAHONG_OLD_HEADER ? HOAHONG_NEW_HEADER : text));
-  if (name === 'xecho.xlsx') mapCells(normalizeWaitText);
   if (name === 'hoahong.pdf' && f.pdf?.pages) {
     let changed = 0;
     f.pdf.pages.forEach((page) => { page.words = page.words.map((w) => (w[2] === '(KG)' ? (changed++, [w[0], w[1], '(tấn)']) : w)); });
-    if (changed) pdfXTol = HOAHONG_PDF_X_TOL;
+    if (changed) pdfXTol = APPROVED_PDF_X_TOL;
+  }
+  if (name === 'xecho.pdf' && f.pdf?.pages) {
+    let changed = 0;
+    f.pdf.pages.forEach((page) => { const r = approvePdfWait(page.words); page.words = r.words; changed += r.changed; });
+    if (changed) pdfXTol = APPROVED_PDF_X_TOL;
   }
   return { fingerprint: f, pdfXTol };
 }
