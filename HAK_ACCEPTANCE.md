@@ -126,3 +126,17 @@ Nội dung: 2.7.2 + sửa cổng thoát treo vì tác vụ trang mồ côi (PR #
 - **Sửa cổng thoát:** nguyên nhân rút ra từ mã và log của lần treo `trang:indexeddb` ở 2.7.2 (xem 6.2), **chưa tái hiện trực tiếp**; test hồi quy `test-renderer-task-ledger.js` mô phỏng đúng trình tự. CI `main` xanh ngay lượt đầu nhưng một lượt xanh không chứng minh lỗi chập chờn đã hết; cần theo dõi các lượt E2E "ba công ty" sau này.
 - **DPI:** sửa lỗi nhân kích thước hai lần (đo chữ theo đơn vị thiết kế, nút tự nới đủ chữ). **Chưa chạy thật ở 125–150%**: runner chỉ có 96 DPI; chỉ có kiểm tra tĩnh (`test-ui-contract.js`) và ảnh chụp ở 100%.
 - Nghiệm thu nâng cấp bằng giấy phép production thật vẫn chưa chạy (xem 5.5). TC01–TC30: các tiêu chí không bị ảnh hưởng giữ nguyên bằng chứng ở 6.3; TC25 (nâng cấp), TC26–TC28 (giao diện/test bắt buộc) có CI 9/9 trên `002bf81`.
+
+## 8. Bản 2.7.4 (installer-v2.7.4-91.1, 13/12/2026)
+Nội dung: 2.7.3 + sửa định dạng số (`-0`, NaN, Infinity), `tabular-nums` cho bảng in, đồng bộ xem trước/nhãn số âm, đồng bộ giao diện WinForms HAK Luxe (màu, BrandLabel DPI, hộp thoại phụ), hộp thoại độ chính xác và ARIA modal ở ứng dụng web (PR #60), số phiên bản (PR #61). Không đổi công thức, giấy phép, Product ID/App ID, chữ nút/AccessibleName. Không sửa `pdf-export.js`, không nới cổng so sánh PDF.
+
+### 8.1 Bằng chứng
+- Commit phát hành: `a7ded337e8dcba179032535c089d2da7aace0241` (merge PR #61). [Release](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.4-91.1), [run phát hành 49047461627](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/49047461627), [attestation](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/80426154).
+- SHA-256 bộ cài: `959a32302ff9afb1709cb069bfa43ebf1ebc2758be8ccc49c08f7c1485ebbfdd` (khớp `SHA256SUMS.txt`, `BUILD_INFO.json`, `INSTALLER_SECURITY.json`; ghép 5 phần `.part` cho cùng giá trị). `qa=false`, khóa công khai HAK chính thức, Recovery HAKR1 tắt. Chưa ký Authenticode.
+- CI 9/9: [`main` run 49045853420](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/49045853420) (attempt 1); PR #60 run 48990895387 (attempt 2); PR #61 run 49042648687 (attempt 2).
+
+### 8.2 Điều cần nêu rõ
+- Ba lần job đỏ rồi xanh khi chạy lại đúng job lỗi, **nguyên nhân chưa chứng minh**: `desktop-backup-key-export` (PR #60, robot UIA không thấy cửa sổ "Chọn cách sử dụng" trong 12 s) và `desktop-upgrade-tests` (PR #61, assertion E2E "sau khi gửi dữ liệu giả mạo"; PR #61 chỉ đổi số phiên bản). Đã xanh ở lượt chạy lại và ở `main` lượt đầu; không nới ngưỡng, không bỏ test.
+- **DPI 125–150%:** runner chỉ có 96 DPI; cần thử tay trên Windows ở 125% và 150% (launcher, hộp thoại người dùng/khôi phục/kích hoạt).
+- SmartScreen có thể cảnh báo vì chưa ký Authenticode (xem `docs/PHAN_PHOI_BO_CAI_CHUA_KY_VA_SMARTSCREEN.md`).
+- Nghiệm thu nâng cấp bằng giấy phép production thật vẫn chưa chạy (xem 5.5).
