@@ -2,6 +2,17 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
+## [2.7.5] — chuẩn bị phát hành, 13/12/2026
+- Nội dung (PR #64): rà soát toàn bộ repo, sửa lỗi và đồng bộ giao diện, kèm 5 điểm chủ sở hữu duyệt ngày 13/12/2026.
+  - **Xe chờ**: thời gian chờ tính từ tổng số giây nguyên (hết "… 60 giây").
+  - **Tổng hợp nhập xuất thanh toán**: gộp theo ngày thật, cùng một ngày không còn tách 2 dòng.
+  - **Hoa hồng đại lý**: tiêu đề cột "Khối lượng (tấn)" (giá trị vốn là tấn).
+  - **Nhập khoản vay từ Excel**: ngày dạng chữ đọc theo dd/MM/yyyy; ô Date thật giữ nguyên.
+  - **TNCN**: khấu trừ 10% khi tổng tiền từ 2.000.000 (Thông tư 111/2013/TT-BTC).
+  - Sửa lỗi khác: dán số vào ô tiền, lưu khoản vay hai lần, Ctrl+Z ngoài tab Danh mục, Esc/Tab trong hộp thoại, chế độ tối, bấm X trên bản desktop đi qua cổng thoát, đường dẫn chữ thường trên Windows, ghi tệp khi bị khóa tạm.
+  - Giữ nguyên theo chủ sở hữu: `parseNum()` dùng chung, ngày áp dụng hoa hồng, cảnh báo HD_NCC.
+- Số phiên bản tăng 2.7.4 lên 2.7.5 (`desktop-app/package.json`, `package-lock.json`, `-ExpectedCandidateVersion` của CI rehearsal). Không đổi giấy phép, Product ID/App ID, `pdf-export.js`.
+
 ## [2.7.4] — bản phát hành installer-v2.7.4-91.1, 13/12/2026
 - [installer-v2.7.4-91.1](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/releases/tag/installer-v2.7.4-91.1): commit `a7ded337e8dcba179032535c089d2da7aace0241` (CI 9/9, [run 49045853420](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/49045853420)), [run phát hành 49047461627](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/49047461627), SHA-256 `959a32302ff9afb1709cb069bfa43ebf1ebc2758be8ccc49c08f7c1485ebbfdd`, [attestation 80426154](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/attestations/80426154), chưa ký Authenticode. Chủ sở hữu cấp quyền gộp/gắn thẻ/phát hành riêng cho đợt 2.7.4.
 - Nội dung (PR #60, #61):
