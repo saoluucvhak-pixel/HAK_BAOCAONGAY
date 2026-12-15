@@ -2,6 +2,13 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
+## [2.7.6] — chuẩn bị phát hành, 15/12/2026
+- Nội dung (PR #66):
+  - **Electron 45.5.0 lên 45.7.0** (bản vá bảo mật cùng dòng 45); npm audit 0 lỗ hổng.
+  - **CI**: bước diễn tập nâng cấp đọc phiên bản ứng viên từ `desktop-app/package.json`, không còn ghi cứng.
+  - **Kiểm thử**: dữ liệu thử Xe chờ cố định hạt giống và giờ cân; `xecho.pdf` luôn có dung sai ngang 5 điểm (chữ và tọa độ dọc vẫn khớp tuyệt đối). Hết lỗi CI đỏ ngẫu nhiên ở cổng so tệp xuất (lượt 13/12).
+- Số phiên bản tăng 2.7.5 lên 2.7.6 (`desktop-app/package.json`, `package-lock.json`). Không đổi giấy phép, Product ID/App ID, giao diện hay cách tính.
+
 ## [2.7.5] — chuẩn bị phát hành, 13/12/2026
 - Nội dung (PR #64): rà soát toàn bộ repo, sửa lỗi và đồng bộ giao diện, kèm 5 điểm chủ sở hữu duyệt ngày 13/12/2026.
   - **Xe chờ**: thời gian chờ tính từ tổng số giây nguyên (hết "… 60 giây").
