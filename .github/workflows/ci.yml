@@ -669,9 +669,12 @@ jobs:
         run: |
           $candidateSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:HAK_PRODMODE_INSTALLER).Hash.ToLowerInvariant()
           $sourceSha = (git rev-parse HEAD).Trim()
+          # Phiên bản ứng viên đọc từ desktop-app/package.json (bộ cài dựng từ đúng tệp này): tăng phiên bản không phải sửa CI.
+          $candidateVersion = (Get-Content -LiteralPath desktop-app/package.json -Raw -Encoding utf8 | ConvertFrom-Json).version
+          if ($candidateVersion -notmatch '^\d+\.\d+\.\d+$') { throw "Phiên bản trong desktop-app/package.json không hợp lệ: '$candidateVersion'." }
           ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $env:HAK_PRODMODE_BASE270 -Candidate $env:HAK_PRODMODE_INSTALLER `
             -ExpectedCandidateSha256 $candidateSha -ExpectedSourceSha $sourceSha -IssuerPem $env:HAK_PRODMODE_PEM `
-            -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion 2.7.5 -Rehearsal -Fixtures `
+            -ExpectedProductionVersion 2.7.0 -ExpectedCandidateVersion $candidateVersion -Rehearsal -Fixtures `
             -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
       - name: Keep the rehearsal evidence
         if: always()

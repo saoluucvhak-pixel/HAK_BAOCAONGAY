@@ -114,9 +114,11 @@ export function approveExportBefore(name, fingerprint) {
     if (changed) pdfXTol = APPROVED_PDF_X_TOL;
   }
   if (name === 'xecho.pdf' && f.pdf?.pages) {
-    let changed = 0;
-    f.pdf.pages.forEach((page) => { const r = approvePdfWait(page.words); page.words = r.words; changed += r.changed; });
-    if (changed) pdfXTol = APPROVED_PDF_X_TOL;
+    f.pdf.pages.forEach((page) => { page.words = approvePdfWait(page.words).words; });
+    // Bảng PDF Xe chờ của bản mới tự căn lại cột kể cả khi không dòng "Thời gian chờ" nào đổi chữ (chữ lệch ngang vài phần mười điểm):
+    // luôn cho dung sai ngang với tệp này. Trước đây dung sai chỉ bật khi có chữ đổi, nên tùy dữ liệu thử mà cổng lúc đạt lúc trượt
+    // (main d2655d2 ngày 13/12/2026: "TT" 31,8 → 31,9). Chữ, số chữ, số trang và toạ độ dọc vẫn phải khớp tuyệt đối.
+    pdfXTol = APPROVED_PDF_X_TOL;
   }
   return { fingerprint: f, pdfXTol };
 }

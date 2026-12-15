@@ -68,6 +68,12 @@ try {
   const wBefore = pdfOf([[31.8, 91.8, 'TT'], [500, 120, '10'], [510, 120, 'giờ'], [520, 120, '24'], [530, 120, 'phút'], [540, 120, '60'], [550, 120, 'giây']]);
   assert.deepEqual(viaGate('xecho.pdf', wBefore, pdfOf([[31.9, 91.8, 'TT'], [500, 120, '10'], [510, 120, 'giờ'], [520, 120, '25'], [530, 120, 'phút'], [540, 120, '0'], [550, 120, 'giây']])), [], 'xecho.pdf: quy đổi 60 giây đã duyệt phải qua');
   assert(viaGate('xecho.pdf', wBefore, pdfOf([[31.9, 91.8, 'TT'], [500, 120, '10'], [510, 120, 'giờ'], [520, 120, '25'], [530, 120, 'phút'], [540, 120, '1'], [550, 120, 'giây']])).length, 'xecho.pdf: thời gian sai vẫn phải bị bắt');
+  // Lỗi CI 13/12/2026 (main d2655d2): dữ liệu thử không có dòng chờ nào đổi chữ nhưng bảng Xe chờ vẫn căn lại cột 0,1 điểm.
+  const wNoChange = pdfOf([[31.8, 91.8, 'TT'], [500, 120, '1'], [510, 120, 'giờ'], [520, 120, '25'], [530, 120, 'phút'], [540, 120, '0'], [550, 120, 'giây']]);
+  assert.deepEqual(viaGate('xecho.pdf', wNoChange, pdfOf([[31.9, 91.8, 'TT'], [500, 120, '1'], [510, 120, 'giờ'], [520, 120, '25'], [530, 120, 'phút'], [540, 120, '0'], [550, 120, 'giây']])), [], 'xecho.pdf: không có chữ đổi, căn cột lệch ngang nhẹ vẫn phải qua');
+  assert(viaGate('xecho.pdf', wNoChange, pdfOf([[31.9, 92, 'TT'], [500, 120, '1'], [510, 120, 'giờ'], [520, 120, '25'], [530, 120, 'phút'], [540, 120, '0'], [550, 120, 'giây']])).length, 'xecho.pdf: lệch dọc vẫn phải bị bắt');
+  assert(viaGate('xecho.pdf', wNoChange, pdfOf([[40, 91.8, 'TT'], [500, 120, '1'], [510, 120, 'giờ'], [520, 120, '25'], [530, 120, 'phút'], [540, 120, '0'], [550, 120, 'giây']])).length, 'xecho.pdf: lệch ngang quá dung sai vẫn phải bị bắt');
+  assert(viaGate('xecho.pdf', wNoChange, pdfOf([[31.9, 91.8, 'TT'], [500, 120, '1'], [510, 120, 'giờ'], [520, 120, '26'], [530, 120, 'phút'], [540, 120, '0'], [550, 120, 'giây']])).length, 'xecho.pdf: đổi số liệu vẫn phải bị bắt');
   assert(viaGate('thanhtoan.pdf', pdfOf([[79, 91.8, 'STT']]), pdfOf([[78.8, 91.8, 'STT']])).length, 'tệp PDF khác lệch ngang vẫn phải bị bắt');
   console.log('PASS: công cụ so xuất Excel/Word/PDF bắt đúng đổi số, đổi chữ, thêm trang và không báo oan.');
 } finally { rmSync(root, { recursive: true, force: true }); }

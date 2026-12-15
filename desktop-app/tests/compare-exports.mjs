@@ -121,7 +121,7 @@ export function diffExports(before, after, { pdfXTol = 0 } = {}) {
     if (!same(page.size, other.size)) problems.push(`PDF trang ${i + 1}: khổ giấy khác`);
     if (page.words.length !== other.words.length) problems.push(`PDF trang ${i + 1}: số chữ ${page.words.length} → ${other.words.length}`);
     else if (!same(page.words, other.words)) {
-      // Dung sai ngang chỉ bật cho tệp có thay đổi chữ đã duyệt (xem approveExportBefore): chữ và toạ độ dọc vẫn phải khớp tuyệt đối.
+      // Dung sai ngang chỉ bật cho tệp có thay đổi bố cục đã duyệt (xem approveExportBefore): chữ và toạ độ dọc vẫn phải khớp tuyệt đối.
       if (pdfXTol > 0 && page.words.every((word, index) => word[1] === other.words[index][1] && word[2] === other.words[index][2] && Math.abs(word[0] - other.words[index][0]) <= pdfXTol)) return;
       const at = page.words.findIndex((word, index) => !same(word, other.words[index]));
       problems.push(`PDF trang ${i + 1}: chữ/vị trí khác (từ thứ ${at + 1}: trước=${JSON.stringify(page.words[at])} sau=${JSON.stringify(other.words[at])})`);

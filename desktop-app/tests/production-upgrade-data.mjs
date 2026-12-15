@@ -78,11 +78,26 @@ async function connect() {
   throw new Error('Không gắn được vào cổng ' + port + ': ' + (last && last.message));
 }
 
+// Bộ sinh số giả ngẫu nhiên có hạt giống (mulberry32), cùng thuật toán với test-export-golden.
+function seededRandom(seed) {
+  return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+// Giờ cân cố định của 3 phiếu thử (cùng ngày 15/6/2026): phiếu 1 chờ 1 giờ 25 phút và phiếu 3 chờ 2 giờ 15 phút (bảng Xe chờ luôn có dòng),
+// phiếu 2 chờ 40 phút (không vào bảng Xe chờ). Trước đây giờ cân lấy ngẫu nhiên mỗi lượt CI nên bảng Xe chờ lúc có lúc không, lúc dài lúc ngắn.
+const FIXTURE_TIMES = [['07:10', '08:35'], ['09:00', '09:40'], ['13:05', '15:20']];
+const FIXTURE_SEED = 20260615;
 function buildFixtureSheets() {
-  const csvRows = genPhieuCan(3).map((row) => ({ ...row, 'Ngày cân 1': '15/6/2026', 'Ngày cân 2': '15/6/2026', 'Thành tiền': '1200000', 'KL hàng (KG)': '1000' }));
-  const payments = genDNTT(csvRows, 2).map((row) => ({ ...row, 'Ngày thanh toán': '16/6/2026', 'Thành tiền': '500000' }));
-  const sources = { PhieuCan: csvRows, DNTT: payments, HDNCC: genHDNCC(payments), Hosokeo: genHosokeo(2).map((row, index) => ({ ...row, 'Ngày nhập': index ? '2026-06-12' : '2026-06-03', 'Khối lượng (Tấn)': index ? '18.5' : '25' })) };
-  return Object.fromEntries(Object.entries(sources).map(([key, rows]) => [`https://docs.google.com/spreadsheets/d/e/hak-prodmode-${key}/pub?output=csv`, toCSV(rows)]));
+  // Sinh bằng hạt giống cố định: mọi lượt CI có cùng bộ dữ liệu, kết quả so trước/sau nâng cấp lặp lại được.
+  const random = Math.random;
+  Math.random = seededRandom(FIXTURE_SEED);
+  try {
+    const csvRows = genPhieuCan(3).map((row, index) => ({ ...row, 'Ngày cân 1': '15/6/2026', 'Giờ cân 1': FIXTURE_TIMES[index][0], 'Ngày cân 2': '15/6/2026', 'Giờ cân 2': FIXTURE_TIMES[index][1], 'Thành tiền': '1200000', 'KL hàng (KG)': '1000' }));
+    const payments = genDNTT(csvRows, 2).map((row) => ({ ...row, 'Ngày thanh toán': '16/6/2026', 'Thành tiền': '500000' }));
+    const sources = { PhieuCan: csvRows, DNTT: payments, HDNCC: genHDNCC(payments), Hosokeo: genHosokeo(2).map((row, index) => ({ ...row, 'Ngày nhập': index ? '2026-06-12' : '2026-06-03', 'Khối lượng (Tấn)': index ? '18.5' : '25' })) };
+    return Object.fromEntries(Object.entries(sources).map(([key, rows]) => [`https://docs.google.com/spreadsheets/d/e/hak-prodmode-${key}/pub?output=csv`, toCSV(rows)]));
+  } finally {
+    Math.random = random;
+  }
 }
 
 async function fixtureRoutes(page) {
@@ -108,8 +123,7 @@ async function fixtureRoutes(page) {
 
 // Bản chạy từ mã nguồn dùng cấu hình công ty có sẵn trong repo (địa chỉ Sheet thật): chặn đúng bốn mã Sheet đó và trả CSV giả cố định (hạt giống 777 như test-export-golden). KHÔNG chạm Internet.
 async function sourceFixtureRoutes(page) {
-  const seeded = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  Math.random = seeded(777);
+  Math.random = seededRandom(777);
   const pc = genPhieuCan(45), dn = genDNTT(pc, 20), hd = genHDNCC(dn), hk = genHosokeo(12);
   const csv = { tytjQLj: toCSV(pc), zPk2i: toCSV(dn), wW_a10: toCSV(hd), esmF7s: toCSV(hk) };
   await page.context().route('https://docs.google.com/**', (route) => {
