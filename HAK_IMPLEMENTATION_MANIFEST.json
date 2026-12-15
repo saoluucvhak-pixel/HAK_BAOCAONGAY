@@ -36,7 +36,7 @@
     "databaseIdStrategy": "UUID (registry + hak-binding.json cho hồ sơ mới)"
   },
   "runtime": {
-    "stack": "Electron 45.5.0 + Vite web app (app/) + helper C# .NET Framework (HAK-License.exe, WinForms)",
+    "stack": "Electron 45.7.0 + Vite web app (app/) + helper C# .NET Framework (HAK-License.exe, WinForms)",
     "versions": {},
     "platforms": [
       "win32-x64"
