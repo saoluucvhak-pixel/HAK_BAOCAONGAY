@@ -67,7 +67,10 @@ export function reformatTyping(raw, caret, decimals, pasted = false) {
   let intDigits = '', decDigits = '', seenComma = false;
   // Khi DÁN vào ô tiền, "," ở đuôi số là dấu thập phân ("1.234,56") → bỏ phần lẻ. Khi gõ từng phím thì
   // giữ hành vi cũ (bỏ qua dấu phẩy), để lỡ gõ "," giữa số không làm mất các chữ số phía sau.
-  const commaIsTailDecimal = pasted && decimals === 0 && /,\d*\s*$/.test(raw) && raw.indexOf(',') === raw.lastIndexOf(',');
+  // Ngoại lệ: "12,500" / "1,250" (1 dấu phẩy, đúng 3 chữ số sau, không có dấu chấm) là số en-US có ngăn
+  // hàng nghìn (chép từ Excel/Google Sheets) → giữ nguyên 12.500, không cắt còn 12.
+  const commaIsThousands = pasted && decimals === 0 && /^\s*-?\d{1,3},\d{3}\s*$/.test(raw);
+  const commaIsTailDecimal = pasted && decimals === 0 && !commaIsThousands && /,\d*\s*$/.test(raw) && raw.indexOf(',') === raw.lastIndexOf(',');
   let dropFraction = false;
   for (const ch of raw) {
     if (ch >= '0' && ch <= '9') {

@@ -22,6 +22,8 @@ const unit = [
   // DÁN vào ô: phần lẻ sau "," ở ô tiền bị bỏ (không nhân 100); số en-US được đổi dấu đúng.
   [JSON.stringify(R('12,5', 4, 0, true)), '{"value":"12","caret":2}'], [R('1.234,56', 8, 0, true).value, '1.234'], [R('1.234.567,89', 12, 0, true).value, '1.234.567'],
   [R('1,234.56', 8, 2, true).value, '1.234,56'], [R('1,234,567', 9, 0, true).value, '1.234.567'], [R('1,5', 3, 2, true).value, '1,5'], [R('1.2,34', 4, 0).value, '1.234'],
+  // Dán số tiền có 1 nhóm ngăn hàng nghìn kiểu en-US: "12,500" là 12.500, không cắt còn 12.
+  [R('12,500', 6, 0, true).value, '12.500'], [R('1,250', 5, 0, true).value, '1.250'], [R('-12,500', 7, 0, true).value, '-12.500'], [R('12,50', 5, 0, true).value, '12'],
 ];
 check('Hàm định dạng/đọc số: ' + unit.length + ' ca', unit.every(([g, e]) => g === e), unit.filter(([g, e]) => g !== e).map(([g, e]) => g + '≠' + e).join(' ; ') || null);
 check('Rỗng → NaN (giống ô số cũ để trống, không đổi cách tính)', isNaN(P('')) && isNaN(P('  ')));
