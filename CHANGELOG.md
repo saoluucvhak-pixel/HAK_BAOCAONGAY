@@ -2,6 +2,12 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
+## [2.7.8] — chuẩn bị phát hành, 20/12/2026
+- Nội dung (PR #70):
+  - **Electron 45.7.0 lên 45.8.2** (bản vá mới nhất của dòng 45, ghim cố định một số).
+  - **Công cụ cấp phép quản trị** (`HAK-CapPhep-MoiApp.html`, đi kèm bản nháp HTML quản trị của lần phát hành): cấp được thêm 5 app của HAK — Kho dăm keo, Lương, Đơn giá vận chuyển (VC_NB), Chi phí vận chuyển (VC_HHH), FSC HAKQN — ngoài Báo cáo ngày và Quản lý xuất hàng. Các app này dùng bản sao ghim của chính công cụ này.
+- Số phiên bản tăng 2.7.7 lên 2.7.8 (`desktop-app/package.json`, `package-lock.json`). Không đổi giấy phép của app Báo cáo ngày, Product ID/App ID hay giao diện.
+
 ## [2.7.7] — chuẩn bị phát hành, 16/12/2026
 - Nội dung (PR #68):
   - **Ô tiền**: dán "12,500" (số chép từ Excel hoặc Google Sheets) giờ giữ đúng 12.500, không còn bị cắt thành 12. "12,5", "12,50", "1.234,56" vẫn bỏ phần lẻ như cũ; ô khối lượng không đổi.
