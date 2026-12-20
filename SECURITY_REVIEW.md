@@ -36,7 +36,7 @@ Phạm vi: mã trong `desktop-app/` và công cụ cấp phép `HAK-CapPhep-MoiA
 2. Bước chiếm khóa danh mục cũ chưa có test đua tiến trình.
 3. Bản dựng chưa ký Authenticode; SmartScreen có thể cảnh báo.
 4. Giao thức khôi phục HAKR1 **chưa có phê duyệt chính thức** của chủ dự án nên bị chặn khỏi production (xem phát hiện 10); production còn dùng khôi phục bằng HAKA4 kích hoạt của 2.6.1, cần quyết định chuyển tiếp; giới hạn 5 lần xác minh sai (Q7) chưa làm.
-5. Khóa danh mục app của issuer (`approvedProducts`) chỉ có hai app; cần chủ dự án xác nhận.
+5. Danh mục app của issuer (`approvedProducts`): ngày 20/12/2026 chủ dự án xác nhận thêm Kho dăm keo, Lương, VC_NB (`dgvc`), VC_HHH (`vccost`) và FSC HAKQN (`hakqn`), cùng Báo cáo ngày và Xuất hàng là 7 app.
 6. Gỡ/đăng ký lại hồ sơ công ty chưa có nút trên giao diện (mã đã có test).
 
 ## 5. Rà soát theo nhóm mã (cây Git `docs/evidence/SOURCE_INVENTORY.json`)

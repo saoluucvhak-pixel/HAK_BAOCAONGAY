@@ -145,7 +145,11 @@ const profilesFormat = 'hak-company-profiles-v1';
 const setupFormat = 'haksetup-ed25519-v4';
 const reportingProduct = 'com.hakgroup.baocaongay';
 // Danh mục app được phép cấp phép (HAK Group V3.3 mục 07). Thêm app mới = thêm một dòng ở đây rồi phát hành lại công cụ này.
-const approvedProducts = new Set([reportingProduct, 'com.hakgroup.xuathang']);
+const approvedProducts = new Set([
+  reportingProduct, 'com.hakgroup.xuathang',
+  // Thêm 20/12/2026 theo xác nhận của chủ dự án: Kho dăm keo, Lương, Đơn giá vận chuyển (VC_NB), Chi phí vận chuyển (VC_HHH), FSC HAKQN.
+  'com.hakgroup.khodamkeo', 'com.hakgroup.luongoffline', 'com.hakgroup.dgvc', 'com.hakgroup.vccost', 'com.hakgroup.hakqn'
+]);
 // Khôi phục quản trị Recovery V1.0 (HAK_RECOVERY_PROTOCOL_SPEC_V1.0.md): yêu cầu HAKR1, phản hồi HAKRA1, purpose RESET_ADMIN_PASSWORD, ký Ed25519 trong miền
 // "hak-recovery-response-v1\n" (tách khỏi HAK4/HAKA4/.haksetup). Hạn: yêu cầu 24 giờ, phản hồi 15 phút. Mỗi mã yêu cầu cấp một lần, có xác minh người yêu cầu,
 // nhập lại mật khẩu khóa, kiểm chữ ký sau khi ký, ghi sổ bền TRƯỚC khi trả mã. CHỈ khi mở với ?recoveryDraft=test cho đến khi giao thức và chính sách khóa được duyệt.
