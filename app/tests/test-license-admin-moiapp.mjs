@@ -131,6 +131,11 @@ try {
   await refused(page, newRequest('com.hakgroup.quan-ly-kho'), /chưa nằm trong danh mục/);
   const shipping = newRequest('com.hakgroup.xuathang');
   assert.equal(openCompany(await issue(page, shipping), publicKey, shipping).TenCty, company.TenCty);
+  // 5 app thêm vào danh mục ngày 20/12/2026 (chủ dự án xác nhận) cũng được cấp.
+  for (const app of ['com.hakgroup.khodamkeo', 'com.hakgroup.luongoffline', 'com.hakgroup.dgvc', 'com.hakgroup.vccost', 'com.hakgroup.hakqn']) {
+    const request = newRequest(app);
+    assert.equal(openCompany(await issue(page, request), publicKey, request).TenCty, company.TenCty, app);
+  }
 
   // Khôi phục quản trị Recovery V1.0: tab riêng, xác minh người yêu cầu, nhập lại mật khẩu khóa, sổ bền, hạn 15 phút, một mã chỉ cấp một lần.
   const store = newStore({ [ACCOUNT]: { hash: 'x' } }, { sha256: 'x' });
