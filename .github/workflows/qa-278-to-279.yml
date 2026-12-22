@@ -1,0 +1,100 @@
+name: QA Windows 2.7.8 to 2.7.9
+
+on:
+  push:
+    branches: [qa/baocaongay-278-to-279]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fcd630e37b5160ff320f133d5850613823ad5c42
+      - uses: actions/checkout@v4
+        with:
+          ref: 2d542706310a07e47f1302f2505a388a022a051a
+          path: base278
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop-app/package-lock.json
+            base278/app/package-lock.json
+            base278/desktop-app/package-lock.json
+      - name: Create a disposable key for both installers
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'hak-qa-278-279'
+          New-Item -ItemType Directory $dir | Out-Null
+          node -e "const c=require('node:crypto');const k=c.generateKeyPairSync('ed25519');require('node:fs').writeFileSync(process.argv[1]+'/issuer.pem',k.privateKey.export({format:'pem',type:'pkcs8'}));require('node:fs').writeFileSync(process.argv[1]+'/public.jwk',JSON.stringify(k.publicKey.export({format:'jwk'})))" $dir
+          if ($LASTEXITCODE) { throw 'Không sinh được khóa thử.' }
+          "HAK_PRODMODE_PEM=$(Join-Path $dir 'issuer.pem')" >> $env:GITHUB_ENV
+          "HAK_LICENSE_PUBLIC_KEY=$(Get-Content (Join-Path $dir 'public.jwk') -Raw)" >> $env:GITHUB_ENV
+      - name: Build 2.7.8 and 2.7.9 from the pinned sources with licensing enforced
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $publicX = ($env:HAK_LICENSE_PUBLIC_KEY | ConvertFrom-Json).x
+          foreach ($pair in @(@('base278', '2.7.8', 'HAK_QA_BASE'), @('.', '2.7.9', 'HAK_QA_CANDIDATE'))) {
+            $root = $pair[0]
+            Push-Location (Join-Path $root 'app')
+            npm ci
+            npm run build
+            npm run build:config
+            Copy-Item dist/index.html ../desktop-app/app/index.html -Force
+            node scripts/verify-build.mjs
+            Pop-Location
+
+            Push-Location (Join-Path $root 'desktop-app')
+            if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne $pair[1]) { throw 'Sai phiên bản nguồn đã ghim.' }
+            npm ci
+            npm run dist -- --publish never
+            $policy = Get-Content build/license-policy.json -Raw | ConvertFrom-Json
+            if ($policy.qa -ne $false -or $policy.recovery -ne $false -or $policy.publicKey -ne $publicX) {
+              throw 'Cần bộ cài có kiểm giấy phép, khóa thử riêng và Recovery tắt.'
+            }
+            $exe = @(Get-ChildItem release -Filter '*Setup*.exe')
+            if ($exe.Count -ne 1) { throw 'Cần đúng một EXE.' }
+            "$($pair[2])=$($exe[0].FullName)" >> $env:GITHUB_ENV
+            Pop-Location
+          }
+      - name: Install PDF text extraction tool
+        shell: pwsh
+        run: |
+          choco install poppler -y --no-progress | Out-Host
+          if ($LASTEXITCODE) { throw 'Không cài được poppler.' }
+          $exe = Get-ChildItem 'C:\ProgramData\chocolatey' -Recurse -Filter pdftotext.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'Thiếu pdftotext để đối chiếu PDF.' }
+          Add-Content -Path $env:GITHUB_PATH -Value $exe.DirectoryName
+      - name: Exercise interactive and silent upgrade, compare all reports and test rollback
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'hak-upgrade-evidence'
+          $candidateHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:HAK_QA_CANDIDATE).Hash.ToLowerInvariant()
+          $sourceSha = (git rev-parse HEAD).Trim()
+          ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $env:HAK_QA_BASE -Candidate $env:HAK_QA_CANDIDATE `
+            -ExpectedProductionVersion 2.7.8 -ExpectedCandidateVersion 2.7.9 -ExpectedCandidateSha256 $candidateHash `
+            -ExpectedSourceSha $sourceSha -IssuerPem $env:HAK_PRODMODE_PEM -Rehearsal -Fixtures -OutDir $out
+          $result = Get-Content (Join-Path $out 'ket-qua.json') -Raw | ConvertFrom-Json
+          if ($result.tapDuot -ne $true -or $result.ketLuan -ne 'PASS' -or $result.xuatCong -ne 'PASS' -or
+              $result.phucHoi.ketQua -ne 'PASS') { throw 'Nâng cấp, đối chiếu báo cáo hoặc thử quay về bản nền chưa đạt.' }
+          'Nâng cấp 2.7.8 → 2.7.9 trên Windows đạt qua giao diện và cài im lặng. Đối chiếu báo cáo và quay về bản nền đạt. Hai EXE dựng từ SHA chính thức bằng khóa thử.' >> $env:GITHUB_STEP_SUMMARY
+      - name: Collect synthetic acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-278-to-279-test-key-evidence
+          path: |
+            ${{ runner.temp }}/hak-upgrade-evidence/ket-qua.json
+            ${{ runner.temp }}/hak-upgrade-evidence/**/bao-cao.json
+            ${{ runner.temp }}/hak-upgrade-evidence/**/so-sanh*.json
+            ${{ runner.temp }}/hak-upgrade-evidence/**/so-sanh*.txt
