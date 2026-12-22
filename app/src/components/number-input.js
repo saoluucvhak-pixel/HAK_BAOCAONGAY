@@ -58,6 +58,9 @@ export function reformatTyping(raw, caret, decimals, pasted = false) {
   const t = String(raw).trim();
   if (pasted && (/^-?\d{1,3}(,\d{3}){2,}(\.\d+)?$/.test(t) || /^-?\d{1,3}(,\d{3})+\.\d+$/.test(t))) {
     raw = raw.replace(/[.,]/g, (c) => (c === ',' ? '.' : ','));
+  } else if (pasted && /^-?\d+\.\d+$/.test(t) && !/^-?\d{1,3}\.\d{3}$/.test(t)) {
+    // Số thập phân không có dấu nhóm (12500.50). Giữ 12.500 là 12.500 theo kiểu VN.
+    raw = raw.replace('.', ',');
   }
   const isSig = (ch) => (ch >= '0' && ch <= '9') || (decimals > 0 && ch === ',');
   let sigBefore = 0;

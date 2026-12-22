@@ -2,6 +2,10 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
+## [2.7.9] — ứng viên
+- Ô tiền đọc đúng khi dán số thập phân từ Excel hoặc Google Sheets không có dấu nhóm hàng nghìn. Ví dụ `12500.50` lưu thành `12500`. Cách đọc dấu nhóm kiểu Việt Nam như `12.500` được giữ nguyên.
+- Đóng gói Windows ghim bản vá cho `plist` và `semver`. Quy trình nghiệm thu dùng bộ cài 2.7.8 chính thức và yêu cầu khai báo đúng lượt dựng, SHA nguồn và SHA-256 của ứng viên.
+
 ## [2.7.8] — chuẩn bị phát hành, 20/12/2026
 - Nội dung (PR #70):
   - **Electron 45.7.0 lên 45.8.2** (bản vá mới nhất của dòng 45, ghim cố định một số).

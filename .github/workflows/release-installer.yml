@@ -12,11 +12,11 @@ on:
         type: boolean
         default: false
       production_upgrade:
-        description: Nghiệm thu nâng cấp từ bản production nền (base_tag) (chủ sở hữu cấp giấy phép qua Issue). Không dựng và không phát hành bộ cài.
+        description: Nghiệm thu nâng cấp từ bản production nền (base_tag) (chủ sở hữu cấp giấy phép qua kênh đã duyệt). Không dựng và không phát hành bộ cài.
         type: boolean
         default: false
       dry_run:
-        description: Với production_upgrade - chỉ tải và xác minh bản production nền 2.7.4, ứng viên, chứng thực, dựng công cụ xác thực và thử cơ chế trao đổi Issue bằng yêu cầu giả; không cài gì
+        description: Với production_upgrade - chỉ tải và xác minh bản production nền 2.7.8, ứng viên, chứng thực, dựng công cụ xác thực và thử cơ chế trao đổi Issue bằng yêu cầu giả; không cài gì
         type: boolean
         default: false
       private_machine:
@@ -56,33 +56,30 @@ on:
         type: string
         default: "36"
       candidate_run:
-        description: Mã lượt chạy của bộ cài ứng viên (artifact BaoCaoNgay-installer)
+        description: Run ID của artifact BaoCaoNgay-installer; bắt buộc khi nghiệm thu hoặc dựng gói QA
         type: string
-        default: "48084013885"
       candidate_sha256:
         description: SHA-256 đầy đủ của EXE ứng viên
         type: string
-        default: "d39b5049fa9cae9afe271ed8e62c3cfe2439b483c4eca5025cd15660b0a8d7ab"
       candidate_source_sha:
         description: SHA nguồn đầy đủ của ứng viên
         type: string
-        default: "d6f912ad39937c5547d20c4fd93aed5a4878608a"
       base_tag:
-        description: Với production_upgrade - tag release của bộ cài production làm BẢN NỀN (production hiện hành 2.7.4, phải còn trong release)
+        description: Với production_upgrade - tag release của bộ cài production làm BẢN NỀN (production hiện hành 2.7.8, phải còn trong release)
         type: string
-        default: "installer-v2.7.4-91.1"
+        default: "installer-v2.7.8-96.1"
       base_sha256:
-        description: Với production_upgrade - SHA-256 đầy đủ của bộ cài production 2.7.4 làm bản nền
+        description: Với production_upgrade - SHA-256 đầy đủ của bộ cài production 2.7.8 làm bản nền
         type: string
-        default: "959a32302ff9afb1709cb069bfa43ebf1ebc2758be8ccc49c08f7c1485ebbfdd"
+        default: "929de4f77d9e25c74bb61bf54a67aafe5c686eb7c61d498c96013dd6aebeedf5"
       base_version:
         description: Với production_upgrade - phiên bản production nền hiện hành (DisplayVersion sau khi cài)
         type: string
-        default: "2.7.4"
+        default: "2.7.8"
       candidate_version:
         description: Với production_upgrade - phiên bản ứng viên tiếp theo; PHẢI khác bản nền (nâng cấp thật cần số phiên bản mới)
         type: string
-        default: "2.7.5"
+        default: "2.7.9"
 
 permissions: {}
 
@@ -105,6 +102,8 @@ jobs:
       - name: Download the candidate, verify SHA-256, BUILD_INFO and attestation
         shell: pwsh
         run: |
+          if ($env:HAK_IN_CANDIDATE_RUN -notmatch '^[0-9]+$' -or $env:HAK_IN_CANDIDATE_SHA256 -notmatch '^[a-fA-F0-9]{64}$' -or
+              $env:HAK_IN_CANDIDATE_SOURCE_SHA -notmatch '^[a-fA-F0-9]{40}$') { throw 'Điền đủ candidate_run, candidate_sha256 và candidate_source_sha từ bản dựng ứng viên.' }
           $dir = Join-Path $env:RUNNER_TEMP 'hak-candidate'
           gh run download $env:HAK_IN_CANDIDATE_RUN -n BaoCaoNgay-installer -D $dir
           if ($LASTEXITCODE) { throw 'Không tải được artifact ứng viên.' }
@@ -178,7 +177,7 @@ jobs:
           if-no-files-found: error
 
   production-upgrade-acceptance:
-    # TC-66 / RC-59 / BC-30 trên runner Windows: production nền 2.7.4 hiện hành do CHỦ SỞ HỮU kích hoạt, rồi hai ca nâng cấp lên ứng viên 2.7.5 (giá trị mặc định).
+    # TC-66 / RC-59 / BC-30 trên runner Windows: production nền 2.7.8 hiện hành do CHỦ SỞ HỮU kích hoạt, rồi hai ca nâng cấp lên ứng viên 2.7.9 (giá trị mặc định).
     if: ${{ inputs.production_upgrade }}
     runs-on: ${{ inputs.private_machine && fromJSON('["self-hosted","windows","hak-qa"]') || 'windows-latest' }}
     timeout-minutes: 150
@@ -236,7 +235,7 @@ jobs:
         env:
           HAK_LICENSE_PUBLIC_KEY: ${{ inputs.issuer_public_key || vars.HAK_LICENSE_PUBLIC_KEY }}
         run: node scripts/build-license.mjs
-      # Bản nền mặc định: installer-v2.7.4-91.1 (production hiện hành, SHA-256 959a32302ff9afb1709cb069bfa43ebf1ebc2758be8ccc49c08f7c1485ebbfdd); ứng viên mặc định 2.7.5 PHẢI khác bản nền.
+      # Bản nền mặc định: installer-v2.7.8-96.1 (production hiện hành, SHA-256 929de4f77d9e25c74bb61bf54a67aafe5c686eb7c61d498c96013dd6aebeedf5); ứng viên mặc định 2.7.9 PHẢI khác bản nền.
       - name: Download and verify the production base installer (SHA-256 published in the release)
         shell: pwsh
         run: |
@@ -245,6 +244,8 @@ jobs:
       - name: Download the candidate artifact, verify SHA-256 and the GitHub attestation
         shell: pwsh
         run: |
+          if ($env:HAK_IN_CANDIDATE_RUN -notmatch '^[0-9]+$' -or $env:HAK_IN_CANDIDATE_SHA256 -notmatch '^[a-fA-F0-9]{64}$' -or
+              $env:HAK_IN_CANDIDATE_SOURCE_SHA -notmatch '^[a-fA-F0-9]{40}$') { throw 'Điền đủ candidate_run, candidate_sha256 và candidate_source_sha từ bản dựng ứng viên.' }
           $dir = Join-Path $env:RUNNER_TEMP 'hak-candidate'
           gh run download $env:HAK_IN_CANDIDATE_RUN -n BaoCaoNgay-installer -D $dir
           if ($LASTEXITCODE) { throw 'Không tải được artifact ứng viên.' }
@@ -254,6 +255,10 @@ jobs:
           if ($hash -ne $env:HAK_IN_CANDIDATE_SHA256.ToLowerInvariant()) { throw "SHA-256 ứng viên $hash khác giá trị mong đợi." }
           $info = Get-Content (Join-Path $dir 'BUILD_INFO.json') -Raw | ConvertFrom-Json
           if ($info.commit -ne $env:HAK_IN_CANDIDATE_SOURCE_SHA -or $info.installer.sha256 -ne $hash) { throw 'BUILD_INFO.json không khớp SHA nguồn/EXE mong đợi.' }
+          if ($info.version -ne $env:HAK_IN_CANDIDATE_VERSION -or $info.runId -ne $env:HAK_IN_CANDIDATE_RUN -or
+              $info.policy.qa -ne $false -or $info.policy.recovery -ne $false -or $info.checks.officialPublicKey -ne $true) {
+            throw 'BUILD_INFO ứng viên sai phiên bản, lượt dựng hoặc chính sách production.'
+          }
           gh attestation verify $exe[0].FullName --repo $env:GITHUB_REPOSITORY --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release-installer.yml" --source-digest $env:HAK_IN_CANDIDATE_SOURCE_SHA
           if ($LASTEXITCODE) { throw 'Chứng thực GitHub của ứng viên không đạt.' }
           "HAK_CANDIDATE=$($exe[0].FullName)" >> $env:GITHUB_ENV
@@ -311,7 +316,7 @@ jobs:
           }
           ./desktop-app/tests/production-upgrade-flow.ps1 -BaseInstaller $base[0].FullName -Candidate $env:HAK_CANDIDATE `
             -ExpectedCandidateSha256 $env:HAK_IN_CANDIDATE_SHA256 -ExpectedSourceSha $env:HAK_IN_CANDIDATE_SOURCE_SHA @exchangeArgs `
-            -ExpectedProductionVersion $env:HAK_IN_BASE_VERSION -ExpectedCandidateVersion $env:HAK_IN_CANDIDATE_VERSION -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
+            -ExpectedProductionVersion $env:HAK_IN_BASE_VERSION -ExpectedCandidateVersion $env:HAK_IN_CANDIDATE_VERSION -Fixtures -OutDir (Join-Path $env:RUNNER_TEMP 'hak-upgrade-flow')
       - name: Remove raw business data from the evidence (keep hashes)
         if: always()
         shell: pwsh
