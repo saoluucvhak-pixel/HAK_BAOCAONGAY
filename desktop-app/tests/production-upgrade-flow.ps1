@@ -4,7 +4,7 @@
 #
 # Hai chế độ cấp giấy phép cho bản nền:
 #   -IssuerPem <pem>  : phản hồi thử bằng khóa thử (TẬP DƯỢT, chỉ để kiểm luồng; KHÔNG dùng để đánh dấu đạt ca production).
-#   (không có)        : CHỦ SỞ HỮU cấp. Runner đăng yêu cầu HAK4 lên Issue; chủ sở hữu đăng phản hồi "HAK-RESP|<run>|<nhãn>|<HAKA4…>|<base64 của .haksetup>".
+#   (không có)        : CHỦ SỞ HỮU cấp qua kênh riêng hoặc gói mã hóa được duyệt riêng.
 # Chỉ chạy trên runner CI.
 param(
   [Parameter(Mandatory)][string]$BaseInstaller,
@@ -93,9 +93,9 @@ function Get-Approval([string]$request, [string]$label) {
     if ($LASTEXITCODE) { throw "${label}: không tạo được phản hồi thử." }
     return [pscustomobject]@{ Response = (Get-Content (Join-Path $dir 'response.txt') -Raw).Trim(); SetupFile = (Join-Path $dir 'approved.haksetup') }
   }
-  # Chủ sở hữu cấp: đăng yêu cầu HAK4 lên Issue, chờ bình luận phản hồi (xem owner-exchange.ps1).
-  if ($ExchangeMode -eq 'IssueSealed') { return Get-LocalApproval -Request $request -Label $label -Run $ExchangeRun -Dir $dir -ExchangeDir $ExchangeDir -OwnerIdFile $OwnerIdFile -ExpectOwnerFp $ExpectOwnerFp -Transport IssueSealed -Issue $ExchangeIssue -WaitMinutes 45 }
-  if ($ExchangeMode -eq 'Local') { return Get-LocalApproval -Request $request -Label $label -Run $ExchangeRun -Dir $dir -ExchangeDir $ExchangeDir -OwnerIdFile $OwnerIdFile -ExpectOwnerFp $ExpectOwnerFp }
+  $purpose = "qa-upgrade-$ExpectedProductionVersion-to-$ExpectedCandidateVersion"
+  if ($ExchangeMode -eq 'IssueSealed') { return Get-LocalApproval -Request $request -Label $label -Run $ExchangeRun -Dir $dir -ExchangeDir $ExchangeDir -OwnerIdFile $OwnerIdFile -ExpectOwnerFp $ExpectOwnerFp -Purpose $purpose -Transport IssueSealed -Issue $ExchangeIssue -WaitMinutes 45 }
+  if ($ExchangeMode -eq 'Local') { return Get-LocalApproval -Request $request -Label $label -Run $ExchangeRun -Dir $dir -ExchangeDir $ExchangeDir -OwnerIdFile $OwnerIdFile -ExpectOwnerFp $ExpectOwnerFp -Purpose $purpose }
   return Get-OwnerApproval -Request $request -Label $label -Run $ExchangeRun -Issue $ExchangeIssue -Dir $dir
 }
 
@@ -124,10 +124,10 @@ function Activate-Setup($setupProcess, [string]$label, [bool]$optional = $false)
   Start-Sleep -Seconds 3
 }
 
-function Install-Base() {
+function Install-Base([string]$label = 'cai-nen', [bool]$activationOptional = $false) {
   $script:perUserChosen = $false
   $setup = Start-Process -FilePath $BaseInstaller -ArgumentList "/D=$installDir" -PassThru
-  Activate-Setup $setup 'cai-nen'
+  Activate-Setup $setup $label $activationOptional
   Choose-Mode
   Drive-Wizard $setup 120
   if ($setup.ExitCode -ne 0) { throw "Cài bản nền thoát với mã $($setup.ExitCode)." }
@@ -351,7 +351,7 @@ try {
   $results.phucHoi.ghiChu = '(Đo trên bản nền 2.7.0) Bộ cài 2.7.0 đòi kích hoạt lại khi cài lại (cài im lặng thoát mã 31 kể cả đè lên 2.7.0); phục hồi dùng cài tương tác kèm giấy phép mới'
   try {
     Stop-App
-    Install-Base   # tương tác: kích hoạt lại bằng phản hồi khóa thử, như người dùng thật phải làm với bộ cài 2.7.0
+    Install-Base 'khoi-phuc' ($ExpectedProductionVersion -ne '2.7.0')
     Stop-App
     Check-License "sau khi cài lại $ExpectedProductionVersion đè lên $ExpectedCandidateVersion"
     Start-App

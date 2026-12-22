@@ -24,6 +24,9 @@ const unit = [
   [R('1,234.56', 8, 2, true).value, '1.234,56'], [R('1,234,567', 9, 0, true).value, '1.234.567'], [R('1,5', 3, 2, true).value, '1,5'], [R('1.2,34', 4, 0).value, '1.234'],
   // Dán số tiền có 1 nhóm ngăn hàng nghìn kiểu en-US: "12,500" là 12.500, không cắt còn 12.
   [R('12,500', 6, 0, true).value, '12.500'], [R('1,250', 5, 0, true).value, '1.250'], [R('-12,500', 7, 0, true).value, '-12.500'], [R('12,50', 5, 0, true).value, '12'],
+  [R('12500.50', 8, 0, true).value, '12.500'], [R('-12500.50', 9, 0, true).value, '-12.500'],
+  [R('12500.50', 8, 2, true).value, '12.500,50'], [R('12.500', 6, 0, true).value, '12.500'],
+  [R('1.234.567', 9, 0, true).value, '1.234.567'], [R('12.500,50', 9, 2, true).value, '12.500,50'],
 ];
 check('Hàm định dạng/đọc số: ' + unit.length + ' ca', unit.every(([g, e]) => g === e), unit.filter(([g, e]) => g !== e).map(([g, e]) => g + '≠' + e).join(' ; ') || null);
 check('Rỗng → NaN (giống ô số cũ để trống, không đổi cách tính)', isNaN(P('')) && isNaN(P('  ')));
@@ -62,6 +65,17 @@ check('Rời ô: lưu đúng SỐ 1250000 vào Danh mục (không lưu chuỗi c
 await page.click(HH); await page.$eval(HH, (e) => e.setSelectionRange(1, 1)); await page.keyboard.type('9');
 check('Chèn số ở giữa: "1.250.000" + gõ "9" sau số 1 → "19.250.000", con trỏ đứng sau số 9', (await val(HH)) === '19.250.000' && (await page.$eval(HH, (e) => e.selectionStart)) === 2, (await val(HH)) + ' @' + (await page.$eval(HH, (e) => e.selectionStart)));
 await page.keyboard.press('Escape'); await page.keyboard.press('Tab');
+
+await page.click(HH);
+await page.$eval(HH, (input) => {
+  input.value = '12500.50';
+  input.setSelectionRange(input.value.length, input.value.length);
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: '12500.50' }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+});
+await page.keyboard.press('Tab');
+const storedPaste = await page.evaluate(() => JSON.parse(localStorage.getItem('baocaongay_dmdl')).data[0]['Hoa hồng']);
+check('Dán 12500.50 vào Hoa hồng: hiển thị 12.500, lưu 12500', (await val(HH)) === '12.500' && storedPaste === 12500, storedPaste);
 
 await page.click(SLMAX, { clickCount: 3 }); await page.keyboard.type('1234.567');
 check('Khối lượng: gõ "1234.567" (dấu chấm) → "1.234,56" (chấm thành phẩy, tối đa 2 số lẻ)', (await val(SLMAX)) === '1.234,56', await val(SLMAX));
