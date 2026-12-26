@@ -15,7 +15,8 @@ import { STATE } from '../store/state.js';
 import { $, esc } from '../utils/dom-utils.js';
 import { dateKey, pad2 } from '../utils/date-utils.js';
 import { parseCSV, csvToObjects } from '../utils/csv-utils.js';
-import { summarizeDuplicateKeys } from '../utils/data-integrity.js';
+import { summarizeDuplicateKeys, summarizeOversizeTons } from '../utils/data-integrity.js';
+import { MAX_TON_PER_ROW } from '../utils/number-utils.js';
 import { runReport } from '../store/report-runtime.js';
 import { logger } from './logger.js';
 import { saveSheetText, loadSheetText } from './offline-cache.js';
@@ -173,6 +174,10 @@ async function loadAllDataImpl() {
     // Giữ nguyên tất cả dòng gốc, nhưng cảnh báo rõ để kế toán đối chiếu trước khi xuất.
     const duplicatePc = summarizeDuplicateKeys(results[0], 'So_CT');
     if (duplicatePc.count) warnings.push('PHIEUCAN có ' + duplicatePc.count + ' số phiếu cân trùng (' + duplicatePc.extraRows + ' dòng lặp): ' + duplicatePc.samples.join(', ') + (duplicatePc.count > duplicatePc.samples.length ? '…' : '') + ' — cần đối chiếu dữ liệu trước khi sử dụng báo cáo ghép theo Số CT.');
+    [['DNTT_CT', results[1], 'Khối lượng', 'Số CT'], ['HOSOKEO', results[3], 'Khối lượng (Tấn)', 'Số BKLS']].forEach(function (p) {
+      const over = summarizeOversizeTons(p[1], p[2], p[3]);
+      if (over.count) warnings.push(p[0] + ' có ' + over.count + ' dòng khối lượng trên ' + displayDecimal(MAX_TON_PER_ROW, 0) + ' tấn (có thể ghi nhầm KG): ' + over.samples.join(', ') + (over.count > over.samples.length ? '…' : ''));
+    });
     STATE.phieucan = results[0];
     STATE.dntt = results[1];
     STATE.hdncc = results[2];

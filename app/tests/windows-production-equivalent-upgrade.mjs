@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { _electron } from 'playwright';
 import { compareBackups } from '../../desktop-app/tests/compare-backups.mjs';
 import { genDNTT, genHDNCC, genHosokeo, genPhieuCan, toCSV } from './fixtures.mjs';
-import { expectedAfterUpgrade } from './approved-report-changes.mjs';
+import { expectedAfterUpgrade, expectedFixtureTons } from './approved-report-changes.mjs';
 
 // Nâng cấp từ nguồn production 2.6.1 (dựng QA với khóa thử, CÙNG khóa với candidate) lên candidate: cài mới có giấy phép, tạo dữ liệu qua giao diện,
 // cài đè candidate, đối chiếu dữ liệu/giấy phép/cấu hình. Đây là nguồn QA tương đương, KHÔNG phải bộ cài production đã ký bằng khóa HAK thật.
@@ -204,7 +204,7 @@ try {
   const reportsAfter = await snapshot(after.page);
   // Bản trước được chuyển đổi đúng theo các sửa chủ repo đã duyệt 13/12/2026 (xem approved-report-changes.mjs) rồi so nguyên vẹn.
   for (const [key, report] of Object.entries(original.reports)) {
-    assert.deepEqual(reportsAfter[key], expectedAfterUpgrade(key, report), key + ': tiêu đề, từng dòng và tổng cộng trước/sau nâng cấp.');
+    assert.deepEqual(reportsAfter[key], expectedFixtureTons(key, expectedAfterUpgrade(key, report)), key + ': tiêu đề, từng dòng và tổng cộng trước/sau nâng cấp.');
   }
   assert.deepEqual(await saveBackup(after.electron, after.page, path.join(dir, 'after.json')), original.loans, 'Khoản vay trước/sau khớp.');
   const backupAfter = JSON.parse(await readFile(path.join(dir, 'after.json'), 'utf8'));

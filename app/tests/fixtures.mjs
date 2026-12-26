@@ -41,14 +41,15 @@ export function genPhieuCan(n = 40) {
   return rows;
 }
 
-export function genDNTT(phieucan, n = 15) {
+// maxTan: khối lượng (tấn) tối đa mỗi dòng. Mặc định 8000 giữ nguyên dữ liệu của các bản đối chứng; kiểm thử trạng thái "không cảnh báo" dùng 30.
+export function genDNTT(phieucan, n = 15, maxTan = 8000) {
   const rows = [];
   for (let i = 0; i < n; i++) {
     const pc = pick(phieucan);
     rows.push({
       'Ngày thanh toán': randDate(), 'Số hợp đồng': 'HD' + i, 'Họ tên Chủ rừng': 'CR' + i,
       'Người nhận tiền': 'NT' + i, 'Số TK nhận tiền': '00' + i, 'Số CT': pc['So_CT'],
-      'Khối lượng': (Math.random() * 8000).toFixed(0), 'Đơn giá thanh toán': (Math.random() * 2000).toFixed(0),
+      'Khối lượng': (Math.random() * maxTan).toFixed(0), 'Đơn giá thanh toán': (Math.random() * 2000).toFixed(0),
       'Thành tiền': (Math.random() * 50000000).toFixed(0),
     });
   }
