@@ -47,6 +47,25 @@ export function parseVNNumber(s) {
   return isNaN(v) ? NaN : (neg ? -v : v);
 }
 
+// Ký hiệu tiền tệ hay đi kèm số tiền chép từ Excel/Google Sheets/hóa đơn: ₫, đ/Đ, VND/VNĐ, USD, $.
+const CUR = '(?:₫|đ|vn[dđ]|usd|\\$)';
+// Phần đầu: khoảng trắng (kể cả khoảng trắng không ngắt), dấu âm, ký hiệu tiền (dấu âm có thể đứng trước hoặc sau ký hiệu).
+const CURRENCY_WRAP = new RegExp('^(\\s*(-?)\\s*(?:' + CUR + '\\s*(-?)\\s*)?)(.*?)\\s*(?:' + CUR + '\\s*)?$', 'iu');
+
+/**
+ * Bỏ ký hiệu tiền tệ và khoảng trắng ở hai đầu chuỗi vừa DÁN ("₫12,500", "12.500,5 đ", "12,500 VND"),
+ * để các quy tắc nhận dạng dấu ngăn cách bên dưới đọc đúng như khi dán số trơn. Giữ dấu âm.
+ * @param {string} raw @param {number} caret @returns {{raw: string, caret: number}}
+ */
+function stripCurrency(raw, caret) {
+  const m = CURRENCY_WRAP.exec(raw);
+  if (!m) return { raw, caret };
+  const sign = (m[2] || m[3]) ? '-' : '';
+  const out = sign + m[4];
+  // Phần bị bỏ không có chữ số nên chỉ cần dời con trỏ theo độ dài phần đầu bị bỏ.
+  return { raw: out, caret: Math.min(out.length, Math.max(0, caret - m[1].length) + sign.length) };
+}
+
 /**
  * Định dạng lại chuỗi đang gõ + tính vị trí con trỏ mới (hàm thuần, để kiểm thử được).
  * @param {string} raw @param {number} caret @param {number} decimals
@@ -54,6 +73,8 @@ export function parseVNNumber(s) {
  * @returns {{value: string, caret: number}}
  */
 export function reformatTyping(raw, caret, decimals, pasted = false) {
+  // Dán số có ký hiệu tiền ("₫12,500", "12.500,5 đ"): bỏ ký hiệu trước, rồi đọc như số trơn.
+  if (pasted) ({ raw, caret } = stripCurrency(String(raw), caret));
   // Dán số kiểu en-US ("1,234,567" / "1,234.56"): đổi dấu sang kiểu VN trước, tránh đọc sai x100/x1000.
   const t = String(raw).trim();
   if (pasted && (/^-?\d{1,3}(,\d{3}){2,}(\.\d+)?$/.test(t) || /^-?\d{1,3}(,\d{3})+\.\d+$/.test(t))) {

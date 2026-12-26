@@ -3,6 +3,8 @@
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
 ## [Chưa phát hành]
+- Ô chọn file ẩn (`.sr-only`, ví dụ ô "Khôi phục dữ liệu") ghim `left:0` để không làm trang tràn ngang 41px ở cửa sổ hẹp/phóng 150% (test-theme-picker frost 853×480 đỏ cả trên bản gốc `fcd630e` khi chạy lại).
+- Ô tiền đọc đúng khi dán số tiền có ký hiệu tiền tệ hoặc khoảng trắng ở hai đầu, ví dụ `₫12,500`, `$12,500`, `12,500 VND` lưu thành `12500` (trước đây thành `12`), `12.500,5 đ` lưu thành `12500` (trước đây thành `125005`). Số âm như `-₫12,500` được giữ dấu âm.
 - Khối lượng tính bằng **tấn** có 3 chữ số lẻ (ví dụ `17,475`) đọc đúng là 17,475 tấn, không còn thành 17.475 tấn. Áp dụng cho thanh toán, tổng hợp ngày, hoa hồng, 02/TNDN, sổ tiền vay, bảng kê lâm sản và báo cáo kiểm lâm. Cách đọc tiền và cột KG không đổi.
 - Cảnh báo khi một dòng DNTT_CT hoặc HOSOKEO có khối lượng trên 1.000 tấn (có thể ghi nhầm KG).
 - Hoa hồng đại lý: đại lý khai nhiều dòng (nhiều bậc sản lượng) dùng dòng có khoảng Min–max chứa sản lượng. Trước đây chỉ xét dòng đầu nên sản lượng thuộc bậc sau ra 0 đồng.
