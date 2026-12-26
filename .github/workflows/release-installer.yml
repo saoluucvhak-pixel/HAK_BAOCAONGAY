@@ -79,7 +79,7 @@ on:
       candidate_version:
         description: Với production_upgrade - phiên bản ứng viên tiếp theo; PHẢI khác bản nền (nâng cấp thật cần số phiên bản mới)
         type: string
-        default: "2.7.9"
+        default: "2.7.10"
 
 permissions: {}
 
@@ -177,7 +177,7 @@ jobs:
           if-no-files-found: error
 
   production-upgrade-acceptance:
-    # TC-66 / RC-59 / BC-30 trên runner Windows: production nền 2.7.8 hiện hành do CHỦ SỞ HỮU kích hoạt, rồi hai ca nâng cấp lên ứng viên 2.7.9 (giá trị mặc định).
+    # TC-66 / RC-59 / BC-30 trên runner Windows: production nền 2.7.8 hiện hành do CHỦ SỞ HỮU kích hoạt, rồi hai ca nâng cấp lên ứng viên 2.7.10 (giá trị mặc định).
     if: ${{ inputs.production_upgrade }}
     runs-on: ${{ inputs.private_machine && fromJSON('["self-hosted","windows","hak-qa"]') || 'windows-latest' }}
     timeout-minutes: 150
@@ -235,7 +235,7 @@ jobs:
         env:
           HAK_LICENSE_PUBLIC_KEY: ${{ inputs.issuer_public_key || vars.HAK_LICENSE_PUBLIC_KEY }}
         run: node scripts/build-license.mjs
-      # Bản nền mặc định: installer-v2.7.8-96.1 (production hiện hành, SHA-256 929de4f77d9e25c74bb61bf54a67aafe5c686eb7c61d498c96013dd6aebeedf5); ứng viên mặc định 2.7.9 PHẢI khác bản nền.
+      # Bản nền mặc định: installer-v2.7.8-96.1 (production hiện hành, SHA-256 929de4f77d9e25c74bb61bf54a67aafe5c686eb7c61d498c96013dd6aebeedf5); ứng viên mặc định 2.7.10 PHẢI khác bản nền.
       - name: Download and verify the production base installer (SHA-256 published in the release)
         shell: pwsh
         run: |

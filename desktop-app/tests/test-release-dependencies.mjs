@@ -36,7 +36,7 @@ assert(!/installer-v2\.7\.0-44\.1|3f37a64a/.test(relCode), 'release-installer.ym
 assert(/base_tag:[\s\S]*?default: "installer-v2\.7\.8-96\.1"/.test(rel) && KEEP.has('installer-v2.7.8-96.1'), 'base_tag mặc định là bản production hiện hành');
 assert(/base_sha256:[\s\S]*?default: "929de4f77d9e25c74bb61bf54a67aafe5c686eb7c61d498c96013dd6aebeedf5"/.test(rel), 'base_sha256 mặc định khớp bộ cài production 2.7.8');
 assert(/base_version:[\s\S]*?default: "2\.7\.8"/.test(rel), 'base_version mặc định là 2.7.8');
-assert(/candidate_version:[\s\S]*?default: "2\.7\.9"/.test(rel), 'candidate_version mặc định là phiên bản kế tiếp 2.7.9');
+assert(/candidate_version:[\s\S]*?default: "2\.7\.10"/.test(rel), 'candidate_version mặc định là phiên bản kế tiếp 2.7.10');
 assert(/-ExpectedProductionVersion \$env:HAK_IN_BASE_VERSION -ExpectedCandidateVersion \$env:HAK_IN_CANDIDATE_VERSION/.test(rel), 'phiên bản nền/ứng viên lấy từ input');
 assert(/HAK_IN_BASE_VERSION -eq \$env:HAK_IN_CANDIDATE_VERSION/.test(rel), 'chặn base_version trùng candidate_version');
 for (const input of ['candidate_run', 'candidate_sha256', 'candidate_source_sha']) {
