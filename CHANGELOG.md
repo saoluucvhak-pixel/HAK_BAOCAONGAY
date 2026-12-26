@@ -2,6 +2,9 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
+## Chưa phát hành
+- Ô tiền đọc đúng khi dán số tiền có ký hiệu tiền tệ hoặc khoảng trắng ở hai đầu, ví dụ `₫12,500`, `$12,500`, `12,500 VND` lưu thành `12500` (trước đây thành `12`), `12.500,5 đ` lưu thành `12500` (trước đây thành `125005`). Số âm như `-₫12,500` được giữ dấu âm.
+
 ## [2.7.9] — ứng viên
 - Ô tiền đọc đúng khi dán số thập phân từ Excel hoặc Google Sheets không có dấu nhóm hàng nghìn. Ví dụ `12500.50` lưu thành `12500`. Cách đọc dấu nhóm kiểu Việt Nam như `12.500` được giữ nguyên.
 - Đóng gói Windows ghim bản vá cho `plist` và `semver`. Quy trình nghiệm thu dùng bộ cài 2.7.8 chính thức và yêu cầu khai báo đúng lượt dựng, SHA nguồn và SHA-256 của ứng viên.
