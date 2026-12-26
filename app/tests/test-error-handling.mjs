@@ -10,7 +10,7 @@ import { genPhieuCan, genDNTT, genHDNCC, genHosokeo, toCSV } from './fixtures.mj
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '../dist/index.html');
 const ID = { PC: 'tytjQLj', DN: 'zPk2i', HD: 'wW_a10', HK: 'esmF7s' };
-const pc = genPhieuCan(40), dn = genDNTT(pc, 15), hd = genHDNCC(dn), hk = genHosokeo(10);
+const pc = genPhieuCan(40), dn = genDNTT(pc, 15, 30), hd = genHDNCC(dn), hk = genHosokeo(10);
 const OK = { PC: toCSV(pc), DN: toCSV(dn), HD: toCSV(hd), HK: toCSV(hk) };
 const which = (url) => Object.keys(ID).find((k) => url.includes(ID[k]));
 const fulfill = (route, body, status = 200) => route.fulfill({ status, contentType: 'text/csv', body });
@@ -123,7 +123,7 @@ const count = (p, k) => p.evaluate((key) => document.querySelector('[data-count=
 }
 // 9) Xuất file lâu: phải hiện "Đang tạo…" ngay khi bấm, bấm lặp chỉ ra 1 file, xong trả lại trạng thái
 {
-  const big = genPhieuCan(3000), bigDn = genDNTT(big, 500);
+  const big = genPhieuCan(3000), bigDn = genDNTT(big, 500, 30);
   const BIG = { PC: toCSV(big), DN: toCSV(bigDn), HD: toCSV(genHDNCC(bigDn)), HK: OK.HK };
   const page = await browser.newPage({ acceptDownloads: true });
   page.on('pageerror', () => {});

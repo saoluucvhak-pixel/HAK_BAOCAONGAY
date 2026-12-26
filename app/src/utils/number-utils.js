@@ -64,6 +64,22 @@ function _parseNumUncached(v) {
   return neg ? -n : n;
 }
 
+/** Một dòng thanh toán/BKLS là một hay vài chuyến xe; quá mức này gần như chắc chắn sai đơn vị hoặc sai dấu phân cách. */
+export const MAX_TON_PER_ROW = 1000;
+
+/**
+ * Đọc KHỐI LƯỢNG TÍNH BẰNG TẤN. Khác parseNum ở đúng một dạng mơ hồ: một dấu phân cách + đúng 3 chữ số ("17,475", "17.475")
+ * là 17,475 tấn (cân tới kg), không phải 17.475 tấn. Mọi dạng khác đọc như parseNum. KHÔNG dùng cho tiền hay cột KG.
+ * @param {string|number|null} v @returns {number} NaN nếu không đọc được
+ */
+export function parseTon(v) {
+  if (typeof v === 'string') {
+    const m = /^([-+]?\d{1,3})[.,](\d{3})$/.exec(v.trim());
+    if (m) return Number(m[1] + '.' + m[2]);
+  }
+  return parseNum(v);
+}
+
 /**
  * [CHUẨN HAK — 2026-10-29] Hiển thị tiền/khối lượng theo HAK_ACCOUNTING_REPORT_STANDARD (xem
  * utils/hak-format.js): tiền là số nguyên KHÔNG kèm "đ" (đơn vị ghi ở tiêu đề báo cáo); khối lượng
