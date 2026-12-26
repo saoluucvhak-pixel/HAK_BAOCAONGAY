@@ -52,6 +52,24 @@ export function expectedAfterUpgrade(key, table) {
   return t;
 }
 
+// ---- Sửa đọc khối lượng tấn (đợt 1, 26/12/2026): "12.250" ở cột tấn là 12,25 tấn; bản trước đọc thành 12.250 tấn ----
+// CHỈ dùng cho bộ dữ liệu thử có đúng hai hồ sơ "12.250" và "7.125" tấn: giá trị kỳ vọng tính tay từ dữ liệu thô.
+// Không đưa vào expectedAfterUpgrade: trên dữ liệu thật, chữ "12.250,00" không cho biết dữ liệu gốc là 12250 hay "12.250",
+// nên mọi chênh lệch khối lượng vẫn phải hiện ra để người kiểm tra xem.
+const FIXTURE_TONS = { rows: ['12.250,00', '7.125,00'], rowsAfter: ['12,25', '7,13'], total: '19.375,00', totalAfter: '19,38' };
+export function expectedFixtureTons(key, table) {
+  if (key !== 'bklsct' && key !== 'bklsth') return table;
+  const t = JSON.parse(JSON.stringify(table));
+  const col = t.head.at(-1).findIndex((cell) => /^Khối lượng \(tấn\)$/i.test(cell));
+  const swap = (row, from, to) => {
+    if (col < 0 || row?.[col] !== from) throw new Error(`${key}: bản trước phải có khối lượng ${from}, thực tế ${row?.[col]}`);
+    row[col] = to;
+  };
+  FIXTURE_TONS.rows.forEach((from, i) => swap(t.rows[i], from, FIXTURE_TONS.rowsAfter[i]));
+  swap(t.totals[0], FIXTURE_TONS.total, FIXTURE_TONS.totalAfter);
+  return t;
+}
+
 // ---- Cổng so tệp xuất (Excel/PDF) trước/sau nâng cấp: chỉ đổi đúng các tệp, đúng sheet, đúng ô đã duyệt ----
 // Excel: sheet Hoa hồng (hoahong.xlsx, sheet TH_HHDL của tonghop-ngay/tonghop-thang.xlsx): ô "Khối lượng (KG)" → "Khối lượng (tấn)".
 //        Các sheet khác vẫn có cột "Khối lượng (KG)" thật (kg) nên KHÔNG đổi.

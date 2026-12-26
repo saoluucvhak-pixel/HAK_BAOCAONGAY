@@ -92,7 +92,8 @@ function buildFixtureSheets() {
   Math.random = seededRandom(FIXTURE_SEED);
   try {
     const csvRows = genPhieuCan(3).map((row, index) => ({ ...row, 'Ngày cân 1': '15/6/2026', 'Giờ cân 1': FIXTURE_TIMES[index][0], 'Ngày cân 2': '15/6/2026', 'Giờ cân 2': FIXTURE_TIMES[index][1], 'Thành tiền': '1200000', 'KL hàng (KG)': '1000' }));
-    const payments = genDNTT(csvRows, 2).map((row) => ({ ...row, 'Ngày thanh toán': '16/6/2026', 'Thành tiền': '500000' }));
+    // Tối đa 30 tấn mỗi dòng như thực tế: trên 1.000 tấn thì bản mới cảnh báo và dòng trạng thái khác bản nền.
+    const payments = genDNTT(csvRows, 2, 30).map((row) => ({ ...row, 'Ngày thanh toán': '16/6/2026', 'Thành tiền': '500000' }));
     const sources = { PhieuCan: csvRows, DNTT: payments, HDNCC: genHDNCC(payments), Hosokeo: genHosokeo(2).map((row, index) => ({ ...row, 'Ngày nhập': index ? '2026-06-12' : '2026-06-03', 'Khối lượng (Tấn)': index ? '18.5' : '25' })) };
     return Object.fromEntries(Object.entries(sources).map(([key, rows]) => [`https://docs.google.com/spreadsheets/d/e/hak-prodmode-${key}/pub?output=csv`, toCSV(rows)]));
   } finally {
