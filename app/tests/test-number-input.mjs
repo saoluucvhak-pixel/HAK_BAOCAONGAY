@@ -27,6 +27,13 @@ const unit = [
   [R('12500.50', 8, 0, true).value, '12.500'], [R('-12500.50', 9, 0, true).value, '-12.500'],
   [R('12500.50', 8, 2, true).value, '12.500,50'], [R('12.500', 6, 0, true).value, '12.500'],
   [R('1.234.567', 9, 0, true).value, '1.234.567'], [R('12.500,50', 9, 2, true).value, '12.500,50'],
+  // Dán số tiền có ký hiệu tiền tệ (₫, đ, $, VND) hoặc khoảng trắng: đọc như số trơn, không lệch x1000 hay x10.
+  [R('₫12,500', 7, 0, true).value, '12.500'], [R('$12,500', 7, 0, true).value, '12.500'], [R('12.500 đ', 8, 0, true).value, '12.500'],
+  [R('12.500,5', 8, 0, true).value, '12.500'], [R('12.500,5 đ', 10, 0, true).value, '12.500'], [R('12,500 VND', 10, 0, true).value, '12.500'],
+  [R(' 1.234.567 ₫ ', 13, 0, true).value, '1.234.567'], [R('12.500,50 VNĐ', 13, 0, true).value, '12.500'], [R('12,500\u00a0USD', 10, 0, true).value, '12.500'],
+  [R('-₫12,500', 8, 0, true).value, '-12.500'], [R('₫-12,500', 8, 0, true).value, '-12.500'], [R('-12.500 đ', 9, 0, true).value, '-12.500'],
+  [R('12.500,5 đ', 10, 2, true).value, '12.500,5'], [R('$1,234.56', 9, 2, true).value, '1.234,56'], [R('1.234,56\u00a0₫', 10, 2, true).value, '1.234,56'],
+  [JSON.stringify(R('₫12,500', 7, 0, true)), '{"value":"12.500","caret":6}'],
 ];
 check('Hàm định dạng/đọc số: ' + unit.length + ' ca', unit.every(([g, e]) => g === e), unit.filter(([g, e]) => g !== e).map(([g, e]) => g + '≠' + e).join(' ; ') || null);
 check('Rỗng → NaN (giống ô số cũ để trống, không đổi cách tính)', isNaN(P('')) && isNaN(P('  ')));
