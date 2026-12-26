@@ -12,7 +12,7 @@ const DIST = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__di
 function mulberry32(seed) { return function () { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 Math.random = mulberry32(11);
 const ID = { PC: 'tytjQLj', DN: 'zPk2i', HD: 'wW_a10', HK: 'esmF7s' };
-function dataset(n) { const pc = genPhieuCan(n), dn = genDNTT(pc, 15), hd = genHDNCC(dn), hk = genHosokeo(10); return { PC: toCSV(pc), DN: toCSV(dn), HD: toCSV(hd), HK: toCSV(hk) }; }
+function dataset(n) { const pc = genPhieuCan(n), dn = genDNTT(pc, 15, 30), hd = genHDNCC(dn), hk = genHosokeo(10); return { PC: toCSV(pc), DN: toCSV(dn), HD: toCSV(hd), HK: toCSV(hk) }; }
 const V1 = dataset(40), V2 = dataset(41);
 const which = (url) => Object.keys(ID).find((k) => url.includes(ID[k]));
 const REPORTS = ['nhapkeo', 'xecho', 'thanhtoan', 'congno', 'hotro', 'trogia', 'tonghoptro', 'hoahong', 'tonghop', 'bklsct', 'bklsth', 'tndn', 'pnk'];

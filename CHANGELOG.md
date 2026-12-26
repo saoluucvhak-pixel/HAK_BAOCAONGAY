@@ -2,6 +2,11 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
+## [Chưa phát hành]
+- Khối lượng tính bằng **tấn** có 3 chữ số lẻ (ví dụ `17,475`) đọc đúng là 17,475 tấn, không còn thành 17.475 tấn. Áp dụng cho thanh toán, tổng hợp ngày, hoa hồng, 02/TNDN, sổ tiền vay, bảng kê lâm sản và báo cáo kiểm lâm. Cách đọc tiền và cột KG không đổi.
+- Cảnh báo khi một dòng DNTT_CT hoặc HOSOKEO có khối lượng trên 1.000 tấn (có thể ghi nhầm KG).
+- Hoa hồng đại lý: đại lý khai nhiều dòng (nhiều bậc sản lượng) dùng dòng có khoảng Min–max chứa sản lượng. Trước đây chỉ xét dòng đầu nên sản lượng thuộc bậc sau ra 0 đồng.
+
 ## [2.7.9] — ứng viên
 - Ô tiền đọc đúng khi dán số thập phân từ Excel hoặc Google Sheets không có dấu nhóm hàng nghìn. Ví dụ `12500.50` lưu thành `12500`. Cách đọc dấu nhóm kiểu Việt Nam như `12.500` được giữ nguyên.
 - Đóng gói Windows ghim bản vá cho `plist` và `semver`. Quy trình nghiệm thu dùng bộ cài 2.7.8 chính thức và yêu cầu khai báo đúng lượt dựng, SHA nguồn và SHA-256 của ứng viên.

@@ -35,7 +35,13 @@ function csvNumber(value) {
   return Number(text.replace('%', '').replace(',', '.')) / (text.endsWith('%') ? 100 : 1);
 }
 
-export { csvDate as forestryCsvDate, csvNumber as forestryCsvNumber };
+// Khối lượng tính bằng tấn: "17,475" (một dấu phẩy + 3 chữ số) là 17,475 tấn, không phải 17.475 tấn (cùng quy tắc với utils/number-utils.js parseTon).
+function csvTon(value) {
+  const text = String(value ?? '').trim();
+  return csvNumber(/^[+-]?\d{1,3},\d{3}$/.test(text) ? text.replace(',', '.') : text);
+}
+
+export { csvDate as forestryCsvDate, csvNumber as forestryCsvNumber, csvTon as forestryCsvTon };
 
 export const FORESTRY_SOURCES = {
   intake: { label: 'HoSoKeo_DN', dates: ['Ngày nhập'], fields: ['Ngày nhập', 'Khối lượng (Tấn)'], numbers: ['Khối lượng (Tấn)'] },
@@ -77,7 +83,7 @@ export function normalizeForestrySheet(source, headers, rows) {
     for (const field of source.numbers ?? []) {
       const value = row[field];
       if (!value && !source.fields.includes(field)) continue;
-      normalized[field] = csvNumber(value);
+      normalized[field] = field === 'Khối lượng (Tấn)' ? csvTon(value) : csvNumber(value);
       if (!Number.isFinite(normalized[field])) {
         throw new Error(source.label + ', dòng dữ liệu ' + (index + 1) + ': kiểm tra định dạng số ở cột ' + field + '.');
       }

@@ -7,7 +7,7 @@
  * @module services/report-service
  */
 import { dateKey, toMinutes, inDateRange, pad2 } from '../utils/date-utils.js';
-import { parseNum, roundDown3 } from '../utils/number-utils.js';
+import { parseNum, parseTon, roundDown3 } from '../utils/number-utils.js';
 import { numToWordsVN } from '../utils/number-to-words-vn.js';
 import { CONFIG } from '../config/config.js';
 
@@ -81,7 +81,7 @@ export function computeThanhToan(dntt, phieucanBySoCT, fromKey, toKey) {
       'Người nhận tiền': r['Người nhận tiền'], 'Số TK nhận tiền': r['Số TK nhận tiền'], 'Số CT': r['Số CT'],
       'Ngày cân 1': pc['Ngày cân 1'], 'Giờ cân 1': pc['Giờ cân 1'], 'Ngày cân 2': pc['Ngày cân 2'], 'Giờ cân 2': pc['Giờ cân 2'],
       'Biển số 1': pc['Biển số 1'], 'Cân lần 1': parseNum(pc['Cân lần 1']), 'Cân lần 2': parseNum(pc['Cân lần 2']),
-      'Khối lượng': parseNum(r['Khối lượng']), 'Đơn giá thanh toán': parseNum(r['Đơn giá thanh toán']), 'Thành tiền': parseNum(r['Thành tiền']), 'ĐL': pc['ĐL']
+      'Khối lượng': parseTon(r['Khối lượng']), 'Đơn giá thanh toán': parseNum(r['Đơn giá thanh toán']), 'Thành tiền': parseNum(r['Thành tiền']), 'ĐL': pc['ĐL']
     };
   });
   let totalKL = 0, totalTien = 0;
@@ -195,14 +195,22 @@ export function computeHoaHongDL(dntt, phieucanBySoCT, dmdl, fromKey, toKey) {
     const pc = phieucanBySoCT[r['Số CT']] || {}, dl = String(pc['ĐL'] == null ? '' : pc['ĐL']).trim() || '(trống)';
     if (!map[dl]) map[dl] = { dl, kl: 0, tuNgay: null, denNgay: null };
     const g = map[dl];
-    g.kl += parseNum(r['Khối lượng']) || 0;
+    g.kl += parseTon(r['Khối lượng']) || 0;
     const ck = dateKey(pc['Ngày cân 1']);
     if (ck != null) { if (g.tuNgay == null || ck < g.tuNgay) g.tuNgay = ck; if (g.denNgay == null || ck > g.denNgay) g.denNgay = ck; }
   });
-  const dmdlByKey = {};
-  dmdl.forEach((d) => { const k = String(d['Đại lý'] == null ? '' : d['Đại lý']).trim(); if (!(k in dmdlByKey)) dmdlByKey[k] = d; });
+  const dmdlByKey = Object.create(null);
+  dmdl.forEach((d) => { const k = String(d['Đại lý'] == null ? '' : d['Đại lý']).trim(); (dmdlByKey[k] || (dmdlByKey[k] = [])).push(d); });
+  // Một đại lý khai nhiều bậc sản lượng (nhiều dòng cùng mã): lấy dòng đầu tiên có [Min, max] chứa sản lượng. Dòng đầu vẫn được
+  // ưu tiên như trước; dòng sau chỉ dùng khi còn hiệu lực trong kỳ. Không dòng nào khớp → dòng đầu, tiền 0 (như trước).
+  const trongBac = (d, kl) => { const lo = parseNum(d['Sản lượng Min']), hi = parseNum(d['Sản lượng max']); return kl >= lo && kl <= hi; };
+  const hieuLuc = (d) => {
+    const tu = dateKey(d['Ngày bắt đầu']), den = dateKey(d['Ngày kết thúc']);
+    return (tu == null || toKey == null || tu <= toKey) && (den == null || fromKey == null || den >= fromKey);
+  };
+  const chonBac = (ds, kl) => ds && (ds.find((d, i) => trongBac(d, kl) && (i === 0 || hieuLuc(d))) || ds[0]);
   const out = Object.keys(map).map((k) => {
-    const g = map[k], dm = dmdlByKey[k];
+    const g = map[k], dm = chonBac(dmdlByKey[k], g.kl);
     const ten = dm ? dm['Tên Đại lý'] : k, min = dm ? parseNum(dm['Sản lượng Min']) : null, max = dm ? parseNum(dm['Sản lượng max']) : null;
     const hoaHong = dm ? (parseNum(dm['Hoa hồng']) || 0) : 0;
     let tien = 0;
@@ -222,6 +230,7 @@ export function computeHoaHongDL(dntt, phieucanBySoCT, dmdl, fromKey, toKey) {
  */
 /** Số thiếu/không đọc được → null (ô trống trên bảng/Excel), không để NaN lọt vào dòng báo cáo. */
 function numOrNull(v) { const n = parseNum(v); return typeof n === 'number' && isFinite(n) ? n : null; }
+function tonOrNull(v) { const n = parseTon(v); return typeof n === 'number' && isFinite(n) ? n : null; }
 
 export function computeXuatHang01(hosokeo, hdmbByKey, fromKey, toKey, tauAssignments, plantCode = CONFIG.NHA_MAY) {
   const tau = tauAssignments || {};
@@ -234,7 +243,7 @@ export function computeXuatHang01(hosokeo, hdmbByKey, fromKey, toKey, tauAssignm
     return {
       STT: i + 1, 'Số BKLS': r['Số BKLS'], 'Ngày BKLS': r['Ngày nhập'], 'Họ và tên người bán': r['Họ và tên chủ rừng'],
       'Số CCCD': r['Mã khách hàng'], 'Tên nguyên liệu': 'Dăm gỗ keo', 'Địa điểm khai thác': r['ĐỊA CHỈ RỪNG'],
-      'Khối lượng (Tấn)': numOrNull(r['Khối lượng (Tấn)']), 'Mã hợp đồng': r['Mã hợp đồng'], 'Nhà máy': plantCode,
+      'Khối lượng (Tấn)': tonOrNull(r['Khối lượng (Tấn)']), 'Mã hợp đồng': r['Mã hợp đồng'], 'Nhà máy': plantCode,
       'Đơn giá': numOrNull(r['Đơn giá']), 'Thanh toán': numOrNull(r['Thanh toán']), 'Địa chỉ thường trú': hd['Địa chỉ thường trú'] || '',
       'Tàu': ga ? ga.tau : '', 'Khách hàng xuất': ga ? ga.khachHang : ''
     };
@@ -365,7 +374,7 @@ export function computeTongHopNgay(phieucan, dntt, phieucanBySoCT, fromKey, toKe
     const d = dayOf(r['Ngày thanh toán']);
     if (!ttByDay[d]) ttByDay[d] = { tien: 0, kl: 0, dl: {}, ng: {} };
     const g = ttByDay[d];
-    const kl = parseNum(r['Khối lượng']) || 0;
+    const kl = parseTon(r['Khối lượng']) || 0;
     g.tien += parseNum(r['Thành tiền']) || 0; g.kl += kl;
     // Bên thanh toán không có sẵn cột ĐL/NG (đó là thuộc tính của phiếu cân) — ghép qua Số CT.
     const pc = phieucanBySoCT[r['Số CT']] || {};
@@ -473,7 +482,7 @@ function buildSoTienVayRows(vayRecords, dnttRows) {
   });
   (dnttRows || []).forEach((r) => {
     all.push({ 'Ngày chung': r['Ngày thanh toán'] || null, 'Ngày hạch toán': null, 'Ngày chứng từ': null, 'Tổng tiền vay': 0,
-      'Ngày thanh toán': r['Ngày thanh toán'] || null, 'Số tấn': parseNum(r['Khối lượng']) || 0,
+      'Ngày thanh toán': r['Ngày thanh toán'] || null, 'Số tấn': parseTon(r['Khối lượng']) || 0,
       'Tổng tiền chi': parseNum(r['Thành tiền']) || 0, 'Họ tên Chủ rừng': r['Họ tên Chủ rừng'] || '' });
   });
   return all;
@@ -527,7 +536,7 @@ export function computeTongHopThanhToan(dnttRows, fromKey, toKey) {
   let totalKL = 0, totalTien = 0;
   const byChuRung = new Map(), ngay = new Set();
   const out = rows.map((r) => {
-    const kl = parseNum(r['Khối lượng']) || 0, tien = parseNum(r['Thành tiền']) || 0;
+    const kl = parseTon(r['Khối lượng']) || 0, tien = parseNum(r['Thành tiền']) || 0;
     totalKL += kl; totalTien += tien;
     // [2026-10-29] Số liệu cho thẻ tổng: chủ rừng (gộp không phân biệt hoa/thường, khoảng trắng) và ngày.
     const ten = String(r['Họ tên Chủ rừng'] || '').trim().replace(/\s+/g, ' ');
@@ -586,7 +595,7 @@ export function computeBankTNDN(dntt, phieucanBySoCT, hdnccBySoHopDong, fromKey,
     const r = x.r, ck = dateKey(x.ngayCan1);
     if (ck != null && (maxKey == null || ck > maxKey)) { maxKey = ck; maxDate = x.ngayCan1; }
     const hd = hdnccBySoHopDong[r['Số hợp đồng']] || {};
-    const sl = parseNum(r['Khối lượng']) || 0, dg = parseNum(r['Đơn giá thanh toán']) || 0, tt = parseNum(r['Thành tiền']) || 0;
+    const sl = parseTon(r['Khối lượng']) || 0, dg = parseNum(r['Đơn giá thanh toán']) || 0, tt = parseNum(r['Thành tiền']) || 0;
     totalSL += sl; totalTT += tt;
     return {
       STT: i + 1, 'Ngày tháng năm mua hàng': x.ngayCan1, 'Tên người bán': r['Họ tên Chủ rừng'] || '',
