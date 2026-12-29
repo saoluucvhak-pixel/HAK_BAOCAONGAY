@@ -2,7 +2,7 @@
  * [2026-10-05] Ô nhập số kiểu Việt Nam cho Danh mục — theo yêu cầu người dùng: "ô nhập tiền có ngăn
  * cách đơn vị, nhập khối lượng có ngăn cách đơn vị và thập phân 2 số".
  *  - Tiền:      10.000 · 1.250.000            (dấu chấm ngăn hàng nghìn, không có phần lẻ)
- *  - Khối lượng: 100.000 · 1.234,56            (dấu phẩy thập phân, tối đa 2 chữ số lẻ)
+ *  - Khối lượng: 100.000 · 1.234,56            (dấu phẩy thập phân, tối đa `decimals` chữ số lẻ; Sản lượng tấn: 3)
  * Định dạng NGAY KHI GÕ (giữ đúng vị trí con trỏ). Trên ô khối lượng, gõ phím "." (kể cả "." ở bàn
  * phím số) được hiểu là dấu thập phân "," — vì dấu chấm ngăn hàng nghìn do app tự thêm.
  *
@@ -19,7 +19,7 @@ function groupThousands(digits) {
 
 /**
  * Hiển thị 1 số đã lưu theo kiểu VN. Rỗng/không phải số → ''.
- * @param {number|string|null} n @param {number} decimals 0 = tiền, 2 = khối lượng
+ * @param {number|string|null} n @param {number} decimals 0 = tiền, 2 hoặc 3 = khối lượng
  */
 export function formatVNNumber(n, decimals) {
   if (n == null || n === '' || typeof n === 'boolean') return '';
@@ -116,6 +116,32 @@ export function reformatTyping(raw, caret, decimals, pasted = false) {
 }
 
 /**
+ * DÁN 1 đoạn chữ vào ô đang có sẵn giá trị (hàm thuần, để kiểm thử được). Quy tắc nhận dạng ký hiệu tiền
+ * và dấu phân cách chỉ chạy trên ĐOẠN VỪA DÁN, không chạy trên cả ô sau khi dán: dán "₫25,000" sau số "0"
+ * của dòng Danh mục mới không thành "0₫25,000" (đọc sai còn 25). Phần còn lại của ô (ngoài vùng đang
+ * chọn) chỉ là "0"/"-0"/"-"/trống thì đoạn dán THAY cả ô, nên dán "12,500" trước số "0" ra 12.500, không
+ * thành 125.000.
+ * @param {string} value giá trị đang hiện trong ô @param {number} selStart @param {number} selEnd
+ * @param {string} text chữ trong bộ nhớ tạm @param {number} decimals
+ * @returns {{value: string, caret: number}}
+ */
+export function pasteVNNumber(value, selStart, selEnd, text, decimals) {
+  value = String(value == null ? '' : value);
+  const s = Math.max(0, Math.min(selStart == null ? value.length : selStart, value.length));
+  const e = Math.max(s, Math.min(selEnd == null ? s : selEnd, value.length));
+  const clip = String(text == null ? '' : text);
+  const clean = reformatTyping(clip, clip.length, decimals, true).value;
+  if (!/\d/.test(clean)) return { value, caret: s };
+  const before = value.slice(0, s), after = value.slice(e);
+  const rest = (before + after).replace(/\s/g, '');
+  if (rest === '' || rest === '0' || rest === '-' || rest === '-0') {
+    const v = rest.charAt(0) === '-' && clean.charAt(0) !== '-' ? '-' + clean : clean;
+    return { value: v, caret: v.length };
+  }
+  return reformatTyping(before + clean + after, before.length + clean.length, decimals, false);
+}
+
+/**
  * Biến 1 <input> thành ô nhập số kiểu VN.
  * @param {HTMLInputElement} inp @param {number|null} initial giá trị đang lưu @param {number} decimals
  */
@@ -137,6 +163,16 @@ export function makeVNNumberInput(inp, initial, decimals) {
       }
     });
   }
+  // Dán: chỉ nhận dạng đoạn vừa dán rồi chèn vào vùng đang chọn (xem pasteVNNumber).
+  inp.addEventListener('paste', function (e) {
+    const text = e.clipboardData ? e.clipboardData.getData('text') : '';
+    if (!text) return;
+    e.preventDefault();
+    const r = pasteVNNumber(inp.value, inp.selectionStart, inp.selectionEnd, text, decimals);
+    inp.value = r.value;
+    try { inp.setSelectionRange(r.caret, r.caret); } catch { /* ô không còn focus */ }
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   inp.addEventListener('input', function (e) {
     const pasted = !!(e && (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop'));
     const r = reformatTyping(inp.value, inp.selectionStart == null ? inp.value.length : inp.selectionStart, decimals, pasted);

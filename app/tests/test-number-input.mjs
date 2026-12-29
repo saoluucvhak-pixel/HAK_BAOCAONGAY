@@ -5,7 +5,7 @@
 import { launchChromium } from './browser-launcher.mjs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { formatVNNumber as F, parseVNNumber as P, reformatTyping as R } from '../src/components/number-input.js';
+import { formatVNNumber as F, parseVNNumber as P, reformatTyping as R, pasteVNNumber as V } from '../src/components/number-input.js';
 import { genPhieuCan, genDNTT, genHDNCC, genHosokeo, toCSV } from './fixtures.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -34,6 +34,13 @@ const unit = [
   [R('-₫12,500', 8, 0, true).value, '-12.500'], [R('₫-12,500', 8, 0, true).value, '-12.500'], [R('-12.500 đ', 9, 0, true).value, '-12.500'],
   [R('12.500,5 đ', 10, 2, true).value, '12.500,5'], [R('$1,234.56', 9, 2, true).value, '1.234,56'], [R('1.234,56\u00a0₫', 10, 2, true).value, '1.234,56'],
   [JSON.stringify(R('₫12,500', 7, 0, true)), '{"value":"12.500","caret":6}'],
+  // DÁN vào ô đang hiện "0" (dòng Danh mục mới): chỉ nhận dạng đoạn dán, đoạn dán thay số 0 dù con trỏ ở trước hay sau số 0.
+  [JSON.stringify(V('0', 1, 1, '₫25,000', 0)), '{"value":"25.000","caret":6}'], [V('0', 1, 1, '$25,000', 0).value, '25.000'], [V('0', 1, 1, 'VND 25,000', 0).value, '25.000'],
+  [V('0', 0, 0, '12,500', 0).value, '12.500'], [V('0', 0, 0, '25000', 0).value, '25.000'], [V('0', 0, 1, '12.500,5 đ', 0).value, '12.500'],
+  [V('-', 1, 1, '12,500', 0).value, '-12.500'], [V('', 0, 0, '1,234,567', 0).value, '1.234.567'], [V('0', 1, 1, '17,475', 3).value, '17,475'],
+  // Ô đã có số khác 0: chèn đoạn dán (đã nhận dạng) vào chỗ con trỏ / vùng chọn như gõ phím.
+  [JSON.stringify(V('1.000', 5, 5, '25', 0)), '{"value":"100.025","caret":7}'], [V('1.000', 0, 5, '12,500', 0).value, '12.500'], [V('0,', 2, 2, '25', 3).value, '0,25'],
+  [JSON.stringify(V('0', 1, 1, 'abc', 0)), '{"value":"0","caret":1}'],
 ];
 check('Hàm định dạng/đọc số: ' + unit.length + ' ca', unit.every(([g, e]) => g === e), unit.filter(([g, e]) => g !== e).map(([g, e]) => g + '≠' + e).join(' ; ') || null);
 check('Rỗng → NaN (giống ô số cũ để trống, không đổi cách tính)', isNaN(P('')) && isNaN(P('  ')));
@@ -91,6 +98,25 @@ const stored2 = await page.evaluate(() => JSON.parse(localStorage.getItem('baoca
 check('Khối lượng: lưu đúng SỐ 1234.56', stored2 === 1234.56, JSON.stringify(stored2));
 await page.click(SLMAX, { clickCount: 3 }); await page.keyboard.type('100000,5'); await page.keyboard.press('Tab');
 check('Khối lượng: gõ "100000,5" (dấu phẩy) → "100.000,5"', (await val(SLMAX)) === '100.000,5', await val(SLMAX));
+
+// Dán vào dòng Danh mục mới (Hoa hồng hiện "0"): con trỏ sau số 0 dán "₫25,000", con trỏ trước số 0 dán "12,500".
+const nDL = await page.$$eval('#dmDLTable tbody tr', (t) => t.length);
+await page.click('#btnAddDL');
+const HHNEW = '#dmDLTable tbody tr:nth-child(' + (nDL + 1) + ') td:nth-child(5) input';
+const pasteAt = (sel, pos, text) => page.$eval(sel, (input, a) => {
+  input.focus(); input.setSelectionRange(a.pos, a.pos);
+  const dt = new DataTransfer(); dt.setData('text/plain', a.text);
+  input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+}, { pos, text });
+const storedNew = () => page.evaluate((i) => JSON.parse(localStorage.getItem('baocaongay_dmdl')).data[i]['Hoa hồng'], nDL);
+check('Dòng mới: ô Hoa hồng hiện "0"', (await val(HHNEW)) === '0', await val(HHNEW));
+await pasteAt(HHNEW, 1, '₫25,000'); await page.keyboard.press('Tab');
+check('Dán "₫25,000" sau số 0: hiện 25.000, lưu 25000 (trước đây 25)', (await val(HHNEW)) === '25.000' && (await storedNew()) === 25000, (await val(HHNEW)) + ' / ' + (await storedNew()));
+await page.click('#btnAddDL');
+const HHNEW2 = '#dmDLTable tbody tr:nth-child(' + (nDL + 2) + ') td:nth-child(5) input';
+const storedNew2 = () => page.evaluate((i) => JSON.parse(localStorage.getItem('baocaongay_dmdl')).data[i]['Hoa hồng'], nDL + 1);
+await pasteAt(HHNEW2, 0, '12,500'); await page.keyboard.press('Tab');
+check('Dán "12,500" trước số 0: hiện 12.500, lưu 12500 (trước đây 12)', (await val(HHNEW2)) === '12.500' && (await storedNew2()) === 12500, (await val(HHNEW2)) + ' / ' + (await storedNew2()));
 
 // Báo cáo dùng đúng giá trị: Hỗ trợ — dùng dữ liệu NG01 + khoảng ngày 2024–2025
 const setDate = async (sel, v) => { await page.fill(sel, v); await page.$eval(sel, (e) => e.dispatchEvent(new Event('change', { bubbles: true }))); };
