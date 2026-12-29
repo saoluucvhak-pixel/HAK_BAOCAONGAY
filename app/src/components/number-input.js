@@ -172,6 +172,8 @@ export function makeVNNumberInput(inp, initial, decimals) {
     inp.value = r.value;
     try { inp.setSelectionRange(r.caret, r.caret); } catch { /* ô không còn focus */ }
     inp.dispatchEvent(new Event('input', { bubbles: true }));
+    // Giá trị đặt bằng mã không làm trình duyệt bắn 'change' khi rời ô, nên bắn ngay để nơi lưu (Danh mục, Sổ vay) nhận số vừa dán.
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
   });
   inp.addEventListener('input', function (e) {
     const pasted = !!(e && (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop'));
