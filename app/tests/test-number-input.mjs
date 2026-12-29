@@ -91,11 +91,11 @@ await page.keyboard.press('Tab');
 const storedPaste = await page.evaluate(() => JSON.parse(localStorage.getItem('baocaongay_dmdl')).data[0]['Hoa hồng']);
 check('Dán 12500.50 vào Hoa hồng: hiển thị 12.500, lưu 12500', (await val(HH)) === '12.500' && storedPaste === 12500, storedPaste);
 
-await page.click(SLMAX, { clickCount: 3 }); await page.keyboard.type('1234.567');
-check('Khối lượng: gõ "1234.567" (dấu chấm) → "1.234,56" (chấm thành phẩy, tối đa 2 số lẻ)', (await val(SLMAX)) === '1.234,56', await val(SLMAX));
+await page.click(SLMAX, { clickCount: 3 }); await page.keyboard.type('1234.5678');
+check('Sản lượng (tấn): gõ "1234.5678" (dấu chấm) → "1.234,567" (chấm thành phẩy, tối đa 3 số lẻ như khối lượng tấn)', (await val(SLMAX)) === '1.234,567', await val(SLMAX));
 await page.keyboard.press('Enter');
 const stored2 = await page.evaluate(() => JSON.parse(localStorage.getItem('baocaongay_dmdl')).data[0]['Sản lượng max']);
-check('Khối lượng: lưu đúng SỐ 1234.56', stored2 === 1234.56, JSON.stringify(stored2));
+check('Sản lượng (tấn): lưu đúng SỐ 1234.567', stored2 === 1234.567, JSON.stringify(stored2));
 await page.click(SLMAX, { clickCount: 3 }); await page.keyboard.type('100000,5'); await page.keyboard.press('Tab');
 check('Khối lượng: gõ "100000,5" (dấu phẩy) → "100.000,5"', (await val(SLMAX)) === '100.000,5', await val(SLMAX));
 

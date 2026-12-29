@@ -28,8 +28,9 @@ export function renderDMTables(){
   var dlBody = $('#dmDLTable tbody'); dlBody.innerHTML = '';
   STATE.dmdl.forEach(function(row, idx){
     var tr = document.createElement('tr');
-    // f[2] = số chữ số thập phân cho ô số kiểu VN: 2 = khối lượng (sản lượng), 0 = tiền (hoa hồng/tấn)
-    var fields = [['Đại lý','text'],['Tên Đại lý','text'],['Sản lượng Min','number',2],['Sản lượng max','number',2],['Hoa hồng','number',0],['Ngày bắt đầu','date'],['Ngày kết thúc','date']];
+    // f[2] = số chữ số thập phân cho ô số kiểu VN: 3 = khối lượng tấn (sản lượng, cân tới kg như cột Khối lượng từ PR #74,
+    // để bậc "100,001–500" nhập được, không có khe giữa các bậc), 0 = tiền (hoa hồng/tấn)
+    var fields = [['Đại lý','text'],['Tên Đại lý','text'],['Sản lượng Min','number',3],['Sản lượng max','number',3],['Hoa hồng','number',0],['Ngày bắt đầu','date'],['Ngày kết thúc','date']];
     fields.forEach(function(f){
       var td = document.createElement('td');
       var inp = document.createElement('input');

@@ -41,4 +41,21 @@ assert.equal(hh(900, dm2)['Tiền hoa hồng'], 0); assert.equal(hh(900, dm2)['H
 assert.equal(hh(50, [bac(0, 100, 5000), bac(0, 500, 8000)])['Tiền hoa hồng'], 250000);
 // Bậc sau đã hết hiệu lực trước kỳ báo cáo thì không dùng
 assert.equal(hh(200, [bac(0, 100, 5000), bac(100, 500, 8000, { 'Ngày kết thúc': '2026-05-31' })])['Tiền hoa hồng'], 0);
+// Dòng ĐẦU đã hết hạn, dòng sau cùng khoảng sản lượng còn hiệu lực: dùng dòng sau (trước đây dòng đầu luôn được chọn)
+const doiMuc = [bac(0, 100000, 20000, { 'Ngày kết thúc': '2026-05-31' }), bac(0, 100000, 25000, { 'Ngày bắt đầu': '2026-06-01' })];
+assert.equal(hh(50, doiMuc)['Hoa hồng'], 25000); assert.equal(hh(50, doiMuc)['Tiền hoa hồng'], 1250000);
+// Dòng đầu chưa tới ngày bắt đầu, không dòng nào khác: tiền 0 (như báo cáo Hỗ trợ/Trợ giá)
+assert.equal(hh(50, [bac(0, 100, 5000, { 'Ngày bắt đầu': '2026-07-01' })])['Tiền hoa hồng'], 0);
+// Dòng không ghi ngày vẫn có hiệu lực như trước
+assert.equal(hh(50, [bac(0, 100, 5000, { 'Ngày bắt đầu': '', 'Ngày kết thúc': '' })])['Tiền hoa hồng'], 250000);
+
+// Tổng số thực 17,475 + 18,32 + 16,905 + 20,1 + 27,2 = 100,00000000000001: vẫn là đúng 100 tấn, thuộc bậc "0–100"
+const nam = ['17,475', '18,32', '16,905', '20,1', '27,2'].map((kl, i) => dn(String(i + 1), kl));
+const pc5 = Object.fromEntries(nam.map((r) => [r['Số CT'], pc[1]]));
+const r100 = computeHoaHongDL(nam, pc5, [bac(0, 100, 5000), bac(100.001, 500, 8000)], F, T)[0];
+assert.equal(r100['Khối lượng thanh toán'], 100); assert.equal(r100['Hoa hồng'], 5000); assert.equal(r100['Tiền hoa hồng'], 500000);
+assert.equal(computeHoaHongDL(nam, pc5, [bac(0, 100, 5000)], F, T)[0]['Tiền hoa hồng'], 500000, 'một bậc 0–100');
+assert.equal(computeHoaHongDL(nam, pc5, [bac(0, 100, 5000), bac(100, 500, 8000)], F, T)[0]['Hoa hồng'], 5000, 'không áp nhầm bậc sau');
+// Bậc sau bắt đầu 100,001 (ô Sản lượng nay nhận 3 chữ số lẻ): 100,005 tấn không lọt khe
+assert.equal(hh('100,005', [bac(0, 100, 5000), bac(100.001, 500, 8000)])['Tiền hoa hồng'], 800000);
 console.log('PASS: khối lượng tấn 3 chữ số lẻ, cảnh báo dòng quá lớn, hoa hồng nhiều bậc.');
