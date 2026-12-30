@@ -29,13 +29,14 @@ export function renderDMTables(){
   STATE.dmdl.forEach(function(row, idx){
     var tr = document.createElement('tr');
     // f[2] = số chữ số thập phân cho ô số kiểu VN: 3 = khối lượng tấn (sản lượng, cân tới kg như cột Khối lượng từ PR #74,
-    // để bậc "100,001–500" nhập được, không có khe giữa các bậc), 0 = tiền (hoa hồng/tấn)
-    var fields = [['Đại lý','text'],['Tên Đại lý','text'],['Sản lượng Min','number',3],['Sản lượng max','number',3],['Hoa hồng','number',0],['Ngày bắt đầu','date'],['Ngày kết thúc','date']];
+    // để bậc "100,001–500" nhập được, không có khe giữa các bậc), 0 = tiền (hoa hồng/tấn); f[3] = gợi ý khi ô trống
+    var fields = [['Đại lý','text'],['Tên Đại lý','text'],['Sản lượng Min','number',3],['Sản lượng max','number',3,'Không giới hạn'],['Hoa hồng','number',0],['Ngày bắt đầu','date'],['Ngày kết thúc','date']];
     fields.forEach(function(f){
       var td = document.createElement('td');
       var inp = document.createElement('input');
       if (f[1] === 'number') makeVNNumberInput(inp, row[f[0]], f[2]);
       else { inp.type = f[1] === 'date' ? 'date' : 'text'; inp.value = row[f[0]] == null ? '' : row[f[0]]; }
+      if (f[3]) inp.placeholder = f[3]; // ô max để trống = không giới hạn trên
       inp.addEventListener('change', function(){ pushUndoSnapshot(); row[f[0]] = f[1]==='number' ? parseVNNumber(inp.value) : inp.value; onDMChanged(); });
       td.appendChild(inp); tr.appendChild(td);
     });
