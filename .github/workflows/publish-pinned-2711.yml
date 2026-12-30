@@ -1,0 +1,106 @@
+name: Publish verified Báo cáo ngày 2.7.11
+
+on:
+  push:
+    branches: [release/publish-baocaongay-2711-103-1]
+
+permissions:
+  actions: read
+  attestations: read
+  contents: write
+
+concurrency:
+  group: publish-baocaongay-2711-103-1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: 7d3397f7b6b8d45feede467c5704f0a9d32725c8
+      EXE_SHA: c8b4b1fbd1db82153b329c04a6561f6facde8c37001ad1aa00260c1d49e9830d
+      INSTALLER_TAG: installer-v2.7.11-103.1
+      ADMIN_TAG: quan-tri-v2.7.11-103.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7d3397f7b6b8d45feede467c5704f0a9d32725c8
+      - name: Verify CI, upgrade evidence and the exact release EXE
+        shell: bash
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$SOURCE_SHA"
+          gh run view 52675160222 --json conclusion,headSha,jobs |
+            jq -e --arg sha "$SOURCE_SHA" '.headSha==$sha and .conclusion=="success" and (.jobs|length)==9 and all(.jobs[]; .conclusion=="success")'
+          for id in 52692426742 52692426517 52678310085; do
+            test "$(gh run view "$id" --json conclusion --jq .conclusion)" = success
+          done
+          gh run download 52692426742 --name windows-2710-to-2711-test-key-evidence --dir "$RUNNER_TEMP/upgrade"
+          jq -e --arg sha "$SOURCE_SHA" '.sourceSha==$sha and .tapDuot==true and .ketLuan=="PASS" and .xuatCong=="PASS" and .phucHoi.ketQua=="PASS" and ([.ca[]]|length)==2 and all(.ca[]; .tep=="PASS" and .bao=="PASS" and .xuat=="PASS")' "$RUNNER_TEMP/upgrade/ket-qua.json"
+          gh run download 52678310085 --name BaoCaoNgay-installer --dir "$RUNNER_TEMP/installer"
+          cd "$RUNNER_TEMP/installer"
+          sha256sum --check SHA256SUMS.txt
+          test "$(sha256sum -- *.exe | cut -d ' ' -f1)" = "$EXE_SHA"
+          jq -e --arg sha "$SOURCE_SHA" --arg hash "$EXE_SHA" '.version=="2.7.11" and .commit==$sha and .installer.sha256==$hash and .policy.qa==false and .policy.recovery==false and .checks.officialPublicKey==true' BUILD_INFO.json
+          gh attestation verify ./*.exe --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-installer.yml" --source-digest "$SOURCE_SHA"
+      - name: Upload matching HTML to the private management draft
+        shell: bash
+        run: |
+          if ! gh release view "$ADMIN_TAG" --json isDraft > /dev/null 2>&1; then
+            gh release create "$ADMIN_TAG" --draft --target "$SOURCE_SHA" --title "HAK quản trị nội bộ v2.7.11-103.1" \
+              --notes "HTML quản trị đi kèm bộ cài $INSTALLER_TAG. Giữ bản nháp này ở chế độ dành cho người có quyền ghi kho."
+          fi
+          draft=$(gh release view "$ADMIN_TAG" --json isDraft,targetCommitish,assets)
+          jq -e --arg sha "$SOURCE_SHA" '.isDraft and .targetCommitish==$sha' <<< "$draft"
+          if test "$(jq '.assets|length' <<< "$draft")" -eq 2; then exit 0; fi
+          mkdir -p "$RUNNER_TEMP/admin"
+          key=$(jq -er '.policy.publicKeyX' "$RUNNER_TEMP/installer/BUILD_INFO.json")
+          [[ "$key" =~ ^[A-Za-z0-9_-]{43}$ ]]
+          node - "$key" "$RUNNER_TEMP/admin/HAK-CapPhep.html" <<'JS'
+          const fs = require('node:fs');
+          const [key, out] = process.argv.slice(2);
+          const html = fs.readFileSync('desktop-app/licensing/HAK-CapPhep.html', 'utf8');
+          const marker = /(<meta name="hak-issuer-key" content=")[A-Za-z0-9_-]{43}(">)/;
+          if (!marker.test(html)) throw Error('Missing issuer meta');
+          fs.writeFileSync(out, html.replace(marker, (_, start, end) => start + key + end));
+          JS
+          cp desktop-app/licensing/HAK-CapPhep-MoiApp.html "$RUNNER_TEMP/admin/"
+          gh release upload "$ADMIN_TAG" "$RUNNER_TEMP/admin/"*.html --clobber
+          gh release view "$ADMIN_TAG" --json isDraft,assets | jq -e '.isDraft and ([.assets[].name]|sort)==["HAK-CapPhep-MoiApp.html","HAK-CapPhep.html"]'
+      - name: Upload, verify and publish the exact installer
+        shell: bash
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = installer-v2.7.10-101.1
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          # Báo cáo ngày HAK 2.7.11
+
+          - Ô số trong Danh mục, Sổ tiền vay: khi dán, chỉ đoạn vừa dán được nhận dạng ký hiệu tiền và dấu phân cách rồi chèn vào chỗ con trỏ. Ô đang hiện `0` thì đoạn dán thay số 0: dán `₫25,000` lưu `25000` (trước là `25`), `12,500` lưu `12500` (trước là `12`), `25000` lưu `25000` (trước là `250000`).
+          - Hoa hồng đại lý: dòng đầu của đại lý cũng xét Ngày bắt đầu/Ngày kết thúc như các dòng sau. Mức đã hết hạn ở dòng đầu không còn được dùng. Dòng không ghi ngày vẫn luôn có hiệu lực.
+          - Hoa hồng đại lý: tổng khối lượng làm tròn 3 chữ số lẻ trước khi so bậc và tính tiền, nên đủ đúng 100 tấn thuộc bậc "0–100", không còn ra 0 đồng hay áp nhầm bậc sau. Ô Sản lượng Min/max nhận 3 chữ số lẻ.
+          - Hoa hồng đại lý: ô "Sản lượng max" để trống nghĩa là không giới hạn trên (trước đây bậc có ô max trống ra 0 đồng).
+          - Nâng `tar` lên 8.2.3 để vá lỗ hổng node-tar mức high.
+
+          ## Kiểm thử Windows
+
+          - CI đạt 9/9 trên commit `7d3397f7b6b8d45feede467c5704f0a9d32725c8`. [CI](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/52675160222)
+          - Nâng cấp 2.7.10 → 2.7.11 qua giao diện và cài im lặng, đối chiếu dữ liệu, báo cáo Excel, Word, PDF và quay về 2.7.10 đều đạt. Hai bản dùng trong ca nâng cấp dựng từ đúng mã nguồn với khóa thử. [Kết quả Windows](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/52692426742)
+          - Chính EXE phát hành đã xác minh SHA-256 và chứng thực GitHub, mở màn kích hoạt khi cài tương tác và từ chối cài im lặng trên máy chưa cấp phép. [Kiểm tra EXE](https://github.com/saoluucvhak-pixel/HAK_BAOCAONGAY/actions/runs/52692426517)
+
+          SHA-256 của bộ cài Windows x64
+
+          `c8b4b1fbd1db82153b329c04a6561f6facde8c37001ad1aa00260c1d49e9830d`
+          NOTES
+          dir="$RUNNER_TEMP/installer"
+          if ! gh release view "$INSTALLER_TAG" --json isDraft,targetCommitish > "$RUNNER_TEMP/draft.json"; then
+            gh release create "$INSTALLER_TAG" --draft --target "$SOURCE_SHA" --title 'Bộ cài Báo cáo ngày v2.7.11-103.1' --notes-file "$RUNNER_TEMP/notes.md"
+            gh release view "$INSTALLER_TAG" --json isDraft,targetCommitish > "$RUNNER_TEMP/draft.json"
+          fi
+          jq -e --arg sha "$SOURCE_SHA" '.isDraft and .targetCommitish==$sha' "$RUNNER_TEMP/draft.json"
+          gh release upload "$INSTALLER_TAG" "$dir/"*.exe "$dir/"*.part "$dir/GHEP_FILE.bat" "$dir/HUONG_DAN_GHEP_FILE.txt" "$dir/SHA256SUMS.txt" "$dir/BUILD_INFO.json" "$dir/INSTALLER_SECURITY.json" --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" | jq -e --arg tag "$INSTALLER_TAG" --arg hash "$EXE_SHA" '
+            .[] | select(.tag_name==$tag) |
+            .draft and (.assets|length)==11 and ([.assets[]|select(.name|endswith(".exe"))|.digest]==["sha256:"+$hash])'
+          gh release edit "$INSTALLER_TAG" --draft=false --latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$INSTALLER_TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$INSTALLER_TAG" --jq .object.sha)" = "$SOURCE_SHA"
