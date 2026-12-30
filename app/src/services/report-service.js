@@ -204,7 +204,9 @@ export function computeHoaHongDL(dntt, phieucanBySoCT, dmdl, fromKey, toKey) {
   // Một đại lý khai nhiều bậc sản lượng (nhiều dòng cùng mã): lấy dòng đầu tiên có [Min, max] chứa sản lượng VÀ còn hiệu lực
   // trong kỳ (Ngày bắt đầu/kết thúc), kể cả dòng đầu — như báo cáo Hỗ trợ/Trợ giá. Dòng không ghi ngày luôn có hiệu lực.
   // Không dòng nào khớp → hiện dòng đầu, tiền 0 (như trước).
-  const trongBac = (d, kl) => { const lo = parseNum(d['Sản lượng Min']), hi = parseNum(d['Sản lượng max']); return kl >= lo && kl <= hi; };
+  // Ô "Sản lượng max" để trống (hoặc không đọc được số) = không giới hạn trên, vd bậc "từ 500 tấn trở lên"
+  // (chủ repo quyết 30/12/2026). Ô Min trống vẫn không khớp như cũ.
+  const trongBac = (d, kl) => { const lo = parseNum(d['Sản lượng Min']), hi = parseNum(d['Sản lượng max']); return kl >= lo && (isNaN(hi) || kl <= hi); };
   const hieuLuc = (d) => {
     const tu = dateKey(d['Ngày bắt đầu']), den = dateKey(d['Ngày kết thúc']);
     return (tu == null || toKey == null || tu <= toKey) && (den == null || fromKey == null || den >= fromKey);

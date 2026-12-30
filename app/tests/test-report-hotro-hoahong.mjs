@@ -126,7 +126,7 @@ check('HH: DL1 từ 01/06 đến 05/06 (ngày cân 1 của phiếu)', hn('Dai ly
 check('HH: DL4 KL 50 = max (biên) → 1000×50 = 50000', hn('Dai ly Bon')['Tiền hoa hồng'] === 50000, hn('Dai ly Bon'));
 check('HH: DL2 KL 20 < min 50 → tiền 0 nhưng vẫn hiển thị hoa hồng 4000', hn('Dai ly Hai')['Tiền hoa hồng'] === 0 && hn('Dai ly Hai')['Hoa hồng'] === 4000 && hn('Dai ly Hai')['Khối lượng thanh toán'] === 20, hn('Dai ly Hai'));
 check('HH: không có phiếu cân → nhóm "(trống)", không có DM → tên = mã, hoa hồng 0, tiền 0, ngày null', hn('(trống)') && hn('(trống)')['Khối lượng thanh toán'] === 3 && hn('(trống)')['Hoa hồng'] === 0 && hn('(trống)')['Tiền hoa hồng'] === 0 && hn('(trống)')['Từ ngày'] === null, hn('(trống)'));
-check('HH: DM thiếu Min/max → tiền 0', hn('Dai ly Nam')['Khối lượng thanh toán'] === 7 && hn('Dai ly Nam')['Tiền hoa hồng'] === 0, hn('Dai ly Nam'));
+check('HH: DM thiếu cả Min lẫn max → tiền 0 (ô Min trống vẫn không khớp; chỉ ô max trống mới là không giới hạn)', hn('Dai ly Nam')['Khối lượng thanh toán'] === 7 && hn('Dai ly Nam')['Tiền hoa hồng'] === 0, hn('Dai ly Nam'));
 check('HH: loại DNTT ngoài kỳ (CT8 → DL3 không xuất hiện) và chưa có ngày thanh toán (CT9)', !hh.some((x) => x['Tên Đại lý'] === 'DL3'));
 check('HH: không sửa mảng đầu vào', JSON.stringify(dntt) === snapD && JSON.stringify(pcMap) === snapP && JSON.stringify(dmdl) === snapM);
 check('HH: đầu vào rỗng → []', eq(computeHoaHongDL([], {}, dmdl, null, null), []));
@@ -146,6 +146,30 @@ check('HH: không giới hạn kỳ → thêm DL3 (CT8, 9 tấn, không có tron
     [{ 'Đại lý': ' DL9', 'Tên Đại lý': 'Dai Ly 9', 'Sản lượng Min': '0', 'Sản lượng max': '10', 'Hoa hồng': '1000' }],
     null, null);
   check('HH: mã ĐL dính khoảng trắng ở cả phiếu cân (" DL9 ") và danh mục (" DL9") vẫn khớp → tên đại lý, tiền 2000', hhSp.length === 1 && hhSp[0]['Tên Đại lý'] === 'Dai Ly 9' && hhSp[0]['Tiền hoa hồng'] === 2000, hhSp);
+}
+
+// ---- Ô "Sản lượng max" để trống = không giới hạn trên (chủ repo quyết 30/12/2026), Min giữ quy tắc cũ
+{
+  const pcU = { U1: { 'ĐL': 'DLU', 'Ngày cân 1': '2026-06-10' } };
+  const dnU = (kl) => [{ 'Số CT': 'U1', 'Ngày thanh toán': '2026-06-12', 'Khối lượng': String(kl) }];
+  // Danh mục lưu số (ô nhập kiểu VN → parseVNNumber), nên bậc 100,001 / 500,001 tấn ghi bằng số.
+  const bacU = [
+    { 'Đại lý': 'DLU', 'Tên Đại lý': 'Dai ly U', 'Sản lượng Min': '0', 'Sản lượng max': '100', 'Hoa hồng': '1000' },
+    { 'Đại lý': 'DLU', 'Tên Đại lý': 'Dai ly U', 'Sản lượng Min': 100.001, 'Sản lượng max': 500, 'Hoa hồng': '2000' },
+    { 'Đại lý': 'DLU', 'Tên Đại lý': 'Dai ly U', 'Sản lượng Min': 500.001, 'Sản lượng max': '', 'Hoa hồng': '3000' },
+  ];
+  const u800 = computeHoaHongDL(dnU(800), pcU, bacU, null, null)[0];
+  check('HH: bậc cao nhất 500,001–(trống), sản lượng 800 tấn → tính theo bậc đó: 3000×800 = 2.400.000', u800['Hoa hồng'] === 3000 && u800['Tiền hoa hồng'] === 2400000, u800);
+  const u300 = computeHoaHongDL(dnU(300), pcU, bacU, null, null)[0];
+  check('HH: cùng danh mục, 300 tấn vẫn vào bậc 100,001–500 (max trống không nuốt bậc dưới): 2000×300 = 600.000', u300['Hoa hồng'] === 2000 && u300['Tiền hoa hồng'] === 600000, u300);
+  const one = (min, max, kl) => computeHoaHongDL(dnU(kl), pcU, [{ 'Đại lý': 'DLU', 'Tên Đại lý': 'Dai ly U', 'Sản lượng Min': min, 'Sản lượng max': max, 'Hoa hồng': '1000' }], null, null)[0]['Tiền hoa hồng'];
+  check('HH: max null (ô xoá trắng lưu NaN → null) → không giới hạn: 1000×800 = 800.000', one('500', null, 800) === 800000);
+  check('HH: max NaN (ô Danh mục bị xoá trắng) → không giới hạn', one(500, NaN, 800) === 800000);
+  check('HH: max không đọc được số ("abc") → không giới hạn', one('500', 'abc', 800) === 800000);
+  check('HH: max trống nhưng sản lượng dưới Min → vẫn 0', one('500', '', 200) === 0);
+  check('HH: Min trống, max có số → vẫn 0 như cũ', one('', '1000', 800) === 0);
+  check('HH: Min null, max trống → vẫn 0 như cũ', one(null, '', 800) === 0);
+  check('HH: max có số, sản lượng vượt max → vẫn 0 như cũ', one('0', '500', 800) === 0);
 }
 
 console.log(`\n=== RESULT: ${pass} passed, ${fail} failed ===`);
