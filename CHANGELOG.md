@@ -2,11 +2,13 @@
 
 Định dạng theo từng nhóm thay đổi. Bản này **chưa phát hành, chưa gắn số phiên bản** (quyền phát hành/ký/gắn thẻ chưa được giao). Nội dung nằm trên nhánh `claude/admiring-newton-5fwfib`, PR #35 (draft). Chi tiết và giới hạn: HAK_PROGRESS.md, HAK_ACCEPTANCE_MATRIX.md.
 
-## [Chưa phát hành]
+## [2.7.11] — chuẩn bị phát hành, 30/12/2026
 - Ô số trong Danh mục, Sổ tiền vay: khi dán, chỉ đoạn vừa dán được nhận dạng ký hiệu tiền và dấu phân cách, rồi chèn vào chỗ con trỏ. Ô đang hiện `0` (dòng mới) thì đoạn dán thay số 0: dán `₫25,000` sau số 0 lưu `25000` (trước đây `25`), dán `12,500` trước số 0 lưu `12500` (trước đây `12`), dán `25000` trước số 0 lưu `25000` (trước đây `250000`).
 - Hoa hồng đại lý: dòng đầu của đại lý cũng xét Ngày bắt đầu/Ngày kết thúc như các dòng sau và như báo cáo Hỗ trợ/Trợ giá. Mức đã hết hạn ở dòng đầu không còn được dùng khi dòng sau cùng khoảng sản lượng còn hiệu lực. Dòng không ghi ngày vẫn luôn có hiệu lực.
 - Hoa hồng đại lý: tổng khối lượng của đại lý làm tròn về 3 chữ số lẻ (cân tới kg) trước khi so bậc và tính tiền, nên đủ đúng 100 tấn (ví dụ 17,475 + 18,32 + 16,905 + 20,1 + 27,2) thuộc bậc "0–100", không còn ra 0 đồng hay áp nhầm bậc sau. Ô Sản lượng Min/max nhận 3 chữ số lẻ (trước đây 2), để khai được bậc `100,001–500` không có khe.
 - Hoa hồng đại lý: ô "Sản lượng max" để trống nghĩa là không giới hạn trên (chủ repo quyết 30/12/2026), ví dụ bậc `500,001–(trống)` áp cho mọi sản lượng từ 500,001 tấn trở lên. Trước đây bậc có ô max trống ra 0 đồng. Ô max để trống trong Danh mục hiện gợi ý "Không giới hạn". Ô Min trống vẫn không khớp bậc nào như cũ.
+- desktop-app: nâng `tar` lên 8.2.3 (vá các lỗ hổng node-tar mức high; `npm audit` 0 lỗ hổng).
+- Số phiên bản tăng 2.7.10 lên 2.7.11 (`desktop-app/package.json`, `package-lock.json`). Không đổi giấy phép, Product ID/App ID hay giao diện.
 
 ## [2.7.10] — chuẩn bị phát hành, 27/12/2026
 - Ô chọn file ẩn (`.sr-only`, ví dụ ô "Khôi phục dữ liệu") ghim `left:0` để không làm trang tràn ngang 41px ở cửa sổ hẹp/phóng 150% (test-theme-picker frost 853×480 đỏ cả trên bản gốc `fcd630e` khi chạy lại).
