@@ -1,0 +1,45 @@
+name: QA Windows on the exact 2.7.11 release installer
+
+on:
+  push:
+    branches: [qa/baocaongay-2711-exact-exe]
+
+permissions:
+  actions: read
+  attestations: read
+  contents: read
+
+jobs:
+  official-installer:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7d3397f7b6b8d45feede467c5704f0a9d32725c8
+      - name: Fetch the pinned candidate and verify SHA-256 and provenance
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $dir = Join-Path $env:RUNNER_TEMP 'hak-2711-official'
+          gh run download 52678310085 --name BaoCaoNgay-installer --dir $dir
+          $exe = @(Get-ChildItem -LiteralPath $dir -Filter '*Setup*.exe')
+          if ($exe.Count -ne 1) { throw 'Cần đúng một EXE.' }
+          $hash = (Get-FileHash -LiteralPath $exe[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $src = '7d3397f7b6b8d45feede467c5704f0a9d32725c8'
+          $info = Get-Content -LiteralPath (Join-Path $dir 'BUILD_INFO.json') -Raw | ConvertFrom-Json
+          if ($hash -ne 'c8b4b1fbd1db82153b329c04a6561f6facde8c37001ad1aa00260c1d49e9830d' -or
+              $info.installer.sha256 -ne $hash -or $info.commit -ne $src -or $info.version -ne '2.7.11' -or
+              $info.policy.qa -ne $false -or $info.policy.recovery -ne $false -or $info.checks.officialPublicKey -ne $true) {
+            throw 'Sai SHA, phiên bản hoặc chính sách bộ cài.'
+          }
+          gh attestation verify $exe[0].FullName --repo "$env:GITHUB_REPOSITORY" --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/release-installer.yml" --source-digest $src
+          "HAK_EXACT_EXE=$($exe[0].FullName)" >> $env:GITHUB_ENV
+      - name: Open the actual setup and confirm it asks for activation
+        timeout-minutes: 2
+        run: ./desktop-app/tests/test-installer-activation-window.ps1 -Installer $env:HAK_EXACT_EXE
+      - name: Confirm silent setup refuses an unlicensed machine and installs nothing
+        timeout-minutes: 3
+        run: ./desktop-app/tests/test-installer-silent-unlicensed.ps1 -Installer $env:HAK_EXACT_EXE
