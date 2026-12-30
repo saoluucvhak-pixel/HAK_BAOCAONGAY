@@ -201,20 +201,25 @@ export function computeHoaHongDL(dntt, phieucanBySoCT, dmdl, fromKey, toKey) {
   });
   const dmdlByKey = Object.create(null);
   dmdl.forEach((d) => { const k = String(d['Đại lý'] == null ? '' : d['Đại lý']).trim(); (dmdlByKey[k] || (dmdlByKey[k] = [])).push(d); });
-  // Một đại lý khai nhiều bậc sản lượng (nhiều dòng cùng mã): lấy dòng đầu tiên có [Min, max] chứa sản lượng. Dòng đầu vẫn được
-  // ưu tiên như trước; dòng sau chỉ dùng khi còn hiệu lực trong kỳ. Không dòng nào khớp → dòng đầu, tiền 0 (như trước).
+  // Một đại lý khai nhiều bậc sản lượng (nhiều dòng cùng mã): lấy dòng đầu tiên có [Min, max] chứa sản lượng VÀ còn hiệu lực
+  // trong kỳ (Ngày bắt đầu/kết thúc), kể cả dòng đầu — như báo cáo Hỗ trợ/Trợ giá. Dòng không ghi ngày luôn có hiệu lực.
+  // Không dòng nào khớp → hiện dòng đầu, tiền 0 (như trước).
   const trongBac = (d, kl) => { const lo = parseNum(d['Sản lượng Min']), hi = parseNum(d['Sản lượng max']); return kl >= lo && kl <= hi; };
   const hieuLuc = (d) => {
     const tu = dateKey(d['Ngày bắt đầu']), den = dateKey(d['Ngày kết thúc']);
     return (tu == null || toKey == null || tu <= toKey) && (den == null || fromKey == null || den >= fromKey);
   };
-  const chonBac = (ds, kl) => ds && (ds.find((d, i) => trongBac(d, kl) && (i === 0 || hieuLuc(d))) || ds[0]);
+  const chonBac = (ds, kl) => ds && ds.find((d) => trongBac(d, kl) && hieuLuc(d));
   const out = Object.keys(map).map((k) => {
-    const g = map[k], dm = chonBac(dmdlByKey[k], g.kl);
-    const ten = dm ? dm['Tên Đại lý'] : k, min = dm ? parseNum(dm['Sản lượng Min']) : null, max = dm ? parseNum(dm['Sản lượng max']) : null;
+    const g = map[k];
+    // Tổng số thực của các khối lượng 3 chữ số lẻ có sai số (17,475 + 18,32 + 16,905 + 20,1 + 27,2 = 100,00000000000001):
+    // làm tròn về 3 chữ số lẻ (cân tới kg) trước khi so bậc và tính tiền, để đúng 100 tấn vẫn thuộc bậc "0–100".
+    g.kl = Math.round(g.kl * 1000) / 1000;
+    const bac = chonBac(dmdlByKey[k], g.kl), dm = bac || (dmdlByKey[k] && dmdlByKey[k][0]);
+    const ten = dm ? dm['Tên Đại lý'] : k;
     const hoaHong = dm ? (parseNum(dm['Hoa hồng']) || 0) : 0;
     let tien = 0;
-    if (dm && min != null && max != null && g.kl >= min && g.kl <= max) tien = roundDown3(hoaHong * g.kl);
+    if (bac) tien = roundDown3(hoaHong * g.kl);
     return { 'Tên Đại lý': ten, 'Từ ngày': g.tuNgay, 'Đến ngày': g.denNgay, 'Khối lượng thanh toán': g.kl, 'Hoa hồng': hoaHong, 'Tiền hoa hồng': tien };
   }).sort((a, b) => b['Tiền hoa hồng'] - a['Tiền hoa hồng']);
   out.forEach((r, i) => { r.STT = i + 1; });
